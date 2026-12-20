@@ -1,7 +1,17 @@
 # Thor port: remaster look plan
 
-Written 2026-12-20 for the owner to review. Nothing here is approved or built. It sits after the approved polish
-roadmap (`2026-12-20-polish-roadmap-and-controls-design.md`) and changes nothing in it.
+Written 2026-12-20 for the owner to review. Nothing here is built. The owner answered the open questions on
+2026-12-20 (see "Owner decisions"); the plan itself is still for review. It sits after the approved polish roadmap
+(`2026-12-20-polish-roadmap-and-controls-design.md`) and changes nothing in it.
+
+## Owner decisions (2026-12-20)
+
+- **Faithful.** The original art direction, levels and lights, with a modern finish. No reimagined look per level.
+- **AI upscaling is fine** for the art packs, with hand cleanup on the textures that matter most.
+- **A classic / remaster toggle during play: yes.** One button swaps between the N64 look and the player's remaster
+  settings (see "Classic / remaster toggle"). A later enhancement lets the player toggle individual parts.
+- **Thor models:** budget for the Base, Pro and Max. The Lite (Snapdragon 865) is not a target for the remaster look;
+  it keeps the N64 look and the polish roadmap's settings.
 
 ## Intent
 
@@ -63,7 +73,7 @@ Built once, in milestone R0:
 4. **Frame light record.** `lit_faces.c` writes, beside each colour it emits, the view-space normal and position and
    which light list it used. The frame record gets a snapshot of the light lists. No game patch: it is port code.
 5. **A LOOK page in the settings panel**, after GRAPHICS and CONTROLS: a preset row (N64, REMASTER, CUSTOM) and one row
-   per effect. N64 is the default.
+   per effect. N64 is the default. The classic / remaster toggle (below) flips between N64 and this page's choice.
 6. **Remaster goldens.** Separate references (`golden_remaster_*`) that the owner accepts by eye. The N64 goldens must
    stay byte-identical with every remaster setting at its default.
 7. **A draw survey.** A `RS64_GFX_STATS`-style dump listing, per level, which draws are additive, sprites, sky,
@@ -302,7 +312,7 @@ and with its remaster goldens accepted by eye. Total GPU budget for the REMASTER
 
 | Milestone | Contents | Owner sees |
 |---|---|---|
-| R0 Foundation | Scene target and post chain, the 2D marker patch, material tags, frame light record, LOOK page, remaster goldens, the draw survey | Nothing changes yet; the LOOK page exists. Proves the defaults are untouched. |
+| R0 Foundation | Scene target and post chain, the 2D marker patch, material tags, frame light record, LOOK page, the classic / remaster toggle, the texture memory cap, remaster goldens, the draw survey | Nothing changes yet; the LOOK page and toggle exist. Proves the defaults are untouched. |
 | R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog | The first clearly "remastered" picture, cheaply. |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted. |
 | R3 Art | Dump and pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack. |
@@ -313,12 +323,70 @@ R3's tools can start any time after R0 in parallel, since the art takes longest.
 polish roadmap's Picture item (mipmaps and filtering), because it changes how textures are sampled; ideally the whole
 polish roadmap lands first, as agreed.
 
-## Questions for the owner
+## Classic / remaster toggle
 
-1. How far from the original: **faithful** (N64 art and lights, modern finish, as above) or **reimagined** (new art
-   direction per level)? This plan assumes faithful.
-2. Is AI-assisted upscaling acceptable for the art packs, with hand cleanup on the key textures?
-3. Do you want a one-button "classic / remaster" toggle during play, as many remasters have? It needs an input that
-   the Controls design leaves free (X, Y or RB start unbound).
-4. Which Thor model should set the budget? The estimates assume the Adreno in the owner's unit; a lower model would
-   lower the REMASTER preset.
+- **What the player gets:** one press swaps the whole picture between the N64 look and their remaster settings, in
+  flight, menus and cutscenes, with no pause or reload. Pressing it again swaps back. A short label (`CLASSIC` or
+  `REMASTER`) shows for a second in the corner.
+- **Input:** a new bindable action on the Controls page (`LOOK TOGGLE`), not an N64 button. It defaults to **Y**, which
+  the Controls design leaves unbound, so the N64 controls are unchanged. It can be rebound or cleared like any row.
+  This needs the Controls work (polish roadmap item 1) merged first.
+- **Rules:** the toggle changes only drawing, like every setting here. It does not save a new preset: it flips between
+  N64 and the LOOK page's current choice. If the LOOK page is set to N64, the toggle swaps to the REMASTER preset.
+- **Built in:** R0 (the switch itself, with the LOOK page) and grows with each milestone. The swap must be instant, so
+  every remaster resource (targets, shaders, pack textures, LUTs) stays loaded while the toggle is on classic.
+- **Later enhancement: toggle individual parts.** The player picks which effects the button swaps (for example only
+  the art pack, to compare old and new textures, or only lighting). A list of tick boxes on the LOOK page. Not in the
+  first version.
+- **Tests (written first):** the toggle swaps and swaps back with byte-identical N64 frames on the classic side;
+  unbound means no effect; scripted input never presses it; the label shows and clears.
+
+## Thor models: what could struggle
+
+The Base, Pro and Max all have the Snapdragon 8 Gen 2 with the Adreno 740, the same screens, battery and active
+cooling. They differ only in memory and storage: Base 8 GB with 128 GB, Pro 12 GB with 256 GB, Max 16 GB with 512 GB
+or 1 TB. Separately, units from Thor batch 6 on ship UFS 3.1 storage instead of UFS 4.0, on every model (about half
+the read speed). So **GPU cost is the same on all three**; what differs is memory and loading.
+
+### The same on all three: GPU and heat
+
+These struggle on every model, since the GPU and cooling are identical:
+
+| What | Why it struggles | What we do |
+|---|---|---|
+| Shadows + SSAO + light shafts together, at Fill (2400x1080), 4x MSAA, 60 fps | The worst stack: about 5 ms over today's drawing, the whole 6 ms budget, before heat | The REMASTER preset leaves SSAO and light shafts off; Fill drops MSAA to 2x when shadows are on |
+| Long sessions with REMASTER on | Sustained GPU load heats the chip; Android lowers clocks after 15 to 30 minutes and 60 fps can dip | Test every milestone with a 30-minute flight, not a short run; the frame-time overlay logs throttling |
+| Soft particles and heat haze in big explosions | Reading depth mid-frame forces a tile resolve on Adreno; many overlapping sprites cost fill rate | Use framebuffer fetch where the driver has it; cap haze sprites per frame |
+| Half-float scene with 4x MSAA | Four times the bandwidth of the 8-bit scene | Fall back to R11G11B10F, or an 8-bit scene with emissive bloom, per driver support |
+| Battery | More GPU work drains faster on every model | A note on the LOOK page; the N64 look stays the default |
+
+### Base (8 GB, 128 GB): the tightest
+
+| What | Why it struggles | What we do |
+|---|---|---|
+| A full 4x art pack with normal maps resident | Android and its services use roughly 3 to 4 GB; a full pack plus normal maps could take 1 to 2 GB of the shared memory the GPU and the game also need | A texture memory cap, chosen by RAM at startup: Base keeps the most-used textures at 4x and the rest at 2x |
+| Suspend and resume (lid close) | With less free memory, Android is more likely to kill the paused app in the background, and resuming would mean a fresh boot | Release remaster resources on suspend and reload on resume; test lid close with REMASTER on |
+| Classic / remaster toggle | Keeping both looks loaded costs memory | Pack textures stay loaded (needed for an instant swap); render targets are small (about 150 MB at 1920x1080 with shadows) |
+| Storage for packs | 128 GB holds a pack of a few GB easily, but emulators and other games compete for space | Packs stay ASTC and compressed in the zip |
+
+### Pro (12 GB, 256 GB)
+
+| What | Why it struggles | What we do |
+|---|---|---|
+| A full 4x art pack plus normal maps | Fits, with room for the system; only a very large hand-made pack would press it | The same cap, set higher: everything at 4x |
+| Nothing else beyond the shared list | | |
+
+### Max (16 GB, 512 GB or 1 TB)
+
+| What | Why it struggles | What we do |
+|---|---|---|
+| Nothing model-specific | The GPU limits are the shared ones above; memory and storage have room to spare | No cap needed; the Max is the reference for remaster goldens and owner checks |
+
+### UFS 3.1 units (batch 6 on, any model)
+
+| What | Why it struggles | What we do |
+|---|---|---|
+| First sight of a new texture | Loading a large pack texture from slower storage on demand can hitch a frame | Load each level's pack textures during the level load, not during flight |
+| Level load time | A larger pack reads more data at each load | Measure on a UFS 3.1 unit; keep per-level texture lists so only what the level needs is read |
+
+The remaster preset is the same on all three models. Only the texture memory cap changes with RAM.
