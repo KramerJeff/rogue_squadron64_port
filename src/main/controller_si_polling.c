@@ -3,7 +3,6 @@
 // Main structs: gRumblePakSlots (struct RumblePakSlot per port) and the RumblePattern tables they play.
 // Entry points: initSiQueue, copyPolledControllerPads (copies the pads into the bound buffer), startRumbleEffect /
 // stopRumbleEffect, waitForSerialIdle / releaseSerialLock (taken by the save code around EEPROM and Pak access).
-#include "rs64_native.h"
 #include "common.h"
 
 #include "PR/os.h"

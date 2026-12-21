@@ -2,7 +2,6 @@
 #define HOB_H
 
 #include "PR/ultratypes.h"
-#include <stdint.h>
 #include "common_types.h"
 
 struct vertex {

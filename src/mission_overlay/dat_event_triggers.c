@@ -3,7 +3,6 @@
 // player's list). checkDatTriggerZoneCrossings runs per frame for each NPC (and the player craft) over its list and
 // calls applyDatObjectiveTriggerEffect on entering (1) or leaving (0) a zone sphere. Zone list entries: bits 0-11
 // targetItem index, 0x4000 test in XZ only, 0x8000 currently inside; 0xFFFF ends the list.
-#include <stdint.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/dat_npc_setup.h"

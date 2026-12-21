@@ -3,7 +3,6 @@
 // getGameOrFrontText returns a string by id. loadVoiceTxtFile keeps only the offset table and the file handle;
 // getVoiceText DMAs one subtitle into voiceTxtString, unmasks it and upper-cases it. freeTxtFile releases both.
 #include "common.h"
-#include "rs64_native.h"
 
 #include "game_settings.h"
 

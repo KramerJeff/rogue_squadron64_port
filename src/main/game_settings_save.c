@@ -4,7 +4,6 @@
 // writeSaveRecord, inline or on the save service worker (gSaveServiceWorkerId, saveServiceWorker).
 // Entry points: runIdleFramesAndLoadSaveData, applySaveSlotToMissionState, createAccountProfile,
 // serializeSettingsToSaveAndPersist, persistSaveDataBody, highScoreBubbleSort, registerSaveService.
-#include "rs64_native.h"
 #include "common.h"
 #include "PR/ultratypes.h"
 

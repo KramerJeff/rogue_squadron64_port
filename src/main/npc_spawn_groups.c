@@ -3,9 +3,6 @@
 // part_spr / part_pal frames), moves them under its force fields (wind and attractors, addEmitterForceField) and
 // links them for drawing (updateEmitterParticles). It can follow an NPC (attachEmitterToNpc) or be placed
 // (setEmitterPosition). Entry points: allocAndInitParticlePool, initEmitterTemplate, spawnParticleEmitter.
-#include "rs64_native.h"
-#include <stdint.h>
-#include <stddef.h>
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -418,7 +415,6 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
     }
 }
 
-#include "fp_asm_helpers.h"
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
 void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, void *renderMsg) {

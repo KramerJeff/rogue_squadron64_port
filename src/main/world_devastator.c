@@ -4,9 +4,6 @@
 // gTurretTypeParams), the shield generator (npcShieldGeneratorUpdate) and four vortices (npcVortexUpdate).
 // The turrets aim with aimOrientNpcTowardTarget and fire through the fireWdTurretTwinShot* handlers that
 // initWdTurretActor installs.
-#include <stdint.h>
-#include "rs64_native.h"
-#include <stddef.h>
 #include "common.h"
 #include "factor5_list.h"
 #include "common_types.h"
@@ -1357,7 +1354,6 @@ struct WdVacuumCtx {
 };
 
 f32 fabsf(f32);
-#include "fp_asm_helpers.h"
 
 void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
     struct WdVecFrame tex;

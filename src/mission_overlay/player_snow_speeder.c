@@ -1,4 +1,3 @@
-#include <stdint.h>
 // The player's snowspeeder ("snowspeeder" model, craft type 4). playerSnowSpeederUpdate is its NPC handler
 // (message 1 spawn, 2 destroy, 3 per-frame step, 4 render, 5 hit, 9 cable-cam cue, 12 respawn; while the cable cam
 // runs only 2, 3, 4 and 9). The per-frame step is playerSnowSpeederUpdateFlight (speed, airbrake flaps on
@@ -433,7 +432,6 @@ void startPlayerRumblePattern(struct inner_player_struct *, s32);
 s32 countTowCableLaps(f32 *, u8 *, f32 *, f32, u8 *);
 s32 getTowCableAttachId(void);
 
-#include "fp_asm_helpers.h"
 
 void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
     struct SnowSpeederState *st = argv;

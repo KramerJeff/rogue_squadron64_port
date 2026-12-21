@@ -5,9 +5,6 @@
 // initWaterSprayEffectAndSfx, the level-start hook that loads the sfx/glow/trail data and the water spray particles.
 #include "common.h"
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "main/heavy_mech_effects.h"
 #include "main/npc_slots.h"
 #include "PR/ultratypes.h"

@@ -1,4 +1,3 @@
-#include "rs64_native.h"
 // Sound data loading and the 3D audio listener. loadSndFiles loads proj_SND, pool_SND and sdir_SND, finds
 // samp_SND in ROM and pushes the base sound group (0x24); pushSndGroup pushes further groups.
 // loadSongFileById / findLoadedSongFile / freeLoadedSongFile keep up to 16 loaded SNG song files

@@ -3,8 +3,6 @@
 // message 4 links into the view's sprite bucket. Entry points: loadExplosionTextures (loads the explosion, ion and
 // smoke frames and builds the per-level smoke colour ramps), spawnExplosionSprite,
 // spawnRandomScaleColoredEffectFromCaller and spawnSmokePuff.
-#include "rs64_native.h"
-#include <stddef.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 
@@ -33,7 +31,6 @@ u16 gIonExplosion2Textures[8];
 #include "main/mesh_objects.h"
 #include "main/npc_cues_emitters.h"
 
-#include "fp_asm_helpers.h"
 
 typedef struct {
     f32 x, y, z;

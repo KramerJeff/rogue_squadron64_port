@@ -33,7 +33,6 @@
 #include "main/npc_spawn_groups.h"
 
 
-#include "fp_asm_helpers.h"
 
 typedef AimConeVec3 GuidedVec3;
 

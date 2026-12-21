@@ -5,7 +5,6 @@
 // 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
 #include "common.h"
 #include "PR/ultratypes.h"
-#include "rs64_native.h"
 #include "main/craft_npc_spawning.h"
 #include "main/video_scheduler.h"
 

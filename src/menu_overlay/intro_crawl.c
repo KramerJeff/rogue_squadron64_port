@@ -3,7 +3,6 @@
 // (built as one quad mesh per glyph by buildIntroCrawlTextMesh), then tilts up for the craft flyby along the
 // "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
 // (unlock bit crawlId + 1). Per-craft state is gPostIntroCrawlCraft (struct UnkModelViewerCraft).
-#include <stddef.h>
 #include "common.h"
 #include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"

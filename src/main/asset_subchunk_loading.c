@@ -3,7 +3,6 @@
 // frames of equal height) and loadAndRelocateAsset (one image). Each turns the file-relative pixel, palette and
 // name offsets of its texture_entry into pointers first (full_header_image_offset_convert does that alone).
 #include "common.h"
-#include "rs64_native.h"
 
 #include "textures.h"
 

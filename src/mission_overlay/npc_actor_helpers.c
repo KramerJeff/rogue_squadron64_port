@@ -451,7 +451,6 @@ u8 evaluateTargetTrackingVisibility(struct ActorObject *actor, f32 range, f32 co
 
 f32 fabsf(f32);
 
-#include "fp_asm_helpers.h"
 
 void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {

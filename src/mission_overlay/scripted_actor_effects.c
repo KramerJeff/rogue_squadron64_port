@@ -4,9 +4,6 @@
 // (UnkType4Sub, UnkEffectGrid). Entry points: initActorAsType1-4 and their setters, dispatchEffectByActorType (per
 // frame), runActorEffectCommand (runs one effect command). Also the model animation cache (load_model_animation)
 // and the objective check handles (addBooleanCountHandle, addTimerHandle, checkObjectiveHandles).
-#include <stdint.h>
-#include "rs64_native.h"
-#include <stddef.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "hmp.h"
@@ -45,7 +42,6 @@ struct UnkModelAnimation gModelAnimationCache[16];
 #include "main/craft_npc_spawning.h"
 #include "main/matrix_frame_math.h"
 
-#include "fp_asm_helpers.h"
 
 struct UnkType1Vec3 {
     s32 v[3];

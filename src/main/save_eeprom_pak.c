@@ -4,7 +4,6 @@
 // retry, repair/format or give up. Callers take the serial bus with waitForSerialIdle / releaseSerialLock.
 // Entry points: initSaveData (probes and formats the EEPROM), writeSaveRecord, readSaveRecord, readSaveRecordHeaders.
 #include "common.h"
-#include "rs64_native.h"
 
 #include "PR/os.h"
 

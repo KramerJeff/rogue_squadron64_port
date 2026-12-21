@@ -4,7 +4,6 @@
 // MCU rows on demand and colour-converts one tileWidth x tileHeight tile per call (4/8-bit grey, RGBA5551 or
 // RGB888); freeJfifDecodeState releases it. Used by format_text_elements.c.
 #include "common.h"
-#include "rs64_native.h"
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"

@@ -4,7 +4,6 @@
 // the fireShuttleGunsA / fireShuttleGunsB / fireShuttleSecondary callbacks (only with the wings open; the secondary
 // shot sends message 0xA, a ShuttleSlotEvent, to home on the target) and crashes or explodes the craft through
 // npcShuttleHandleDestruction.
-#include <stddef.h>
 #include "common.h"
 #include "factor5_list.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -357,7 +356,6 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
 }
 
 
-#include "fp_asm_helpers.h"
 
 void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
     f32 velocity[4];

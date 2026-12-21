@@ -4,8 +4,6 @@
 // and fires two weapons, from attach points "a" and "b" (fireTankDroidWeaponA/B); the main gun recoils the barrel.
 #include "common.h"
 
-#include <stddef.h>
-#include <stdint.h>
 
 #include "factor5_list.h"
 #include "main/npc_cues_emitters.h"
@@ -290,7 +288,6 @@ typedef struct {
 extern u8 gCinematicActive;
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
-#include "fp_asm_helpers.h"
 
 /* Matching artifact: these pass-through inlines make each call rebuild the matrix address instead of
    keeping it in a saved register. */

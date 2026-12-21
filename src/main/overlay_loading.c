@@ -10,7 +10,6 @@
 #include "main/overlay_loading.h"
 #include "main/overlay_dma_flags.h"
 #include "main/main_game_loop.h"
-#include "rs64_native.h"
 
 struct game_config gBootConfig = {
     0x00000000,

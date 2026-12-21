@@ -788,7 +788,6 @@ u8 isTowCableDetached(void);
 f32 cosf(f32);
 f32 sinf(f32);
 
-#include "fp_asm_helpers.h"
 
 static inline void setCrosshairRingColor(struct rgba *c, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha) {
     if (on) {

@@ -9,7 +9,6 @@
 #include "PR/os_libc.h"
 #include "main/voice_decode.h"
 #include "PR/os.h"
-#include "rs64_native.h"
 
 typedef struct {
     s16 v0, v1, v2, v3, v4, v5, v6, v7;

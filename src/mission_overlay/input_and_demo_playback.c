@@ -167,7 +167,6 @@ s32 get_asset_size_extra(s32, char *);
 
 const char demo_format[] = "demo/%s_DEM";
 
-#include "fp_asm_helpers.h"
 
 // https://decomp.me/scratch/6pt2m
 void updateControllerInputs(f32 dt) {

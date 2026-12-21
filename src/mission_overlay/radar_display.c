@@ -4,7 +4,6 @@
 // at the nearest visible objective marker (gRadarObjectiveMarkers, DAT items of type 0x3A).
 // Entry points: initializeRadar, renderRadarMinimap (per frame), recenterRadarOnPlayerCraft,
 // clearRadarObjectiveMarkers / registerRadarObjectiveMarker (from parseDatEventTriggers).
-#include <stdint.h>
 #include "common.h"
 #include "mission_overlay/mission_flow.h"
 #include "player.h"
@@ -66,7 +65,6 @@ struct UnkRegisteredObject *gRadarObjectiveMarkers[32];
 s16 gRadarObjectiveMarkerCount;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-#include "fp_asm_helpers.h"
 
 struct RadarFaceView {
     u32 flags;         /* 0x00 */

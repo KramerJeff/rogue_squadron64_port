@@ -3,7 +3,6 @@
 // chin guns (tickAtStCannonFireEffect), and on death swaps to "atstdest" or is removed. The player AT-ST
 // (AtStPlayer) swaps its own camera table into gXWingCameraDefs while driven. Entry points: npcAtStUpdate and
 // playerAtStUpdate (NPC message handlers).
-#include <stddef.h>
 #include "common.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -344,7 +343,6 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
 }
 
 
-#include "fp_asm_helpers.h"
 
 #define AV(v) ((f32 *)&(v))
 

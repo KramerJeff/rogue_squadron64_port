@@ -35,7 +35,6 @@ extern Vec3f gCameraItemReferencePos;
 #include "main/debris_npcs.h"
 #include "npc_common.h"
 #include "PR/os.h"
-#include "rs64_native.h"
 
 struct DatType0Item **gConditionalSpawnItems;
 s32 gConditionalSpawnCount;

@@ -4,12 +4,10 @@
 // into the grid (binPolygonIntoTerrainGrid, a scan converter into per-cell height ranges), streams the visible cells
 // sorted by distance (struct GridNode) and gives each one a LOD (buildGridCellMeshForFace).
 // updateTerrainViewDistance sets the draw distance from the camera height.
-#include <stddef.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
 #include "hmp.h"
-#include "rs64_native.h"
 
 struct GridNode;
 struct hmp_related_linked_list;

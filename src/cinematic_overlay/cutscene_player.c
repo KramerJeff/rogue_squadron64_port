@@ -4,9 +4,6 @@
 // camera switches), ticks the effect slots (CutsceneEffectSlot) and draws, until the end or a skip starts the fade.
 // Special cutscenes: level 0x13 is the boot logo sequence (tickLogoCutscene), level 3 the ending with the medal
 // (playEndingCutscene / tickEndingCutscene). Other entry points: getCutsceneDestroyedModel, getCutsceneCameraPos.
-#include <stdint.h>
-#include <stddef.h>
-#include "rs64_native.h"
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "common_types.h"
@@ -2311,7 +2308,6 @@ struct CutsceneDebrisModel {
 };
 
 
-#include "fp_asm_helpers.h"
 
 /* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
    saw them returning s32 rather than the u16 that npc_slots.h declares. */

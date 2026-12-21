@@ -4,7 +4,6 @@
 // updateGridCellColors adds point lights into a per-frame buffer. Lights are linked into the cells they reach
 // through gDoublyLinkedNodePool12 (linkLightToGridCells, linkPointLightToGridCells); terrainPointLightNpcHandler
 // is the NPC that owns a moving, colour-animated point light.
-#include <stdint.h>
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 
@@ -53,7 +52,6 @@ extern u16 gGridNormalBlockStackCount;
 
 float sqrtf(float);
 
-#include "fp_asm_helpers.h"
 
 s32 reclaimGridNormalBlocks(void) {
     GridCell *cell;

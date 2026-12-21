@@ -3,8 +3,6 @@
 // troops under its feet, and the destruction effects. Structs: AtAtActor (the context), AtAtTemplate (its DAT item).
 // Also findNearestNpcWithinRange, the snowspeeder tow-cable search for the nearest AT-AT leg point
 // (player_snow_speeder.c).
-#include <stdint.h>
-#include <stddef.h>
 #include "common.h"
 #include "levels.h"
 #include "main/npc_cues_emitters.h"
@@ -630,7 +628,6 @@ typedef struct {
     u8 c[4];
 } AtAtColor;
 
-#include "fp_asm_helpers.h"
 
 extern AtAtColor atAtExplosionColor;
 extern char strAtAtHeadAttach[];

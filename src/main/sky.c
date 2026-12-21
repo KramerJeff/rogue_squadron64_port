@@ -4,8 +4,6 @@
 // around the camera, links the visible sectors (linkVisibleSkySectors), scrolls the cloud layers
 // (updateCloudLayers) and adds two screen rects split along the horizon line (addSkyHorizonScreenRects).
 // State: struct SkyState. Also holds allocAllInitialNpcSlots.
-#include <stddef.h>
-#include <stdint.h>
 #include "common.h"
 #include "PR/os.h"
 #include "PR/ultratypes.h"
@@ -134,7 +132,6 @@ void updateCloudLayers(void *, void *, struct SkyState *, f32 *, f32 *);
 struct SkyDrawCtx;
 void addSkyHorizonScreenRects(struct SkyDrawCtx *, struct SkyState *, f32 *);
 
-#include "fp_asm_helpers.h"
 
 struct CloudFace {
     u32 flags;                /* 0x00 */

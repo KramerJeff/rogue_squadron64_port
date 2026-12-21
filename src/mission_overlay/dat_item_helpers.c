@@ -12,9 +12,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/speech_playback.h"
 #include "mission_overlay/object_context_pool.h"
-#include <stddef.h>
 
-#include "fp_asm_helpers.h"
 
 f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];

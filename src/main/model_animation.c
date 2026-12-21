@@ -3,7 +3,6 @@
 // Entry points: flattenAnimTreeAndAllocateSlot / releaseModelAnimSlot, the handle functions (slot << 16 | channel)
 // that mark, seek and time a channel, and applyModelAnimSlotToNodes, which interpolates position, scale, rotation
 // (quaternion slerp) and pivot keys into each node's matrix. model_animation_offset_convert relocates a loaded file.
-#include "rs64_native.h"
 #include "common.h"
 
 #include "main/model_animation.h"

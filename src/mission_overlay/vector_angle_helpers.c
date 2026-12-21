@@ -11,7 +11,6 @@
 #include "main/math_vec_trig.h"
 #include "mission_overlay/vector_angle_helpers.h"
 
-#include "fp_asm_helpers.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/vector_angle_helpers", D_mission_overlay_800A5130);
 

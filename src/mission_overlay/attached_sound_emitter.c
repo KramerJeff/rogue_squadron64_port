@@ -68,7 +68,6 @@ Emitter3DDesc attachedSoundEmitterDescs[18] = {
     { 0xE, 0, 120, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
 };
 
-#include "fp_asm_helpers.h"
 
 s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *spawnp) {
     Emitter3DSpawn *spawn = spawnp;

@@ -3,7 +3,6 @@
 // zlib-inflated, processAssetLoadStep) and close assets held in gAssetHandles, found through the per-segment
 // manifests in gManifestTable. Clients call findAssetAcrossSegments / setupAssetDma / teardownAssetDma.
 // The ROM reads go through 8 chunked PI DMA slots (submitDmaSlot, waitDmaSlotComplete, pollDmaSlotStep).
-#include "rs64_native.h"
 #include "common.h"
 #include "main/main_heap.h"
 #include "common_variables.h"

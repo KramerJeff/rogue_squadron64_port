@@ -1,4 +1,3 @@
-#include "rs64_native.h"
 // Texture memory and material render-state cache. Texel data is converted to TMEM layout (parseImageFile) into an
 // arena that grows up from gTextureArenaStart; RGBA5551 palettes (TLUTs) grow down from gTextureArenaEnd. Each
 // loaded texture is a struct TextureDataSlot entry; gMaterialSlots map material ids to those slots.

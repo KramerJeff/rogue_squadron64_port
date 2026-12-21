@@ -67,7 +67,6 @@ struct ProbeDamageMsg {
 
 extern u8 D_main_bss_80138058[];
 
-#include "fp_asm_helpers.h"
 
 static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f32 *dir, struct SegmentSphereHit *hit) {
     struct findActiveNpcInSlotChain_arg1 it;

@@ -5,7 +5,6 @@
 // (fireTurretTwinLasers, fireTurretGuidedShots, fireTurretSingleLaser or fireTurretLasersOrGuidedShots).
 #include "common.h"
 
-#include <stddef.h>
 
 #include "factor5_list.h"
 #include "main/npc_cues_emitters.h"
@@ -591,7 +590,6 @@ struct TurretTypeMsg {
 
 extern u8 gTurretFireEnabled[];
 
-#include "fp_asm_helpers.h"
 
 /* Rotates the forward row by the aim angles for the line-of-sight test, then restores it. A statement
    expression: its locals are freed afterwards (the dying burst reuses their stack slots) while their

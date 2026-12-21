@@ -8,7 +8,6 @@
 #include "main/scene_slot_types.h"
 #include "main/192E0.h"
 
-#include "fp_asm_helpers.h"
 
 typedef struct SplineVec3 {
     f32 x;

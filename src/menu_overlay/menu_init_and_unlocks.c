@@ -4,7 +4,6 @@
 // Also: which crafts a level allows (getAvailablePlayerCraftFlags*), level and craft unlocks from medals,
 // the secondary weapon of a craft, the level intro crawl ids, and advanceFrameAndGetDeltaTime (the menu frame dt).
 #include "common.h"
-#include "rs64_native.h"
 #include "common_variables.h"
 
 #include "cheat_codes.h"

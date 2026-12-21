@@ -1,4 +1,3 @@
-#include "rs64_native.h"
 // MusyX synth core (Factor 5's sound SDK): the MIDI controller tables, the data tables of loaded macros, keymaps,
 // layers, curves, sample directories and sound effects, the voice-id list and voice allocator, the sound macro
 // interpreter (the mcmd* ops and macHandleActive), the per-frame voice and fader update (synthHandleVoices)
