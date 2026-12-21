@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../src/os/os_internal.h"
+#include "fixtures.h"
 
 static OSMesgQueue sp;
 static OSMesgQueue dp;
@@ -23,18 +24,6 @@ static int in_flight;
 static int max_in_flight;
 static int hook_calls;
 static void *seen_data;
-
-static void fail(const char *what) {
-    fprintf(stderr, "%s\n", what);
-    exit(1);
-}
-
-static void sleep_ms(long ms) {
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000000L;
-    nanosleep(&ts, NULL);
-}
 
 static void events_setup(void) {
     osCreateMesgQueue(&sp, sp_buf, 8);
@@ -336,12 +325,7 @@ static void case_task_yields_again_after_resuming(void) {
     exit(0);
 }
 
-struct test_case {
-    const char *name;
-    void (*entry)(void);
-};
-
-static const struct test_case cases[] = {
+static const FxCase cases[] = {
     {"low_thread_runs_while_drawing", case_low_thread_runs_while_drawing},
     {"events_after_the_hook_returns", case_events_after_the_hook_returns},
     {"second_start_waits_for_the_first", case_second_start_waits_for_the_first},
@@ -355,26 +339,7 @@ static const struct test_case cases[] = {
 };
 
 int main(int argc, char **argv) {
-    size_t i;
-    int failures = 0;
-    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        pid_t pid;
-        int status;
-        if (argc > 1 && strcmp(argv[1], cases[i].name) != 0) {
-            continue;
-        }
-        pid = fork();
-        if (pid == 0) {
-            alarm(5);
-            rs64_os_run(cases[i].entry);
-            _exit(5);
-        }
-        waitpid(pid, &status, 0);
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-            fprintf(stderr, "FAIL %s (status 0x%x)\n", cases[i].name, status);
-            failures++;
-        }
-    }
+    int failures = fx_run_cases(cases, sizeof(cases) / sizeof(cases[0]), argc, argv, rs64_os_run);
     if (failures == 0) {
         printf("test_os_sp: ok\n");
     }

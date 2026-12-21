@@ -14,20 +14,9 @@ typedef struct {
 } TestVtx;
 
 #include "rs64_test.h"
+#include "fixtures.h"
 
-static int near(float a, float b) {
-    return fabsf(a - b) < 0.001f;
-}
-
-static u32 addr32(void *p) {
-    return (u32)(uintptr_t)p;
-}
-
-static u8 *arena(int slot) {
-    u8 *p = rs64_rdram_base() + 0x200000 + slot * 0x1000;
-    memset(p, 0, 0x1000);
-    return p;
-}
+FX_ARENA(0x200000, 0x1000)
 
 static void encode_mtx(u32 *out, float m[4][4]) {
     int i;
@@ -134,9 +123,9 @@ TEST(identity_triangle_passes_through) {
         return;
     }
     o = f->vertices;
-    check(near(o[0].x, 100) && near(o[0].y, 200) && near(o[0].z, 300) && near(o[0].w, 1), "identity: first position");
-    check(near(o[1].x, -50) && near(o[1].y, 25) && near(o[1].z, 0), "identity: second position");
-    check(near(o[2].x, 7) && near(o[2].y, -8) && near(o[2].z, 9), "identity: third position");
+    check(near(o[0].x, 100, 0.001f) && near(o[0].y, 200, 0.001f) && near(o[0].z, 300, 0.001f) && near(o[0].w, 1, 0.001f), "identity: first position");
+    check(near(o[1].x, -50, 0.001f) && near(o[1].y, 25, 0.001f) && near(o[1].z, 0, 0.001f), "identity: second position");
+    check(near(o[2].x, 7, 0.001f) && near(o[2].y, -8, 0.001f) && near(o[2].z, 9, 0.001f), "identity: third position");
     check(o[0].r == 255 && o[0].g == 0 && o[0].b == 0 && o[0].a == 255, "identity: first colour");
     check(o[1].g == 255 && o[1].a == 128, "identity: second colour");
     check(o[2].b == 255 && o[2].a == 64, "identity: third colour");
@@ -165,8 +154,8 @@ TEST(matrix_mul_then_load) {
     if (f->vertex_count < 6) {
         return;
     }
-    check(near(f->vertices[0].x, 110), "mul: first triangle shifted by 10");
-    check(near(f->vertices[3].x, 100), "mul: triangle after a load is not shifted");
+    check(near(f->vertices[0].x, 110, 0.001f), "mul: first triangle shifted by 10");
+    check(near(f->vertices[3].x, 100, 0.001f), "mul: triangle after a load is not shifted");
 }
 
 TEST(task_start_empties_matrix_stack) {
@@ -231,11 +220,11 @@ TEST(tri2_inline_data) {
         return;
     }
     o = f->vertices;
-    check(near(o[0].s, 0) && near(o[0].t, 0), "tri2: first corner texture");
-    check(near(o[1].s, 0x1000) && near(o[1].t, 0), "tri2: second corner texture");
-    check(near(o[2].s, 0x1000) && near(o[2].t, 0x1000), "tri2: third corner texture");
-    check(near(o[3].x, 100) && near(o[4].x, 7) && near(o[5].x, 1), "tri2: second triangle is 1-3-4");
-    check(near(o[5].s, 0) && near(o[5].t, 0x1000), "tri2: fourth corner texture");
+    check(near(o[0].s, 0, 0.001f) && near(o[0].t, 0, 0.001f), "tri2: first corner texture");
+    check(near(o[1].s, 0x1000, 0.001f) && near(o[1].t, 0, 0.001f), "tri2: second corner texture");
+    check(near(o[2].s, 0x1000, 0.001f) && near(o[2].t, 0x1000, 0.001f), "tri2: third corner texture");
+    check(near(o[3].x, 100, 0.001f) && near(o[4].x, 7, 0.001f) && near(o[5].x, 1, 0.001f), "tri2: second triangle is 1-3-4");
+    check(near(o[5].s, 0, 0.001f) && near(o[5].t, 0x1000, 0.001f), "tri2: fourth corner texture");
     check(o[5].r == 10 && o[5].a == 40, "tri2: fourth corner colour");
 }
 
@@ -262,9 +251,9 @@ TEST(viewport_recorded) {
         return;
     }
     d = &f->draws[0];
-    check(near(d->viewport_scale[0], 160) && near(d->viewport_scale[1], 120), "viewport: scale in pixels");
-    check(near(d->viewport_trans[0], 160) && near(d->viewport_trans[1], 120), "viewport: centre in pixels");
-    check(near(d->viewport_scale[2], 0x1FF) && near(d->viewport_trans[2], 0x1FF), "viewport: depth");
+    check(near(d->viewport_scale[0], 160, 0.001f) && near(d->viewport_scale[1], 120, 0.001f), "viewport: scale in pixels");
+    check(near(d->viewport_trans[0], 160, 0.001f) && near(d->viewport_trans[1], 120, 0.001f), "viewport: centre in pixels");
+    check(near(d->viewport_scale[2], 0x1FF, 0.001f) && near(d->viewport_trans[2], 0x1FF, 0.001f), "viewport: depth");
 }
 
 TEST(state_change_splits_draws) {
@@ -375,7 +364,7 @@ TEST(back_faces_are_culled) {
     check(f->errors == 0, "cull back: no errors");
     check(f->vertex_count == 3, "cull back: only the clockwise triangle is drawn");
     if (f->vertex_count == 3) {
-        check(near(f->vertices[1].y, 100) && near(f->vertices[2].x, 100), "cull back: the drawn one is 0-2-1");
+        check(near(f->vertices[1].y, 100, 0.001f) && near(f->vertices[2].x, 100, 0.001f), "cull back: the drawn one is 0-2-1");
     }
 }
 
@@ -384,7 +373,7 @@ TEST(front_bit_leaves_back_culling_alone) {
     cull_list(f, G_CULL_BOTH);
     check(f->vertex_count == 3, "cull both bits: only the clockwise triangle is drawn");
     if (f->vertex_count == 3) {
-        check(near(f->vertices[1].y, 100) && near(f->vertices[2].x, 100), "cull both bits: the drawn one is 0-2-1");
+        check(near(f->vertices[1].y, 100, 0.001f) && near(f->vertices[2].x, 100, 0.001f), "cull both bits: the drawn one is 0-2-1");
     }
 }
 
@@ -417,7 +406,7 @@ TEST(quads_cull_each_half) {
 
     check(f->vertex_count == 6, "cull quad: the clockwise quad is drawn and the counter-clockwise one is not");
     if (f->vertex_count == 6) {
-        check(near(f->vertices[1].y, 100) && near(f->vertices[5].x, 100), "cull quad: the drawn one is 0-2-3-1");
+        check(near(f->vertices[1].y, 100, 0.001f) && near(f->vertices[5].x, 100, 0.001f), "cull quad: the drawn one is 0-2-3-1");
     }
 }
 
@@ -524,7 +513,7 @@ static void trigen_list(Rs64GfxFrame *f, const TestCell *m, int listSlot) {
 static const Rs64GfxVertex *vertex_at(Rs64GfxFrame *f, float x, float z) {
     u32 i;
     for (i = 0; i < f->vertex_count; i++) {
-        if (near(f->vertices[i].x, x) && near(f->vertices[i].z, z)) {
+        if (near(f->vertices[i].x, x, 0.001f) && near(f->vertices[i].z, z, 0.001f)) {
             return &f->vertices[i];
         }
     }
@@ -532,8 +521,8 @@ static const Rs64GfxVertex *vertex_at(Rs64GfxFrame *f, float x, float z) {
 }
 
 static int is_grid_vertex(const Rs64GfxVertex *v, int gx, int gz, float y, float s, float t, int k) {
-    return near(v->x, 1000 + gx * 128) && near(v->z, 2000 + gz * 128) && near(v->y, y) && near(v->w, 1) &&
-           near(v->s, s) && near(v->t, t) && v->r == k && v->g == 2 * k && v->b == 3 * k && v->a == 200 + k;
+    return near(v->x, 1000 + gx * 128, 0.001f) && near(v->z, 2000 + gz * 128, 0.001f) && near(v->y, y, 0.001f) && near(v->w, 1, 0.001f) &&
+           near(v->s, s, 0.001f) && near(v->t, t, 0.001f) && v->r == k && v->g == 2 * k && v->b == 3 * k && v->a == 200 + k;
 }
 
 TEST(trigen_full_detail_draws_every_quad) {
@@ -609,12 +598,12 @@ TEST(trigen_coarse_edge_follows_its_neighbour) {
     check(f->errors == 0, "trigen edge: no errors");
     check(f->vertex_count == 24, "trigen edge: 2 by 2 quads");
     v = vertex_at(f, 1000, 2256);
-    check(v != NULL && near(v->y, 3 + 16 * (height_at(0) + height_at(20)) / 2.0f),
+    check(v != NULL && near(v->y, 3 + 16 * (height_at(0) + height_at(20)) / 2.0f, 0.001f),
           "trigen edge: the coarse edge's middle lies on the line between its ends");
     v = vertex_at(f, 1512, 2256);
-    check(v != NULL && near(v->y, 3 + 16 * height_at(14)), "trigen edge: the opposite edge keeps its height");
+    check(v != NULL && near(v->y, 3 + 16 * height_at(14), 0.001f), "trigen edge: the opposite edge keeps its height");
     v = vertex_at(f, 1256, 2256);
-    check(v != NULL && near(v->y, 3 + 16 * height_at(12)) && near(v->s, 15.5f) && near(v->t, 15.5f),
+    check(v != NULL && near(v->y, 3 + 16 * height_at(12), 0.001f) && near(v->s, 15.5f, 0.001f) && near(v->t, 15.5f, 0.001f),
           "trigen edge: the middle keeps its height");
 }
 
@@ -630,16 +619,16 @@ TEST(trigen_blend_morphs_toward_the_coarser_level) {
     check(f->errors == 0, "trigen blend: no errors");
     v = vertex_at(f, 1256, 2256);
     coarse = (height_at(0) + height_at(24)) / 2.0f;
-    check(v != NULL && near(v->y, 3 + 16 * (height_at(12) + (coarse - height_at(12)) * 0.5f)),
+    check(v != NULL && near(v->y, 3 + 16 * (height_at(12) + (coarse - height_at(12)) * 0.5f), 0.001f),
           "trigen blend: the middle moves half way to the diagonal");
     v = vertex_at(f, 1256, 2000);
     coarse = (height_at(0) + height_at(4)) / 2.0f;
-    check(v != NULL && near(v->y, 3 + 16 * (height_at(2) + (coarse - height_at(2)) * 0.25f)),
+    check(v != NULL && near(v->y, 3 + 16 * (height_at(2) + (coarse - height_at(2)) * 0.25f), 0.001f),
           "trigen blend: an edge uses its own blend");
     v = vertex_at(f, 1000, 2256);
-    check(v != NULL && near(v->y, 3 + 16 * height_at(10)), "trigen blend: an edge with no blend keeps its height");
+    check(v != NULL && near(v->y, 3 + 16 * height_at(10), 0.001f), "trigen blend: an edge with no blend keeps its height");
     v = vertex_at(f, 1512, 2512);
-    check(v != NULL && near(v->y, 3 + 16 * height_at(24)), "trigen blend: corners never move");
+    check(v != NULL && near(v->y, 3 + 16 * height_at(24), 0.001f), "trigen blend: corners never move");
 }
 
 TEST(trigen_faces_up_in_a_y_down_world) {

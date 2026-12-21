@@ -11,24 +11,7 @@ void *rs_malloc(u32 size, u16 flags) {
 }
 
 #include "rs64_test.h"
-
-static void put32(u8 *p, u32 v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
-}
-
-static void put16(u8 *p, u16 v) {
-    p[0] = v >> 8;
-    p[1] = v;
-}
-
-static void putf(u8 *p, f32 f) {
-    union { f32 f; u32 u; } v;
-    v.f = f;
-    put32(p, v.u);
-}
+#include "fixtures.h"
 
 enum {
     OBJ = 0x08, PRE0 = 0x7C, PRE1 = 0x90, NODE_A = 0xA4, NODE_B = 0x128, MESH = 0x1B0, FG = 0x20C, FACE1 = 0x21C,

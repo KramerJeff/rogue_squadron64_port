@@ -24,6 +24,8 @@ struct FrameRenderState gFrameRenderState;
 static struct CameraObject camera;
 
 #include "rs64_test.h"
+#define RS64_FIXTURES_NO_LIBC
+#include "fixtures.h"
 
 static int vehicle;
 static u8 ammo;
@@ -150,10 +152,6 @@ static Rs64BottomState latest(void) {
     return s;
 }
 
-static int near(float a, float b) {
-    return __builtin_fabsf(a - b) < 1e-4f;
-}
-
 TEST(capture_copies_map_palette_and_status) {
     Rs64BottomState s;
     u32 before;
@@ -175,10 +173,10 @@ TEST(capture_copies_map_palette_and_status) {
     check(s.palette[13] == RS64_RGBA(0x00, 0xFF, 0x00, 210), "palette 13 green");
     check(s.palette[14] == RS64_RGBA(0x00, 0x00, 0xFF, 210), "palette 14 blue");
     check(((const u8 *)&s.palette[12])[0] == 0xFF && ((const u8 *)&s.palette[12])[3] == 210, "PC byte order r first");
-    check(near(s.cone_dir_x, 1.0f) && near(s.cone_dir_z, 0.0f), "cone points at bearing 90");
-    check(near(s.cone_alpha, 0.5f), "cone alpha");
-    check(near(s.heading_x, 0.0f) && near(s.heading_z, 1.0f), "heading from craft velocity");
-    check(near(s.map_u, 0x340 / 64.0f) && near(s.map_v, 0x0C0 / 64.0f), "map centre in texels");
+    check(near(s.cone_dir_x, 1.0f, 1e-4f) && near(s.cone_dir_z, 0.0f, 1e-4f), "cone points at bearing 90");
+    check(near(s.cone_alpha, 0.5f, 1e-4f), "cone alpha");
+    check(near(s.heading_x, 0.0f, 1e-4f) && near(s.heading_z, 1.0f, 1e-4f), "heading from craft velocity");
+    check(near(s.map_u, 0x340 / 64.0f, 1e-4f) && near(s.map_v, 0x0C0 / 64.0f, 1e-4f), "map centre in texels");
     check(s.objective_count == 4, "level 3 has four objectives");
     check(s.objectives[0].text_id == 0x4A && s.objectives[3].text_id == 0x4D, "objective text ids");
     check(s.objectives[0].done == 1 && s.objectives[1].done == 0 && s.objectives[2].done == 1, "done flags");
@@ -402,7 +400,7 @@ TEST(cutscene_fade_is_captured) {
     check(latest().hud_opacity == 0.0f, "cutscene: hud opacity 0");
     gHudOpacity = 0.25f;
     draw();
-    check(near(latest().hud_opacity, 0.25f), "fading: hud opacity follows");
+    check(near(latest().hud_opacity, 0.25f, 1e-4f), "fading: hud opacity follows");
 }
 
 #define ROUNDS 10000

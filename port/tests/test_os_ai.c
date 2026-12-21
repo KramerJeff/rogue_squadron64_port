@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "../src/os/os_internal.h"
+#include "fixtures.h"
 
 #define NS_PER_S 1000000000LL
 #define NS_PER_MS 1000000LL
@@ -29,17 +30,6 @@ static long long fake_ns = 1000 * NS_PER_S;
 static long long deadlines[256];
 static int sleeps;
 static int released;
-
-static void fail(const char *what) {
-    fprintf(stderr, "%s\n", what);
-    exit(1);
-}
-
-static double now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
-}
 
 static void sleep_us(long us) {
     struct timespec t;
@@ -272,10 +262,7 @@ static void case_sink_hears_each_buffer(void) {
     exit(0);
 }
 
-static const struct {
-    const char *name;
-    void (*entry)(void);
-} cases[] = {
+static const FxCase cases[] = {
     {"deadlines_chain_despite_late_wakeups", case_deadlines_chain_despite_late_wakeups},
     {"underrun_restarts_from_now", case_underrun_restarts_from_now},
     {"real_clock_paces_in_real_time", case_real_clock_paces_in_real_time},
@@ -286,25 +273,6 @@ static const struct {
 };
 
 int main(int argc, char **argv) {
-    size_t i;
-    int failures = 0;
-    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        pid_t pid;
-        int status;
-        if (argc > 1 && strcmp(argv[1], cases[i].name) != 0) {
-            continue;
-        }
-        pid = fork();
-        if (pid == 0) {
-            alarm(5);
-            rs64_os_run(cases[i].entry);
-            _exit(5);
-        }
-        waitpid(pid, &status, 0);
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-            fprintf(stderr, "FAIL %s (status 0x%x)\n", cases[i].name, status);
-            failures++;
-        }
-    }
+    int failures = fx_run_cases(cases, sizeof(cases) / sizeof(cases[0]), argc, argv, rs64_os_run);
     return failures != 0;
 }

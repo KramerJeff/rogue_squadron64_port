@@ -11,32 +11,7 @@
 void (*rs64_audio_task_hook)(OSTask *task);
 
 #include "rs64_test.h"
-
-static u8 *slurp(const char *path, long *size) {
-    FILE *f = fopen(path, "rb");
-    u8 *data;
-    if (f == NULL) {
-        return NULL;
-    }
-    fseek(f, 0, SEEK_END);
-    *size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    data = malloc((size_t)*size);
-    if (fread(data, 1, (size_t)*size, f) != (size_t)*size) {
-        free(data);
-        data = NULL;
-    }
-    fclose(f);
-    return data;
-}
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
+#include "fixtures.h"
 
 static RS64TaskBlock blocks[2];
 static RS64Echo echo;

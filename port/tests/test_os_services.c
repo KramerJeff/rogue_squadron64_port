@@ -17,23 +17,12 @@
 #include <unistd.h>
 
 #include "../src/os/os_internal.h"
+#include "fixtures.h"
 
 #undef errno
 
 static OSMesgQueue queue;
 static OSMesg queue_buf[64];
-
-static void fail(const char *what) {
-    fprintf(stderr, "%s\n", what);
-    exit(1);
-}
-
-static void sleep_ms(long ms) {
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000000L;
-    nanosleep(&ts, NULL);
-}
 
 static void case_time_rate(void) {
     struct timespec h0, h1;
@@ -274,12 +263,7 @@ static void case_controller(void) {
     exit(0);
 }
 
-struct test_case {
-    const char *name;
-    void (*entry)(void);
-};
-
-static const struct test_case cases[] = {
+static const FxCase cases[] = {
     {"time_rate", case_time_rate},
     {"vi_every_retrace", case_vi_every_retrace},
     {"vi_every_second_retrace", case_vi_every_second_retrace},
@@ -293,25 +277,6 @@ static const struct test_case cases[] = {
 };
 
 int main(int argc, char **argv) {
-    size_t i;
-    int failures = 0;
-    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        pid_t pid;
-        int status;
-        if (argc > 1 && strcmp(argv[1], cases[i].name) != 0) {
-            continue;
-        }
-        pid = fork();
-        if (pid == 0) {
-            alarm(5);
-            rs64_os_run(cases[i].entry);
-            _exit(5);
-        }
-        waitpid(pid, &status, 0);
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-            fprintf(stderr, "FAIL %s (status 0x%x)\n", cases[i].name, status);
-            failures++;
-        }
-    }
+    int failures = fx_run_cases(cases, sizeof(cases) / sizeof(cases[0]), argc, argv, rs64_os_run);
     return failures != 0;
 }

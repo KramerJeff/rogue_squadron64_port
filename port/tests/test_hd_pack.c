@@ -17,6 +17,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static volatile long lock_calls;
 
@@ -319,18 +320,6 @@ TEST(test_arena_tagging_and_tmem_rules) {
     rs64_gfx_clear_texture_tags();
 }
 
-static void make_dir(char *dir, size_t size) {
-    const char *base = getenv("TMPDIR");
-    if (base == NULL) {
-        base = "/tmp";
-    }
-    snprintf(dir, size, "%s/rs64_hd_pack_XXXXXX", base);
-    if (mkdtemp(dir) == NULL) {
-        fprintf(stderr, "cannot make a temp dir\n");
-        exit(1);
-    }
-}
-
 TEST(packs_mount_resolve_and_override) {
     char tmp[512];
     char zip_path[600];
@@ -347,7 +336,7 @@ TEST(packs_mount_resolve_and_override) {
     static Rs64GfxFrame frame;
     int tidx;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
 
     memset(entries, 0, sizeof(entries));
@@ -514,7 +503,7 @@ TEST(lookup_takes_no_lock_and_reads_no_file_with_a_pack) {
     int tidx;
     u16 tw = 0, th = 0;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
@@ -566,7 +555,7 @@ TEST(pack_without_index_is_refused_with_a_message) {
     int fd;
     int ok;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/old_pack.zip", tmp);
     snprintf(log_path, sizeof(log_path), "%s/stderr.txt", tmp);
     memset(entries, 0, sizeof(entries));
@@ -612,7 +601,7 @@ TEST(central_directory_size_past_4gib_is_refused) {
     int fd;
     int ok;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/huge.zip", tmp);
     memset(eocd, 0, sizeof(eocd));
     wr32(eocd, 0x06054B50u);
@@ -652,7 +641,7 @@ TEST(pack_with_two_indexes_is_refused) {
     u32 ktx_size = 0;
     u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/two.zip", tmp);
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "a.ktx2");
