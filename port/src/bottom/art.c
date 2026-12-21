@@ -6,6 +6,7 @@
 #include "main/texture_loader.h"
 #include "zlib/zlib.h"
 
+#include "../byte_order.h"
 #include "../gfx/gfx.h"
 #include "../os/os_internal.h"
 #include "art.h"
@@ -54,14 +55,6 @@ static u32 image_next;
 static u32 art_version;
 static FontArt fonts[2];
 static const int game_font_ids[2] = {0, 4};
-
-static u32 be16(const u8 *p) {
-    return ((u32)p[0] << 8) | p[1];
-}
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
 
 static int describe(const struct TextureDataSlot *t, Rs64GfxImage *img) {
     u32 w = t->width;

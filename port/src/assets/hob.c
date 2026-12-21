@@ -1,9 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
+#include "trace.h"
 #include "hob_load.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -35,14 +33,6 @@ typedef struct {
     u32 map_cap;
     u32 map_used;
 } Pack;
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
 
 static int in_file(Pack *p, u32 offset, u32 len) {
     if ((u64)offset + len > p->size) {
@@ -558,8 +548,6 @@ struct Rs64HobFile *rs64_hob_load(const u8 *file, u32 size, u16 heap_flags) {
         fprintf(stderr, "rs64: HOB layout changed between passes\n");
         return NULL;
     }
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: hob size 0x%X native 0x%X objects %u\n", size, total, be16(file));
-    }
+    asset_trace("hob size 0x%X native 0x%X objects %u\n", size, total, be16(file));
     return (struct Rs64HobFile *)p.out;
 }

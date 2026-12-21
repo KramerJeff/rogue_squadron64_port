@@ -1,7 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
+#include "trace.h"
 #include "dat_load.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -10,20 +7,6 @@ void *rs_malloc(u32 size, u16 flags);
 #define MAX_ITEM 0x10000
 
 enum { WORD, KEEP, HALVES };
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static void swap32(u8 *p) {
-    u32 v = be32(p);
-    memcpy(p, &v, 4);
-}
-
-static void swap16(u8 *p) {
-    u16 v = (u16)((p[0] << 8) | p[1]);
-    memcpy(p, &v, 2);
-}
 
 static int fits(u32 offset, u32 length, u32 size) {
     return offset <= size && length <= size - offset;
@@ -168,17 +151,14 @@ static int item(u8 *it, u32 room, int type) {
         mark_spline_events(mask, it, size);
         mark_spline_tokens(mask, it, size);
     }
-    swap16(it);
-    swap16(it + 4);
-    swap16(it + 6);
-    swap32(it + 8);
-    swap32(it + 0xC);
+    be_swap16(it, 1);
+    be_swap16(it + 4, 2);
+    be_swap32(it + 8, 2);
     for (w = ITEM_HEAD; w + 4 <= size; w += 4) {
         if (mask[w] == HALVES) {
-            swap16(it + w);
-            swap16(it + w + 2);
+            be_swap16(it + w, 2);
         } else if (mask[w] == WORD && mask[w + 1] == WORD && mask[w + 2] == WORD && mask[w + 3] == WORD) {
-            swap32(it + w);
+            be_swap32(it + w, 1);
         }
     }
     return 0;
@@ -196,7 +176,7 @@ static int hash(u8 *file, u32 size) {
     }
     for (i = 0; i < 0x100; i++) {
         u32 off = be32(file + table + i * 4);
-        swap32(file + table + i * 4);
+        be_swap32(file + table + i * 4, 1);
         if (off == 0) {
             continue;
         }
@@ -206,12 +186,10 @@ static int hash(u8 *file, u32 size) {
                 return -1;
             }
             if (be32(file + at) == 0xFFFFFFFF) {
-                swap32(file + at);
-                swap32(file + at + 4);
+                be_swap32(file + at, 2);
                 break;
             }
-            swap32(file + at);
-            swap32(file + at + 4);
+            be_swap32(file + at, 2);
             at += 8;
         }
     }
@@ -251,21 +229,15 @@ int rs64_dat_swap(u8 *file, u32 size) {
                 return -1;
             }
         }
-        for (i = 0; i < count; i++) {
-            swap32(file + list + i * 4);
-        }
+        be_swap32(file + list, count);
     }
     if (hash(file, size) != 0) {
         fprintf(stderr, "asset: dat hash table out of range\n");
         return -1;
     }
-    for (i = 0; i < 18; i++) {
-        swap32(file + i * 4);
-    }
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: dat size 0x%X items %u %u %u %u %u\n", size, *(u32 *)file, *(u32 *)(file + 0x10),
+    be_swap32(file, 18);
+    asset_trace("dat size 0x%X items %u %u %u %u %u\n", size, *(u32 *)file, *(u32 *)(file + 0x10),
                 *(u32 *)(file + 0x18), *(u32 *)(file + 0x30), *(u32 *)(file + 0x38));
-    }
     return 0;
 }
 

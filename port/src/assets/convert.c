@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../byte_order.h"
 #include "convert.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -17,22 +18,15 @@ struct Rs64Convert {
     u32 size;
     u16 heap_flags;
     int failed;
+    int quiet;
     u8 *raw;
     MapEntry *map;
     u32 map_cap;
     u32 map_used;
 };
 
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
-
 static void fail(Rs64Convert *c, const char *name, u32 offset) {
-    if (!c->failed) {
+    if (!c->failed && !c->quiet) {
         fprintf(stderr, "rs64: asset %s at offset 0x%X runs past the file (size 0x%X)\n", name, offset, c->size);
     }
     c->failed = 1;
@@ -149,6 +143,21 @@ void *rs64_convert_at(Rs64Convert *c, const Rs64Struct *s, u32 file_offset, u32 
         }
     }
     return native;
+}
+
+int rs64_convert_into(const Rs64Struct *s, u32 count, const u8 *src, void *dst, u8 *raw, u32 size) {
+    Rs64Convert c = {0};
+    const Rs64Field *f;
+    u32 i;
+    c.size = size;
+    c.raw = raw;
+    c.quiet = 1;
+    for (i = 0; i < count; i++) {
+        for (f = s->fields; f->kind != RS64_F_END; f++) {
+            convert_field(&c, f, src + i * s->n64_size, (u8 *)dst + i * s->native_size);
+        }
+    }
+    return c.failed ? -1 : 0;
 }
 
 void *rs64_convert_bytes(Rs64Convert *c, u32 file_offset, u32 size, int swap_width) {
