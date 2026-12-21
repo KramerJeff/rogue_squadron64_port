@@ -4,6 +4,11 @@ Written 2026-12-20 for the owner to review. Nothing here is built. The owner ans
 2026-12-20 (see "Owner decisions"); the plan itself is still for review. It sits after the approved polish roadmap
 (`2026-12-20-polish-roadmap-and-controls-design.md`) and changes nothing in it.
 
+Updated 2026-12-21 against the code after the simplify plan's renderer tasks (`claude/simplify-integration`,
+7694900e). The items, their ranking and the milestones are unchanged. What changed: the rules on game code, "What the
+renderer gives us today", the foundation, and the items whose claims about the code were out of date or wrong.
+"Before R0 starts" is new.
+
 ## Owner decisions (2026-12-20)
 
 - **Faithful.** The original art direction, levels and lights, with a modern finish. No reimagined look per level.
@@ -25,8 +30,9 @@ maps and shadows.
 - Every effect is a setting. The default is the N64 look. At the defaults, display lists, goldens and input scripts
   are unchanged.
 - Only drawing changes. Never game logic, timing, spawning or what the game culls. Effects that need the game's help
-  get it through port-only marker words, like the widescreen `G_SPNOOP` words.
-- Port work never edits `src/` or `include/`; game changes are port patches.
+  get it through port-only marker words written by game code, like the widescreen `G_SPNOOP` words.
+- Game code in `src/` and `include/` is edited in place, as small as the fix needs (`CLAUDE.md`). Prefer port-only code
+  in `port/`: every changed game line can conflict when merging from the decomp.
 - Each milestone below is its own project: own branch, design if large, plan, tests written first.
 - Test tiers per `CLAUDE.md` (native build section): agents run the unit tests, the nearest boot, menu or golden
   tests and `cmake --build build/android`; the orchestrating session runs the full `ctest --test-dir build/native -j4`
@@ -35,49 +41,86 @@ maps and shadows.
 
 ## What the renderer gives us today
 
-- `port/src/gfx/` walks the Factor 5 display lists. It transforms vertices on the CPU and hands `port/src/gles/`
-  clip-space positions, texture coordinates and one colour per vertex. The GPU never sees normals, lights or world
-  positions.
-- Model lighting is computed on the CPU by `transformAndEmitFaceVertices` in `port/src/lit_faces.c`. This is port
-  code, so it can be extended without a game patch. It has each corner's normal (from the HOB mesh), the light list
-  (ambient, directional and point lights, in view space) and each material's ambient, diffuse, specular and
-  shininess.
+- `port/src/gfx/` walks the Factor 5 display lists on the RCP thread. It transforms vertices on the CPU and builds a
+  frame record: one vertex array and one list of draws. The present thread draws that record in `port/src/gles/draw.c`.
+- A vertex is 28 bytes: clip-space position, texture coordinates and one colour. The GPU never sees normals, lights,
+  or view or world positions. `geometry.c` keeps the projection and modelview matrices apart until it transforms, so
+  view-space positions are easy to add; the draw record does not carry them yet.
+- Model lighting is computed on the CPU, on the game thread, by `transformAndEmitFaceVertices` in
+  `port/src/lit_faces.c`. This is port code. It has each corner's normal and position (from the HOB mesh), the light
+  list (ambient, directional and point) and each material's ambient, diffuse, specular and shininess. All of it is in
+  the **mesh's own space**: the game turns the lights into that space for each mesh, although the fields are named
+  `viewPos` and `viewDir`.
+- `lit_faces.c` keeps what looks like a slip in the original assembly: with a specular material, the red channel is
+  replaced by the blue highlight term, and the green and blue highlights are dropped (`docs/port/decisions.md`, 3a
+  Task 5b).
 - Terrain tiles (`0x05`) arrive as height grids with baked per-vertex colours. The renderer has the heights, so it can
   work out terrain normals itself.
 - Sprites (`0xBD`) are camera-facing quads: smoke, explosions, engine glows.
 - The blender tells three cases apart: opaque, alpha blend and additive (`memory x 1`). Additive draws are a free
   "this glows" signal.
-- Fog is per vertex: shade alpha from window depth, then a mix toward the fog colour.
-- Textures can already be replaced by an HD pack (`hd_pack.c`, zip of KTX2/ASTC or RGBA8, mipmaps and anisotropy).
-- MSAA renders into its own target and resolves (`msaa.c`), so there is already one place where the finished 3D
-  picture exists before it is shown.
-- Cost: missions draw in 1.4 to 4.6 ms a frame on the Thor at full resolution, with 4x MSAA free. At 60 fps the frame
-  is 16.7 ms, so there is real headroom on the GPU.
+- Fog is per vertex: shade alpha from window depth, then a mix toward the fog colour in the fragment shader.
+- Shaders are generated per combiner setting (`shader.c`). Each draw's constants sit in one uniform block (`Draw`),
+  uploaded with the vertices in one buffer. `draw.c` shadows GL state and joins neighbouring draws whose state is the
+  same, so every new per-draw value can split a batch.
+- 3D and 2D are one draw list in one colour image. MSAA (`msaa.c`) covers the whole frame, 2D included, and resolves as
+  the last step. So there is **no** point today where the finished 3D picture exists without the 2D.
+- Depth is a renderbuffer, so no shader can read it.
+- The frame-time overlay and the settings panel are drawn on the window after the game picture is copied to it, so a
+  post pass on the game picture never touches them.
+- An HD pack can replace textures (`hd_pack.c`, zip of KTX2 in ASTC or RGBA8, mipmaps and anisotropy). Entries are found
+  by **asset name**, not by a hash of the texels. The pack is mounted once at startup, so HD TEXTURES needs a
+  restart.
+- Cost: missions logged 1.4 to 4.6 ms of drawing a frame on the Thor on 2026-12-20, before the simplify plan's speed
+  work. That is not GPU time. The only GPU times taken on the Thor are at 320x240 (0.23 ms in demo 0,
+  `docs/port/perf_baseline.md`). GPU headroom at full resolution is likely large but **not measured**.
+
+## Before R0 starts
+
+1. The simplify plan's last tasks (A4, A5, B5, D5, E5) are merged, and the owner has checked that build on the Thor.
+2. The N64 goldens exist. No reference images are in the port's checkouts, so the five golden tests skip and nothing
+   proves "the defaults are untouched". The owner accepts them by eye. The results screen's picture changes from run to
+   run, so it needs a fixed moment first or stays out of the byte-identical rule.
+3. The polish roadmap has landed, as agreed. State on 2026-12-21: Controls is merged; draw distance has findings and a
+   plan in the decomp repository (`claude/polish-draw-distance`), not merged here; no merged work was found for the
+   rest. Only its Picture item (mipmaps on the game's own textures) blocks R0 technically.
+4. GPU time is measured on the Thor at 1920x1080 and at Fill, with MSAA off and at 4x, in a heavy mission. The 6 ms
+   budget below stands on that number.
 
 ## Foundation (needed by most items)
 
-Built once, in milestone R0:
+Built once, in milestone R0, in this order: the draw survey and goldens first, because they decide how the rest works.
 
-1. **Scene target and post chain.** Draw the 3D into an offscreen target, then run one post pass (bloom, grade,
-   tonemap, fog extras) before the 2D is drawn on top. At the defaults this path is skipped entirely.
-2. **The 2D boundary.** Post effects must not touch the HUD, menus' text or subtitles. A port patch writes one new
-   marker word (`G_SPNOOP` `w0` 0x00575303, "2D begins") at the start of HUD and menu text drawing. Draws before it
-   are the scene; draws after it are the 2D layer. Without the marker (screens not yet tagged), the whole frame is
-   treated as 2D and gets no effects, which is the safe failure.
-3. **Material tags.** Three sources, cheapest first:
+1. **A draw survey.** A `RS64_GFX_STATS`-style dump listing, per level, which draws are additive, sprites, sky, terrain
+   and lit meshes, and the order of 3D and 2D draws. It settles which effects really are additive before bloom relies
+   on it, and whether any 3D is drawn after the 2D begins (radar, pause medals, menu meshes).
+2. **Remaster goldens.** Separate references (`golden_remaster_*`) that the owner accepts by eye. The N64 goldens must
+   stay byte-identical with every remaster setting at its default.
+3. **The 2D boundary.** Post effects must not touch the HUD, menus' text or subtitles. Game code writes one new marker
+   word (`G_SPNOOP` `w0` 0x00575303, "2D begins") at the start of HUD and menu text drawing, handled beside
+   the two widescreen words in `interp.c`. Draws before it are the scene; draws after it are the 2D layer. Without the
+   marker (screens not yet tagged), the whole frame is treated as 2D and gets no effects, which is the safe failure.
+4. **Scene target and post chain.** `draw_into` in `draw.c` splits its draw list at the marker: the 3D goes to an
+   offscreen target, MSAA resolves there, one post pass runs (bloom, grade, tonemap, fog extras), then the 2D is drawn
+   on top. At the defaults this path is skipped entirely. The target's depth is a texture, for the items that read it.
+5. **Material tags.** Three sources, cheapest first:
    - inferred by the renderer: additive means emissive, `0xBD` means particle, `0x05` means terrain, the sky mesh's
      flags mean sky;
-   - a table in the pack keyed by texture hash (`materials.json`: emissive, metal, glass, water, sky), for what
-     inference gets wrong;
-   - marker words from game patches, only for what only the game knows (for example "this is the player's craft").
-4. **Frame light record.** `lit_faces.c` writes, beside each colour it emits, the view-space normal and position and
-   which light list it used. The frame record gets a snapshot of the light lists. No game patch: it is port code.
-5. **A LOOK page in the settings panel**, after GRAPHICS and CONTROLS: a preset row (N64, REMASTER, CUSTOM) and one row
+   - a table in the pack keyed by asset name, like the pack's textures (`materials.json`: emissive, metal, glass,
+     water, sky), for what inference gets wrong. Texture names are recorded only while a pack is mounted today; the
+     table must turn that on by itself, or work without a pack;
+   - marker words from game code, only for what only the game knows (for example "this is the player's craft").
+6. **Frame light record.** For each lit face `lit_faces.c` records the normal, the position and the light list used.
+   `lit_faces.c` runs on the game thread and the renderer reads later on another, so the record is a copy per frame,
+   never a pointer into live game data. The renderer finds a vertex's entry by its colour address, which it already uses.
+   Lights and normals stay in mesh space, so there is one light list per mesh, not per frame.
+7. **More room in the shader builder.** Fragment source is built in a 4,096-byte buffer; per-pixel lighting will not
+   fit. New effects are extra fields in the shader key, absent at the defaults, so the N64 shaders stay the same text.
+   Remaster shaders are compiled before they are first needed, or the toggle and new effects will hitch.
+8. **A LOOK page in the settings panel**, after GRAPHICS and CONTROLS: a preset row (N64, REMASTER, CUSTOM) and one row
    per effect. N64 is the default. The classic / remaster toggle (below) flips between N64 and this page's choice.
-6. **Remaster goldens.** Separate references (`golden_remaster_*`) that the owner accepts by eye. The N64 goldens must
-   stay byte-identical with every remaster setting at its default.
-7. **A draw survey.** A `RS64_GFX_STATS`-style dump listing, per level, which draws are additive, sprites, sky,
-   terrain and lit meshes. It settles which effects really are additive before bloom relies on it.
+   Settings need a page of their own to belong to (today every one shows on GRAPHICS), and three page names do not fit
+   the panel's 28-column title line.
 
 ## The items
 
@@ -93,7 +136,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   blurs it down and back up (a short mip chain) and adds it to the scene. Bloom from emissive draws only, not a
   brightness threshold, so the bright sand of Tatooine does not glow.
 - **Data:** which draws are emissive. Additive covers most; the survey and `materials.json` fix the rest.
-- **Game patches:** only the 2D marker.
+- **Game code changes:** only the 2D marker.
 - **Thor cost:** 0.6 to 1.0 ms.
 - **Risk:** low. Wrong tags make something glow that should not; the table fixes it without code.
 - **Size:** M (with the foundation's post chain).
@@ -102,9 +145,10 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 - **Player sees:** bright effects stay bright without clipping to flat white; highlights roll off smoothly.
 - **Renderer fit:** the scene target is half-float (or R11G11B10F), emissive draws get an intensity boost, and the
-  post pass tonemaps to the screen. The N64 combiner still runs as today; only emissive and lit highlights exceed 1.
+  post pass tonemaps to the screen. The N64 combiner still runs as today (it clamps each cycle to 0..1); only the
+  emissive boost and lit highlights, added after it, exceed 1.
 - **Data:** none. An intensity per emissive tag, tuned by eye.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** about 0.2 ms extra bandwidth; the tonemap shares item 3's pass.
 - **Risk:** low to medium. Float targets with MSAA need `EXT_color_buffer_half_float`; without it, fall back to an
   8-bit scene (bloom still works, no HDR). The Thor's screen is SDR here: this is internal HDR only.
@@ -114,11 +158,12 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 - **Player sees:** each level gets a deliberate colour look: warmer desert, colder Hoth, deeper night levels, more
   contrast overall. Optional film grain and vignette as their own rows.
-- **Renderer fit:** a 3D lookup table (32x32x32 stored as a 2D strip) applied in the post pass. The port already
-  knows the level (mission hooks).
+- **Renderer fit:** a 3D lookup table (32x32x32 stored as a 2D strip) applied in the post pass. The game
+  holds the level in `gCurrentLevel`; the frame record needs a copy of it (`rs64_mission_level()` is only the
+  `--mission` option).
 - **Data:** one LUT per level (and one for menus and cutscenes), authored by hand from screenshots. Shipped as small
   PNGs in the repo: they are new art, not ROM data.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** under 0.2 ms (fused with tonemap).
 - **Risk:** low technically; the risk is taste. The owner picks each look.
 - **Size:** S for the code; the LUTs are an afternoon per level.
@@ -130,9 +175,9 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 - **Renderer fit:** move fog from the vertex to the pixel (the same formula, so the curve matches the N64 at every
   vertex), then add a height term from the view-space position. Fog **end** never moves closer: it must still hide
   where the game stops drawing. It follows the polish roadmap's Draw distance setting, never overrides it.
-- **Data:** world height per pixel (from the frame light record and the terrain transform); a height fog density per
-  level, tuned by eye.
-- **Game patches:** none.
+- **Data:** view-space position per vertex (new, from `geometry.c`) and the camera's up direction and height, to turn it
+  into world height; a height fog density per level, tuned by eye.
+- **Game code changes:** none.
 - **Thor cost:** 0.1 to 0.3 ms.
 - **Risk:** low. The one hard rule is fog end; a unit test pins it.
 - **Size:** M.
@@ -141,13 +186,18 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 - **Player sees:** craft, walkers and buildings shade smoothly instead of in flat facets, with a moving highlight on
   hulls and canopies as the craft banks. The same lights as the N64, evaluated per pixel.
-- **Renderer fit:** lit meshes get normal and view position as extra vertex attributes and the light list as uniforms.
-  The fragment shader runs the same maths as `lit_faces.c` (ambient, diffuse, the game's highlight curve, point
-  light falloff), so at each vertex it gives the N64's colour and only the space between changes. A strength setting
-  can push the specular further for a more modern look.
-- **Data:** normals and lights: all in `lit_faces.c` already. Material specular and shininess come with each face.
-- **Game patches:** none (`lit_faces.c` is port code). Note: the game caches lighting by normal only, so point lights
-  act per normal, not per position; the per-pixel version can follow that or fix it as an option.
+- **Renderer fit:** lit meshes get normal and mesh-space position as extra vertex attributes and their mesh's light list
+  as uniforms. These go in a second vertex stream, so other draws do not grow. The fragment shader runs the same maths
+  as `lit_faces.c` (ambient, diffuse, the game's highlight curve, point light falloff), so at each vertex it gives the
+  N64's colour and only the space between changes. A strength setting can push the specular further for a more modern
+  look. A light list per mesh splits batches: measure the draw count.
+- **The highlight slip:** the N64's own highlight only touches red (see "What the renderer gives us today"). Matching
+  the N64 at each vertex keeps that; a proper coloured highlight means leaving the slip out. The plan: leave it out in
+  the remaster look and keep it in the N64 look. The owner confirms this by eye in R2.
+- **Data:** normals and lights: all in `lit_faces.c` already, reached through the frame light record. Material specular
+  and shininess come with each face.
+- **Game code changes:** none (`lit_faces.c` is port code). Note: the game caches lighting by normal and shininess, so
+  point lights act per normal, not per position; the per-pixel version can follow that or fix it as an option.
 - **Thor cost:** 0.3 to 0.8 ms (models cover little of the screen).
 - **Risk:** medium. Faces drawn without lighting (pre-coloured) must stay as they are; the results-screen medal
   (open guess 83) is the test case for lighting being right first.
@@ -160,7 +210,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   relighting it would light it twice. Instead apply only the difference between the smooth per-pixel normal (or a
   detail normal map) and the vertex's own shading: a gentle relief term around the baked colour.
 - **Data:** the sun direction: the level's directional light. Levels without one get no relief.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** 0.2 to 0.4 ms.
 - **Risk:** medium: easy to make the land look muddy. Tuned per level, off where it does not help.
 - **Size:** M.
@@ -173,7 +223,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   blooms) and the flare in post, hidden by depth. Smooth the sky mesh's gradient with dithering in the float target.
   HD sky textures already work through the pack.
 - **Data:** sun direction (as above); sun size and colour per level, tuned by eye.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** 0.2 ms.
 - **Risk:** low. A level whose light does not match its painted sky gets the sun turned off in its table.
 - **Size:** S to M.
@@ -185,8 +235,8 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 - **Renderer fit:** soft particles fade sprites by their depth distance to the scene. Heat haze is a small
   distortion pass driven by tagged sprites. Richer art comes from the pack (item 12). No extra particles: the game
   decides how many there are.
-- **Data:** scene depth while drawing sprites.
-- **Game patches:** none.
+- **Data:** scene depth while drawing sprites (depth cannot be read today; the scene target's depth texture adds it).
+- **Game code changes:** none.
 - **Thor cost:** 0.4 to 1.0 ms. On Adreno, reading depth mid-frame forces a tile resolve; framebuffer fetch
   extensions avoid it where present. Measure first.
 - **Risk:** medium (the depth read cost on a tiled GPU).
@@ -200,7 +250,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   every HOB model once; `lit_faces.c` multiplies it into ambient. Nearly free at run time. **SSAO** (optional):
   half-resolution from depth, blurred, applied before 2D.
 - **Data:** baked AO tables (generated locally from the ROM's models, kept with the pack). SSAO needs only depth.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** baked: nil. SSAO: 1.0 to 1.8 ms.
 - **Risk:** low for baked; medium for SSAO (halos around craft against the sky).
 - **Size:** M each.
@@ -213,8 +263,8 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   shaders. Start with one cascade around the player's craft; extend to the scene later. The renderer has every draw
   of the frame and its matrices, so no geometry is invented.
 - **Data:** sun direction; world positions for every draw (from `geometry.c`); which mesh is the player (one marker
-  word from a patch, for the first step).
-- **Game patches:** small (the player marker). The shadow pass draws only what the game already drew this frame, so
+  word from game code, for the first step).
+- **Game code changes:** small (the player marker). The shadow pass draws only what the game already drew this frame, so
   things culled off screen cast no shadow into view: a known limit.
 - **Thor cost:** 0.8 to 2.0 ms.
 - **Risk:** high: shadow acne, shadows doubling the terrain's baked shading, alpha-cut trees, the N64 draw-order tricks
@@ -225,10 +275,10 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 - **Player sees:** crisp HUD, menu text, subtitles and logos on both screens, instead of magnified pixels.
 - **Renderer fit:** replacement art through the existing HD pack (fonts and HUD textures are ordinary textures by
-  hash). Where there is no replacement, an edge-aware pixel-art upscaling shader for 2D draws (beside today's
-  `sharp_texture`).
+  asset name). Where there is no replacement, an edge-aware pixel-art upscaling shader for 2D draws (beside today's
+  `sharp_texture`, which already keeps point-filtered 2D crisp when enlarged).
 - **Data:** redrawn or upscaled font and HUD sheets in the pack.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** nil to 0.1 ms.
 - **Risk:** low. Glyph widths stay the N64's, so text layout never changes.
 - **Size:** S for the shader; the art is M.
@@ -236,22 +286,24 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 ### 12. Art upscaling pipeline
 
 - **Player sees:** sharp, detailed textures on everything: craft, terrain, buildings, sky, menus' photos.
-- **Renderer fit:** already supported: the HD pack. What is missing is the tooling: a dump mode that writes every
-  texture the game uses with its hash, an offline upscale step (AI upscaling plus hand fixes), and a packer.
+- **Renderer fit:** already supported: the HD pack. Most of the tooling exists too: `tools/hd_upscale.py` (AI upscaling
+  by kind of texture) and `tools/build_hd_pack.py` (ASTC packer with a binary index). They start from extracted
+  textures in `assets/png/`, not from a dump of the running game. What is missing: a step for hand-fixed replacements
+  that a re-run does not overwrite, a report of textures a level uses that the pack lacks, and normal maps.
 - **Data:** the new art itself. The ROM's textures are tiny and often palette-based, so automatic upscaling needs
   hand cleanup on the textures that matter most (player craft, common enemies, terrain sets, HUD).
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** memory, not time: ASTC keeps a full pack modest.
 - **Risk:** low technically, high in effort and taste. The pack is built from the owner's ROM and stays local.
-- **Size:** M for tools; XL for the art.
+- **Size:** S for the missing tools; XL for the art.
 
 ### 13. Normal maps
 
 - **Player sees:** panel lines, rivets and rock detail that catch the light and move with it.
-- **Renderer fit:** a second texture per material in the pack (`<hash>_n`), read by the per-pixel lighting shaders
+- **Renderer fit:** a second texture per material in the pack (`<asset name>_n`), read by the per-pixel lighting shaders
   (items 5 and 6). Tangents come from screen derivatives in the shader, so meshes need no new data.
 - **Data:** normal maps, generated from the upscaled art and hand tuned.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** 0.2 to 0.4 ms.
 - **Risk:** medium: generated normal maps from painted art can look like embossed noise. Hand pick the textures.
 - **Size:** M code (after items 5 and 12), L art.
@@ -262,7 +314,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 - **Renderer fit:** a water material (tagged in `materials.json` or by a marker word) gets an animated normal,
   Fresnel sky colour and a sun highlight. The geometry stays flat.
 - **Data:** which draws are water.
-- **Game patches:** maybe one marker, if tags cannot find water.
+- **Game code changes:** maybe one marker, if tags cannot find water.
 - **Thor cost:** 0.2 ms.
 - **Risk:** low.
 - **Size:** S to M.
@@ -272,7 +324,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 - **Player sees:** sun rays through cloud, smoke and canyon edges.
 - **Renderer fit:** a screen-space radial blur from the sun's screen position, masked by depth, in the post chain.
 - **Data:** sun direction.
-- **Game patches:** none.
+- **Game code changes:** none.
 - **Thor cost:** 0.5 to 1.0 ms.
 - **Risk:** medium taste risk: overused, it dates the look badly.
 - **Size:** S to M.
@@ -299,7 +351,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 | 8 | Terrain relief lighting (6) | Medium | M | Shape for the large terrain areas; needs per-level tuning. |
 | 9 | Particle upgrades (8) | Medium | M | Explosions are the game's payoff moments; depth read cost to confirm. |
 | 10 | Water (14) | Low-medium | S-M | Few levels, but cheap. |
-| 11 | Art upscaling (12) | Very high | XL | The biggest visual gain, but mostly art effort. Tools early, art over time. |
+| 11 | Art upscaling (12) | Very high | XL | The biggest visual gain, but mostly art effort. Most tools exist; art over time. |
 | 12 | Normal maps (13) | Medium | L | Only worth it after 5 and 12. |
 | 13 | Sun shadows (10) | High | L-XL | Highest risk; do it when everything else is stable. |
 | 14 | SSAO (9) and light shafts (15) | Low-medium | M | Optional extras; easy to overdo. |
@@ -312,10 +364,10 @@ and with its remaster goldens accepted by eye. Total GPU budget for the REMASTER
 
 | Milestone | Contents | Owner sees |
 |---|---|---|
-| R0 Foundation | Scene target and post chain, the 2D marker patch, material tags, frame light record, LOOK page, the classic / remaster toggle, the texture memory cap, remaster goldens, the draw survey | Nothing changes yet; the LOOK page and toggle exist. Proves the defaults are untouched. |
+| R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the classic / remaster toggle, the texture memory cap | Nothing changes yet; the LOOK page and toggle exist. Proves the defaults are untouched. |
 | R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog | The first clearly "remastered" picture, cheaply. |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted. |
-| R3 Art | Dump and pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack. |
+| R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack. |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at. |
 | R5 Shadows | Player craft shadow, then all sun shadows | The finishing touch, once everything under it is stable. |
 
@@ -330,11 +382,14 @@ polish roadmap lands first, as agreed.
   `REMASTER`) shows for a second in the corner.
 - **Input:** a new bindable action on the Controls page (`LOOK TOGGLE`), not an N64 button. It defaults to **Y**, which
   the Controls design leaves unbound, so the N64 controls are unchanged. It can be rebound or cleared like any row.
-  This needs the Controls work (polish roadmap item 1) merged first.
+  The Controls work this needs is merged. The page binds N64 buttons only today, so this is its first row for a port
+  action.
 - **Rules:** the toggle changes only drawing, like every setting here. It does not save a new preset: it flips between
   N64 and the LOOK page's current choice. If the LOOK page is set to N64, the toggle swaps to the REMASTER preset.
 - **Built in:** R0 (the switch itself, with the LOOK page) and grows with each milestone. The swap must be instant, so
   every remaster resource (targets, shaders, pack textures, LUTs) stays loaded while the toggle is on classic.
+  Swapping pack textures live is new work: today HD TEXTURES takes effect only at startup, and a frame's textures are
+  chosen on the RCP thread. The toggle must pick one look per frame there, or a frame can mix both.
 - **Later enhancement: toggle individual parts.** The player picks which effects the button swaps (for example only
   the art pack, to compare old and new textures, or only lighting). A list of tick boxes on the LOOK page. Not in the
   first version.
