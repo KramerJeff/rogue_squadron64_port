@@ -6,11 +6,10 @@
 #include "../gfx/gfx.h"
 #include "../perf.h"
 
+#define RS64_GLES_DRAW_BLOCK 0
+
 typedef struct {
     unsigned int program;
-    int prim, env, fog, blend, lod;
-    int screen, vp_scale, vp_trans, fb, xoff, ymap;
-    int tc[2];
     int tex[2];
 } Rs64GlesProgram;
 
