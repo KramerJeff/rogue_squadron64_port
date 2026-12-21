@@ -7,6 +7,7 @@
 
 #include "gles.h"
 #include "../gfx/hd_pack.h"
+#include "../hash.h"
 
 #ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
 #define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
@@ -15,7 +16,7 @@
 #define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
 #endif
 
-#define TEXTURE_CACHE 1024
+#define TEXTURE_LIVE 1024
 #define DEFAULT_WIDTH 320
 #define DEFAULT_HEIGHT 240
 
@@ -24,12 +25,13 @@ typedef struct {
     u16 width, height;
     GLuint name;
     u8 has_mips;
-    u8 has_lod_state;
     u32 last_used;
 } CachedTexture;
 
 typedef struct {
-    CachedTexture textures[TEXTURE_CACHE];
+    CachedTexture *textures;
+    u32 texture_cap;
+    u32 texture_count;
     u32 frame_number;
     GLuint vao;
     GLuint vbo;
@@ -56,7 +58,10 @@ void rs64_gles_set_widescreen(int on) {
 }
 
 static void cache_forget(DrawCache *c) {
-    memset(c->textures, 0, sizeof(c->textures));
+    free(c->textures);
+    c->textures = NULL;
+    c->texture_cap = 0;
+    c->texture_count = 0;
     c->vao = 0;
     c->vbo = 0;
     c->white = 0;
@@ -157,42 +162,103 @@ static int upload_ktx2(const Rs64GfxTexture *t) {
     return kinfo.level_count > 1 ? 1 : 0;
 }
 
-static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips) {
-    CachedTexture *slot = NULL;
+static u32 slot_of(u64 key, u16 width, u16 height, u32 cap) {
+    return (u32)rs64_hash_combine(key, ((u32)width << 16) | height) & (cap - 1);
+}
+
+static CachedTexture *find_texture(const DrawCache *cache, const Rs64GfxTexture *t) {
+    u32 at;
+
+    if (cache->texture_cap == 0) {
+        return NULL;
+    }
+    for (at = slot_of(t->key, t->width, t->height, cache->texture_cap); cache->textures[at].name != 0;
+         at = (at + 1) & (cache->texture_cap - 1)) {
+        CachedTexture *c = &cache->textures[at];
+        if (c->key == t->key && c->width == t->width && c->height == t->height) {
+            return c;
+        }
+    }
+    return NULL;
+}
+
+static void rebuild_textures(DrawCache *cache, u32 cap, u32 oldest) {
+    CachedTexture *table = calloc(cap, sizeof(*table));
     u32 i;
 
-    for (i = 0; i < TEXTURE_CACHE; i++) {
+    if (table == NULL) {
+        return;
+    }
+    cache->texture_count = 0;
+    for (i = 0; i < cache->texture_cap; i++) {
         CachedTexture *c = &cache->textures[i];
-        if (c->name != 0 && c->key == t->key && c->width == t->width && c->height == t->height) {
-            c->last_used = cache->frame_number;
-            *out_has_mips = c->has_mips;
-            return c->name;
+        u32 at;
+        if (c->name == 0) {
+            continue;
         }
-        if (slot == NULL || c->name == 0 || (slot->name != 0 && c->last_used < slot->last_used)) {
-            slot = c;
+        if ((s32)(c->last_used - oldest) < 0) {
+            RS64_GL(glDeleteTextures)(1, &c->name);
+            continue;
         }
+        for (at = slot_of(c->key, c->width, c->height, cap); table[at].name != 0; at = (at + 1) & (cap - 1)) {
+        }
+        table[at] = *c;
+        cache->texture_count++;
+    }
+    free(cache->textures);
+    cache->textures = table;
+    cache->texture_cap = cap;
+}
+
+static CachedTexture *new_texture(DrawCache *cache, const Rs64GfxTexture *t) {
+    u32 age = 256;
+    u32 at;
+
+    while (cache->texture_count >= TEXTURE_LIVE && age > 1) {
+        age /= 2;
+        rebuild_textures(cache, cache->texture_cap, cache->frame_number - age);
+    }
+    if (cache->texture_cap == 0 || (cache->texture_count + 1) * 2 > cache->texture_cap) {
+        rebuild_textures(cache, cache->texture_cap ? cache->texture_cap * 2 : TEXTURE_LIVE * 2,
+                         cache->frame_number - 0x7FFFFFFFu);
+    }
+    if (cache->texture_cap == 0) {
+        return NULL;
+    }
+    for (at = slot_of(t->key, t->width, t->height, cache->texture_cap); cache->textures[at].name != 0;
+         at = (at + 1) & (cache->texture_cap - 1)) {
+    }
+    RS64_GL(glGenTextures)(1, &cache->textures[at].name);
+    if (cache->textures[at].name == 0) {
+        return NULL;
+    }
+    cache->texture_count++;
+    return &cache->textures[at];
+}
+
+static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips) {
+    CachedTexture *slot = find_texture(cache, t);
+
+    if (slot != NULL) {
+        slot->last_used = cache->frame_number;
+        *out_has_mips = slot->has_mips;
+        return slot->name;
+    }
+    slot = new_texture(cache, t);
+    if (slot == NULL) {
+        *out_has_mips = 0;
+        return cache->white;
     }
     rs64_perf_count(RS64_PERF_TEX_UPLOADS, 1);
-    if (slot->name == 0) {
-        RS64_GL(glGenTextures)(1, &slot->name);
-    }
     slot->key = t->key;
     slot->width = t->width;
     slot->height = t->height;
     slot->last_used = cache->frame_number;
     RS64_GL(glBindTexture)(GL_TEXTURE_2D, slot->name);
     RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
-    if (slot->has_lod_state) {
-        RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1000);
-        if (max_aniso > 1.0f) {
-            RS64_GL(glTexParameterf)(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 1.0f);
-        }
-        slot->has_lod_state = 0;
-    }
     slot->has_mips = 0;
     if (t->ktx2 != NULL || t->hd_key[0] != '\0') {
         int mips = upload_ktx2(t);
-        slot->has_lod_state = 1;
         if (mips >= 0) {
             slot->has_mips = (u8)mips;
             *out_has_mips = slot->has_mips;
@@ -580,7 +646,10 @@ static int make_target_objects(Rs64GlesTarget *t) {
     Bindings bound = save_bindings();
     GLenum status;
 
-    memset(&t->cache.textures, 0, sizeof(t->cache.textures));
+    free(t->cache.textures);
+    t->cache.textures = NULL;
+    t->cache.texture_cap = 0;
+    t->cache.texture_count = 0;
     t->cache.vao = 0;
     t->cache.vbo = 0;
     t->cache.white = 0;
@@ -615,7 +684,7 @@ static void delete_target_objects(Rs64GlesTarget *t) {
     if (t->generation != rs64_gles_generation()) {
         return;
     }
-    for (i = 0; i < TEXTURE_CACHE; i++) {
+    for (i = 0; i < t->cache.texture_cap; i++) {
         if (t->cache.textures[i].name != 0) {
             RS64_GL(glDeleteTextures)(1, &t->cache.textures[i].name);
         }
@@ -658,6 +727,7 @@ void rs64_gles_target_destroy(Rs64GlesTarget *t) {
         return;
     }
     delete_target_objects(t);
+    free(t->cache.textures);
     free(t->cache.frame_textures);
     free(t->cache.frame_texture_mips);
     free(t);

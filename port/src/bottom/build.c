@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../hash.h"
 #include "art.h"
 #include "build.h"
 #include "layout.h"
@@ -45,18 +46,6 @@ typedef struct {
     float opacity;
 } Builder;
 
-static u64 hash_pixels(const u32 *p, int w, int h) {
-    const u8 *b = (const u8 *)p;
-    size_t n = (size_t)w * h * 4;
-    u64 x = 1469598103934665603ull ^ ((u64)w << 32) ^ (u64)h;
-    size_t i;
-
-    for (i = 0; i < n; i++) {
-        x = (x ^ b[i]) * 1099511628211ull;
-    }
-    return x;
-}
-
 static void frame_clear(Rs64GfxFrame *f) {
     u32 i;
 
@@ -97,7 +86,7 @@ static int add_texture(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap) {
     t->clamp_s = t->clamp_t = (u8)!wrap;
     t->nearest = 1;
     t->rgba = rgba;
-    t->key = hash_pixels(rgba, w, h);
+    t->key = rs64_hash_bytes(((u64)w << 32) ^ (u64)h, rgba, (size_t)w * h * 4);
     return (int)f->texture_count++;
 }
 

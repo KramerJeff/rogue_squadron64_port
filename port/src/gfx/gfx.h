@@ -115,6 +115,9 @@ void rs64_gfx_texture_tags_enable(int on);
 int rs64_gfx_tmem_guard_intact(void);
 u32 rs64_gfx_texture_epoch(void);
 void rs64_gfx_texture_epoch_bump(void);
+u32 rs64_gfx_tmem_load_gen(void);
+u32 rs64_gfx_tmem_span_gen(u32 start, u32 len);
+u64 rs64_gfx_tmem_span_key(u64 h, u32 start, u32 len);
 typedef struct {
     u8 fmt, siz;
     u16 width, height;

@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 
 #include "hd_pack.h"
+#include "../hash.h"
 
 #define KTX2_HEADER_SIZE 80u
 #define KTX2_LEVEL_SIZE 24u
@@ -176,12 +177,7 @@ static int seek_abs(FILE *fp, u64 off) {
 }
 
 static u32 hash_key_str(const char *s) {
-    u32 h = 2166136261u;
-    while (*s != '\0') {
-        h ^= (u8)*s++;
-        h *= 16777619u;
-    }
-    return h;
+    return (u32)rs64_hash_str(0, s);
 }
 
 static void free_pack(Rs64HdPack *pk) {

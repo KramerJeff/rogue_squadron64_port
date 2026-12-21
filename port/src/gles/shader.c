@@ -4,6 +4,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "../hash.h"
 
 #define CACHE_SIZE 1024
 #define FOG_NONE 0
@@ -239,13 +240,7 @@ static int fog_on(const Rs64GfxDraw *d) {
 }
 
 static u32 hash(const Key *k) {
-    const u8 *p = (const u8 *)k;
-    u32 h = 2166136261u;
-    size_t i;
-    for (i = 0; i < sizeof(*k); i++) {
-        h = (h ^ p[i]) * 16777619u;
-    }
-    return h;
+    return (u32)rs64_hash_bytes(0, k, sizeof(*k));
 }
 
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
