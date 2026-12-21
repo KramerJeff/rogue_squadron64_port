@@ -256,7 +256,7 @@ static Entry *insert(u64 key, u32 texels) {
 static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32 h) {
     u16 tag_w = 0;
     u16 tag_h = 0;
-    const char *tag = rs64_gfx_tmem_tag_info(t->tmem, &tag_w, &tag_h);
+    u32 id = rs64_gfx_tmem_tag_id(t->tmem, &tag_w, &tag_h);
     Rs64HdPackMeta meta;
     u8 wrap_flags[4];
     u16 logical_dims[2];
@@ -264,7 +264,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     Rs64GfxTexture *tex;
     u32 i;
 
-    if (tag == NULL || !rs64_hd_pack_lookup(tag, &meta) || !rs64_hd_pack_format_supported(meta.vk_format)) {
+    if (id == 0 || !rs64_hd_pack_meta(id, &meta) || !rs64_hd_pack_format_supported(meta.vk_format)) {
         return -1;
     }
     wrap_flags[0] = (t->cms & G_TX_CLAMP) || t->masks == 0;
@@ -273,8 +273,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     wrap_flags[3] = (t->cmt & G_TX_MIRROR) != 0;
     logical_dims[0] = tag_w != 0 ? tag_w : (meta.n64_width != 0 ? meta.n64_width : (u16)w);
     logical_dims[1] = tag_h != 0 ? tag_h : (meta.n64_height != 0 ? meta.n64_height : (u16)h);
-    key = 0x9E3779B97F4A7C15ull;
-    key = rs64_hash_bytes(key, tag, strlen(tag) + 1u);
+    key = rs64_hash_combine(0x9E3779B97F4A7C15ull, ((u64)rs64_hd_pack_generation() << 32) | id);
     key = rs64_hash_bytes(key, wrap_flags, sizeof(wrap_flags));
     key = rs64_hash_bytes(key, logical_dims, sizeof(logical_dims));
     for (i = 0; i < f->texture_count; i++) {
@@ -293,7 +292,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     tex->clamp_t = wrap_flags[1];
     tex->mirror_s = wrap_flags[2];
     tex->mirror_t = wrap_flags[3];
-    snprintf(tex->hd_key, sizeof(tex->hd_key), "%s", tag);
+    snprintf(tex->hd_key, sizeof(tex->hd_key), "%s", meta.key);
     return (int)(tex - f->textures);
 }
 

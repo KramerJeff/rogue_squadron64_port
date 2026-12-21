@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "hd_pack.h"
 #include "../hash.h"
 #include "../perf.h"
 
@@ -73,12 +74,16 @@ typedef struct {
     u32 addr;
     u16 width;
     u16 height;
+    u32 hd_id;
+    u32 hd_gen;
     char key[128];
 } AddrTag;
 
 typedef struct {
     u16 width;
     u16 height;
+    u32 hd_id;
+    u32 hd_gen;
     char key[128];
 } TmemTag;
 
@@ -91,6 +96,18 @@ static int tags_on;
 
 void rs64_gfx_texture_tags_enable(int on) {
     tags_on = on != 0;
+}
+
+static void resolve_hd_id(u32 *id, u32 *gen, const char *key) {
+    *gen = rs64_hd_pack_generation();
+    *id = *gen != 0 ? rs64_hd_pack_find(key) : 0;
+}
+
+static void name_addr_tag(AddrTag *t, const char *key, u16 width, u16 height) {
+    t->width = width;
+    t->height = height;
+    snprintf(t->key, sizeof(t->key), "%s", key);
+    resolve_hd_id(&t->hd_id, &t->hd_gen, t->key);
 }
 
 static int is_safe_name_char(char c) {
@@ -271,9 +288,7 @@ void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 
     for (probes = 0; probes < TAG_SLOTS; probes++) {
         u32 cur = addr_tags[slot].addr;
         if (cur == rdram_addr) {
-            addr_tags[slot].width = width;
-            addr_tags[slot].height = height;
-            snprintf(addr_tags[slot].key, sizeof(addr_tags[slot].key), "%s", asset_key);
+            name_addr_tag(&addr_tags[slot], asset_key, width, height);
             return;
         }
         if (cur == TAG_TOMBSTONE) {
@@ -287,9 +302,7 @@ void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 
                 addr_tag_used++;
             }
             addr_tags[slot].addr = rdram_addr;
-            addr_tags[slot].width = width;
-            addr_tags[slot].height = height;
-            snprintf(addr_tags[slot].key, sizeof(addr_tags[slot].key), "%s", asset_key);
+            name_addr_tag(&addr_tags[slot], asset_key, width, height);
             addr_tag_live++;
             return;
         }
@@ -344,6 +357,8 @@ static void set_tmem_slot_tag(u16 tmem_word, const AddrTag *at) {
     if (at != NULL && at->key[0] != '\0') {
         tmem_tags[idx].width = at->width;
         tmem_tags[idx].height = at->height;
+        tmem_tags[idx].hd_id = at->hd_id;
+        tmem_tags[idx].hd_gen = at->hd_gen;
         snprintf(tmem_tags[idx].key, sizeof(tmem_tags[idx].key), "%s", at->key);
     } else {
         tmem_tags[idx].width = 0;
@@ -370,6 +385,20 @@ const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h) {
         *out_h = 0;
     }
     return NULL;
+}
+
+u32 rs64_gfx_tmem_tag_id(u16 tmem_word, u16 *out_w, u16 *out_h) {
+    TmemTag *t = &tmem_tags[(u32)tmem_word & (TMEM_WORDS - 1u)];
+    u32 gen;
+
+    if (rs64_gfx_tmem_tag_info(tmem_word, out_w, out_h) == NULL) {
+        return 0;
+    }
+    gen = rs64_hd_pack_generation();
+    if (t->hd_gen != gen) {
+        resolve_hd_id(&t->hd_id, &t->hd_gen, t->key);
+    }
+    return t->hd_id;
 }
 
 const char *rs64_gfx_tmem_tag(u16 tmem_word) {

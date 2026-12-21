@@ -1,3 +1,7 @@
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +17,35 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+
+static volatile long lock_calls;
+
+int pthread_mutex_lock(pthread_mutex_t *m) {
+    static int (*real)(pthread_mutex_t *);
+    if (real == NULL) {
+        real = (int (*)(pthread_mutex_t *))dlsym(RTLD_NEXT, "pthread_mutex_lock");
+    }
+    lock_calls++;
+    return real(m);
+}
+
+int pthread_mutex_trylock(pthread_mutex_t *m) {
+    static int (*real)(pthread_mutex_t *);
+    if (real == NULL) {
+        real = (int (*)(pthread_mutex_t *))dlsym(RTLD_NEXT, "pthread_mutex_trylock");
+    }
+    lock_calls++;
+    return real(m);
+}
+
+int pthread_rwlock_rdlock(pthread_rwlock_t *l) {
+    static int (*real)(pthread_rwlock_t *);
+    if (real == NULL) {
+        real = (int (*)(pthread_rwlock_t *))dlsym(RTLD_NEXT, "pthread_rwlock_rdlock");
+    }
+    lock_calls++;
+    return real(l);
+}
 
 static void wr16(u8 *p, u16 v) {
     p[0] = (u8)v;
@@ -120,6 +153,61 @@ static u8 *make_test_ktx2_fmt(u32 vk_format, u32 w, u32 h, u32 *out_size) {
 
 static u8 *make_test_ktx2(u32 w, u32 h, u32 *out_size) {
     return make_test_ktx2_fmt(RS64_VK_FORMAT_R8G8B8A8_UNORM, w, h, out_size);
+}
+
+typedef struct {
+    const char *key;
+    int member;
+    u32 vk_format;
+    u16 gpu_w, gpu_h, n64_w, n64_h;
+} IndexRow;
+
+static u64 member_data_off(const MemZipEntry *entries, int member) {
+    u64 off = 0;
+    int i;
+    for (i = 0; i < member; i++) {
+        off += 30u + strlen(entries[i].name) + entries[i].size;
+    }
+    return off + 30u + strlen(entries[member].name);
+}
+
+static u8 *make_index(const MemZipEntry *entries, const IndexRow *rows, int count, u32 *out_size) {
+    u32 strings = 0;
+    u32 size;
+    u32 at = 0;
+    u8 *b;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        strings += (u32)strlen(rows[i].key) + 1u;
+    }
+    size = 16u + (u32)count * 32u + strings;
+    b = calloc(1, size);
+    memcpy(b, "RS64HDI1", 8);
+    wr32(b + 8, (u32)count);
+    wr32(b + 12, strings);
+    for (i = 0; i < count; i++) {
+        u8 *e = b + 16 + i * 32;
+        u32 klen = (u32)strlen(rows[i].key);
+        wr64(e, member_data_off(entries, rows[i].member));
+        wr32(e + 8, entries[rows[i].member].size);
+        wr32(e + 12, at);
+        wr32(e + 16, klen);
+        wr32(e + 20, rows[i].vk_format);
+        wr16(e + 24, rows[i].gpu_w);
+        wr16(e + 26, rows[i].gpu_h);
+        wr16(e + 28, rows[i].n64_w);
+        wr16(e + 30, rows[i].n64_h);
+        memcpy(b + 16 + count * 32 + at, rows[i].key, klen + 1u);
+        at += klen + 1u;
+    }
+    *out_size = size;
+    return b;
+}
+
+static void set_index(MemZipEntry *entries, int index_member, const IndexRow *rows, int count) {
+    strcpy(entries[index_member].name, "index.bin");
+    entries[index_member].data = make_index(entries, rows, count, &entries[index_member].size);
 }
 
 TEST(test_ktx2_validation) {
@@ -246,10 +334,7 @@ static void make_dir(char *dir, size_t size) {
 TEST(packs_mount_resolve_and_override) {
     char tmp[512];
     char zip_path[600];
-    const char *json =
-        "{\"version\":1,\"vk_format\":37,\"entries\":{\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose\":"
-        "{\"ktx2\":\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
-        "\"gpu_width\":16,\"gpu_height\":8}}}";
+    static const IndexRow row = {"data/pl_crafts/xwing_HMT/00_xnose", 0, RS64_VK_FORMAT_R8G8B8A8_UNORM, 16, 8, 4, 2};
     u32 ktx_size = 0;
     u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
     MemZipEntry entries[2];
@@ -269,12 +354,10 @@ TEST(packs_mount_resolve_and_override) {
     strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
     entries[0].data = ktx;
     entries[0].size = ktx_size;
-    strcpy(entries[1].name, "pack.json");
-    entries[1].data = (u8 *)json;
-    entries[1].size = (u32)strlen(json);
+    set_index(entries, 1, &row, 1);
 
     check(write_zip_stored(zip_path, entries, 2), "write test zip");
-    check(rs64_hd_pack_open(zip_path), "open hd pack (with escaped JSON slashes)");
+    check(rs64_hd_pack_open(zip_path), "open hd pack");
     check(rs64_hd_pack_entry_count() == 1, "entry count == 1");
     check(rs64_hd_pack_load("data/pl_crafts/xwing_HMT/00_xnose", &loaded, &loaded_size, &nw, &nh), "load entry");
     check(loaded_size == ktx_size && nw == 4 && nh == 2 && memcmp(loaded, ktx, ktx_size) == 0, "ktx2 bytes & n64 dims");
@@ -307,10 +390,8 @@ TEST(packs_mount_resolve_and_override) {
 
     {
         char astc_zip[600];
-        const char *astc_json =
-            "{\"version\":1,\"vk_format\":157,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
-            "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
-            "\"gpu_width\":16,\"gpu_height\":8}}}";
+        static const IndexRow arow = {"data/pl_crafts/xwing_HMT/00_xnose", 0, RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK,
+                                      16, 8, 4, 2};
         u32 ak_size = 0;
         u8 *ak = make_test_ktx2_fmt(RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK, 16, 8, &ak_size);
         MemZipEntry ae[2];
@@ -319,9 +400,7 @@ TEST(packs_mount_resolve_and_override) {
         strcpy(ae[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
         ae[0].data = ak;
         ae[0].size = ak_size;
-        strcpy(ae[1].name, "manifest.json");
-        ae[1].data = (u8 *)astc_json;
-        ae[1].size = (u32)strlen(astc_json);
+        set_index(ae, 1, &arow, 1);
         check(write_zip_stored(astc_zip, ae, 2), "write astc fallback zip");
         check(rs64_hd_pack_open(astc_zip), "open astc fallback zip");
         rs64_hd_pack_set_astc_supported(0);
@@ -338,6 +417,7 @@ TEST(packs_mount_resolve_and_override) {
         rs64_gfx_frame_reset(&frame);
         rs64_hd_pack_close();
         free(ak);
+        free(ae[1].data);
         remove(astc_zip);
     }
 
@@ -345,9 +425,7 @@ TEST(packs_mount_resolve_and_override) {
         char dir[600];
         char z1[700];
         char z2[700];
-        const char *m2 =
-            "{\"version\":1,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
-            "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":8,\"n64_height\":4}}}";
+        static const IndexRow row2 = {"data/pl_crafts/xwing_HMT/00_xnose", 0, RS64_VK_FORMAT_R8G8B8A8_UNORM, 32, 16, 8, 4};
         u32 k2_size = 0;
         u8 *k2 = make_test_ktx2(32, 16, &k2_size);
         MemZipEntry e2[2];
@@ -360,9 +438,7 @@ TEST(packs_mount_resolve_and_override) {
         strcpy(e2[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
         e2[0].data = k2;
         e2[0].size = k2_size;
-        strcpy(e2[1].name, "manifest.json");
-        e2[1].data = (u8 *)m2;
-        e2[1].size = (u32)strlen(m2);
+        set_index(e2, 1, &row2, 1);
         check(write_zip_stored(z1, entries, 2), "write dir base zip");
         free(ktx);
         check(write_zip_stored(z2, e2, 2), "write dir override zip");
@@ -377,10 +453,220 @@ TEST(packs_mount_resolve_and_override) {
         free(loaded);
         rs64_hd_pack_close();
         free(k2);
+        free(e2[1].data);
+        free(entries[1].data);
         remove(z1);
         remove(z2);
         rmdir(dir);
     }
+    rmdir(tmp);
+}
+
+static void load_tagged_tile(u8 *img, Gfx *list, const char *key, Rs64GfxFrame *frame) {
+    Gfx *p = list + 1;
+    memset(img, 0xFF, 32);
+    rs64_gfx_tag_texture_addr_sized((u32)(uintptr_t)img, key, 4, 2);
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, (u32)(uintptr_t)img);
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 15, 0);
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_RENDERTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, 7 << G_TEXTURE_IMAGE_FRAC, 1 << G_TEXTURE_IMAGE_FRAC);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, frame);
+}
+
+TEST(lookup_takes_no_lock_without_a_pack) {
+    u8 *img = rs64_rdram_base() + 0x460000;
+    Gfx *list = (Gfx *)(rs64_rdram_base() + 0x470000);
+    static Rs64GfxFrame frame;
+    long before;
+    int open;
+    int tidx;
+
+    rs64_hd_pack_close();
+    load_tagged_tile(img, list, "data/pl_crafts/xwing_HMT/00_xnose", &frame);
+    before = lock_calls;
+    open = rs64_hd_pack_is_open();
+    tidx = rs64_gfx_texture_for_tile(&frame, G_TX_RENDERTILE);
+    check(!open && tidx >= 0, "no pack: tagged tile resolves to the N64 texture");
+    checkf(lock_calls == before, "no pack: lookup takes no lock (%ld taken)", lock_calls - before);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_clear_texture_tags();
+}
+
+TEST(lookup_takes_no_lock_and_reads_no_file_with_a_pack) {
+    static const char *key = "data/pl_crafts/xwing_HMT/00_xnose";
+    static const IndexRow row = {"data/pl_crafts/xwing_HMT/00_xnose", 0, RS64_VK_FORMAT_R8G8B8A8_UNORM, 16, 8, 4, 2};
+    char tmp[512];
+    char zip_path[600];
+    u8 *img = rs64_rdram_base() + 0x460000;
+    Gfx *list = (Gfx *)(rs64_rdram_base() + 0x470000);
+    static Rs64GfxFrame frame;
+    MemZipEntry entries[2];
+    u32 ktx_size = 0;
+    u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
+    u8 *loaded = NULL;
+    u32 loaded_size = 0;
+    long locks;
+    u32 reads;
+    u32 id;
+    int tidx;
+    u16 tw = 0, th = 0;
+
+    make_dir(tmp, sizeof(tmp));
+    snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
+    memset(entries, 0, sizeof(entries));
+    strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
+    entries[0].data = ktx;
+    entries[0].size = ktx_size;
+    set_index(entries, 1, &row, 1);
+    check(write_zip_stored(zip_path, entries, 2) && rs64_hd_pack_open(zip_path), "pack loaded");
+    load_tagged_tile(img, list, key, &frame);
+
+    locks = lock_calls;
+    reads = rs64_hd_pack_file_reads();
+    id = rs64_gfx_tmem_tag_id(0, &tw, &th);
+    tidx = rs64_gfx_texture_for_tile(&frame, G_TX_RENDERTILE);
+    check(id != 0 && id == rs64_hd_pack_find(key) && tw == 4 && th == 2, "tmem tag carries the pack entry id");
+    check(tidx >= 0 && frame.textures[tidx].hd_key[0] != '\0', "pack loaded: tagged tile resolves to the pack texture");
+    checkf(lock_calls == locks, "pack loaded: lookup takes no lock (%ld taken)", lock_calls - locks);
+    checkf(rs64_hd_pack_file_reads() == reads, "pack loaded: lookup reads no file (%u reads)",
+           rs64_hd_pack_file_reads() - reads);
+
+    reads = rs64_hd_pack_file_reads();
+    check(rs64_hd_pack_load(frame.textures[tidx].hd_key, &loaded, &loaded_size, NULL, NULL) &&
+              loaded_size == ktx_size && memcmp(loaded, ktx, ktx_size) == 0,
+          "load returns the texture bytes");
+    check(rs64_hd_pack_file_reads() > reads, "load reads the pack file");
+    free(loaded);
+
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_clear_texture_tags();
+    rs64_hd_pack_close();
+    free(ktx);
+    free(entries[1].data);
+    remove(zip_path);
+    rmdir(tmp);
+}
+
+TEST(pack_without_index_is_refused_with_a_message) {
+    const char *json =
+        "{\"version\":1,\"vk_format\":37,\"entries\":{\"a\":{\"ktx2\":\"a.ktx2\",\"n64_width\":4,\"n64_height\":2}}}";
+    char tmp[512];
+    char zip_path[600];
+    char log_path[600];
+    char text[1024];
+    MemZipEntry entries[2];
+    u32 ktx_size = 0;
+    u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
+    FILE *log;
+    size_t n;
+    int saved;
+    int fd;
+    int ok;
+
+    make_dir(tmp, sizeof(tmp));
+    snprintf(zip_path, sizeof(zip_path), "%s/old_pack.zip", tmp);
+    snprintf(log_path, sizeof(log_path), "%s/stderr.txt", tmp);
+    memset(entries, 0, sizeof(entries));
+    strcpy(entries[0].name, "a.ktx2");
+    entries[0].data = ktx;
+    entries[0].size = ktx_size;
+    strcpy(entries[1].name, "manifest.json");
+    entries[1].data = (u8 *)json;
+    entries[1].size = (u32)strlen(json);
+    check(write_zip_stored(zip_path, entries, 2), "write manifest-only zip");
+
+    fflush(stderr);
+    saved = dup(2);
+    fd = open(log_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    dup2(fd, 2);
+    close(fd);
+    ok = rs64_hd_pack_open(zip_path);
+    fflush(stderr);
+    dup2(saved, 2);
+    close(saved);
+
+    log = fopen(log_path, "rb");
+    n = log != NULL ? fread(text, 1, sizeof(text) - 1, log) : 0;
+    text[n] = '\0';
+    if (log != NULL) {
+        fclose(log);
+    }
+    check(!ok && !rs64_hd_pack_is_open(), "manifest-only pack is not mounted");
+    checkf(strstr(text, "index.bin") != NULL && strstr(text, "build_hd_pack.py --add-index") != NULL &&
+               strstr(text, zip_path) != NULL,
+           "manifest-only pack prints how to convert it (got: %s)", text);
+    free(ktx);
+    remove(zip_path);
+    remove(log_path);
+    rmdir(tmp);
+}
+
+TEST(central_directory_size_past_4gib_is_refused) {
+    char tmp[512];
+    char zip_path[600];
+    u8 eocd[22];
+    u64 len = 0x100001000ull;
+    int fd;
+    int ok;
+
+    make_dir(tmp, sizeof(tmp));
+    snprintf(zip_path, sizeof(zip_path), "%s/huge.zip", tmp);
+    memset(eocd, 0, sizeof(eocd));
+    wr32(eocd, 0x06054B50u);
+    wr16(eocd + 8, 1);
+    wr16(eocd + 10, 1);
+    wr32(eocd + 12, 0xFFFFFFFFu);
+    wr32(eocd + 16, 0);
+    fd = open(zip_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    ok = fd >= 0 && ftruncate(fd, (off_t)len) == 0 && pwrite(fd, eocd, sizeof(eocd), (off_t)(len - sizeof(eocd))) == 22;
+    if (fd >= 0) {
+        close(fd);
+    }
+    if (ok) {
+        check(!rs64_hd_pack_open(zip_path) && !rs64_hd_pack_is_open(),
+              "zip: central directory of 0xFFFFFFFF bytes in a 4 GiB file is refused");
+    } else {
+        printf("central_directory_size_past_4gib_is_refused: no sparse 4 GiB file here, skipped\n");
+    }
+    remove(zip_path);
+
+    wr32(eocd + 12, 4096u);
+    fd = open(zip_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    check(fd >= 0 && write(fd, eocd, sizeof(eocd)) == 22, "write zip whose directory runs past its end");
+    if (fd >= 0) {
+        close(fd);
+    }
+    check(!rs64_hd_pack_open(zip_path), "zip: central directory past the end of the file is refused");
+    remove(zip_path);
+    rmdir(tmp);
+}
+
+TEST(pack_with_two_indexes_is_refused) {
+    static const IndexRow row = {"a", 0, RS64_VK_FORMAT_R8G8B8A8_UNORM, 16, 8, 4, 2};
+    char tmp[512];
+    char zip_path[600];
+    MemZipEntry entries[3];
+    u32 ktx_size = 0;
+    u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
+
+    make_dir(tmp, sizeof(tmp));
+    snprintf(zip_path, sizeof(zip_path), "%s/two.zip", tmp);
+    memset(entries, 0, sizeof(entries));
+    strcpy(entries[0].name, "a.ktx2");
+    entries[0].data = ktx;
+    entries[0].size = ktx_size;
+    set_index(entries, 1, &row, 1);
+    set_index(entries, 2, &row, 1);
+    check(write_zip_stored(zip_path, entries, 3), "write zip with two index.bin members");
+    check(!rs64_hd_pack_open(zip_path) && !rs64_hd_pack_is_open(), "zip: a second index.bin is refused");
+    rs64_hd_pack_close();
+    free(ktx);
+    free(entries[1].data);
+    free(entries[2].data);
+    remove(zip_path);
     rmdir(tmp);
 }
 

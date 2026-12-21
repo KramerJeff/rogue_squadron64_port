@@ -102,6 +102,13 @@ class BuildHdPackTest(unittest.TestCase):
                 self.assertEqual((e["mode_s"], e["mode_t"], e["levels"]), ("wrap", "mirror", 5))
                 for info in zf.infolist():
                     self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+            rows = bp.read_index(out_zip)
+            self.assertEqual(sorted(rows), ["data/fonts/m_gold", "data/pl_crafts/xwing_HMT/00_xnose"])
+            off, size, vk, w, h, n64_w, n64_h = rows["data/pl_crafts/xwing_HMT/00_xnose"]
+            self.assertEqual((vk, w, h, n64_w, n64_h), (bp.VK_FORMAT_R8G8B8A8_UNORM, 16, 16, 4, 4))
+            with open(out_zip, "rb") as f, zipfile.ZipFile(out_zip) as zf:
+                f.seek(off)
+                self.assertEqual(f.read(size), zf.read("data/pl_crafts/xwing_HMT/00_xnose.ktx2"))
 
     def test_astc4x4_pack_when_astcenc_available(self):
         bp = self.bp
@@ -117,6 +124,73 @@ class BuildHdPackTest(unittest.TestCase):
             meta = bp.build_pack(src, out_zip, fmt="astc4x4", quality="fastest", astcenc_bin=astcenc)
             self.assertEqual(meta["vk_format"], bp.VK_FORMAT_ASTC_4x4_UNORM_BLOCK)
             self.assertEqual(bp.verify_pack(out_zip), [])
+
+
+def make_ktx2(bp, w, h, vk):
+    body = w * h * 4 if vk == bp.VK_FORMAT_R8G8B8A8_UNORM else ((w + 3) // 4) * ((h + 3) // 4) * 16
+    body_off = bp.KTX2_HEADER_STRUCT.size + bp.KTX2_LEVEL_STRUCT.size
+    header = bp.KTX2_HEADER_STRUCT.pack(bp.KTX2_MAGIC, vk, 1, w, h, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0)
+    return header + bp.KTX2_LEVEL_STRUCT.pack(body_off, body, body) + bytes([0xCD]) * body
+
+
+class PackIndexTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bp = load()
+
+    def legacy_pack(self, d):
+        bp = self.bp
+        path = os.path.join(d, "old.zip")
+        ktx_a = make_ktx2(bp, 16, 8, bp.VK_FORMAT_R8G8B8A8_UNORM)
+        ktx_b = make_ktx2(bp, 32, 16, bp.VK_FORMAT_ASTC_4x4_UNORM_BLOCK)
+        manifest = ('{"version":1,"vk_format":37,"entries":{'
+                    '"data\\/pl_crafts\\/xwing_HMT\\/00_xnose":{"ktx2":"data\\/pl_crafts\\/xwing_HMT\\/00_xnose.ktx2",'
+                    '"n64_width":4,"n64_height":2,"gpu_width":16,"gpu_height":8},'
+                    '"data/level/sky":{"ktx2":"data/level/sky.ktx2","n64_width":8,"n64_height":4},'
+                    '"data/missing":{"ktx2":"data/missing.ktx2"}}}')
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as zf:
+            zf.writestr("data/pl_crafts/xwing_HMT/00_xnose.ktx2", ktx_a)
+            zf.writestr("data/level/sky.ktx2", ktx_b)
+            zf.writestr("manifest.json", manifest)
+        return path, ktx_a, ktx_b
+
+    def test_add_index_converts_a_pack_made_before_the_index(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            path, ktx_a, ktx_b = self.legacy_pack(d)
+            count, skipped = bp.add_index(path)
+            self.assertEqual(count, 2)
+            self.assertEqual(len(skipped), 1)
+            rows = bp.read_index(path)
+            self.assertEqual(sorted(rows), ["data/level/sky", "data/pl_crafts/xwing_HMT/00_xnose"])
+            self.assertEqual(rows["data/pl_crafts/xwing_HMT/00_xnose"][1:],
+                             (len(ktx_a), bp.VK_FORMAT_R8G8B8A8_UNORM, 16, 8, 4, 2))
+            self.assertEqual(rows["data/level/sky"][1:],
+                             (len(ktx_b), bp.VK_FORMAT_ASTC_4x4_UNORM_BLOCK, 32, 16, 8, 4))
+            with open(path, "rb") as f:
+                for key, data in (("data/pl_crafts/xwing_HMT/00_xnose", ktx_a), ("data/level/sky", ktx_b)):
+                    f.seek(rows[key][0])
+                    self.assertEqual(f.read(len(data)), data)
+            with zipfile.ZipFile(path) as zf:
+                self.assertIsNone(zf.testzip())
+                self.assertIn("manifest.json", zf.namelist())
+                self.assertEqual(zf.getinfo(bp.INDEX_NAME).compress_type, zipfile.ZIP_STORED)
+            self.assertFalse(os.path.exists(path + ".tmp"))
+
+    def test_add_index_twice_keeps_one_index(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            path, _, _ = self.legacy_pack(d)
+            self.assertEqual(bp.main(["build_hd_pack.py", "--add-index", path]), 0)
+            self.assertEqual(bp.main(["build_hd_pack.py", "--add-index", path]), 0)
+            with zipfile.ZipFile(path) as zf:
+                self.assertEqual(zf.namelist().count(bp.INDEX_NAME), 1)
+
+    def test_verify_reports_a_missing_index(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            path, _, _ = self.legacy_pack(d)
+            self.assertTrue(any(bp.INDEX_NAME in p for p in bp.verify_pack(path)))
 
 
 if __name__ == "__main__":
