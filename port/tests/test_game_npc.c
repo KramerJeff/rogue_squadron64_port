@@ -50,18 +50,6 @@ TEST(static_structure_cull_radius_uses_the_object_size) {
     check(npc.cullRadius == 7.5f, "cull radius is the object radius times the largest scale");
 }
 
-void rs64t_debris_view(size_t *o);
-
-TEST(debris_item_keeps_n64_offsets) {
-    size_t o[5];
-    rs64t_debris_view(o);
-    check(o[0] == 0x6C, "debris health at 0x6C");
-    check(o[1] == 0x88, "debris detail level at 0x88");
-    check(o[2] == 0x90, "debris variant at 0x90");
-    check(o[3] == 0xA4, "debris second slot flag at 0xA4");
-    check(o[4] == 4, "debris mesh name is a 32-bit arena address");
-}
-
 u32 rs64t_building_spawn_flags(u8 *item);
 
 TEST(building_detail_level_sets_the_spawn_flags) {

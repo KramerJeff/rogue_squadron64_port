@@ -11,12 +11,10 @@ void *getLevelDatItemByName(char *name) {
     return NULL;
 }
 
-void rs64t_radar_marker_view(size_t *o) {
-    o[0] = offsetof(struct UnkRegisteredObject, pos);
-    o[1] = offsetof(struct UnkRegisteredObject, linkedItem);
-    o[2] = offsetof(struct UnkRegisteredObject, reqBool);
-    o[3] = offsetof(struct UnkRegisteredObject, maxCount);
-}
+_Static_assert(offsetof(struct UnkRegisteredObject, pos) == 0x10, "radar marker position");
+_Static_assert(offsetof(struct UnkRegisteredObject, linkedItem) == 0x2C, "radar marker linked item word");
+_Static_assert(offsetof(struct UnkRegisteredObject, reqBool) == 0x30, "radar marker required boolean");
+_Static_assert(offsetof(struct UnkRegisteredObject, maxCount) == 0x44, "radar marker maximum count");
 
 void *rs64t_radar_register(u32 *item) {
     gRadarObjectiveMarkerCount = 0;

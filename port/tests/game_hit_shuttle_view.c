@@ -2,6 +2,5 @@
 
 #include <stddef.h>
 
-int rs64t_hit_shuttle(void) {
-    return offsetof(struct ShuttleEvent, hitPosVel) == 8 && sizeof(((struct ShuttleEvent *)0)->hitPosVel) == sizeof(void *);
-}
+_Static_assert(offsetof(struct ShuttleEvent, hitPosVel) == 8, "the shuttle's hit message to itself has a pointer at 8");
+_Static_assert(sizeof(((struct ShuttleEvent *)0)->hitPosVel) == sizeof(void *), "the shuttle's hit message to itself has a pointer at 8");

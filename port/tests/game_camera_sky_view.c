@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "main/scene_slot_types.h"
+
 u16 getScreenWidth(void) {
     return 320;
 }
@@ -10,15 +12,15 @@ u16 getScreenHeight(void) {
     return 240;
 }
 
-void rs64t_camera_sky_view(size_t *o) {
-    o[0] = offsetof(struct SkyCam, width);
-    o[1] = offsetof(struct SkyCam, height);
-    o[2] = offsetof(struct SkyCam, centerY);
-    o[3] = offsetof(struct SkyCam, fov);
-    o[4] = offsetof(struct SkyCam, farZ);
-    o[5] = offsetof(struct SkyCam, mtx);
-    o[6] = offsetof(struct SkyDrawCtx, clip);
-}
+#define CAM(f) offsetof(struct SceneViewCamera, f)
+
+_Static_assert(offsetof(struct SkyCam, width) == CAM(width), "sky camera width");
+_Static_assert(offsetof(struct SkyCam, height) == CAM(height), "sky camera height");
+_Static_assert(offsetof(struct SkyCam, centerY) == CAM(centerY), "sky camera centre y");
+_Static_assert(offsetof(struct SkyCam, fov) == CAM(fov), "sky camera fov");
+_Static_assert(offsetof(struct SkyCam, farZ) == CAM(farPlane), "sky camera far plane");
+_Static_assert(offsetof(struct SkyCam, mtx) == CAM(mtx), "sky camera matrix");
+_Static_assert(offsetof(struct SkyDrawCtx, clip) == 5 * sizeof(void *), "sky clip list is the render message's sixth pointer");
 
 int rs64t_sky_links_meshes(void) {
     static struct SkyState walker;

@@ -9,6 +9,9 @@
 #define updateCraftShadow rs64t_at_st_shadow
 #include "mission_overlay/npc_at_st.c"
 
+#include "main/heavy_mech_effects.h"
+#include "mission_overlay/object_context_pool.h"
+
 struct SceneViewSlot gSceneViewSlots[4];
 struct player_struct gPlayers[4];
 u32 gMissionFlags;
@@ -44,35 +47,24 @@ void rs64t_at_st_shadow(struct CraftNode **path, void *ctx, struct BankingBasis 
     longjmp(atStJump, 1);
 }
 
-unsigned long rs64t_actor_at_st_slot(void) {
-    return offsetof(struct AtStObj198, npcSlot);
-}
-
-int rs64t_actor_at_st_model(void) {
-    return offsetof(struct AtStModel, animTree) == offsetof(struct MeshInstance, meshdef0[0].firstChild) &&
-           offsetof(struct AtStModel, mtx) == offsetof(struct MeshInstance, meshdef0[0].mtx) &&
-           offsetof(struct AtStModel, lodDistances) == offsetof(struct MeshInstance, lodDistances) &&
-           offsetof(struct AtStModelHdr, size) == offsetof(struct object_entry, afloat) &&
-           offsetof(struct AtStModelHdr, radius) == offsetof(struct object_entry, afloat_list[2]) &&
-           offsetof(struct AtStHmtNode, mtx) == offsetof(struct meshdef0_inner, mtx);
-}
-
-void rs64t_heavy_tmpl_at_st(unsigned long *o) {
-    o[0] = offsetof(struct AtStHeavyMechTmpl, velocity);
-    o[1] = offsetof(struct AtStHeavyMechTmpl, verticalAccel);
-    o[2] = offsetof(struct AtStHeavyMechTmpl, timer);
-    o[3] = offsetof(struct AtStHeavyMechTmpl, bounceFactor);
-    o[4] = offsetof(struct AtStHeavyMechTmpl, pivotOffsetX);
-    o[5] = offsetof(struct AtStHeavyMechTmpl, spinRate);
-}
-
-int rs64t_at_st_material_is_a_mesh_node(void) {
-    return offsetof(struct AtStPlayerMaterial, flags) == offsetof(struct meshdef0, flags) &&
-           offsetof(struct AtStPlayerMaterial, pivotX) == offsetof(struct meshdef0, somevector0) &&
-           offsetof(struct AtStPlayerMaterial, scaleX) == offsetof(struct meshdef0, somevector1) &&
-           offsetof(struct AtStPlayerMaterial, quat) == offsetof(struct meshdef0, somequat0) &&
-           offsetof(struct AtStPlayerMaterial, offsetX) == offsetof(struct meshdef0, somevector2);
-}
+_Static_assert(offsetof(struct AtStObj198, npcSlot) == offsetof(struct ActorObject, npcSlot), "AT-ST view npc slot");
+_Static_assert(offsetof(struct AtStModel, animTree) == offsetof(struct MeshInstance, meshdef0[0].firstChild), "at-st model anim tree");
+_Static_assert(offsetof(struct AtStModel, mtx) == offsetof(struct MeshInstance, meshdef0[0].mtx), "at-st model matrix");
+_Static_assert(offsetof(struct AtStModel, lodDistances) == offsetof(struct MeshInstance, lodDistances), "at-st model lod distances");
+_Static_assert(offsetof(struct AtStModelHdr, size) == offsetof(struct object_entry, afloat), "at-st model size");
+_Static_assert(offsetof(struct AtStModelHdr, radius) == offsetof(struct object_entry, afloat_list[2]), "at-st model radius");
+_Static_assert(offsetof(struct AtStHmtNode, mtx) == offsetof(struct meshdef0_inner, mtx), "at-st node matrix");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, velocity) == offsetof(struct HeavyMechPartTmpl, velocity), "AT-ST template velocity");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, verticalAccel) == offsetof(struct HeavyMechPartTmpl, accelY), "AT-ST template accelY");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, timer) == offsetof(struct HeavyMechPartTmpl, timer), "AT-ST template timer");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, bounceFactor) == offsetof(struct HeavyMechPartTmpl, bounce), "AT-ST template bounce");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, pivotOffsetX) == offsetof(struct HeavyMechPartTmpl, pivot), "AT-ST template pivot");
+_Static_assert(offsetof(struct AtStHeavyMechTmpl, spinRate) == offsetof(struct HeavyMechPartTmpl, spinRate), "AT-ST template spinRate");
+_Static_assert(offsetof(struct AtStPlayerMaterial, flags) == offsetof(struct meshdef0, flags), "AT-ST part flags");
+_Static_assert(offsetof(struct AtStPlayerMaterial, pivotX) == offsetof(struct meshdef0, somevector0), "AT-ST part pivot");
+_Static_assert(offsetof(struct AtStPlayerMaterial, scaleX) == offsetof(struct meshdef0, somevector1), "AT-ST part scale");
+_Static_assert(offsetof(struct AtStPlayerMaterial, quat) == offsetof(struct meshdef0, somequat0), "AT-ST part rotation");
+_Static_assert(offsetof(struct AtStPlayerMaterial, offsetX) == offsetof(struct meshdef0, somevector2), "AT-ST part offset");
 
 int rs64t_at_st_camera_matrix(void) {
     static struct AtStActor actor;

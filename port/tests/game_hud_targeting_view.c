@@ -2,11 +2,11 @@
 
 #include <stddef.h>
 
-void rs64t_hud_cam_view(size_t *o) {
-    o[0] = offsetof(struct HudCam, tail);
-    o[1] = offsetof(struct HudCam, width);
-    o[2] = offsetof(struct HudCam, height);
-    o[3] = offsetof(struct HudCam, fov);
-    o[4] = offsetof(struct HudCam, farZ);
-    o[5] = offsetof(struct HudCam, mtx);
-}
+#include "main/scene_slot_types.h"
+
+_Static_assert(offsetof(struct HudCam, tail) == offsetof(struct SceneViewCamera, lateList), "HUD camera late list");
+_Static_assert(offsetof(struct HudCam, width) == offsetof(struct SceneViewCamera, width), "HUD camera width");
+_Static_assert(offsetof(struct HudCam, height) == offsetof(struct SceneViewCamera, height), "HUD camera height");
+_Static_assert(offsetof(struct HudCam, fov) == offsetof(struct SceneViewCamera, fov), "HUD camera fov");
+_Static_assert(offsetof(struct HudCam, farZ) == offsetof(struct SceneViewCamera, farPlane), "HUD camera far plane");
+_Static_assert(offsetof(struct HudCam, mtx) == offsetof(struct SceneViewCamera, mtx), "HUD camera matrix");

@@ -2,14 +2,12 @@
 
 #include <stddef.h>
 
-void rs64t_env_map_view(size_t *o) {
-    o[0] = offsetof(struct OverlayMeshModel, flags);
-    o[1] = offsetof(struct OverlayMeshModel, mesh);
-    o[2] = offsetof(struct OverlayMeshModel, positions);
-    o[3] = offsetof(struct OverlayMeshModel, normals);
-    o[4] = offsetof(struct OverlayFaceMesh, faces);
-    o[5] = offsetof(struct OverlayFaceMesh, faceCount);
-}
+_Static_assert(offsetof(struct OverlayMeshModel, flags) == offsetof(struct meshdef1, flags), "env map model flags");
+_Static_assert(offsetof(struct OverlayMeshModel, mesh) == offsetof(struct meshdef1, facegroup_pointer), "env map model face group");
+_Static_assert(offsetof(struct OverlayMeshModel, positions) == offsetof(struct meshdef1, vertex_pointers[0]), "env map model positions");
+_Static_assert(offsetof(struct OverlayMeshModel, normals) == offsetof(struct meshdef1, vertex_pointers[1]), "env map model normals");
+_Static_assert(offsetof(struct OverlayFaceMesh, faces) == offsetof(struct facegroup, face_offset), "env map face list");
+_Static_assert(offsetof(struct OverlayFaceMesh, faceCount) == offsetof(struct facegroup, face_count), "env map face count");
 
 static void *freed[4];
 static int freedCount;

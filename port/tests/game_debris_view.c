@@ -2,10 +2,8 @@
 
 #include <stddef.h>
 
-void rs64t_debris_view(size_t *o) {
-    o[0] = offsetof(struct DebrisParams, u6C);
-    o[1] = offsetof(struct DebrisParams, detailLevel);
-    o[2] = offsetof(struct DebrisParams, variant);
-    o[3] = offsetof(struct DebrisParams, noSecondSlot);
-    o[4] = sizeof(((struct DebrisParams *)0)->name);
-}
+_Static_assert(offsetof(struct DebrisParams, u6C) == 0x6C, "debris health at 0x6C");
+_Static_assert(offsetof(struct DebrisParams, detailLevel) == 0x88, "debris detail level at 0x88");
+_Static_assert(offsetof(struct DebrisParams, variant) == 0x90, "debris variant at 0x90");
+_Static_assert(offsetof(struct DebrisParams, noSecondSlot) == 0xA4, "debris second slot flag at 0xA4");
+_Static_assert(sizeof(((struct DebrisParams *)0)->name) == 4, "debris mesh name is a 32-bit arena address");

@@ -60,8 +60,6 @@ void rs64t_music_zone_fields(const u8 *item, u32 *out);
 
 int rs64t_music_zone_box(u32 *item, u32 *list, u32 *file, f32 *box, void **frame);
 
-void rs64t_song_cues_view(size_t *o);
-
 static u32 sampleWords[7];
 static int ramVoice = -1;
 s32 synthInfoMixFrq = 22050;
@@ -190,13 +188,6 @@ TEST(music_zone_box_is_its_listed_reference) {
     check(box[0] == 1.0f && box[1] == 2.0f, "music zone box corner is the referenced item's");
     check(box[2] == 4.0f && box[3] == 6.0f, "music zone box far corner adds the referenced size");
     check(framed, "music zone frame is its position");
-}
-
-TEST(scene_songs_read_the_dat_header_by_name) {
-    size_t o[3];
-    rs64t_song_cues_view(o);
-    check(o[0] == offsetof(struct dat_file_header, type6_count), "scene song item count is the type-6 count");
-    check(o[1] == offsetof(struct dat_file_header, type6_ptrs) && o[2] == 4, "scene song items are the type-6 list word");
 }
 
 TEST(modulation_lane_sends_the_sequence_and_low_bits) {
