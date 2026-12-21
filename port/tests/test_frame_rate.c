@@ -3,48 +3,42 @@
 #include "../src/frame_rate.h"
 #include "../src/settings.h"
 
-static int failures;
+#include "rs64_test.h"
 
 static void expect_int(const char *name, int got, int want) {
-    if (got != want) {
-        fprintf(stderr, "FAIL: %s gives %d, want %d\n", name, got, want);
-        failures++;
-    }
+    checkf(got == want, "%s gives %d, want %d", name, got, want);
 }
 
 static void expect_float(const char *name, float got, float want) {
-    if (got != want) {
-        fprintf(stderr, "FAIL: %s gives %g, want %g\n", name, got, want);
-        failures++;
-    }
+    checkf(got == want, "%s gives %g, want %g", name, got, want);
 }
 
-static void test_setting_30_keeps_game_value(void) {
+TEST(test_setting_30_keeps_game_value) {
     rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
     expect_int("30 in flight, game 2", rs64_frame_rate_min_retraces(2, 1), 2);
     expect_int("30 out of flight, game 2", rs64_frame_rate_min_retraces(2, 0), 2);
     expect_int("30 in flight, game 3", rs64_frame_rate_min_retraces(3, 1), 3);
 }
 
-static void test_60_in_flight_is_1(void) {
+TEST(test_60_in_flight_is_1) {
     rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_60);
     expect_int("60 in flight, game 2", rs64_frame_rate_min_retraces(2, 1), 1);
     expect_int("60 in flight, game 3", rs64_frame_rate_min_retraces(3, 1), 1);
 }
 
-static void test_60_out_of_flight_keeps_game_value(void) {
+TEST(test_60_out_of_flight_keeps_game_value) {
     rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_60);
     expect_int("60 out of flight, game 2", rs64_frame_rate_min_retraces(2, 0), 2);
 }
 
-static void test_in_flight_flag_follows_the_hooks(void) {
+TEST(test_in_flight_flag_follows_the_hooks) {
     rs64_frame_rate_set_in_flight(1);
     expect_int("in flight after set 1", rs64_frame_rate_in_flight(), 1);
     rs64_frame_rate_set_in_flight(0);
     expect_int("in flight after set 0", rs64_frame_rate_in_flight(), 0);
 }
 
-static void test_fixed_step_halves_only_when_flying_at_60(void) {
+TEST(test_fixed_step_halves_only_when_flying_at_60) {
     rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
     rs64_frame_rate_set_in_flight(1);
     expect_float("fixed step at 30 in flight", rs64_frame_rate_fixed_step(), 1.0f / 30.0f);
@@ -54,7 +48,7 @@ static void test_fixed_step_halves_only_when_flying_at_60(void) {
     expect_float("fixed step at 60 out of flight", rs64_frame_rate_fixed_step(), 1.0f / 30.0f);
 }
 
-static void test_mission_frames_count_30ths_of_a_second(void) {
+TEST(test_mission_frames_count_30ths_of_a_second) {
     int whole = -1;
     int frames;
 
@@ -82,7 +76,7 @@ static void test_mission_frames_count_30ths_of_a_second(void) {
     expect_int("first frame after restart", frames, 1);
 }
 
-static void test_dropped_frames_at_60_count_their_time(void) {
+TEST(test_dropped_frames_at_60_count_their_time) {
     int whole = -1;
     int frames;
 
@@ -102,7 +96,7 @@ static void test_dropped_frames_at_60_count_their_time(void) {
     expect_int("the longest frame at 60 counts three thirtieths", frames, 6);
 }
 
-static void test_leaving_flight_on_a_half_frame_keeps_notes_whole(void) {
+TEST(test_leaving_flight_on_a_half_frame_keeps_notes_whole) {
     int whole = -1;
     int frames;
 
@@ -117,20 +111,4 @@ static void test_leaving_flight_on_a_half_frame_keeps_notes_whole(void) {
     frames = rs64_frame_rate_mission_step(1.0f / 30.0f, &whole);
     expect_int("second frame out of flight", frames, 3);
     expect_int("second frame out of flight is whole", whole, 1);
-}
-
-int main(void) {
-    test_setting_30_keeps_game_value();
-    test_60_in_flight_is_1();
-    test_60_out_of_flight_keeps_game_value();
-    test_in_flight_flag_follows_the_hooks();
-    test_fixed_step_halves_only_when_flying_at_60();
-    test_mission_frames_count_30ths_of_a_second();
-    test_dropped_frames_at_60_count_their_time();
-    test_leaving_flight_on_a_half_frame_keeps_notes_whole();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
 }

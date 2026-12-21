@@ -7,14 +7,7 @@
 #include "cinematic_overlay/cutscene_player.h"
 #include "../src/assets/cuts_load.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -59,7 +52,7 @@ static void build(void) {
     putf(file + FIXED + 12 + 8, -4.0f);
 }
 
-static void test_header(void) {
+TEST(test_header) {
     struct cuts_file_constant *c = (struct cuts_file_constant *)file;
     build();
     check(rs64_cuts_swap(file, FILE_SIZE) == 0, "swap ok");
@@ -69,7 +62,7 @@ static void test_header(void) {
     check(c->duration == 30.0f && c->framesPerSecond == 30.0f, "timing");
 }
 
-static void test_body(void) {
+TEST(test_body) {
     struct cuts_file_constant *c = (struct cuts_file_constant *)file;
     f32 *keys = (f32 *)(file + FIXED);
     build();
@@ -82,17 +75,10 @@ static void test_body(void) {
     check(c->keyCount == 2 && keys[0] == 1.0f && keys[5] == -4.0f, "keys");
 }
 
-static void test_short(void) {
+TEST(test_short) {
     build();
     check(rs64_cuts_swap(file, FIXED - 4) != 0, "file too short");
     build();
     put32(file + 0x25A8, 3);
     check(rs64_cuts_swap(file, FILE_SIZE) != 0, "keys past the end");
-}
-
-int main(void) {
-    test_header();
-    test_body();
-    test_short();
-    return failures != 0;
 }

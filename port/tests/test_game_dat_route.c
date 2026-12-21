@@ -7,14 +7,7 @@
 
 void evalCubicSplineAtTime(void *spline, f32 t, void *out);
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static u8 *alloc_low(void) {
     unsigned long hint;
@@ -36,7 +29,7 @@ struct Route {
     void *pos;
 };
 
-static void route_anchor_feeds_the_spline(void) {
+TEST(route_anchor_feeds_the_spline) {
     static struct Route route;
     static const char name[] = "camroute_0";
     u8 *low = alloc_low();
@@ -113,20 +106,10 @@ int rs64_dat_swap(unsigned char *file, unsigned int size) {
     return -1;
 }
 
-static void unconvertible_dat_stops_the_game(void) {
+TEST(unconvertible_dat_stops_the_game) {
     exit_code = -1;
     if (setjmp(exit_jump) == 0) {
         loadDatFile("levels/test");
     }
     check(exit_code == 1, "unconvertible_dat_stops_the_game: a dat the converter rejects exits with 1");
-}
-
-int main(void) {
-    route_anchor_feeds_the_spline();
-    unconvertible_dat_stops_the_game();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_dat_route: ok\n");
-    return 0;
 }

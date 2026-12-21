@@ -4,16 +4,10 @@
 #include <stdint.h>
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static void *meshSeen;
 static void *objSeen;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 s32 computeAttachPointTransform(struct MeshInstance *mesh, char *name, s32 i, f32 *out, Mat4x3 m, s32 k) {
     meshSeen = mesh;
@@ -73,26 +67,7 @@ void rotateMat34Z(Mat4x3 m, f32 a) {
 void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
 }
 
-static void turret_spawn_keeps_whole_bone_pointers(void) {
-    static struct TurretCtx ctx;
-    static struct NpcContext owner;
-    static struct TurretTmpl tmpl;
-    s32 i;
-
-    __builtin_memset(&ctx, 0xFF, sizeof(ctx));
-    tmpl.type = 0xD;
-    tmpl.u6C.health[0] = 1;
-    tmpl.scale[0] = tmpl.scale[1] = tmpl.scale[2] = 1.0f;
-    spawnEntry.afloat = 1.0f;
-    spawnMesh.object_entry = &spawnEntry;
-    owner.ctx = (void *)&ctx;
-    npcTurretUpdate(&owner, 1, &tmpl);
-    for (i = 0; i < 3; i++) {
-        check(ctx.mat[i] == &spawnNodes[i] && ctx.bone[i] == &spawnBones[i], "turret spawn keeps each node's bone pointer whole");
-    }
-}
-
-static void turret_views_name_the_context(void) {
+TEST(turret_views_name_the_context) {
     check(offsetof(struct NiObj, tmpl) == offsetof(struct TurretCtx, tmpl), "reset view: template");
     check(offsetof(struct NiObj, obj) == offsetof(struct TurretCtx, obj), "reset view: object");
     check(offsetof(struct NiObj, kind) == offsetof(struct TurretCtx, kind), "reset view: kind");
@@ -102,7 +77,7 @@ static void turret_views_name_the_context(void) {
     check(sizeof(((struct TurretCtx *)0)->audio) >= sizeof(struct SndEmitter), "turret audio node holds an emitter");
 }
 
-static void turret_guns_read_the_context_by_name(void) {
+TEST(turret_guns_read_the_context_by_name) {
     static struct TurretCtx ctx;
     static struct NpcContext owner;
     static u8 mesh[16];
@@ -121,13 +96,21 @@ static void turret_guns_read_the_context_by_name(void) {
     check(meshSeen == mesh && objSeen == obj, "twin lasers read the turret mesh and object");
 }
 
-int main(void) {
-    turret_views_name_the_context();
-    turret_guns_read_the_context_by_name();
-    turret_spawn_keeps_whole_bone_pointers();
-    if (failures != 0) {
-        return 1;
+TEST(turret_spawn_keeps_whole_bone_pointers) {
+    static struct TurretCtx ctx;
+    static struct NpcContext owner;
+    static struct TurretTmpl tmpl;
+    s32 i;
+
+    __builtin_memset(&ctx, 0xFF, sizeof(ctx));
+    tmpl.type = 0xD;
+    tmpl.u6C.health[0] = 1;
+    tmpl.scale[0] = tmpl.scale[1] = tmpl.scale[2] = 1.0f;
+    spawnEntry.afloat = 1.0f;
+    spawnMesh.object_entry = &spawnEntry;
+    owner.ctx = (void *)&ctx;
+    npcTurretUpdate(&owner, 1, &tmpl);
+    for (i = 0; i < 3; i++) {
+        check(ctx.mat[i] == &spawnNodes[i] && ctx.bone[i] == &spawnBones[i], "turret spawn keeps each node's bone pointer whole");
     }
-    printf("test_game_turret: ok\n");
-    return 0;
 }

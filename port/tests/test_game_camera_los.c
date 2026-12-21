@@ -2,17 +2,11 @@
 
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static struct NpcContext occluder;
 static f32 occluderFrame[12];
 static Mat4x3 target;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 u32 gMissionMode;
 u16 gNpcCategoryHeads[0x20];
@@ -54,41 +48,7 @@ void *getNpcFrame(u16 idx) {
     return occluderFrame;
 }
 
-static void line_of_sight_takes_a_whole_segment_hit(void) {
-    static struct CameraObject cam;
-
-    gMissionMode = 0;
-    gPlayers[0].npcSlot = 0xFFFF;
-    cam.targetMtx = target;
-    cam.playerIndex = 0;
-    cam.occludedTime = 0.0f;
-    updateCameraLineOfSight(&cam, 0.1f);
-    check(cam.occludedTime > 0.05f, "an npc in the way counts as occluding");
-}
-
-static void view_cameras_follow_the_craft_matrix(void) {
-    s32 i;
-    s32 anchored = 0;
-    struct CameraObject *cam;
-
-    gPlayers[0].inner.craftType = 0;
-    gPlayers[0].inner.craftMatrix.m[0][0] = 1.0f;
-    gPlayers[0].inner.craftMatrix.m[1][1] = 1.0f;
-    gPlayers[0].inner.craftMatrix.m[2][2] = 1.0f;
-    setupPlayerViewCameras(gAWingCameraDefs, 0, NULL, 1.0f, 0);
-    for (i = 0; i < 6; i++) {
-        cam = &gPlayerViewCameras[0][i];
-        if (cam->motionMode >= 1 && cam->motionMode <= 3) {
-            anchored++;
-            check(cam->anchorMtx == (void *)&gPlayers[0].inner.craftMatrix, "view camera anchors on the craft matrix");
-            check(cam->anglesSource == NULL || cam->anglesSource == (void *)&gPlayers[0].inner.craftAngles,
-                  "view camera reads the craft angles");
-        }
-    }
-    check(anchored > 0, "some view camera follows the craft");
-}
-
-static void view_matrix_lands_in_the_camera_matrix(void) {
+TEST(view_matrix_lands_in_the_camera_matrix) {
     static struct CameraObject cam;
     struct SceneViewSlot *slot = &gSceneViewSlots[0];
     s32 i;
@@ -120,13 +80,36 @@ static void view_matrix_lands_in_the_camera_matrix(void) {
     }
 }
 
-int main(void) {
-    view_matrix_lands_in_the_camera_matrix();
-    line_of_sight_takes_a_whole_segment_hit();
-    view_cameras_follow_the_craft_matrix();
-    if (failures != 0) {
-        return 1;
+TEST(line_of_sight_takes_a_whole_segment_hit) {
+    static struct CameraObject cam;
+
+    gMissionMode = 0;
+    gPlayers[0].npcSlot = 0xFFFF;
+    cam.targetMtx = target;
+    cam.playerIndex = 0;
+    cam.occludedTime = 0.0f;
+    updateCameraLineOfSight(&cam, 0.1f);
+    check(cam.occludedTime > 0.05f, "an npc in the way counts as occluding");
+}
+
+TEST(view_cameras_follow_the_craft_matrix) {
+    s32 i;
+    s32 anchored = 0;
+    struct CameraObject *cam;
+
+    gPlayers[0].inner.craftType = 0;
+    gPlayers[0].inner.craftMatrix.m[0][0] = 1.0f;
+    gPlayers[0].inner.craftMatrix.m[1][1] = 1.0f;
+    gPlayers[0].inner.craftMatrix.m[2][2] = 1.0f;
+    setupPlayerViewCameras(gAWingCameraDefs, 0, NULL, 1.0f, 0);
+    for (i = 0; i < 6; i++) {
+        cam = &gPlayerViewCameras[0][i];
+        if (cam->motionMode >= 1 && cam->motionMode <= 3) {
+            anchored++;
+            check(cam->anchorMtx == (void *)&gPlayers[0].inner.craftMatrix, "view camera anchors on the craft matrix");
+            check(cam->anglesSource == NULL || cam->anglesSource == (void *)&gPlayers[0].inner.craftAngles,
+                  "view camera reads the craft angles");
+        }
     }
-    printf("test_game_camera_los: ok\n");
-    return 0;
+    check(anchored > 0, "some view camera follows the craft");
 }

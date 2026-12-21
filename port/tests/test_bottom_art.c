@@ -21,14 +21,8 @@ u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static u32 px(u8 r, u8 g, u8 b, u8 a) {
     u8 bytes[4];
@@ -81,7 +75,7 @@ static u32 *image(u16 id, u16 *w, u16 *h) {
     return rs64_bottom_game_image_copy(id, w, h);
 }
 
-static void decodes_ci4_with_palette(void) {
+TEST(decodes_ci4_with_palette) {
     static u8 data[8 * 2];
     u32 *rgba;
     u32 *again;
@@ -129,7 +123,7 @@ static void decodes_ci4_with_palette(void) {
     check(rs64_bottom_game_image_copy(0xFFFF, &w, &h) == NULL, "no-texture id has no image");
 }
 
-static void decodes_ia8_and_rgba16(void) {
+TEST(decodes_ia8_and_rgba16) {
     static u8 ia8[8 * 2];
     static u8 rgba16[8 * 2];
     u32 *rgba;
@@ -200,7 +194,7 @@ static int uniform(const u32 *rgba, u32 n, u32 colour) {
     return 1;
 }
 
-static void redecodes_after_content_change(void) {
+TEST(redecodes_after_content_change) {
     u32 *rgba;
     u16 w;
     u16 h;
@@ -245,7 +239,7 @@ static void *flip_reader(void *arg) {
     return NULL;
 }
 
-static void lookups_race_safely_with_prepare(void) {
+TEST(lookups_race_safely_with_prepare) {
     pthread_t reader;
     u16 id = 5;
     int round;
@@ -314,14 +308,12 @@ static int lines_fit(int font, const char *s, int scale, int max_width, int max_
         }
     }
     letters_out[k] = '\0';
-    if (__builtin_strcmp(letters_in, letters_out) != 0) {
-        fprintf(stderr, "FAIL %s: lines lose letters: '%s' vs '%s'\n", what, letters_in, letters_out);
-        failures++;
-    }
+    checkf(__builtin_strcmp(letters_in, letters_out) == 0,
+           "%s: lines lose letters: '%s' vs '%s'", what, letters_in, letters_out);
     return ok ? n : -1;
 }
 
-static void wrap_keeps_lines_inside_the_column(void) {
+TEST(wrap_keeps_lines_inside_the_column) {
     static const char text[] = "ESCORT THE REBEL CONVOY ACROSS THE DUNE SEA TO THE SAFE ZONE";
     static const char word[] = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
     int n;
@@ -359,10 +351,7 @@ static void glyph_present(int font, unsigned char c, int w, int h, const char *w
         failures++;
         return;
     }
-    if (img.width != w || img.height != h) {
-        fprintf(stderr, "FAIL %s: glyph is %ux%u, expected %dx%d\n", what, img.width, img.height, w, h);
-        failures++;
-    }
+    checkf(img.width == w && img.height == h, "%s: glyph is %ux%u, expected %dx%d", what, img.width, img.height, w, h);
     for (i = 0; i < img.width * img.height; i++) {
         opaque += (img.rgba[i] >> 24) == 0xFF && (img.rgba[i] & 0xFF) > 0x80;
     }
@@ -446,15 +435,12 @@ static int longest_objective_fits_three_lines(const char *rom) {
 
 int main(int argc, char **argv) {
     if (argc >= 3 && __builtin_strcmp(argv[1], "rom") == 0) {
-        return longest_objective_fits_three_lines(argv[2]);
+        int result = longest_objective_fits_three_lines(argv[2]);
+
+        if (result != 77) {
+            rs64_test_report("longest_objective_fits_three_lines", rs64_checks, failures);
+        }
+        return result;
     }
-    decodes_ci4_with_palette();
-    decodes_ia8_and_rgba16();
-    redecodes_after_content_change();
-    lookups_race_safely_with_prepare();
-    wrap_keeps_lines_inside_the_column();
-    if (failures == 0) {
-        printf("test_bottom_art: all passed\n");
-    }
-    return failures != 0;
+    return rs64_test_run();
 }

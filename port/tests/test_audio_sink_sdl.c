@@ -17,17 +17,12 @@
 static void (*sink)(const u8 *bytes, u32 size, u32 rate);
 static u8 samples[SIZE];
 static int done;
-static int failures;
+
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 void rs64_ai_set_sink(void (*s)(const u8 *bytes, u32 size, u32 rate)) {
     sink = s;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static void sleep_ms(int ms) {
@@ -42,18 +37,12 @@ static void *ai_while_android_holds_the_mixer(void *unused) {
     return NULL;
 }
 
-int main(void) {
+TEST(pause_queues_sound_without_waiting_for_the_mixer) {
     pthread_t t;
     Uint32 before;
     Uint32 after;
     int i;
 
-    setenv("SDL_AUDIODRIVER", "dummy", 1);
-    rs64_audio_sink_open(RS64_SINK_SDL, NULL);
-    if (sink == NULL || SDL_WasInit(SDL_INIT_AUDIO) == 0) {
-        printf("SKIP: no SDL audio\n");
-        return 77;
-    }
     memset(samples, 0x11, sizeof(samples));
     sink(samples, SIZE, RATE);
     check(SDL_GetAudioDeviceStatus(DEVICE) == SDL_AUDIO_PLAYING, "the sink opened and started a device");
@@ -77,9 +66,14 @@ int main(void) {
     SDL_PauseAudioDevice(DEVICE, 1);
     after = SDL_GetQueuedAudioSize(DEVICE);
     check(after > before, "the sound heard while paused is queued at the resume");
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    setenv("SDL_AUDIODRIVER", "dummy", 1);
+    rs64_audio_sink_open(RS64_SINK_SDL, NULL);
+    if (sink == NULL || SDL_WasInit(SDL_INIT_AUDIO) == 0) {
+        printf("SKIP: no SDL audio\n");
+        return 77;
     }
-    printf("test_audio_sink_sdl: ok\n");
-    return 0;
+    return rs64_test_run();
 }

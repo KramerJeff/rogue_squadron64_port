@@ -5,14 +5,9 @@
 #include <stdlib.h>
 
 static u8 eeprom[0x200];
-static int failures;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 void *rs_malloc(u32 size, u16 tag) {
     return calloc(1, (size_t)size);
@@ -58,18 +53,15 @@ static u8 level_medal(struct account_data *acct, int level) {
     return (acct->packedMedals[level >> 2] >> ((level & 3) * 2)) & 3;
 }
 
-int main(void) {
-    const char *path = getenv("RS64_SAVE");
+static FILE *save;
+
+TEST(results_screen_reaches_the_save) {
     static const u8 asset[0x20] = { 'N', 'R', 'S', 'E', 0, 0, 2, 0, 0, 0, 0, 0xB0, 0, 0, 0, 2 };
     struct SaveDataBody body;
     struct account_data *acct;
     int copy;
-    FILE *f;
+    FILE *f = save;
 
-    if (path == NULL || (f = fopen(path, "rb")) == NULL) {
-        fprintf(stderr, "SKIP no save file; mission_results writes it from the ROM\n");
-        return 77;
-    }
     check(fread(eeprom, 1, sizeof(eeprom), f) == sizeof(eeprom), "save file holds 512 bytes");
     fclose(f);
     check(initSaveData((void *)asset, no_repair) == 1, "initSaveData accepts the save");
@@ -84,9 +76,14 @@ int main(void) {
         check(level_medal(acct, 1) == MEDAL_NONE, "no medal for level 1");
         check(acct->playerRank == 0, "rank stays trainee");
     }
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    const char *path = getenv("RS64_SAVE");
+
+    if (path == NULL || (save = fopen(path, "rb")) == NULL) {
+        fprintf(stderr, "SKIP no save file; mission_results writes it from the ROM\n");
+        return 77;
     }
-    printf("test_game_results_save: ok\n");
-    return 0;
+    return rs64_test_run();
 }

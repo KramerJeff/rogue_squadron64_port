@@ -4,7 +4,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static struct MeshInstance mesh;
 static struct object_entry entry;
 static struct meshdef0_inner nodes[2];
@@ -13,13 +14,6 @@ static void *meshSeen;
 static void *objSeen;
 static void *moveDst;
 static void *released;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 u16 gNpcCategoryHeads[0x20];
 s32 gMissionDifficulty;
@@ -91,12 +85,12 @@ void releaseMeshInstance(struct MeshInstance *m) {
     released = m;
 }
 
-static void tank_droid_views_name_the_mesh(void) {
+TEST(tank_droid_views_name_the_mesh) {
     check(offsetof(TankDroidBone, flags) == offsetof(struct meshdef0, flags), "tank droid bone flags");
     check(offsetof(TankDroidBone, pivotX) == offsetof(struct meshdef0, somevector0), "tank droid bone pivot");
 }
 
-static void tank_droid_spawns_fires_and_frees_through_its_context(void) {
+TEST(tank_droid_spawns_fires_and_frees_through_its_context) {
     static u64 block[0x60];
     static struct NpcContext owner;
     static u32 rec[0x40];
@@ -117,14 +111,4 @@ static void tank_droid_spawns_fires_and_frees_through_its_context(void) {
     released = NULL;
     npcTankDroidUpdate((u8 *)&owner, 2, NULL);
     check(released == &mesh, "free releases the droid mesh");
-}
-
-int main(void) {
-    tank_droid_views_name_the_mesh();
-    tank_droid_spawns_fires_and_frees_through_its_context();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_tank_droid: ok\n");
-    return 0;
 }

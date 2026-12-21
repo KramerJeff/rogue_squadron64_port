@@ -6,14 +6,7 @@
 #include "main/scene_slot_types.h"
 #include "../src/lit_faces.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     __builtin_memset(m, 0, sizeof(Mat4x3));
@@ -61,7 +54,7 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
 void rotateMat34ByQuat(Mat4x3 m, Vec4f q) {
 }
 
-static void camera_matches_the_scene_camera(void) {
+TEST(camera_matches_the_scene_camera) {
     check(offsetof(struct BridgeRenderCtxFull, lights) == offsetof(struct SceneViewCamera, lights), "camera_matches_the_scene_camera: lights");
     check(offsetof(struct BridgeRenderCtxFull, late) == offsetof(struct SceneViewCamera, lateList), "camera_matches_the_scene_camera: late");
     check(offsetof(struct BridgeRenderCtxFull, early) == offsetof(struct SceneViewCamera, earlyList), "camera_matches_the_scene_camera: early");
@@ -75,11 +68,11 @@ static void camera_matches_the_scene_camera(void) {
     check(((uintptr_t)bridgeCameraSetup % _Alignof(struct BridgeRenderCtxFull)) == 0, "camera_matches_the_scene_camera: storage alignment");
 }
 
-static void mesh_list_node_is_the_instance_node(void) {
+TEST(mesh_list_node_is_the_instance_node) {
     check(offsetof(struct MeshListObj, node) == offsetof(struct MeshInstance, meshdef0), "mesh_list_node_is_the_instance_node");
 }
 
-static void blue_lights_sit_at_their_posts(void) {
+TEST(blue_lights_sit_at_their_posts) {
     static const f32 posts[3][3] = {
         { -11.31f, 3.39f, 4.71f },
         { -1.47f, 3.39f, -12.15f },
@@ -102,23 +95,11 @@ static void blue_lights_sit_at_their_posts(void) {
 }
 
 
-static void bridge_lights_read_as_scene_lights(void) {
+TEST(bridge_lights_read_as_scene_lights) {
     check(offsetof(struct BridgeLight, type) == offsetof(struct Rs64Light, type), "bridge lights: type");
     check(offsetof(struct BridgeLight, pos) == offsetof(struct Rs64Light, pos), "bridge lights: pos");
     check(offsetof(struct BridgeLight, dirX) == offsetof(struct Rs64Light, dir), "bridge lights: dir");
     check(offsetof(struct BridgeLight, color) == offsetof(struct Rs64Light, color), "bridge lights: colour");
     check(offsetof(struct BridgeLight, range) == offsetof(struct Rs64Light, range), "bridge lights: range");
     check(sizeof(struct BridgeLight) >= sizeof(struct Rs64Light), "bridge lights: size");
-}
-
-int main(void) {
-    camera_matches_the_scene_camera();
-    mesh_list_node_is_the_instance_node();
-    blue_lights_sit_at_their_posts();
-    bridge_lights_read_as_scene_lights();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_bridge: ok\n");
-    return 0;
 }

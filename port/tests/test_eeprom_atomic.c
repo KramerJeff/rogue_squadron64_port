@@ -15,16 +15,12 @@ static char dir[256];
 static char path[512];
 static char tmp[520];
 static int hook_saw_new;
-static int failures;
+
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static int renamed;
 static int dir_synced_after_rename;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static int file_is(const char *p, u8 first, u8 rest) {
     u8 data[BYTES + 1];
@@ -60,7 +56,7 @@ static int crash_before_rename(const char *from, const char *to) {
     return -1;
 }
 
-static void test_eeprom_write_is_atomic(void) {
+TEST(test_eeprom_write_is_atomic) {
     u8 block[8];
     u8 back[8];
     write_old_save();
@@ -79,7 +75,7 @@ static void test_eeprom_write_is_atomic(void) {
     check(access(tmp, F_OK) != 0, "no temporary file is left behind");
 }
 
-static void test_unwritable_temp_keeps_old_save(void) {
+TEST(test_unwritable_temp_keeps_old_save) {
     u8 block[8];
     unlink(tmp);
     write_old_save();
@@ -105,7 +101,7 @@ static int fsync_and_note(int fd) {
     return fsync(fd);
 }
 
-static void test_directory_synced_after_rename(void) {
+TEST(test_directory_synced_after_rename) {
     u8 block[8];
     unlink(tmp);
     write_old_save();
@@ -120,7 +116,7 @@ static void test_directory_synced_after_rename(void) {
     check(dir_synced_after_rename, "the save directory is synced after the rename");
 }
 
-static void test_failed_write_is_reported(void) {
+TEST(test_failed_write_is_reported) {
     u8 block[8];
     char log[600];
     char want[700];
@@ -157,21 +153,17 @@ static void test_failed_write_is_reported(void) {
 }
 
 int main(void) {
+    int result;
+
     snprintf(dir, sizeof(dir), "/tmp/rs64_eeprom_atomic_XXXXXX");
     if (mkdtemp(dir) == NULL) {
         return 1;
     }
     snprintf(path, sizeof(path), "%s/eeprom.bin", dir);
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    test_eeprom_write_is_atomic();
-    test_unwritable_temp_keeps_old_save();
-    test_directory_synced_after_rename();
-    test_failed_write_is_reported();
+    result = rs64_test_run();
     unlink(tmp);
     unlink(path);
     rmdir(dir);
-    if (failures == 0) {
-        printf("test_eeprom_atomic: ok\n");
-    }
-    return failures != 0;
+    return result;
 }

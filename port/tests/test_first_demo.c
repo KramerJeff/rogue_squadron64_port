@@ -2,16 +2,9 @@
 
 #include "../src/first_demo.h"
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-int main(void) {
+TEST(first_demo_option) {
     check(rs64_first_demo(0) == 0, "no option keeps the game's demo");
     check(rs64_first_demo(3) == 3, "no option keeps any demo");
     check(!rs64_first_demo_parse("6"), "6 rejected");
@@ -24,9 +17,4 @@ int main(void) {
     check(rs64_first_demo(0) == 5, "first demo is the option");
     check(rs64_first_demo(1) == 1, "later demos follow the game");
     check(rs64_first_demo(0) == 0, "option used once");
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_first_demo: ok\n");
-    return 0;
 }

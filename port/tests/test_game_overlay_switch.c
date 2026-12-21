@@ -9,21 +9,15 @@ extern u8 gTextureContextCount;
 extern u32 gBackdropRequestNextToken;
 void loadOverlay(s32 overlay);
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static void menu_session(void) {
     gTextureContextCount = 6;
     gBackdropRequestNextToken = 9;
 }
 
-static void same_overlay_keeps_the_menu_state(void) {
+TEST(same_overlay_keeps_the_menu_state) {
     loadOverlay(1);
     menu_session();
     loadOverlay(1);
@@ -31,7 +25,7 @@ static void same_overlay_keeps_the_menu_state(void) {
     check(gBackdropRequestNextToken == 9, "same_overlay_keeps_the_menu_state: gBackdropRequestNextToken kept");
 }
 
-static void switch_back_to_the_menu_restarts_it(void) {
+TEST(switch_back_to_the_menu_restarts_it) {
     loadOverlay(1);
     menu_session();
     loadOverlay(2);
@@ -44,11 +38,5 @@ static void switch_back_to_the_menu_restarts_it(void) {
 
 int main(void) {
     rs64_overlay_snapshot();
-    same_overlay_keeps_the_menu_state();
-    switch_back_to_the_menu_restarts_it();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_overlay_switch: ok\n");
-    return 0;
+    return rs64_test_run();
 }

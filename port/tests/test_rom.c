@@ -6,14 +6,7 @@
 
 #include "../src/os/os_internal.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void hex(const u8 *d, char *out) {
     int i;
@@ -22,7 +15,7 @@ static void hex(const u8 *d, char *out) {
     }
 }
 
-static void sha1_vectors(void) {
+TEST(sha1_vectors) {
     u8 d[20];
     char h[41];
     char *big;
@@ -54,13 +47,10 @@ static void rom_case(const u8 *bytes, size_t len, const char *needle, const char
     r = rs64_rom_load(path, err, sizeof(err));
     unlink(path);
     check(r == -1, what);
-    if (strstr(err, needle) == NULL) {
-        fprintf(stderr, "FAIL %s: message '%s' lacks '%s'\n", what, err, needle);
-        failures++;
-    }
+    checkf(strstr(err, needle) != NULL, "%s: message '%s' lacks '%s'", what, err, needle);
 }
 
-static void rom_rejections(void) {
+TEST(rom_rejections) {
     static const u8 v64[] = {0x37, 0x80, 0x40, 0x12, 0, 0, 0, 0};
     static const u8 n64[] = {0x40, 0x12, 0x37, 0x80, 0, 0, 0, 0};
     static const u8 z64[] = {0x80, 0x37, 0x12, 0x40, 0, 0, 0, 0};
@@ -70,10 +60,4 @@ static void rom_rejections(void) {
     rom_case(NULL, 0, "empty", "empty rejected");
     rom_case(z64, sizeof(z64), "not Star Wars: Rogue Squadron (USA) 1.0", "wrong sha1 rejected");
     check(rs64_rom_load("/nonexistent/rom.z64", err, sizeof(err)) == -1 && err[0] != '\0', "missing file");
-}
-
-int main(void) {
-    sha1_vectors();
-    rom_rejections();
-    return failures != 0;
 }

@@ -9,14 +9,7 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -115,69 +108,6 @@ static void build(u8 *f) {
     put32(f + BUCKET + 0x14, 0xFFFFFFFF);
 }
 
-static void test_header(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    check(rs64_dat_swap(f, FILE_SIZE) == 0, "swap ok");
-    check(rd32(f) == 1 && rd32(f + 4) == LIST0 && rd32(f + 0x3C) == LIST7 && rd32(f + 0x44) == HASH, "header");
-    check(rd32(f + LIST0) == ITEM0 - LIST0 && rd32(f + LIST7) == ITEM7 - LIST7, "offset lists");
-}
-
-static void test_item_header(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    rs64_dat_swap(f, FILE_SIZE);
-    check(rd16(f + ITEM0) == 0x26 && f[ITEM0 + 2] == 0 && f[ITEM0 + 3] == 1, "subtype and type bytes");
-    check(rd16(f + ITEM0 + 4) == 0x1234 && rd16(f + ITEM0 + 6) == 0x5678, "item halves");
-    check(rd32(f + ITEM0 + 8) == ITEM0_SIZE && rd32(f + ITEM0 + 0xC) == 0x60, "item size and name");
-}
-
-static void test_item_body(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    rs64_dat_swap(f, FILE_SIZE);
-    check(rdf(f + ITEM0 + 0x10) == 1.5f && rdf(f + ITEM0 + 0x18) == -2.0f, "position");
-    check(rd32(f + ITEM0 + 0x4C) == 4 && rd32(f + ITEM0 + 0x5C) == 0x6C, "flags and mesh name");
-    check(strcmp((char *)f + ITEM0 + 0x60, "camera_01") == 0, "name kept");
-    check(strcmp((char *)f + ITEM0 + 0x6C, "mesh_ab") == 0, "mesh name kept");
-}
-
-static void test_data_after_strings(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    rs64_dat_swap(f, FILE_SIZE);
-    check(strcmp((char *)f + ITEM3 + 0x30, "path") == 0, "spline name kept");
-    check(rd32(f + ITEM3 + 0x20) == 0x38, "spline offset");
-    check(rdf(f + ITEM3 + 0x38) == 7.25f && rdf(f + ITEM3 + 0x3C) == 8.5f, "spline data");
-    check(strcmp((char *)f + ITEM7 + 0x60, "a|ply") == 0, "trigger targets kept");
-    check(rdf(f + ITEM7 + 0x1C) == 30.0f && rd32(f + ITEM7 + 0x68) == 0xAABBCCDD, "trigger data");
-}
-
-static void test_hash(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    rs64_dat_swap(f, FILE_SIZE);
-    check(rd32(f + HASH + 4 * 0x2A) == BUCKET - HASH && rd32(f + HASH) == 0, "hash list");
-    check(rd32(f + BUCKET + 8) == 7 && rd32(f + BUCKET + 0x10) == 0xFFFFFFFF, "bucket entries");
-}
-
-static void test_bad_offset(void) {
-    u8 f[FILE_SIZE];
-    build(f);
-    put32(f + 0x04, FILE_SIZE);
-    check(rs64_dat_swap(f, FILE_SIZE) != 0, "list past the end");
-    build(f);
-    put32(f + LIST0, FILE_SIZE);
-    check(rs64_dat_swap(f, FILE_SIZE) != 0, "item past the end");
-    build(f);
-    put32(f + ITEM0 + 8, FILE_SIZE);
-    check(rs64_dat_swap(f, FILE_SIZE) != 0, "item size past the end");
-    build(f);
-    put32(f + BUCKET + 0x10, 0);
-    put32(f + BUCKET + 0x14, 0);
-    check(rs64_dat_swap(f, FILE_SIZE) != 0, "bucket without an end");
-}
-
 #define ONE_LIST 0x48
 #define ONE_ITEM 0x4C
 #define ONE_MAX 0x200
@@ -196,7 +126,88 @@ static int one_swap(u8 *f, u32 size) {
     return rs64_dat_swap(f, ONE_ITEM + size);
 }
 
-static void test_unknown_item_type(void) {
+static void check_string_field(int type, u16 sub, u32 size, u32 field, const char *what) {
+    u8 f[ONE_MAX];
+    one(f, type, sub, size);
+    put32(f + ONE_ITEM + 0x4C, 2);
+    put32(f + ONE_ITEM + field, size - 0x10);
+    memcpy(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9);
+    check(one_swap(f, size) == 0, what);
+    check(rd32(f + ONE_ITEM + field) == size - 0x10, what);
+    check(memcmp(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9) == 0, what);
+}
+
+TEST(test_arena_string) {
+    char src[] = "tie_fighter";
+    char *copy = rs64_arena_string(src);
+    check(copy != NULL && copy != src && strcmp(copy, "tie_fighter") == 0, "arena string");
+    check(rs64_arena_string(NULL) == NULL, "arena string of NULL");
+}
+
+TEST(test_header) {
+    u8 f[FILE_SIZE];
+    build(f);
+    check(rs64_dat_swap(f, FILE_SIZE) == 0, "swap ok");
+    check(rd32(f) == 1 && rd32(f + 4) == LIST0 && rd32(f + 0x3C) == LIST7 && rd32(f + 0x44) == HASH, "header");
+    check(rd32(f + LIST0) == ITEM0 - LIST0 && rd32(f + LIST7) == ITEM7 - LIST7, "offset lists");
+}
+
+TEST(test_item_header) {
+    u8 f[FILE_SIZE];
+    build(f);
+    rs64_dat_swap(f, FILE_SIZE);
+    check(rd16(f + ITEM0) == 0x26 && f[ITEM0 + 2] == 0 && f[ITEM0 + 3] == 1, "subtype and type bytes");
+    check(rd16(f + ITEM0 + 4) == 0x1234 && rd16(f + ITEM0 + 6) == 0x5678, "item halves");
+    check(rd32(f + ITEM0 + 8) == ITEM0_SIZE && rd32(f + ITEM0 + 0xC) == 0x60, "item size and name");
+}
+
+TEST(test_item_body) {
+    u8 f[FILE_SIZE];
+    build(f);
+    rs64_dat_swap(f, FILE_SIZE);
+    check(rdf(f + ITEM0 + 0x10) == 1.5f && rdf(f + ITEM0 + 0x18) == -2.0f, "position");
+    check(rd32(f + ITEM0 + 0x4C) == 4 && rd32(f + ITEM0 + 0x5C) == 0x6C, "flags and mesh name");
+    check(strcmp((char *)f + ITEM0 + 0x60, "camera_01") == 0, "name kept");
+    check(strcmp((char *)f + ITEM0 + 0x6C, "mesh_ab") == 0, "mesh name kept");
+}
+
+TEST(test_data_after_strings) {
+    u8 f[FILE_SIZE];
+    build(f);
+    rs64_dat_swap(f, FILE_SIZE);
+    check(strcmp((char *)f + ITEM3 + 0x30, "path") == 0, "spline name kept");
+    check(rd32(f + ITEM3 + 0x20) == 0x38, "spline offset");
+    check(rdf(f + ITEM3 + 0x38) == 7.25f && rdf(f + ITEM3 + 0x3C) == 8.5f, "spline data");
+    check(strcmp((char *)f + ITEM7 + 0x60, "a|ply") == 0, "trigger targets kept");
+    check(rdf(f + ITEM7 + 0x1C) == 30.0f && rd32(f + ITEM7 + 0x68) == 0xAABBCCDD, "trigger data");
+}
+
+TEST(test_hash) {
+    u8 f[FILE_SIZE];
+    build(f);
+    rs64_dat_swap(f, FILE_SIZE);
+    check(rd32(f + HASH + 4 * 0x2A) == BUCKET - HASH && rd32(f + HASH) == 0, "hash list");
+    check(rd32(f + BUCKET + 8) == 7 && rd32(f + BUCKET + 0x10) == 0xFFFFFFFF, "bucket entries");
+}
+
+TEST(test_bad_offset) {
+    u8 f[FILE_SIZE];
+    build(f);
+    put32(f + 0x04, FILE_SIZE);
+    check(rs64_dat_swap(f, FILE_SIZE) != 0, "list past the end");
+    build(f);
+    put32(f + LIST0, FILE_SIZE);
+    check(rs64_dat_swap(f, FILE_SIZE) != 0, "item past the end");
+    build(f);
+    put32(f + ITEM0 + 8, FILE_SIZE);
+    check(rs64_dat_swap(f, FILE_SIZE) != 0, "item size past the end");
+    build(f);
+    put32(f + BUCKET + 0x10, 0);
+    put32(f + BUCKET + 0x14, 0);
+    check(rs64_dat_swap(f, FILE_SIZE) != 0, "bucket without an end");
+}
+
+TEST(test_unknown_item_type) {
     u8 f[ONE_MAX];
     one(f, 0, 0x50, 0x60);
     check(one_swap(f, 0x60) != 0, "type 0 item 0x50 is unknown");
@@ -206,7 +217,7 @@ static void test_unknown_item_type(void) {
     check(one_swap(f, 0xB0) == 0, "a music zone is known");
 }
 
-static void test_zone_list_halfwords(void) {
+TEST(test_zone_list_halfwords) {
     static const u16 subs[] = {0x0E, 0x13, 0x14, 0x27, 0x3B, 0x3D, 0x46, 0x4B, 0x01, 0x02, 0x26};
     u8 f[ONE_MAX];
     u32 k;
@@ -224,7 +235,7 @@ static void test_zone_list_halfwords(void) {
     }
 }
 
-static void test_hangar_floats(void) {
+TEST(test_hangar_floats) {
     u8 f[ONE_MAX];
     one(f, 0, 0x07, 0x60);
     putf(f + ONE_ITEM + 0x40, 2.5f);
@@ -233,7 +244,7 @@ static void test_hangar_floats(void) {
     check(rdf(f + ONE_ITEM + 0x40) == 2.5f && rdf(f + ONE_ITEM + 0x44) == -4.0f, "hangar floats stay words");
 }
 
-static void test_phased_variant(void) {
+TEST(test_phased_variant) {
     u8 f[ONE_MAX];
     one(f, 0, 0x46, 0xA8);
     put16(f + ONE_ITEM + 0x8E, 3);
@@ -244,18 +255,7 @@ static void test_phased_variant(void) {
     check(rd32(f + ONE_ITEM + 0x90) == 0x98 && strcmp((char *)f + ONE_ITEM + 0x98, "phase_ab") == 0, "phased name kept");
 }
 
-static void check_string_field(int type, u16 sub, u32 size, u32 field, const char *what) {
-    u8 f[ONE_MAX];
-    one(f, type, sub, size);
-    put32(f + ONE_ITEM + 0x4C, 2);
-    put32(f + ONE_ITEM + field, size - 0x10);
-    memcpy(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9);
-    check(one_swap(f, size) == 0, what);
-    check(rd32(f + ONE_ITEM + field) == size - 0x10, what);
-    check(memcmp(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9) == 0, what);
-}
-
-static void test_string_fields(void) {
+TEST(test_string_fields) {
     check_string_field(0, 0x0E, 0xB0, 0x8C, "probe droid name");
     check_string_field(0, 0x13, 0xB0, 0x8C, "TIE bomber name");
     check_string_field(0, 0x3B, 0xB0, 0x8C, "trooper name");
@@ -269,7 +269,7 @@ static void test_string_fields(void) {
     check_string_field(7, 0x3A, 0x60, 0x2C, "radar marker item");
 }
 
-static void test_spline_events(void) {
+TEST(test_spline_events) {
     u8 f[ONE_MAX];
     one(f, 3, 0x03, 0x1A0);
     put32(f + ONE_ITEM + 0x28, 2);
@@ -291,7 +291,7 @@ static void test_spline_events(void) {
     check(rd16(f + ONE_ITEM + 0xE0) == 7 && rd16(f + ONE_ITEM + 0xE2) == 0x1F, "second command");
 }
 
-static void test_spline_tokens(void) {
+TEST(test_spline_tokens) {
     u8 f[ONE_MAX];
     one(f, 3, 0x08, 0x1A0);
     put32(f + ONE_ITEM + 0x54, 5);
@@ -306,29 +306,4 @@ static void test_spline_tokens(void) {
           "spline token fields are words");
     check(strcmp((char *)f + ONE_ITEM + 0x150, "path_b|path_c") == 0, "spline token name kept");
     check(strcmp((char *)f + ONE_ITEM + 0x160, "wait_d") == 0, "second spline token name kept");
-}
-
-static void test_arena_string(void) {
-    char src[] = "tie_fighter";
-    char *copy = rs64_arena_string(src);
-    check(copy != NULL && copy != src && strcmp(copy, "tie_fighter") == 0, "arena string");
-    check(rs64_arena_string(NULL) == NULL, "arena string of NULL");
-}
-
-int main(void) {
-    test_arena_string();
-    test_header();
-    test_item_header();
-    test_item_body();
-    test_data_after_strings();
-    test_hash();
-    test_bad_offset();
-    test_unknown_item_type();
-    test_zone_list_halfwords();
-    test_hangar_floats();
-    test_phased_variant();
-    test_string_fields();
-    test_spline_events();
-    test_spline_tokens();
-    return failures != 0;
 }

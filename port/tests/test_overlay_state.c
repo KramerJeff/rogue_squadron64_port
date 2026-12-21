@@ -29,15 +29,10 @@ int missionBss;
 #pragma clang section data="" bss=""
 int mainCounter = 11;
 
-static int failures;
-static int hook_done;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+static int hook_done;
 
 static void touch_everything(void) {
     menuCounter = 50;
@@ -52,7 +47,7 @@ static void touch_everything(void) {
     mainCounter = 110;
 }
 
-static void restore_menu_puts_back_data_and_zeroes_bss(void) {
+TEST(restore_menu_puts_back_data_and_zeroes_bss) {
     touch_everything();
     rs64_overlay_restore(1);
     check(menuCounter == 5, "menu data restored");
@@ -67,7 +62,7 @@ static void restore_menu_puts_back_data_and_zeroes_bss(void) {
     check(mainCounter == 110, "main data untouched by a menu restore");
 }
 
-static void restore_mission_leaves_menu_alone(void) {
+TEST(restore_mission_leaves_menu_alone) {
     touch_everything();
     rs64_overlay_restore(0);
     check(missionCounter == 7, "mission data restored");
@@ -77,7 +72,7 @@ static void restore_mission_leaves_menu_alone(void) {
     check(mainCounter == 110, "main data untouched by a mission restore");
 }
 
-static void restore_of_empty_or_unknown_overlay_changes_nothing(void) {
+TEST(restore_of_empty_or_unknown_overlay_changes_nothing) {
     touch_everything();
     rs64_overlay_restore(2);
     rs64_overlay_restore(-1);
@@ -91,7 +86,7 @@ static void slow_hook(OSTask *task) {
     __atomic_store_n(&hook_done, 1, __ATOMIC_SEQ_CST);
 }
 
-static void restore_waits_for_the_render_thread(void) {
+TEST(restore_waits_for_the_render_thread) {
     static OSTask task;
     rs64_gfx_task_hook = slow_hook;
     task.t.type = M_GFXTASK;
@@ -103,13 +98,5 @@ static void restore_waits_for_the_render_thread(void) {
 
 int main(void) {
     rs64_overlay_snapshot();
-    restore_menu_puts_back_data_and_zeroes_bss();
-    restore_mission_leaves_menu_alone();
-    restore_of_empty_or_unknown_overlay_changes_nothing();
-    restore_waits_for_the_render_thread();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
+    return rs64_test_run();
 }

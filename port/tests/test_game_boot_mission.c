@@ -7,17 +7,11 @@ enum PlayerCraft dDefaultCraftForLevel[NUM_LEVELS];
 s32 gDataManifestSlot;
 u8 gMissionFirstAttempt;
 
-static int failures;
+#include "rs64_test.h"
+
 static u32 flagsAtDemoCheck;
 static u32 cheatsAtDemoCheck;
 static int demoChecks;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void *rs_malloc(u32 size, u16 flags) {
     (void)flags;
@@ -119,7 +113,7 @@ static void read_stderr_of_cheats(char *out, size_t size) {
     fclose(tmp);
 }
 
-static void unknown_cheats_are_reported(void) {
+TEST(unknown_cheats_are_reported) {
     char out[512];
 
     rs64_cheat_add("ABCDEFGH");
@@ -133,7 +127,7 @@ static void unknown_cheats_are_reported(void) {
     check(demoChecks == 0, "cheats alone run no mission");
 }
 
-static void mission_clears_the_pass_flags(void) {
+TEST(mission_clears_the_pass_flags) {
     char out[512];
 
     gGameSettings.unlockAndSettingsFlags[1] = 0x620 | 0x1;
@@ -155,14 +149,4 @@ static void mission_clears_the_pass_flags(void) {
           "the main menu's zeroing is applied");
     check(gMissionState.missionResult == 0 && gMissionState.pilotLoaded == 0 && gGameSettings.currentLevel == 0,
           "the run leaves no mission result, no pilot and level 0");
-}
-
-int main(void) {
-    unknown_cheats_are_reported();
-    mission_clears_the_pass_flags();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_boot_mission: ok\n");
-    return 0;
 }

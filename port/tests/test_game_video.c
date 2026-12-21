@@ -6,17 +6,11 @@
 struct FrameRenderState gFrameRenderState;
 u8 gVideoFlags[12];
 
-static int failures;
+#include "rs64_test.h"
+
 static OSViMode *set_mode;
 static u16 fb_a[512 * 448];
 static u16 fb_b[512 * 448];
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count) {
 }
@@ -64,7 +58,7 @@ static void init(s16 width, s16 height, u16 top, u16 bottom, u8 interlace, u8 sh
     initVideoSubsystem(width, height, top, bottom, 16, 1, 1, 0, 0, interlace, shared, 0, 0, fbs, 1, 1);
 }
 
-static void title_mode(void) {
+TEST(title_mode) {
     int i;
     init(512, 448, 16, 16, 1, 1);
     check(set_mode == &gViModes[0], "title: antialiased mode 0 set");
@@ -77,7 +71,7 @@ static void title_mode(void) {
     }
 }
 
-static void mission_mode(void) {
+TEST(mission_mode) {
     int i;
     init(320, 224, 8, 8, 0, 0);
     check(set_mode == &gViModes[0], "mission: antialiased mode 0 set");
@@ -90,7 +84,7 @@ static void mission_mode(void) {
     }
 }
 
-static void blanking_keeps_the_first_line(void) {
+TEST(blanking_keeps_the_first_line) {
     init(512, 448, 16, 16, 1, 1);
     swapBufferWithViMode();
     check(set_mode == &gCurrentViMode.mode, "swap: the copy is set");
@@ -100,11 +94,4 @@ static void blanking_keeps_the_first_line(void) {
     selectAndApplyViMode();
     check(gCurrentViMode.mode.fldRegs[0].vStart == ((53u << 16) | 53), "select: field 0 blanked at line 53");
     check(gCurrentViMode.mode.fldRegs[1].vStart == ((53u << 16) | 53), "select: field 1 blanked at line 53");
-}
-
-int main(void) {
-    title_mode();
-    mission_mode();
-    blanking_keeps_the_first_line();
-    return failures != 0;
 }

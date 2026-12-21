@@ -13,14 +13,7 @@
 #include "../src/rdram.h"
 #include "../src/run_log.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void read_file(const char *dir, const char *name, char *out, size_t size) {
     char path[512];
@@ -68,7 +61,7 @@ static void say(const char *s) {
     }
 }
 
-static void test_second_open_keeps_previous(void) {
+TEST(test_second_open_keeps_previous) {
     char dir[64];
     char text[64];
     int saved = dup(2);
@@ -87,7 +80,7 @@ static void test_second_open_keeps_previous(void) {
     check(count_files(dir) == 2, "no third file");
 }
 
-static void test_third_open_drops_the_oldest(void) {
+TEST(test_third_open_drops_the_oldest) {
     char dir[64];
     char text[64];
     int saved = dup(2);
@@ -108,7 +101,7 @@ static void test_third_open_drops_the_oldest(void) {
     check(count_files(dir) == 2, "still two files");
 }
 
-static void test_missing_dir_is_made(void) {
+TEST(test_missing_dir_is_made) {
     char dir[64];
     char logs[96];
     char text[64];
@@ -124,7 +117,7 @@ static void test_missing_dir_is_made(void) {
     check(strcmp(text, "made") == 0, "the log is in the new directory");
 }
 
-static void test_unwritable_dir_fails_and_keeps_stderr(void) {
+TEST(test_unwritable_dir_fails_and_keeps_stderr) {
     int saved = dup(2);
     struct stat before;
     struct stat after;
@@ -137,7 +130,7 @@ static void test_unwritable_dir_fails_and_keeps_stderr(void) {
     close(saved);
 }
 
-static void test_crash_report_lands_in_log(void) {
+TEST(test_crash_report_lands_in_log) {
     char dir[64];
     char text[4096];
     char *base;
@@ -165,17 +158,4 @@ static void test_crash_report_lands_in_log(void) {
     check(base != NULL, "the image base line is in the log");
     rest = base != NULL ? strchr(base, '\n') + 1 : NULL;
     check(rest != NULL && strchr(rest, '\n') != NULL, "a backtrace line follows");
-}
-
-int main(void) {
-    test_second_open_keeps_previous();
-    test_third_open_drops_the_oldest();
-    test_missing_dir_is_made();
-    test_unwritable_dir_fails_and_keeps_stderr();
-    test_crash_report_lands_in_log();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_run_log: ok\n");
-    return 0;
 }

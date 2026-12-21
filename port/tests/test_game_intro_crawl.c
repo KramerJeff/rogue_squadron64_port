@@ -8,14 +8,7 @@
 
 #include "main/scene_slot_types.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static u8 *highArena;
 static size_t highUsed;
@@ -72,7 +65,16 @@ s32 enqueueMeshForDeferredRelease(struct meshdef1 *m) {
     return 0;
 }
 
-static void text_mesh_links_glyph_faces_by_name(void) {
+TEST(camera_setup_reads_as_a_scene_camera) {
+    check(offsetof(struct UnkModelViewerView, lights) == offsetof(struct SceneViewCamera, lights), "view lights");
+    check(offsetof(struct UnkModelViewerView, lateList) == offsetof(struct SceneViewCamera, lateList), "view late list");
+    check(offsetof(struct UnkModelViewerView, earlyList) == offsetof(struct SceneViewCamera, earlyList), "view early list");
+    check(offsetof(struct UnkModelViewerView, width) == offsetof(struct SceneViewCamera, width), "view width");
+    check(offsetof(struct UnkModelViewerView, farPlane) == offsetof(struct SceneViewCamera, farPlane), "view far plane");
+    check(offsetof(struct UnkModelViewerView, invMtx) == offsetof(struct SceneViewCamera, mtx), "view matrix");
+}
+
+TEST(text_mesh_links_glyph_faces_by_name) {
     struct meshdef0_inner page;
     struct UnkTextMesh *mesh;
     struct UnkGlyphFace *g;
@@ -104,23 +106,4 @@ static void text_mesh_links_glyph_faces_by_name(void) {
     frees = 0;
     freeIntroCrawlTextMesh((struct UnkModelViewer *)&page);
     check(frees == 4, "free walks the lines, their vertices and the glyph faces");
-}
-
-static void camera_setup_reads_as_a_scene_camera(void) {
-    check(offsetof(struct UnkModelViewerView, lights) == offsetof(struct SceneViewCamera, lights), "view lights");
-    check(offsetof(struct UnkModelViewerView, lateList) == offsetof(struct SceneViewCamera, lateList), "view late list");
-    check(offsetof(struct UnkModelViewerView, earlyList) == offsetof(struct SceneViewCamera, earlyList), "view early list");
-    check(offsetof(struct UnkModelViewerView, width) == offsetof(struct SceneViewCamera, width), "view width");
-    check(offsetof(struct UnkModelViewerView, farPlane) == offsetof(struct SceneViewCamera, farPlane), "view far plane");
-    check(offsetof(struct UnkModelViewerView, invMtx) == offsetof(struct SceneViewCamera, mtx), "view matrix");
-}
-
-int main(void) {
-    camera_setup_reads_as_a_scene_camera();
-    text_mesh_links_glyph_faces_by_name();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_intro_crawl: ok\n");
-    return 0;
 }

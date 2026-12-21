@@ -13,14 +13,8 @@
 
 #undef errno
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static OSContPad map(const RS64InputState *in) {
     OSContPad out;
@@ -29,7 +23,7 @@ static OSContPad map(const RS64InputState *in) {
     return out;
 }
 
-static void neutral_gives_nothing(void) {
+TEST(neutral_gives_nothing) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -44,10 +38,7 @@ static void pad_button(u32 bit, u16 expect, const char *what) {
     memset(&in, 0, sizeof(in));
     in.buttons = bit;
     out = map(&in);
-    if (out.button != expect) {
-        fprintf(stderr, "FAIL: pad %s gives 0x%04x, want 0x%04x\n", what, out.button, expect);
-        failures++;
-    }
+    checkf(out.button == expect, "pad %s gives 0x%04x, want 0x%04x", what, out.button, expect);
     check(out.stick_x == 0 && out.stick_y == 0, "pad button leaves the stick centred");
 }
 
@@ -57,31 +48,28 @@ static void key(u32 bit, u16 expect, s8 x, s8 y, const char *what) {
     memset(&in, 0, sizeof(in));
     in.keys = bit;
     out = map(&in);
-    if (out.button != expect || out.stick_x != x || out.stick_y != y) {
-        fprintf(stderr, "FAIL: key %s gives 0x%04x %d,%d, want 0x%04x %d,%d\n", what, out.button, out.stick_x,
-                out.stick_y, expect, x, y);
-        failures++;
-    }
+    checkf(out.button == expect && out.stick_x == x && out.stick_y == y,
+           "key %s gives 0x%04x %d,%d, want 0x%04x %d,%d", what, out.button, out.stick_x, out.stick_y, expect, x, y);
 }
 
-static void pad_buttons(void) {
+TEST(pad_buttons) {
     pad_button(RS64_PAD_A, A_BUTTON, "A");
     pad_button(RS64_PAD_B, B_BUTTON, "B");
     pad_button(RS64_PAD_START, START_BUTTON, "START");
 }
 
-static void test_dpad_maps_to_n64_dpad(void) {
+TEST(test_dpad_maps_to_n64_dpad) {
     pad_button(RS64_PAD_DPAD_UP, U_JPAD, "dpad up");
     pad_button(RS64_PAD_DPAD_DOWN, D_JPAD, "dpad down");
     pad_button(RS64_PAD_DPAD_LEFT, L_JPAD, "dpad left");
     pad_button(RS64_PAD_DPAD_RIGHT, R_JPAD, "dpad right");
 }
 
-static void test_lb_maps_to_l(void) {
+TEST(test_lb_maps_to_l) {
     pad_button(RS64_PAD_LB, L_TRIG, "LB");
 }
 
-static void test_unmapped_buttons_do_nothing(void) {
+TEST(test_unmapped_buttons_do_nothing) {
     pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB, 0, "X, Y and RB");
 }
 
@@ -96,7 +84,7 @@ static void step(u32 buttons, u32 keys, int expect_open, const char *what) {
     check(rs64_panel_open() == expect_open, what);
 }
 
-static void select_opens_panel_and_zeroes_pad(void) {
+TEST(select_opens_panel_and_zeroes_pad) {
     int before = rs64_overlay_on();
     step(0, 0, 0, "released and closed first");
     step(RS64_PAD_BACK, 0, 1, "pressing Select opens the panel");
@@ -114,7 +102,7 @@ static void select_opens_panel_and_zeroes_pad(void) {
     check(rs64_overlay_on() == before, "Select no longer toggles the readout");
 }
 
-static void triggers(void) {
+TEST(triggers) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -134,7 +122,7 @@ static void triggers(void) {
     check(out.button == Z_TRIG, "left trigger past half travel gives Z");
 }
 
-static void right_stick(void) {
+TEST(right_stick) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -157,7 +145,7 @@ static void right_stick(void) {
     check(out.stick_x == 0 && out.stick_y == 0, "right stick leaves the N64 stick centred");
 }
 
-static void left_stick(void) {
+TEST(left_stick) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -188,7 +176,7 @@ static void left_stick(void) {
     check(out.button == 0, "left stick gives no buttons");
 }
 
-static void dead_zone(void) {
+TEST(dead_zone) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -206,7 +194,7 @@ static void dead_zone(void) {
     check(out.stick_x > 0 && out.stick_x < 10, "stick just past the dead zone gives a small value");
 }
 
-static void keys(void) {
+TEST(keys) {
     key(RS64_KEY_X, A_BUTTON, 0, 0, "X");
     key(RS64_KEY_C, B_BUTTON, 0, 0, "C");
     key(RS64_KEY_A, Z_TRIG, 0, 0, "A");
@@ -224,7 +212,7 @@ static void keys(void) {
     key(RS64_KEY_UP | RS64_KEY_RIGHT, 0, 80, 80, "up and right");
 }
 
-static void keys_and_pad_combine(void) {
+TEST(keys_and_pad_combine) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
@@ -236,7 +224,7 @@ static void keys_and_pad_combine(void) {
     check(out.stick_x == 80 && out.stick_y == 80, "arrows set their axis, the pad keeps the other");
 }
 
-static void poll_without_device_is_connected_and_neutral(void) {
+TEST(poll_without_device_is_connected_and_neutral) {
     OSContPad out;
     memset(&out, 0x55, sizeof(out));
     rs64_input_poll(&out);
@@ -251,7 +239,7 @@ static void pressing_a(OSContPad *out) {
     out->errno = CONT_NO_RESPONSE_ERROR;
 }
 
-static void read_data_fills_port_0_from_the_hook(void) {
+TEST(read_data_fills_port_0_from_the_hook) {
     OSContPad pads[MAXCONTROLLERS];
     int i;
     rs64_cont_read_hook = pressing_a;
@@ -268,7 +256,7 @@ static void read_data_fills_port_0_from_the_hook(void) {
     check(pads[0].errno == 0 && pads[0].button == 0 && pads[0].stick_x == 0, "no hook: port 0 connected and neutral");
 }
 
-static void start_moved_to_y(void) {
+TEST(start_moved_to_y) {
     RS64InputState in;
     OSContPad out;
     rs64_controls_reset();
@@ -295,14 +283,14 @@ static void start_moved_to_y(void) {
     rs64_controls_reset();
 }
 
-static void unbound_x_does_nothing(void) {
+TEST(unbound_x_does_nothing) {
     rs64_controls_reset();
     pad_button(RS64_PAD_X, 0, "X");
     pad_button(RS64_PAD_Y, 0, "Y");
     pad_button(RS64_PAD_RB, 0, "RB");
 }
 
-static void dpad_override(void) {
+TEST(dpad_override) {
     rs64_controls_reset();
     rs64_controls_bind(RS64_N64_A, RS64_SRC_DPAD_UP);
     pad_button(RS64_PAD_DPAD_UP, A_BUTTON, "dpad up bound to A");
@@ -310,7 +298,7 @@ static void dpad_override(void) {
     rs64_controls_reset();
 }
 
-static void invert_y(void) {
+TEST(invert_y) {
     RS64InputState in;
     OSContPad out;
     rs64_controls_reset();
@@ -330,7 +318,7 @@ static void invert_y(void) {
     rs64_controls_reset();
 }
 
-static void smooth_response_applies(void) {
+TEST(smooth_response_applies) {
     RS64InputState in;
     OSContPad out;
     int linear;
@@ -347,28 +335,5 @@ static void smooth_response_applies(void) {
 
 int main(void) {
     rs64_controls_reset();
-    neutral_gives_nothing();
-    pad_buttons();
-    test_dpad_maps_to_n64_dpad();
-    test_lb_maps_to_l();
-    test_unmapped_buttons_do_nothing();
-    select_opens_panel_and_zeroes_pad();
-    triggers();
-    right_stick();
-    left_stick();
-    dead_zone();
-    keys();
-    keys_and_pad_combine();
-    poll_without_device_is_connected_and_neutral();
-    read_data_fills_port_0_from_the_hook();
-    start_moved_to_y();
-    unbound_x_does_nothing();
-    dpad_override();
-    invert_y();
-    smooth_response_applies();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_input_map: ok\n");
-    return 0;
+    return rs64_test_run();
 }

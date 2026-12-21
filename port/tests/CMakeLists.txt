@@ -8,6 +8,10 @@ function(rs64_add_test name)
     set_tests_properties(${name} PROPERTIES LABELS unit)
 endfunction()
 
+rs64_add_test(test_rs64_test test_rs64_test.c)
+add_test(NAME compare_check_counts_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_check_counts.py)
+set_tests_properties(compare_check_counts_tool PROPERTIES LABELS unit)
 rs64_add_test(test_fp_helpers test_fp_helpers.c)
 add_test(NAME check_object_count_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DCHECK_SCRIPT=${RS64_ROOT}/port/tests/check_object_count.cmake

@@ -9,7 +9,8 @@
 #define CLIP_FRAMES 40
 #define CLIP_WORDS 0x400
 
-static int failures;
+#include "rs64_test.h"
+
 unsigned int rs64_gsm_frames(void);
 static u32 clip[CLIP_WORDS];
 static u8 pool[0x8000] __attribute__((aligned(16)));
@@ -21,13 +22,6 @@ static u32 alloc_rate;
 static int alloc_calls;
 static int yields;
 static int frees;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void *rs_malloc(u32 size, u16 flags) {
     void *p = pool + pool_used;
@@ -154,7 +148,7 @@ static void decode_reference(s16 *out) {
     decodeAndFillVoiceBlock((struct VoiceDecodeState *)&ref, (u8 *)out);
 }
 
-static void check_layout(void) {
+TEST(check_layout) {
     check(offsetof(struct SpeechStream, framesLeft) == offsetof(struct SpeechStreamDecoderSvc, framesLeft),
           "SpeechStream.framesLeft lines up with the decoder");
     check(offsetof(struct SpeechStream, decodeState) == offsetof(struct SpeechStreamDecoderSvc, decodeState),
@@ -171,7 +165,7 @@ static void check_layout(void) {
           "the slot fields start after the decoder");
 }
 
-static void check_playback(void) {
+TEST(check_playback) {
     struct SpeechStreamDecoderSvc *v = (struct SpeechStreamDecoderSvc *)&gSpeechStreams[0];
     static s16 want[160];
     s32 handle;
@@ -214,7 +208,7 @@ static void check_playback(void) {
     check(same, "the stream buffer holds the decoded frame in N64 byte order");
 }
 
-static void check_shutdown_lets_the_retrace_stop_the_voice(void) {
+TEST(check_shutdown_lets_the_retrace_stop_the_voice) {
     check(gSpeechStreams[0].slotState == 2, "a voice plays before the shutdown");
     signal(SIGALRM, spun);
     alarm(5);
@@ -223,15 +217,4 @@ static void check_shutdown_lets_the_retrace_stop_the_voice(void) {
     check(gSpeechStreams[0].slotState == 0, "the shutdown waits until the voice stops");
     check(yields >= 4, "the shutdown yields while the voice counts down");
     check(frees == 1, "the voice's stream is freed once");
-}
-
-int main(void) {
-    check_layout();
-    check_playback();
-    check_shutdown_lets_the_retrace_stop_the_voice();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
 }

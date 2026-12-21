@@ -10,14 +10,8 @@
 #include "rs64_native.h"
 #include "../src/gfx/gfx.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static u32 addr32(void *p) {
     return (u32)(uintptr_t)p;
@@ -35,7 +29,14 @@ static u32 list_addr(Gfx *commands) {
 
 static Gfx image_list[4];
 
-static void walk_follows_call_and_branch(Rs64GfxFrame *f) {
+static Rs64GfxFrame frame;
+
+TEST(display_list_commands_are_8_bytes) {
+    check(sizeof(Gfx) == 8, "display list commands are 8 bytes");
+}
+
+TEST(walk_follows_call_and_branch) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(0);
     Gfx *sub = arena_list(1);
     Gfx *tail = arena_list(2);
@@ -60,7 +61,8 @@ static void walk_follows_call_and_branch(Rs64GfxFrame *f) {
     check(f->errors == 0, "call and branch have no errors");
 }
 
-static void segment_addresses_resolve(Rs64GfxFrame *f) {
+TEST(segment_addresses_resolve) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(3);
     Gfx *seg = arena_list(4);
     Gfx *p;
@@ -79,7 +81,8 @@ static void segment_addresses_resolve(Rs64GfxFrame *f) {
     check(f->errors == 0, "segment call has no errors");
 }
 
-static void bad_address_is_reported_and_skipped(Rs64GfxFrame *f) {
+TEST(bad_address_is_reported_and_skipped) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(5);
     Gfx *p = top;
 
@@ -94,7 +97,8 @@ static void bad_address_is_reported_and_skipped(Rs64GfxFrame *f) {
     check(rs64_gfx_debug_state()->draw.blend_color == 0x09080706, "command after bad call runs");
 }
 
-static void endless_list_stops(Rs64GfxFrame *f) {
+TEST(endless_list_stops) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(6);
     Gfx *p = top;
 
@@ -105,7 +109,8 @@ static void endless_list_stops(Rs64GfxFrame *f) {
     check(f->errors == 1, "endless list stops with one error");
 }
 
-static void deep_calls_stop(Rs64GfxFrame *f) {
+TEST(deep_calls_stop) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(7);
     Gfx *p = top;
 
@@ -117,7 +122,8 @@ static void deep_calls_stop(Rs64GfxFrame *f) {
     check(f->errors == 1, "self call stops at the depth limit with one error");
 }
 
-static void image_window_address_resolves(Rs64GfxFrame *f) {
+TEST(image_window_address_resolves) {
+    Rs64GfxFrame *f = &frame;
     Gfx *p = image_list + 1;
 
     gDPSetFillColor(p++, 0xCAFEF00D);
@@ -130,7 +136,7 @@ static void image_window_address_resolves(Rs64GfxFrame *f) {
     check(f->errors == 0, "image list has no errors");
 }
 
-static void image_window_aliasing_the_arena_is_found(void) {
+TEST(image_window_aliasing_the_arena_is_found) {
     check(rs64_gfx_window_aliases_arena(0x7f0010000000ull, 0x7f0010000fffull), "a window whose low word is in the arena aliases");
     check(rs64_gfx_window_aliases_arena(0x7f000ff00000ull, 0x7f0010000100ull), "a window reaching into the arena aliases");
     check(rs64_gfx_window_aliases_arena(0x7f0011ffff00ull, 0x7f0012000100ull), "a window over the arena's end aliases");
@@ -141,7 +147,7 @@ static void image_window_aliasing_the_arena_is_found(void) {
     check(!rs64_gfx_image_aliases_arena(), "this run's image does not alias the arena");
 }
 
-static void image_placement_retries_before_giving_up(void) {
+TEST(image_placement_retries_before_giving_up) {
     check(rs64_gfx_image_placement(0x7f0012000000ull, 0x7f0012100000ull, 0) == RS64_IMAGE_OK, "a clear window is kept");
     check(rs64_gfx_image_placement(0x7f0012000000ull, 0x7f0012100000ull, RS64_IMAGE_MAX_TRIES) == RS64_IMAGE_OK,
           "a clear window is kept after retries");
@@ -156,7 +162,7 @@ static void image_placement_retries_before_giving_up(void) {
           "an aliasing window gives up after the last try");
 }
 
-static void image_reexec_reports_an_exec_failure(void) {
+TEST(image_reexec_reports_an_exec_failure) {
     static char *args[] = {"rs64", NULL};
     const char *msg;
     int verdict;
@@ -174,7 +180,7 @@ static void image_reexec_reports_an_exec_failure(void) {
     check(rs64_gfx_image_placement_error(RS64_IMAGE_OK, 0) == NULL, "a kept image has no message");
 }
 
-static void image_reexec_clears_the_try_count_once_placed(void) {
+TEST(image_reexec_clears_the_try_count_once_placed) {
     static char *args[] = {"rs64", NULL};
 
     setenv("RS64_IMAGE_TRIES", "3", 1);
@@ -187,7 +193,8 @@ static void image_reexec_clears_the_try_count_once_placed(void) {
     check(getenv("RS64_IMAGE_TRIES") == NULL, "the try count is cleared when it gives up");
 }
 
-static void state_commands_apply(Rs64GfxFrame *f) {
+TEST(state_commands_apply) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(8);
     Gfx *p = top;
     const Rs64GfxState *s;
@@ -230,7 +237,8 @@ typedef struct TestChunk {
     Gfx list[0x20];
 } TestChunk;
 
-static void chunk_end_continues_in_next_chunk(Rs64GfxFrame *f) {
+TEST(chunk_end_continues_in_next_chunk) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(20);
     TestChunk *a = (TestChunk *)(arena_list(21) - 1);
     TestChunk *b = (TestChunk *)(arena_list(22) - 1);
@@ -255,7 +263,8 @@ static void chunk_end_continues_in_next_chunk(Rs64GfxFrame *f) {
     check(f->unknown == 0, "chunk: headers are not commands");
 }
 
-static void link_command_branches_to_a_list(Rs64GfxFrame *f) {
+TEST(link_command_branches_to_a_list) {
+    Rs64GfxFrame *f = &frame;
     Gfx *top = arena_list(23);
     Gfx *next = arena_list(24);
 
@@ -271,7 +280,8 @@ static void link_command_branches_to_a_list(Rs64GfxFrame *f) {
     check(rs64_gfx_debug_state()->draw.blend_color == 0x31323334, "link: continues in the linked list");
 }
 
-static void list_at_memory_end_stops(Rs64GfxFrame *f) {
+TEST(list_at_memory_end_stops) {
+    Rs64GfxFrame *f = &frame;
     Gfx *last = (Gfx *)rs64_rdram_end() - 2;
 
     memset(last, 0, 2 * sizeof(Gfx));
@@ -284,27 +294,9 @@ static void list_at_memory_end_stops(Rs64GfxFrame *f) {
 }
 
 int main(int argc, char **argv) {
-    static Rs64GfxFrame frame;
-
     if (argc > 0 && rs64_gfx_reexec_if_aliased(argv) != 0) {
         fprintf(stderr, "FAIL the image still aliases the arena after re-running\n");
         return 1;
     }
-
-    check(sizeof(Gfx) == 8, "display list commands are 8 bytes");
-    walk_follows_call_and_branch(&frame);
-    segment_addresses_resolve(&frame);
-    bad_address_is_reported_and_skipped(&frame);
-    endless_list_stops(&frame);
-    deep_calls_stop(&frame);
-    image_window_address_resolves(&frame);
-    image_window_aliasing_the_arena_is_found();
-    image_placement_retries_before_giving_up();
-    image_reexec_reports_an_exec_failure();
-    image_reexec_clears_the_try_count_once_placed();
-    state_commands_apply(&frame);
-    chunk_end_continues_in_next_chunk(&frame);
-    link_command_branches_to_a_list(&frame);
-    list_at_memory_end_stops(&frame);
-    return failures != 0;
+    return rs64_test_run();
 }

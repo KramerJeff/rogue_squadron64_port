@@ -9,14 +9,7 @@
 #include "rs64_native.h"
 #include "../src/gfx/gfx.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int near(float a, float b) {
     return fabsf(a - b) < 0.01f;
@@ -75,7 +68,10 @@ static Gfx *small_texture(Gfx *p, int slot) {
     return p;
 }
 
-static void fill_rect_in_fill_mode(Rs64GfxFrame *f) {
+static Rs64GfxFrame frame;
+
+TEST(fill_rect_in_fill_mode) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list = list_begin(0);
     Gfx *p = list;
     const Rs64GfxDraw *d;
@@ -103,7 +99,8 @@ static void fill_rect_in_fill_mode(Rs64GfxFrame *f) {
     check(v->r == 255 && v->g == 0 && v->b == 0 && v->a == 255 && near(v->w, 1), "fill: red, w = 1");
 }
 
-static void texrect_coordinates(Rs64GfxFrame *f) {
+TEST(texrect_coordinates) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list = list_begin(1);
     Gfx *p = list;
     const Rs64GfxDraw *d;
@@ -132,7 +129,8 @@ static void texrect_coordinates(Rs64GfxFrame *f) {
     }
 }
 
-static void copy_mode_dsdx(Rs64GfxFrame *f) {
+TEST(copy_mode_dsdx) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list = list_begin(3);
     Gfx *p = list;
     const Rs64GfxDraw *d;
@@ -155,7 +153,8 @@ static void copy_mode_dsdx(Rs64GfxFrame *f) {
     check(br != NULL && near(br->s, 2 + 8) && near(br->t, 4), "copy: dsdx 4 steps one texel per pixel");
 }
 
-static void texrect_flip_swaps_axes(Rs64GfxFrame *f) {
+TEST(texrect_flip_swaps_axes) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list = list_begin(5);
     Gfx *p = list;
     const Rs64GfxDraw *d;
@@ -177,7 +176,8 @@ static void texrect_flip_swaps_axes(Rs64GfxFrame *f) {
     check(tr != NULL && near(tr->s, 0) && near(tr->t, 8), "flip: x steps t");
 }
 
-static void f5_texrect_from_vertex(Rs64GfxFrame *f) {
+TEST(f5_texrect_from_vertex) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list = list_begin(7);
     s16 *vtx = (s16 *)arena(8);
     Gfx *p = list;
@@ -221,15 +221,4 @@ static void f5_texrect_from_vertex(Rs64GfxFrame *f) {
     check(v != NULL && near(v->s, 0) && near(v->t, 0), "sprite: top-left is texel 0");
     v = corner(f, d, 100 + 256, 50 + 128);
     check(v != NULL && near(v->s, 32) && near(v->t, 16), "sprite: bottom-right is the texture size");
-}
-
-int main(void) {
-    static Rs64GfxFrame frame;
-
-    fill_rect_in_fill_mode(&frame);
-    texrect_coordinates(&frame);
-    copy_mode_dsdx(&frame);
-    texrect_flip_swaps_axes(&frame);
-    f5_texrect_from_vertex(&frame);
-    return failures != 0;
 }

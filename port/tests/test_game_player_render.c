@@ -31,7 +31,8 @@ void rs64t_ywing_pose(void *obj, struct meshdef0 *node);
 void rs64t_snow_speeder_pose(void *obj, struct meshdef0 *node);
 int rs64t_xwing_spawn(struct NpcContext *self, void *arg);
 
-static int failures;
+#include "rs64_test.h"
+
 static void *drawnCtx;
 static void *shadowCtx;
 static void *shadowPath;
@@ -40,13 +41,6 @@ struct player_struct gPlayers[4];
 struct SceneViewSlot gSceneViewSlots[4];
 u32 gMissionFlags;
 struct GameSettings gGameSettings;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void releaseMeshInstanceId(struct MeshInstance *inst) {
 }
@@ -193,15 +187,9 @@ static void render_message_reaches_the_draw(int (*render)(struct NpcContext *, v
 int rs64t_awing_gun_yaw(void);
 int rs64t_snow_speeder_releases_its_cable(void);
 
-int main(void) {
-    if (!rs64t_awing_gun_yaw()) {
-        fprintf(stderr, "FAIL a-wing cockpit blasters read the gun yaw by name\n");
-        failures++;
-    }
-    if (!rs64t_snow_speeder_releases_its_cable()) {
-        fprintf(stderr, "FAIL snowspeeder releases its cable through its own state\n");
-        failures++;
-    }
+TEST(player_craft_draw_through_their_own_state) {
+    check(rs64t_awing_gun_yaw(), "a-wing cockpit blasters read the gun yaw by name");
+    check(rs64t_snow_speeder_releases_its_cable(), "snowspeeder releases its cable through its own state");
     render_message_reaches_the_draw(rs64t_ywing_render, "y-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_awing_render, "a-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_vwing_render, "v-wing draws through the whole render message");
@@ -231,8 +219,4 @@ int main(void) {
         rs64t_xwing_spawn(&self, arg);
         check(eulerMtx == (void *)spawnNode.inner.mtx, "x-wing folds its wings through the node's matrix");
     }
-    if (failures == 0) {
-        printf("test_game_player_render: ok\n");
-    }
-    return failures != 0;
 }

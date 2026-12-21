@@ -7,7 +7,8 @@
 
 #undef errno
 
-static int failures;
+#include "rs64_test.h"
+
 static int requests;
 static int last_request;
 static int hushes;
@@ -35,13 +36,6 @@ void rs64_input_state(RS64InputState *s) {
     memset(s, 0, sizeof(*s));
 }
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
 static void expect(int event, int pause, const char *what) {
     int before = requests;
     rs64_present_window_event(event);
@@ -49,7 +43,7 @@ static void expect(int event, int pause, const char *what) {
     check(rs64_present_surface_ok() == !pause, what);
 }
 
-static void app_events(void) {
+TEST(app_events) {
     int before = requests;
 
     hushes = 0;
@@ -68,9 +62,9 @@ static void app_events(void) {
     check(requests == before && hushes == 1, "other app events do nothing");
 }
 
-int main(void) {
+TEST(window_events_pause_and_resume) {
     int before;
-    app_events();
+
     expect(SDL_WINDOWEVENT_MINIMIZED, 1, "minimised pauses");
     expect(SDL_WINDOWEVENT_RESTORED, 0, "restored resumes");
     expect(SDL_WINDOWEVENT_HIDDEN, 1, "hidden pauses");
@@ -81,8 +75,4 @@ int main(void) {
     rs64_present_window_event(SDL_WINDOWEVENT_MOVED);
     rs64_present_window_event(SDL_WINDOWEVENT_FOCUS_LOST);
     check(requests == before, "other window events request nothing");
-    if (failures == 0) {
-        printf("test_present_window: ok\n");
-    }
-    return failures != 0;
 }

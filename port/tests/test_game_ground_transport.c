@@ -3,17 +3,11 @@
 #include <stddef.h>
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static void *identityDst;
 static f32 firstMove[3];
 static int moves;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void setMat34Identity(Mat4x3 m) {
     identityDst = m;
@@ -36,7 +30,7 @@ void buildMat34FromFrame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
     frameDst = dst;
 }
 
-static void transport_views_name_the_actor_and_mesh(void) {
+TEST(transport_views_name_the_actor_and_mesh) {
     check(offsetof(struct NpcObj, objState) == offsetof(struct ActorObject, payload), "transport object state is the payload");
     check(offsetof(struct NpcNodeXform, flags) == offsetof(struct meshdef0, flags), "transport node transform flags");
     check(offsetof(struct NpcNodeXform, pivot) == offsetof(struct meshdef0, somevector0), "transport node transform pivot");
@@ -44,7 +38,7 @@ static void transport_views_name_the_actor_and_mesh(void) {
     check(sizeof(((struct NpcActor *)0)->audio) >= sizeof(struct SndEmitter), "transport engine audio node holds an emitter");
 }
 
-static void turret_matrices_go_to_the_node_matrix(void) {
+TEST(turret_matrices_go_to_the_node_matrix) {
     static struct meshdef0_inner nodes[2];
     static struct meshdef0 def;
     static struct NpcActor actor;
@@ -64,14 +58,4 @@ static void turret_matrices_go_to_the_node_matrix(void) {
     check(moves > 0 && firstMove[0] == -1.0f && firstMove[1] == -2.0f && firstMove[2] == -3.0f,
           "transport turret pose reads the node pivot");
     check(frameDst == (void *)mesh.meshdef0[0].mtx, "transport frame goes to the root node matrix");
-}
-
-int main(void) {
-    transport_views_name_the_actor_and_mesh();
-    turret_matrices_go_to_the_node_matrix();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_ground_transport: ok\n");
-    return 0;
 }

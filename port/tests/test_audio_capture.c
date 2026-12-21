@@ -10,15 +10,7 @@
 
 void (*rs64_audio_task_hook)(OSTask *task);
 
-static int failures;
-
-#define CHECK(cond)                                                    \
-    do {                                                               \
-        if (!(cond)) {                                                 \
-            fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond);    \
-            failures++;                                                \
-        }                                                              \
-    } while (0)
+#include "rs64_test.h"
 
 static u8 *slurp(const char *path, long *size) {
     FILE *f = fopen(path, "rb");
@@ -174,15 +166,14 @@ static void previous_hook(OSTask *t) {
     previous_calls++;
 }
 
-int main(void) {
+TEST(capture_writes_one_file_per_task) {
     char dir[] = "/tmp/rs64_capture_XXXXXX";
     char path[256];
     RS64CaptureList list;
     u8 saved[sizeof(raw)];
     fill();
-    if (mkdtemp(dir) == NULL) {
-        perror("mkdtemp");
-        return 1;
+    if (!check(mkdtemp(dir) != NULL, "mkdtemp")) {
+        return;
     }
     snprintf(path, sizeof(path), "%s/direct.bin", dir);
     list.count = 0;
@@ -214,5 +205,4 @@ int main(void) {
     if (failures == 0) {
         printf("audio capture ok\n");
     }
-    return failures != 0;
 }

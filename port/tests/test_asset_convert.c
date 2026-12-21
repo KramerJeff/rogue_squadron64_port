@@ -10,14 +10,7 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -76,7 +69,7 @@ static const Rs64Field header_fields[] = {
 };
 static const Rs64Struct header_struct = {"Header", 12, sizeof(struct Header), header_fields};
 
-static void test_scalars(void) {
+TEST(test_scalars) {
     u8 file[12] = {0};
     union { f32 f; u32 u; } v;
     Rs64Convert *c;
@@ -92,7 +85,7 @@ static void test_scalars(void) {
     check(rs64_convert_end(c) == 0, "scalars_end");
 }
 
-static void test_links(void) {
+TEST(test_links) {
     u8 file[48] = {0};
     Rs64Convert *c;
     struct Header *h;
@@ -118,7 +111,7 @@ static void test_links(void) {
     check(rs64_convert_end(c) == 0, "links_end");
 }
 
-static void test_out_of_range(void) {
+TEST(test_out_of_range) {
     u8 file[12] = {0};
     Rs64Convert *c;
     struct Header *h;
@@ -129,7 +122,7 @@ static void test_out_of_range(void) {
     check(rs64_convert_end(c) == -1, "out_of_range_fails");
 }
 
-static void test_bytes(void) {
+TEST(test_bytes) {
     u8 file[8] = {0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0};
     Rs64Convert *c = rs64_convert_begin(file, sizeof(file), 0);
     u16 *h = rs64_convert_bytes(c, 2, 4, 2);
@@ -137,12 +130,4 @@ static void test_bytes(void) {
     check(h != NULL && h[0] == 0x5678 && h[1] == 0x9ABC, "bytes_swap_16");
     check(w != NULL && w[0] == 0x9ABCDEF0, "bytes_swap_32");
     check(rs64_convert_end(c) == 0, "bytes_end");
-}
-
-int main(void) {
-    test_scalars();
-    test_links();
-    test_out_of_range();
-    test_bytes();
-    return failures != 0;
 }

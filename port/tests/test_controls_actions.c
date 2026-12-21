@@ -4,14 +4,7 @@
 
 #include "../src/controls_actions.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 enum {
     FIELD_FIRE = 13,
@@ -21,7 +14,7 @@ enum {
     FIELD_COUNT = 18
 };
 
-static void brake_counts_once(void) {
+TEST(brake_counts_once) {
     u16 layout[FIELD_COUNT];
     memset(layout, 0, sizeof(layout));
     layout[FIELD_BRAKES1] = 0x2000;
@@ -31,7 +24,7 @@ static void brake_counts_once(void) {
           "Z in two brake fields reads BRAKE");
 }
 
-static void two_actions_gives_null(void) {
+TEST(two_actions_gives_null) {
     u16 layout[FIELD_COUNT];
     memset(layout, 0, sizeof(layout));
     layout[FIELD_FIRE] = 0x8000;
@@ -39,7 +32,7 @@ static void two_actions_gives_null(void) {
     check(rs64_controls_action_for(layout, FIELD_COUNT, 0x8000) == NULL, "A in fire and roll reads nothing");
 }
 
-static void no_action_gives_null(void) {
+TEST(no_action_gives_null) {
     u16 layout[FIELD_COUNT];
     memset(layout, 0, sizeof(layout));
     layout[FIELD_FIRE] = 0x8000;
@@ -47,19 +40,11 @@ static void no_action_gives_null(void) {
     check(rs64_controls_action_for(NULL, 0, 0x4000) == NULL, "no layout reads nothing");
 }
 
-static void fire_on_a(void) {
+TEST(fire_on_a) {
     u16 layout[FIELD_COUNT];
     memset(layout, 0, sizeof(layout));
     layout[FIELD_FIRE] = 0x8000;
     check(rs64_controls_action_for(layout, FIELD_COUNT, 0x8000) != NULL &&
               strcmp(rs64_controls_action_for(layout, FIELD_COUNT, 0x8000), "FIRE") == 0,
           "A in fire_blasters reads FIRE");
-}
-
-int main(void) {
-    brake_counts_once();
-    two_actions_gives_null();
-    no_action_gives_null();
-    fire_on_a();
-    return failures != 0;
 }

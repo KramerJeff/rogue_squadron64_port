@@ -13,17 +13,12 @@
 #define GLYPH_H 8
 #define ADVANCE 7
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static char glyph_log[4096];
 static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void rs64_gfx_texture_epoch_bump(void) {
 }
@@ -237,7 +232,7 @@ static const Rs64GfxDraw *map_draw(const Rs64GfxFrame *f) {
     return NULL;
 }
 
-static void every_item_present_draws(void) {
+TEST(every_item_present_draws) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     const Rs64GfxDraw *m;
@@ -292,7 +287,7 @@ static void every_item_present_draws(void) {
     free(f.textures);
 }
 
-static void map_turns_with_the_heading(void) {
+TEST(map_turns_with_the_heading) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     const Rs64GfxDraw *m;
@@ -323,7 +318,7 @@ static void map_turns_with_the_heading(void) {
     check(map_draw(&f) != NULL, "a second build into the same frame works");
 }
 
-static void missing_items_leave_their_box_empty(void) {
+TEST(missing_items_leave_their_box_empty) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
 
@@ -355,7 +350,7 @@ static void missing_items_leave_their_box_empty(void) {
     check(image_draws_in(&f, 39, RS64_HUD_WEAPON) == 2, "ammo over 99 shows 99");
 }
 
-static void objectives_show_text_and_box_only(void) {
+TEST(objectives_show_text_and_box_only) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     int d;
@@ -402,7 +397,7 @@ static void objectives_show_text_and_box_only(void) {
     }
 }
 
-static void opacity_fades_every_item(void) {
+TEST(opacity_fades_every_item) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     u32 i;
@@ -418,7 +413,7 @@ static void opacity_fades_every_item(void) {
     check(over == 0, "no vertex is more opaque than the HUD opacity");
 }
 
-static void outside_mission_is_the_panel(void) {
+TEST(outside_mission_is_the_panel) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
 
@@ -441,16 +436,5 @@ int main(void) {
     for (i = 0; i < GLYPH_W * GLYPH_H; i++) {
         glyph_pixels[i] = RS64_RGBA(255, 255, 255, 255);
     }
-    every_item_present_draws();
-    map_turns_with_the_heading();
-    missing_items_leave_their_box_empty();
-    objectives_show_text_and_box_only();
-    opacity_fades_every_item();
-    outside_mission_is_the_panel();
-    if (failures) {
-        fprintf(stderr, "test_bottom_build: %d failed\n", failures);
-        return 1;
-    }
-    printf("test_bottom_build: all passed\n");
-    return 0;
+    return rs64_test_run();
 }

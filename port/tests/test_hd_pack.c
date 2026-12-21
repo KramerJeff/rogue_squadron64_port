@@ -11,14 +11,8 @@
 #include "../src/gfx/gfx.h"
 #include "../src/gfx/hd_pack.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static void wr16(u8 *p, u16 v) {
     p[0] = (u8)v;
@@ -128,7 +122,7 @@ static u8 *make_test_ktx2(u32 w, u32 h, u32 *out_size) {
     return make_test_ktx2_fmt(RS64_VK_FORMAT_R8G8B8A8_UNORM, w, h, out_size);
 }
 
-static void test_ktx2_validation(void) {
+TEST(test_ktx2_validation) {
     u32 ktx_size = 0;
     u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
     Rs64Ktx2Info info;
@@ -146,7 +140,7 @@ static void test_ktx2_validation(void) {
     free(ktx);
 }
 
-static void test_arena_tagging_and_tmem_rules(void) {
+TEST(test_arena_tagging_and_tmem_rules) {
     u8 *base = rs64_rdram_base() + 0x440000;
     Gfx *list = (Gfx *)(rs64_rdram_base() + 0x480000);
     Gfx *p;
@@ -249,7 +243,7 @@ static void make_dir(char *dir, size_t size) {
     }
 }
 
-int main(void) {
+TEST(packs_mount_resolve_and_override) {
     char tmp[512];
     char zip_path[600];
     const char *json =
@@ -270,9 +264,6 @@ int main(void) {
 
     make_dir(tmp, sizeof(tmp));
     snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
-    rs64_gfx_texture_tags_enable(1);
-    test_ktx2_validation();
-    test_arena_tagging_and_tmem_rules();
 
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
@@ -391,5 +382,9 @@ int main(void) {
         rmdir(dir);
     }
     rmdir(tmp);
-    return failures != 0;
+}
+
+int main(void) {
+    rs64_gfx_texture_tags_enable(1);
+    return rs64_test_run();
 }

@@ -6,7 +6,8 @@
 #define ARENA_SIZE 0x10000
 #define GUARD 64
 
-static int failures;
+#include "rs64_test.h"
+
 static u8 arena[ARENA_SIZE];
 static u32 arena_used;
 static u8 *allocs[8];
@@ -42,13 +43,6 @@ static u16 next_rand;
 
 u16 rand(void) {
     return next_rand;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static int guard_intact(const u8 *p, u32 size) {
@@ -89,7 +83,13 @@ static void make_image(struct WipeImage *img, u16 base) {
     }
 }
 
-static void wipe_views_agree(void) {
+static u32 face_word(const struct ScreenWipeQuad *q, u32 offset) {
+    u32 w;
+    memcpy(&w, (const u8 *)q + offset, sizeof(w));
+    return w;
+}
+
+TEST(wipe_views_agree) {
     check(offsetof(struct ScreenWipe, oldImage) == offsetof(struct ScreenWipeState, oldImage), "wipe_views_agree: oldImage");
     check(offsetof(struct ScreenWipe, newImage) == offsetof(struct ScreenWipeState, newImage), "wipe_views_agree: newImage");
     check(offsetof(struct ScreenWipe, direction) == offsetof(struct ScreenWipeState, direction), "wipe_views_agree: direction");
@@ -101,7 +101,88 @@ static void wipe_views_agree(void) {
     check(offsetof(struct ScreenWipeImage, tileTextureIds) == offsetof(struct TextureContext, tileTextureIds), "wipe_views_agree: image ids");
 }
 
-static void wipe_swaps_the_first_column(void) {
+TEST(wipe_texture_pairs_read_s_high) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeQuad *q;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    h = allocScreenWipe();
+    next_rand = 1;
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    next_rand = 0;
+    h->progress = 0.25f;
+    updateScreenWipeMesh((struct ScreenWipeState *)h);
+    q = &h->mesh->quads[1];
+    check(face_word(q, 0x14) == 0x0C000000u, "wipe_texture_pairs_read_s_high: pair 0");
+    check(face_word(q, 0x18) == 0x10000000u, "wipe_texture_pairs_read_s_high: pair 1");
+    check(face_word(q, 0x1C) == 0x10001000u, "wipe_texture_pairs_read_s_high: pair 2");
+    check(face_word(q, 0x20) == 0x0C001000u, "wipe_texture_pairs_read_s_high: pair 3");
+}
+
+TEST(wipe_direction_1_uses_its_own_coordinates) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeQuad *q;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    h = allocScreenWipe();
+    next_rand = 1;
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    next_rand = 0;
+    check(h->direction == 1, "wipe_direction_1_uses_its_own_coordinates: direction 1");
+    h->progress = 0.25f;
+    updateScreenWipeMesh((struct ScreenWipeState *)h);
+    q = &h->mesh->quads[0];
+    check(q->texS0 == 0 && q->texS1 == 0x1000 - 0x400 && q->texS2 == 0x1000 - 0x400 && q->texS3 == 0,
+          "wipe_direction_1_uses_its_own_coordinates: quad 0 s from case 1");
+    check(q->color0.a == 63 && q->color1.a == 0xFF && q->color2.a == 0xFF && q->color3.a == 63,
+          "wipe_direction_1_uses_its_own_coordinates: quad 0 alpha from case 1");
+    q = &h->mesh->quads[1];
+    check(q->texS0 == 0x1000 - 0x400 && q->texS1 == 0x1000 && q->texS2 == 0x1000 && q->texS3 == 0x1000 - 0x400,
+          "wipe_direction_1_uses_its_own_coordinates: quad 1 s from case 1");
+    check(q->color0.a == 0 && q->color1.a == 63 && q->color2.a == 63 && q->color3.a == 0,
+          "wipe_direction_1_uses_its_own_coordinates: quad 1 alpha from case 1");
+}
+
+TEST(wipe_mesh_points_inside_itself) {
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeMeshBlob *b;
+    u32 size;
+
+    alloc_count = 0;
+    h = allocScreenWipe();
+    b = h->mesh;
+    size = alloc_sizes[1];
+    check((u8 *)b == allocs[1], "wipe_mesh_points_inside_itself: mesh is the second allocation");
+    check(size == sizeof(*b), "wipe_mesh_points_inside_itself: allocation size");
+    check(b->node.meshdef1_pointer == &b->mesh, "wipe_mesh_points_inside_itself: node mesh");
+    check(b->node.next_meshdef0_pointer == NULL && b->node.prev_meshdef0_pointer == NULL, "wipe_mesh_points_inside_itself: node links");
+    check(b->node.mtx[0][0] == 1.0f && b->node.mtx[1][1] == 1.0f && b->node.mtx[2][2] == 1.0f, "wipe_mesh_points_inside_itself: identity");
+    check(b->mesh.flags == 0x08260001, "wipe_mesh_points_inside_itself: mesh flags");
+    check(b->mesh.vertex_counts[0] == 0xC0, "wipe_mesh_points_inside_itself: vertex count");
+    check(b->mesh.facegroup_pointer == &b->group, "wipe_mesh_points_inside_itself: face group");
+    check((void *)b->mesh.vertex_pointers[0] == (void *)b->verts, "wipe_mesh_points_inside_itself: vertices");
+    check(b->group.face_offset == (struct face *)b->quads, "wipe_mesh_points_inside_itself: faces");
+    check(b->group.face_count == 0x30, "wipe_mesh_points_inside_itself: face count");
+    check(inside(b->mesh.facegroup_pointer, b, size) && inside(b->mesh.vertex_pointers[0], b, size)
+          && inside(b->group.face_offset, b, size) && inside(b->node.meshdef1_pointer, b, size),
+          "wipe_mesh_points_inside_itself: every pointer inside");
+    check((u8 *)&b->verts[0xC0] == (u8 *)b + size, "wipe_mesh_points_inside_itself: vertices end the block");
+    check(b->quads[5].vert0 == 20 && b->quads[5].vert1 == 21 && b->quads[5].vert2 == 23 && b->quads[5].vert3 == 22,
+          "wipe_mesh_points_inside_itself: quad vertices");
+    check(b->quads[5].flags == 0x9E && b->quads[5].layout == 0x0D0C9005 && b->quads[5].texT2 == 0x1000,
+          "wipe_mesh_points_inside_itself: quad fields");
+    check(sizeof(struct ScreenWipeQuad) == 0x34, "wipe_mesh_points_inside_itself: quad size as in the HOB faces");
+}
+
+TEST(wipe_swaps_the_first_column) {
     static struct WipeImage oldImg;
     static struct WipeImage newImg;
     struct ScreenWipeHandle *h;
@@ -137,104 +218,4 @@ static void wipe_swaps_the_first_column(void) {
     check(h->mesh->mesh.vertex_counts[0] == ROWS * 3 * 4, "wipe_swaps_the_first_column: four vertices per quad");
     check(guard_intact(handle_mem, handle_size), "wipe_swaps_the_first_column: handle guard");
     check(guard_intact(mesh_mem, mesh_size), "wipe_swaps_the_first_column: mesh guard");
-}
-
-static void wipe_mesh_points_inside_itself(void) {
-    struct ScreenWipeHandle *h;
-    struct ScreenWipeMeshBlob *b;
-    u32 size;
-
-    alloc_count = 0;
-    h = allocScreenWipe();
-    b = h->mesh;
-    size = alloc_sizes[1];
-    check((u8 *)b == allocs[1], "wipe_mesh_points_inside_itself: mesh is the second allocation");
-    check(size == sizeof(*b), "wipe_mesh_points_inside_itself: allocation size");
-    check(b->node.meshdef1_pointer == &b->mesh, "wipe_mesh_points_inside_itself: node mesh");
-    check(b->node.next_meshdef0_pointer == NULL && b->node.prev_meshdef0_pointer == NULL, "wipe_mesh_points_inside_itself: node links");
-    check(b->node.mtx[0][0] == 1.0f && b->node.mtx[1][1] == 1.0f && b->node.mtx[2][2] == 1.0f, "wipe_mesh_points_inside_itself: identity");
-    check(b->mesh.flags == 0x08260001, "wipe_mesh_points_inside_itself: mesh flags");
-    check(b->mesh.vertex_counts[0] == 0xC0, "wipe_mesh_points_inside_itself: vertex count");
-    check(b->mesh.facegroup_pointer == &b->group, "wipe_mesh_points_inside_itself: face group");
-    check((void *)b->mesh.vertex_pointers[0] == (void *)b->verts, "wipe_mesh_points_inside_itself: vertices");
-    check(b->group.face_offset == (struct face *)b->quads, "wipe_mesh_points_inside_itself: faces");
-    check(b->group.face_count == 0x30, "wipe_mesh_points_inside_itself: face count");
-    check(inside(b->mesh.facegroup_pointer, b, size) && inside(b->mesh.vertex_pointers[0], b, size)
-          && inside(b->group.face_offset, b, size) && inside(b->node.meshdef1_pointer, b, size),
-          "wipe_mesh_points_inside_itself: every pointer inside");
-    check((u8 *)&b->verts[0xC0] == (u8 *)b + size, "wipe_mesh_points_inside_itself: vertices end the block");
-    check(b->quads[5].vert0 == 20 && b->quads[5].vert1 == 21 && b->quads[5].vert2 == 23 && b->quads[5].vert3 == 22,
-          "wipe_mesh_points_inside_itself: quad vertices");
-    check(b->quads[5].flags == 0x9E && b->quads[5].layout == 0x0D0C9005 && b->quads[5].texT2 == 0x1000,
-          "wipe_mesh_points_inside_itself: quad fields");
-    check(sizeof(struct ScreenWipeQuad) == 0x34, "wipe_mesh_points_inside_itself: quad size as in the HOB faces");
-}
-
-static void wipe_direction_1_uses_its_own_coordinates(void) {
-    static struct WipeImage oldImg;
-    static struct WipeImage newImg;
-    struct ScreenWipeHandle *h;
-    struct ScreenWipeQuad *q;
-
-    make_image(&oldImg, 0x10);
-    make_image(&newImg, 0x40);
-    alloc_count = 0;
-    h = allocScreenWipe();
-    next_rand = 1;
-    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
-    next_rand = 0;
-    check(h->direction == 1, "wipe_direction_1_uses_its_own_coordinates: direction 1");
-    h->progress = 0.25f;
-    updateScreenWipeMesh((struct ScreenWipeState *)h);
-    q = &h->mesh->quads[0];
-    check(q->texS0 == 0 && q->texS1 == 0x1000 - 0x400 && q->texS2 == 0x1000 - 0x400 && q->texS3 == 0,
-          "wipe_direction_1_uses_its_own_coordinates: quad 0 s from case 1");
-    check(q->color0.a == 63 && q->color1.a == 0xFF && q->color2.a == 0xFF && q->color3.a == 63,
-          "wipe_direction_1_uses_its_own_coordinates: quad 0 alpha from case 1");
-    q = &h->mesh->quads[1];
-    check(q->texS0 == 0x1000 - 0x400 && q->texS1 == 0x1000 && q->texS2 == 0x1000 && q->texS3 == 0x1000 - 0x400,
-          "wipe_direction_1_uses_its_own_coordinates: quad 1 s from case 1");
-    check(q->color0.a == 0 && q->color1.a == 63 && q->color2.a == 63 && q->color3.a == 0,
-          "wipe_direction_1_uses_its_own_coordinates: quad 1 alpha from case 1");
-}
-
-static u32 face_word(const struct ScreenWipeQuad *q, u32 offset) {
-    u32 w;
-    memcpy(&w, (const u8 *)q + offset, sizeof(w));
-    return w;
-}
-
-static void wipe_texture_pairs_read_s_high(void) {
-    static struct WipeImage oldImg;
-    static struct WipeImage newImg;
-    struct ScreenWipeHandle *h;
-    struct ScreenWipeQuad *q;
-
-    make_image(&oldImg, 0x10);
-    make_image(&newImg, 0x40);
-    alloc_count = 0;
-    h = allocScreenWipe();
-    next_rand = 1;
-    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
-    next_rand = 0;
-    h->progress = 0.25f;
-    updateScreenWipeMesh((struct ScreenWipeState *)h);
-    q = &h->mesh->quads[1];
-    check(face_word(q, 0x14) == 0x0C000000u, "wipe_texture_pairs_read_s_high: pair 0");
-    check(face_word(q, 0x18) == 0x10000000u, "wipe_texture_pairs_read_s_high: pair 1");
-    check(face_word(q, 0x1C) == 0x10001000u, "wipe_texture_pairs_read_s_high: pair 2");
-    check(face_word(q, 0x20) == 0x0C001000u, "wipe_texture_pairs_read_s_high: pair 3");
-}
-
-int main(void) {
-    wipe_views_agree();
-    wipe_texture_pairs_read_s_high();
-    wipe_direction_1_uses_its_own_coordinates();
-    wipe_mesh_points_inside_itself();
-    wipe_swaps_the_first_column();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_screen_wipe: ok\n");
-    return 0;
 }

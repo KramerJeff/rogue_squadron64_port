@@ -2,27 +2,17 @@
 
 #include "../src/gles/gles.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void span(float a, float b, float scale, int start, int length) {
     int s = -1;
     int l = -1;
 
     rs64_gles_span(a, b, scale, &s, &l);
-    if (s != start || l != length) {
-        fprintf(stderr, "FAIL span(%g, %g, %g) gives %d+%d, want %d+%d\n", a, b, scale, s, l, start, length);
-        failures++;
-    }
+    checkf(s == start && l == length, "span(%g, %g, %g) gives %d+%d, want %d+%d", a, b, scale, s, l, start, length);
 }
 
-int main(void) {
+TEST(decal_factor_spans_and_virtual_width) {
     check(rs64_gles_decal_factor(240) == -1.0f, "decal factor is -1 at 240 rows");
     check(rs64_gles_decal_factor(1080) == -4.5f, "decal factor is -4.5 at 1080 rows");
     span(10, 20, 1, 10, 10);
@@ -36,9 +26,4 @@ int main(void) {
           "16:9 shows 426.67 columns");
     check(rs64_gles_virtual_width(320, 2400, 1080, 1) > 533.33f && rs64_gles_virtual_width(320, 2400, 1080, 1) < 533.34f,
           "Thor fill shows 533.33 columns");
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_gles_scale: ok\n");
-    return 0;
 }

@@ -10,7 +10,9 @@
 #include "../src/overlay.h"
 #include "../src/present.h"
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static int forbidden;
 static int violations;
 static int draws;
@@ -19,13 +21,6 @@ static int hold_ms;
 static int hold_forever;
 static int release_hold;
 static int draw_done;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static long long now_ms(void) {
     struct timespec t;
@@ -163,7 +158,7 @@ static int wait_presented_above(u32 n, int ms) {
     return rs64_present_presented() > n;
 }
 
-static void handshake_waits_for_draw(void) {
+TEST(handshake_waits_for_draw) {
     store(&hold_ms, 150);
     submit_and_show();
     check(wait_for(&drawing, 1, 1000), "handshake: the draw starts");
@@ -172,7 +167,7 @@ static void handshake_waits_for_draw(void) {
     store(&hold_ms, 0);
 }
 
-static void nothing_drawn_while_lost(void) {
+TEST(nothing_drawn_while_lost) {
     u32 shown = rs64_present_presented();
     int before = load(&draws);
     int i;
@@ -189,7 +184,7 @@ static void nothing_drawn_while_lost(void) {
     store(&forbidden, 0);
 }
 
-static void drawn_again_after_restore(void) {
+TEST(drawn_again_after_restore) {
     u32 shown = rs64_present_presented();
 
     rs64_present_surface_restored();
@@ -208,7 +203,7 @@ static void *game_frames(void *unused) {
     return NULL;
 }
 
-static void held_present_thread(void) {
+TEST(held_present_thread) {
     pthread_t game;
     long long start;
     u32 shown;
@@ -238,15 +233,5 @@ int main(void) {
         fprintf(stderr, "FAIL the stub present thread starts\n");
         return 1;
     }
-    handshake_waits_for_draw();
-    nothing_drawn_while_lost();
-    drawn_again_after_restore();
-    held_present_thread();
-    if (failures != 0) {
-        fflush(stderr);
-        _exit(1);
-    }
-    printf("test_present_lifecycle: ok\n");
-    fflush(stdout);
-    _exit(0);
+    _exit(rs64_test_run());
 }

@@ -10,14 +10,7 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -116,7 +109,7 @@ static u8 *build(void) {
     return f;
 }
 
-static void test_hob(void) {
+TEST(test_hob) {
     u8 *f = build();
     struct Rs64HobFile *h = rs64_hob_load(f, FILE_SIZE, 0);
     struct object_entry *o;
@@ -187,14 +180,14 @@ static void test_hob(void) {
     free(f);
 }
 
-static void test_bad_offset(void) {
+TEST(test_bad_offset) {
     u8 *f = build();
     put32(f + NODE_A + 0x10, 0x4000);
     check(rs64_hob_load(f, FILE_SIZE, 0) == NULL, "hob_offset_past_end");
     free(f);
 }
 
-static void test_unlit_colours_share_normal_offset(void) {
+TEST(test_unlit_colours_share_normal_offset) {
     u8 *f = build();
     struct Rs64HobFile *h;
     struct meshdef1 *m;
@@ -214,7 +207,7 @@ static void test_unlit_colours_share_normal_offset(void) {
     free(f);
 }
 
-static void test_lit_normals_share_colour_offset(void) {
+TEST(test_lit_normals_share_colour_offset) {
     u8 *f = build();
     struct Rs64HobFile *h;
     struct meshdef1 *m;
@@ -232,12 +225,4 @@ static void test_lit_normals_share_colour_offset(void) {
     check(*(u16 *)(p + 20) == 0x1011, "hob_lit_normals_are_halfwords");
     free(h);
     free(f);
-}
-
-int main(void) {
-    test_hob();
-    test_bad_offset();
-    test_unlit_colours_share_normal_offset();
-    test_lit_normals_share_colour_offset();
-    return failures != 0;
 }

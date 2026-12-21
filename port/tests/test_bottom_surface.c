@@ -12,7 +12,9 @@
 #include "../src/overlay.h"
 #include "../src/present.h"
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static int forbidden;
 static int violations;
 static int readies;
@@ -32,13 +34,6 @@ static int target_dummy;
 static int win_a;
 static int win_b;
 static int win_c;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static long long now_ms(void) {
     struct timespec t;
@@ -232,7 +227,7 @@ static int on_top(void) {
            rs64_hud_on_top(RS64_HUD_WEAPON);
 }
 
-static void no_surface_keeps_the_items_on_top(void) {
+TEST(no_surface_keeps_the_items_on_top) {
     int i;
 
     for (i = 0; i < 3; i++) {
@@ -245,7 +240,7 @@ static void no_surface_keeps_the_items_on_top(void) {
     check(on_top(), "no surface: the items stay on top");
 }
 
-static void lost_bottom_falls_back_to_top_the_same_frame(void) {
+TEST(lost_bottom_falls_back_to_top_the_same_frame) {
     int before;
 
     rs64_present_bottom_surface_window(&win_a);
@@ -265,7 +260,7 @@ static void lost_bottom_falls_back_to_top_the_same_frame(void) {
     check(on_top(), "lost_bottom: the items stay on top");
 }
 
-static void restored_bottom_takes_the_items_back(void) {
+TEST(restored_bottom_takes_the_items_back) {
     int round;
 
     for (round = 0; round < 3; round++) {
@@ -295,7 +290,7 @@ static void *lose_bottom(void *unused) {
     return NULL;
 }
 
-static void lost_during_draw_waits_for_the_draw(void) {
+TEST(lost_during_draw_waits_for_the_draw) {
     pthread_t t;
     int s = load(&shows);
     int c = load(&closes);
@@ -320,7 +315,7 @@ static void lost_during_draw_waits_for_the_draw(void) {
     check(on_top(), "lost_during_draw: the items are back on top");
 }
 
-static void top_lost_and_bottom_lost_both_stop_drawing(void) {
+TEST(top_lost_and_bottom_lost_both_stop_drawing) {
     int o;
     int i;
 
@@ -363,16 +358,5 @@ int main(void) {
         fprintf(stderr, "FAIL the stub present thread starts\n");
         return 1;
     }
-    no_surface_keeps_the_items_on_top();
-    lost_bottom_falls_back_to_top_the_same_frame();
-    restored_bottom_takes_the_items_back();
-    lost_during_draw_waits_for_the_draw();
-    top_lost_and_bottom_lost_both_stop_drawing();
-    if (failures != 0) {
-        fflush(stderr);
-        _exit(1);
-    }
-    printf("test_bottom_surface: ok\n");
-    fflush(stdout);
-    _exit(0);
+    _exit(rs64_test_run());
 }

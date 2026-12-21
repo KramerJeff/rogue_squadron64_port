@@ -5,19 +5,13 @@
 
 #include "main/scene_slot_types.h"
 
-static int failures;
+#include "rs64_test.h"
+
 static struct FormatMsgReply reply;
 static int reply_ready;
 
 struct game_config gBootConfig;
 OSId gMainLoopWorkerId;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 OSMesg tryRecvServiceMessage(OSId id) {
     if (!reply_ready) {
@@ -37,7 +31,7 @@ s32 requestViFlagsClear(s32 flags) {
     return 0;
 }
 
-static void reply_gives_the_low_byte_of_the_token(void) {
+TEST(reply_gives_the_low_byte_of_the_token) {
     u8 token = 0;
     memset(&reply, 0xEE, sizeof(reply));
     reply.token = 0x12345607;
@@ -47,7 +41,7 @@ static void reply_gives_the_low_byte_of_the_token(void) {
     check(pollBackdropDecodeReply(&token) == 0, "reply_gives_the_low_byte_of_the_token: no second reply");
 }
 
-static void fade_covers_the_camera_viewport(void) {
+TEST(fade_covers_the_camera_viewport) {
     static struct ui_element sprite;
     static struct TextureContext ctx;
     struct SceneViewCamera cam;
@@ -66,14 +60,4 @@ static void fade_covers_the_camera_viewport(void) {
     check(sprite.width_scale == 320.0f / 64.0f, "fade_covers_the_camera_viewport: width");
     check(sprite.height_scale == 240.0f / 16.0f, "fade_covers_the_camera_viewport: height");
     check(sprite.xpos == -160.0f && sprite.ypos == -120.0f, "fade_covers_the_camera_viewport: corner");
-}
-
-int main(void) {
-    reply_gives_the_low_byte_of_the_token();
-    fade_covers_the_camera_viewport();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_format_text: ok\n");
-    return 0;
 }

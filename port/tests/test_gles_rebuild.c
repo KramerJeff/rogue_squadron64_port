@@ -15,20 +15,15 @@
 #define W 320
 #define H 240
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static Rs64GfxVertex vertices[6];
 static Rs64GfxDraw draws[1];
 static Rs64GfxTexture textures[1];
 static Rs64GfxFrame frame;
 static u8 pixels[W * H * 4];
 static u8 texels[2 * 2 * 4] = {200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255};
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static void corner(float x, float y, float s, float t) {
     Rs64GfxVertex *v = &vertices[frame.vertex_count++];
@@ -143,13 +138,9 @@ static int new_context(void) {
     return c != EGL_NO_CONTEXT && eglMakeCurrent(d, s, s, c);
 }
 
-int main(void) {
+TEST(context_loss_rebuilds_the_picture) {
     unsigned int before;
 
-    if (rs64_gles_offscreen_init(W, H) != 0) {
-        printf("SKIP: no EGL\n");
-        return 77;
-    }
     draw_and_read("first context");
     before = rs64_gles_generation();
     rs64_gles_context_lost();
@@ -159,9 +150,12 @@ int main(void) {
     check(rs64_gles_target_init(W, H) == 0, "the picture's target is rebuilt in the new context");
     draw_and_read("second context");
     check(glGetError() == GL_NO_ERROR, "no GL error in the new context");
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    if (rs64_gles_offscreen_init(W, H) != 0) {
+        printf("SKIP: no EGL\n");
+        return 77;
     }
-    printf("test_gles_rebuild: ok\n");
-    return 0;
+    return rs64_test_run();
 }

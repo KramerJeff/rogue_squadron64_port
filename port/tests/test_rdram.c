@@ -10,14 +10,7 @@
 
 #include "../src/rdram.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int recurse(volatile int depth) {
     volatile char pad[1024];
@@ -108,7 +101,7 @@ static int count_reports_under_chainer(int *status) {
     return count;
 }
 
-int main(void) {
+TEST(arena_low_alloc_and_crash_reports) {
     u8 *base;
     u8 *end;
     void *block;
@@ -136,8 +129,8 @@ int main(void) {
     check((uintptr_t)base == 0x10000000ULL, "arena at the fixed low address");
     check((uintptr_t)block >= 0x100000000ULL, "malloc above 4 GiB");
 
-    if (pipe(fds) != 0) {
-        return 1;
+    if (!check(pipe(fds) == 0, "pipe for the crash report")) {
+        return;
     }
     pid = fork();
     if (pid == 0) {
@@ -189,5 +182,4 @@ int main(void) {
         }
         check(zero, "low alloc zeroed");
     }
-    return failures != 0;
 }

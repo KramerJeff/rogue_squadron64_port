@@ -16,7 +16,8 @@
 #define BOTTOM_W 124
 #define BOTTOM_H 108
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 typedef struct {
     Rs64GfxVertex vertices[6];
@@ -25,13 +26,6 @@ typedef struct {
     u32 texels[4];
     Rs64GfxFrame frame;
 } Quad;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static void corner(Quad *q, float x, float y, float s, float t) {
     Rs64GfxVertex *v = &q->vertices[q->frame.vertex_count++];
@@ -104,7 +98,7 @@ static int distinct_colours(const u8 *p, int n) {
     return count;
 }
 
-static void nearest_texture_stays_crisp(void) {
+TEST(nearest_texture_stays_crisp) {
     u32 texels[4];
     Quad q;
     Rs64GlesTarget *t = rs64_gles_target_create(CRISP, CRISP);
@@ -134,7 +128,7 @@ static void nearest_texture_stays_crisp(void) {
     free(pixels);
 }
 
-static void two_targets_keep_their_own_state(void) {
+TEST(two_targets_keep_their_own_state) {
     u32 red[4], green[4];
     Quad top, bottom;
     Rs64GlesTarget *t = rs64_gles_target_create(BOTTOM_W, BOTTOM_H);
@@ -185,7 +179,7 @@ static void two_targets_keep_their_own_state(void) {
     free(low);
 }
 
-static void read_and_draw_bindings_are_kept_apart(void) {
+TEST(read_and_draw_bindings_are_kept_apart) {
     u32 green[4];
     Quad bottom;
     Rs64GlesTarget *t = rs64_gles_target_create(BOTTOM_W, BOTTOM_H);
@@ -223,7 +217,7 @@ static void read_and_draw_bindings_are_kept_apart(void) {
     free(low);
 }
 
-static void target_draws_after_a_context_loss(void) {
+TEST(target_draws_after_a_context_loss) {
     u32 green[4];
     Quad bottom;
     Rs64GlesTarget *t = rs64_gles_target_create(BOTTOM_W, BOTTOM_H);
@@ -259,14 +253,5 @@ int main(void) {
         printf("SKIP: no EGL\n");
         return 77;
     }
-    nearest_texture_stays_crisp();
-    two_targets_keep_their_own_state();
-    read_and_draw_bindings_are_kept_apart();
-    target_draws_after_a_context_loss();
-    if (failures) {
-        fprintf(stderr, "test_gles_targets: %d failed\n", failures);
-        return 1;
-    }
-    printf("test_gles_targets: all passed\n");
-    return 0;
+    return rs64_test_run();
 }

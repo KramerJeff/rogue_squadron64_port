@@ -22,7 +22,9 @@ u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 
 static struct CameraObject camera;
-static int failures;
+
+#include "rs64_test.h"
+
 static int vehicle;
 static u8 ammo;
 static f32 craft[6];
@@ -79,13 +81,6 @@ char *getGameOrFrontText(s32 textId) {
 f32 *getPlayerCraftPosition(s32 player) {
     (void)player;
     return craft;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static struct HudState hud;
@@ -164,7 +159,7 @@ static int near(float a, float b) {
     return __builtin_fabsf(a - b) < 1e-4f;
 }
 
-static void capture_copies_map_palette_and_status(void) {
+TEST(capture_copies_map_palette_and_status) {
     Rs64BottomState s;
     u32 before;
 
@@ -214,7 +209,7 @@ static void capture_copies_map_palette_and_status(void) {
     check(s.sequence == before + 2, "captures with the bottom screen too");
 }
 
-static void no_radar_on_level_0x14(void) {
+TEST(no_radar_on_level_0x14) {
     Rs64BottomState s;
     setup();
     gCurrentLevel = 0x14;
@@ -247,7 +242,7 @@ static void no_radar_on_level_0x14(void) {
     check(latest().has_radar == 0, "no radar object: no radar");
 }
 
-static void no_weapon_for_vehicle_4_or_0xFF(void) {
+TEST(no_weapon_for_vehicle_4_or_0xFF) {
     Rs64BottomState s;
 
     setup();
@@ -276,7 +271,7 @@ static void no_weapon_for_vehicle_4_or_0xFF(void) {
     check(latest().has_weapon == 1, "x-wing weapon 2: weapon");
 }
 
-static void unlimited_ammo_is_minus_one(void) {
+TEST(unlimited_ammo_is_minus_one) {
     setup();
     ammo = 0xFF;
     draw();
@@ -286,7 +281,7 @@ static void unlimited_ammo_is_minus_one(void) {
     check(latest().weapon_ammo == 0, "0 ammo is 0");
 }
 
-static void pause_keeps_the_last_mission_frame(void) {
+TEST(pause_keeps_the_last_mission_frame) {
     Rs64BottomState s;
     u32 seq;
 
@@ -311,7 +306,7 @@ static void pause_keeps_the_last_mission_frame(void) {
     check(s.paused == 0 && s.map[1] == 0x11 && s.lives == 1, "unpaused: live again");
 }
 
-static void mission_end_clears_in_mission(void) {
+TEST(mission_end_clears_in_mission) {
     Rs64BottomState s;
     u32 seq;
 
@@ -333,7 +328,7 @@ static void mission_end_clears_in_mission(void) {
     hud.dimState = 0;
 }
 
-static void cutscene_fade_is_captured(void) {
+TEST(cutscene_fade_is_captured) {
     setup();
     draw();
     check(latest().hud_opacity == 1.0f, "play: hud opacity 1");
@@ -389,7 +384,7 @@ static void *reader(void *arg) {
     return NULL;
 }
 
-static void latest_is_consistent_under_concurrent_capture(void) {
+TEST(latest_is_consistent_under_concurrent_capture) {
     pthread_t w, rd;
     setup();
     rs64_bottom_capture(&hud, &radar);
@@ -402,20 +397,4 @@ static void latest_is_consistent_under_concurrent_capture(void) {
     pthread_join(rd, NULL);
     check(bad_reads == 0, "every read matches its sequence");
     check(latest().sequence == seq_base + ROUNDS, "every round published");
-}
-
-int main(void) {
-    capture_copies_map_palette_and_status();
-    no_radar_on_level_0x14();
-    no_weapon_for_vehicle_4_or_0xFF();
-    unlimited_ammo_is_minus_one();
-    pause_keeps_the_last_mission_frame();
-    mission_end_clears_in_mission();
-    cutscene_fade_is_captured();
-    latest_is_consistent_under_concurrent_capture();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_bottom_snapshot: ok\n");
-    return 0;
 }

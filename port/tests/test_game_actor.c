@@ -7,14 +7,7 @@
 #include "main/object_collision.h"
 #include "factor5_list.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 unsigned long rs64t_actor_at_at_slot(void);
 unsigned long rs64t_actor_at_st_slot(void);
@@ -24,7 +17,111 @@ unsigned long rs64t_actor_wd_move(void);
 
 #define SUB offsetof(struct UnkType1Actor, sub)
 
-static void actor_views_line_up_with_the_actor_object(void) {
+unsigned long rs64t_actor_wd_hit_part(void);
+unsigned long rs64t_actor_pg_hit_part(void);
+unsigned long rs64t_actor_at_at_hit_part(void);
+
+unsigned long rs64t_actor_debris_audio(void);
+int rs64t_actor_at_at_model(void);
+int rs64t_actor_at_st_model(void);
+int rs64t_actor_at_at_node(void);
+int rs64t_actor_wd_vortex_mesh(void);
+int rs64t_actor_radar_dish_init_view(void);
+int rs64t_actor_wd_turret_init_view(void);
+int rs64t_actor_debris_template(void);
+int rs64t_actor_debris_slot(void);
+unsigned long rs64t_actor_radar_dish_audio(void);
+unsigned long rs64t_actor_shuttle_audio(void);
+unsigned long rs64t_actor_wd_audio(void);
+int rs64t_actor_wd_turret_draw(void);
+int rs64t_actor_radar_dish_pose(void);
+
+void rs64t_actor_wd_npc_self(unsigned long *o);
+int rs64t_actor_pg_health_init(void);
+
+#include "main/heavy_mech_effects.h"
+
+void rs64t_heavy_tmpl_at_at(unsigned long *o);
+void rs64t_heavy_tmpl_at_st(unsigned long *o);
+void rs64t_heavy_tmpl_wd(unsigned long *o);
+void rs64t_heavy_tmpl_pg(unsigned long *o);
+
+int rs64t_at_at_material_is_a_mesh_node(void);
+int rs64t_at_at_init_sets_state(void);
+int rs64t_at_at_camera_matrix(void);
+int rs64t_at_st_material_is_a_mesh_node(void);
+int rs64t_at_st_camera_matrix(void);
+int rs64t_at_st_render_path(void);
+int rs64t_at_st_camera_defs(void);
+
+void rs64t_shuttle_set_msg(unsigned long *o);
+int rs64t_shuttle_parts_are_mesh_nodes(void);
+
+void rs64t_wd_vortex_hit(unsigned long *o);
+
+void rs64t_toward_actor(unsigned long *o);
+
+TEST(level_helpers_read_the_actor_path_by_name) {
+    unsigned long o[3];
+
+    rs64t_toward_actor(o);
+    check(o[0] == SUB + offsetof(struct UnkType1Anim, splineArg), "named-item path restart reads the spline argument");
+    check(o[1] == SUB + offsetof(struct UnkType1Anim, pathSpeed), "named-item path restart reads the path speed");
+    check(o[2] == offsetof(struct ActorObject, moveType), "named-item path restart reads the move type");
+}
+
+TEST(devastator_vortex_takes_the_hit_pointer) {
+    unsigned long o[2];
+
+    rs64t_wd_vortex_hit(o);
+    check(o[0] == offsetof(struct UnkSlotEvent5, hit) && o[1] == sizeof(void *), "devastator vortex reads the whole hit pointer");
+}
+
+TEST(shuttle_reads_script_messages_as_sent) {
+    unsigned long o[5];
+
+    rs64t_shuttle_set_msg(o);
+    check(o[0] == offsetof(struct UnkEffectEvent, u4), "shuttle message 9 first argument");
+    check(o[1] == offsetof(struct UnkEffectEvent, u8_), "shuttle message 9 second argument");
+    check(o[2] == offsetof(struct UnkEffectEvent, u0C), "shuttle message 9 ramp time");
+    check(o[3] == offsetof(struct UnkEffectEvent, u10), "shuttle message 9 ramp flag");
+    check(o[4] == offsetof(struct UnkEffectEvent, kind) && o[4] == offsetof(struct UnkScriptCursor, kind), "shuttle message 9 kind");
+    check(rs64t_shuttle_parts_are_mesh_nodes(), "shuttle wing nodes and bones are mesh nodes");
+}
+
+TEST(walkers_read_their_parts_by_name) {
+    check(rs64t_at_at_material_is_a_mesh_node(), "AT-AT head and joint parts are mesh nodes");
+    check(rs64t_at_at_init_sets_state(), "AT-AT object init writes the actor's state and head turn speed");
+    check(rs64t_at_at_camera_matrix(), "AT-AT reads the camera's matrix");
+    check(rs64t_at_st_material_is_a_mesh_node(), "AT-ST head and chin parts are mesh nodes");
+    check(rs64t_at_st_camera_matrix(), "AT-ST reads the camera's matrix");
+    check(rs64t_at_st_render_path(), "AT-ST player shadow takes the render message's path");
+    check(rs64t_at_st_camera_defs(), "AT-ST camera table is six camera definitions");
+}
+
+TEST(heavy_mech_templates_match_the_part_template) {
+    static void (*const views[4])(unsigned long *) = {
+        rs64t_heavy_tmpl_at_at, rs64t_heavy_tmpl_at_st, rs64t_heavy_tmpl_wd, rs64t_heavy_tmpl_pg,
+    };
+    static const char *const names[4] = { "AT-AT", "AT-ST", "devastator", "power generator" };
+    unsigned long want[6] = {
+        offsetof(struct HeavyMechPartTmpl, velocity), offsetof(struct HeavyMechPartTmpl, accelY),
+        offsetof(struct HeavyMechPartTmpl, timer), offsetof(struct HeavyMechPartTmpl, bounce),
+        offsetof(struct HeavyMechPartTmpl, pivot), offsetof(struct HeavyMechPartTmpl, spinRate),
+    };
+    unsigned long got[6];
+    int i, k;
+
+    for (i = 0; i < 4; i++) {
+        views[i](got);
+        for (k = 0; k < 6; k++) {
+            checkf(got[k] == want[k],
+                   "%s heavy mech template field %d at 0x%lX, want 0x%lX", names[i], k, got[k], want[k]);
+        }
+    }
+}
+
+TEST(actor_views_line_up_with_the_actor_object) {
     check(SUB >= offsetof(struct ActorObject, unk006) && SUB % 8 == 0, "actor sub views start past the pool header");
     check(offsetof(struct UnkEffectActor, ramp) == SUB && offsetof(struct UnkProcEffectActor, sub) == SUB, "every actor view starts its sub at one place");
     check(offsetof(struct UnkType1Actor, flags) == offsetof(struct ActorObject, actorFlags), "type-1 view flags are the actor flags");
@@ -55,33 +152,14 @@ static void actor_views_line_up_with_the_actor_object(void) {
     check(rs64t_actor_wd_move() == offsetof(struct ActorObject, moveType), "devastator view move type");
 }
 
-unsigned long rs64t_actor_wd_hit_part(void);
-unsigned long rs64t_actor_pg_hit_part(void);
-unsigned long rs64t_actor_at_at_hit_part(void);
-
-static void segment_hits_keep_their_n64_size(void) {
+TEST(segment_hits_keep_their_n64_size) {
     check(sizeof(struct SegmentSphereHit) == 0x28, "segment hit keeps its N64 size, the size of every caller's buffer");
     check(rs64t_actor_wd_hit_part() == offsetof(struct SegmentSphereHit, part), "devastator hit view part");
     check(rs64t_actor_pg_hit_part() == offsetof(struct SegmentSphereHit, part), "explosion hit view part");
     check(rs64t_actor_at_at_hit_part() == 0x424, "AT-AT hit view part is a word at the segment hit part");
 }
 
-unsigned long rs64t_actor_debris_audio(void);
-int rs64t_actor_at_at_model(void);
-int rs64t_actor_at_st_model(void);
-int rs64t_actor_at_at_node(void);
-int rs64t_actor_wd_vortex_mesh(void);
-int rs64t_actor_radar_dish_init_view(void);
-int rs64t_actor_wd_turret_init_view(void);
-int rs64t_actor_debris_template(void);
-int rs64t_actor_debris_slot(void);
-unsigned long rs64t_actor_radar_dish_audio(void);
-unsigned long rs64t_actor_shuttle_audio(void);
-unsigned long rs64t_actor_wd_audio(void);
-int rs64t_actor_wd_turret_draw(void);
-int rs64t_actor_radar_dish_pose(void);
-
-static void audio_nodes_hold_an_emitter(void) {
+TEST(audio_nodes_hold_an_emitter) {
     check(rs64t_actor_debris_audio() >= sizeof(struct SndEmitter), "debris field audio node holds an emitter");
     check(rs64t_actor_debris_template(), "debris field template keeps the DAT item layout");
     check(rs64t_actor_debris_slot(), "debris field slot view reads the npc context flags");
@@ -96,10 +174,11 @@ static void audio_nodes_hold_an_emitter(void) {
     check(rs64t_actor_wd_audio() >= sizeof(struct SndEmitter), "devastator audio nodes hold an emitter");
 }
 
-void rs64t_actor_wd_npc_self(unsigned long *o);
-int rs64t_actor_pg_health_init(void);
+TEST(devastator_turret_draws_through_its_context) {
+    check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
+}
 
-static void devastator_npc_view_is_the_npc_context(void) {
+TEST(devastator_npc_view_is_the_npc_context) {
     unsigned long o[5];
 
     rs64t_actor_wd_npc_self(o);
@@ -110,110 +189,7 @@ static void devastator_npc_view_is_the_npc_context(void) {
     check(o[4] == offsetof(struct NpcContext, slot), "devastator npc view index is the npc slot");
 }
 
-static void devastator_turret_draws_through_its_context(void) {
-    check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
-}
-
-#include "main/heavy_mech_effects.h"
-
-void rs64t_heavy_tmpl_at_at(unsigned long *o);
-void rs64t_heavy_tmpl_at_st(unsigned long *o);
-void rs64t_heavy_tmpl_wd(unsigned long *o);
-void rs64t_heavy_tmpl_pg(unsigned long *o);
-
-static void heavy_mech_templates_match_the_part_template(void) {
-    static void (*const views[4])(unsigned long *) = {
-        rs64t_heavy_tmpl_at_at, rs64t_heavy_tmpl_at_st, rs64t_heavy_tmpl_wd, rs64t_heavy_tmpl_pg,
-    };
-    static const char *const names[4] = { "AT-AT", "AT-ST", "devastator", "power generator" };
-    unsigned long want[6] = {
-        offsetof(struct HeavyMechPartTmpl, velocity), offsetof(struct HeavyMechPartTmpl, accelY),
-        offsetof(struct HeavyMechPartTmpl, timer), offsetof(struct HeavyMechPartTmpl, bounce),
-        offsetof(struct HeavyMechPartTmpl, pivot), offsetof(struct HeavyMechPartTmpl, spinRate),
-    };
-    unsigned long got[6];
-    int i, k;
-
-    for (i = 0; i < 4; i++) {
-        views[i](got);
-        for (k = 0; k < 6; k++) {
-            if (got[k] != want[k]) {
-                fprintf(stderr, "FAIL %s heavy mech template field %d at 0x%lX, want 0x%lX\n", names[i], k, got[k], want[k]);
-                failures++;
-            }
-        }
-    }
-}
-
-int rs64t_at_at_material_is_a_mesh_node(void);
-int rs64t_at_at_init_sets_state(void);
-int rs64t_at_at_camera_matrix(void);
-int rs64t_at_st_material_is_a_mesh_node(void);
-int rs64t_at_st_camera_matrix(void);
-int rs64t_at_st_render_path(void);
-int rs64t_at_st_camera_defs(void);
-
-static void walkers_read_their_parts_by_name(void) {
-    check(rs64t_at_at_material_is_a_mesh_node(), "AT-AT head and joint parts are mesh nodes");
-    check(rs64t_at_at_init_sets_state(), "AT-AT object init writes the actor's state and head turn speed");
-    check(rs64t_at_at_camera_matrix(), "AT-AT reads the camera's matrix");
-    check(rs64t_at_st_material_is_a_mesh_node(), "AT-ST head and chin parts are mesh nodes");
-    check(rs64t_at_st_camera_matrix(), "AT-ST reads the camera's matrix");
-    check(rs64t_at_st_render_path(), "AT-ST player shadow takes the render message's path");
-    check(rs64t_at_st_camera_defs(), "AT-ST camera table is six camera definitions");
-}
-
-void rs64t_shuttle_set_msg(unsigned long *o);
-int rs64t_shuttle_parts_are_mesh_nodes(void);
-
-static void shuttle_reads_script_messages_as_sent(void) {
-    unsigned long o[5];
-
-    rs64t_shuttle_set_msg(o);
-    check(o[0] == offsetof(struct UnkEffectEvent, u4), "shuttle message 9 first argument");
-    check(o[1] == offsetof(struct UnkEffectEvent, u8_), "shuttle message 9 second argument");
-    check(o[2] == offsetof(struct UnkEffectEvent, u0C), "shuttle message 9 ramp time");
-    check(o[3] == offsetof(struct UnkEffectEvent, u10), "shuttle message 9 ramp flag");
-    check(o[4] == offsetof(struct UnkEffectEvent, kind) && o[4] == offsetof(struct UnkScriptCursor, kind), "shuttle message 9 kind");
-    check(rs64t_shuttle_parts_are_mesh_nodes(), "shuttle wing nodes and bones are mesh nodes");
-}
-
-void rs64t_wd_vortex_hit(unsigned long *o);
-
-static void devastator_vortex_takes_the_hit_pointer(void) {
-    unsigned long o[2];
-
-    rs64t_wd_vortex_hit(o);
-    check(o[0] == offsetof(struct UnkSlotEvent5, hit) && o[1] == sizeof(void *), "devastator vortex reads the whole hit pointer");
-}
-
-void rs64t_toward_actor(unsigned long *o);
-
-static void level_helpers_read_the_actor_path_by_name(void) {
-    unsigned long o[3];
-
-    rs64t_toward_actor(o);
-    check(o[0] == SUB + offsetof(struct UnkType1Anim, splineArg), "named-item path restart reads the spline argument");
-    check(o[1] == SUB + offsetof(struct UnkType1Anim, pathSpeed), "named-item path restart reads the path speed");
-    check(o[2] == offsetof(struct ActorObject, moveType), "named-item path restart reads the move type");
-}
-
-int main(void) {
-    level_helpers_read_the_actor_path_by_name();
-    devastator_vortex_takes_the_hit_pointer();
-    shuttle_reads_script_messages_as_sent();
-    walkers_read_their_parts_by_name();
-    heavy_mech_templates_match_the_part_template();
-    actor_views_line_up_with_the_actor_object();
-    segment_hits_keep_their_n64_size();
-    audio_nodes_hold_an_emitter();
-    devastator_turret_draws_through_its_context();
-    devastator_npc_view_is_the_npc_context();
+TEST(generators_and_dishes_use_their_own_context) {
     check(rs64t_actor_pg_health_init(), "power generator sets health and detail through its own context");
     check(rs64t_actor_radar_dish_pose(), "radar dish poses its node matrices by name");
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_actor: ok\n");
-    return 0;
 }

@@ -5,48 +5,9 @@
 u16 *packTlutEntriesRgba5551(u16 *dst, u16 flags, u8 *src, s16 count, u8 *trans);
 u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *trans);
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-static void opaque_palette_in_n64_order(void) {
-    u8 src[6] = {0xF8, 0xF8, 0xE0, 0x00, 0x00, 0xF8};
-    u16 out[2];
-    u8 bytes[4];
-    u16 *end = packTlutEntriesRgba5551(out, 0, src, 2, NULL);
-    memcpy(bytes, out, 4);
-    check(end == out + 2, "opaque_palette_in_n64_order: returns the end");
-    check(bytes[0] == 0xFF && bytes[1] == 0xF9, "opaque_palette_in_n64_order: near white is FF F9");
-    check(bytes[2] == 0x00 && bytes[3] == 0x3F, "opaque_palette_in_n64_order: blue is 00 3F");
-}
-
-static void alpha_palette_in_n64_order(void) {
-    u8 src[8] = {0xF8, 0x00, 0x00, 0xFF, 0x00, 0xF8, 0x00, 0x00};
-    u16 out[2];
-    u8 bytes[4];
-    packTlutEntriesRgba5551(out, 0x8000, src, 2, NULL);
-    memcpy(bytes, out, 4);
-    check(bytes[0] == 0xF8 && bytes[1] == 0x01, "alpha_palette_in_n64_order: opaque red is F8 01");
-    check(bytes[2] == 0x07 && bytes[3] == 0xC0, "alpha_palette_in_n64_order: clear green is 07 C0");
-}
-
-static void keyed_palette_in_n64_order(void) {
-    u8 src[6] = {0x08, 0x08, 0x08, 0xF8, 0xF8, 0xF8};
-    u8 key[3] = {0x08, 0x08, 0x08};
-    u16 out[2];
-    u8 bytes[4];
-    packTlutEntriesRgba5551(out, 0x4000, src, 2, key);
-    memcpy(bytes, out, 4);
-    check(bytes[0] == 0x08 && bytes[1] == 0x42, "keyed_palette_in_n64_order: key colour is clear");
-    check(bytes[2] == 0xFF && bytes[3] == 0xFF, "keyed_palette_in_n64_order: white is FF FF");
-}
-
-static void rgba16_texels_in_n64_order(void) {
+TEST(rgba16_texels_in_n64_order) {
     u8 src[4] = {0x40, 0x01, 0x00, 0x20};
     u8 *levels[1] = {src};
     u8 dst[8];
@@ -56,7 +17,7 @@ static void rgba16_texels_in_n64_order(void) {
     check(dst[2] == 0x00 && dst[3] == 0x41, "rgba16_texels_in_n64_order: second texel is 00 41");
 }
 
-static void keyed_rgba16_texels_in_n64_order(void) {
+TEST(keyed_rgba16_texels_in_n64_order) {
     u8 src[4] = {0x40, 0x01, 0x00, 0x00};
     u8 *levels[1] = {src};
     u8 key[4] = {0, 0, 0, 0};
@@ -67,7 +28,7 @@ static void keyed_rgba16_texels_in_n64_order(void) {
     check(dst[2] == 0x00 && dst[3] == 0x00, "keyed_rgba16_texels_in_n64_order: key texel is clear");
 }
 
-static void alpha_rgba16_texels_in_n64_order(void) {
+TEST(alpha_rgba16_texels_in_n64_order) {
     u8 src[4] = {0xC0, 0x01, 0x40, 0x02};
     u8 *levels[1] = {src};
     u8 dst[8];
@@ -77,15 +38,34 @@ static void alpha_rgba16_texels_in_n64_order(void) {
     check(dst[2] == 0x80 && dst[3] == 0x04, "alpha_rgba16_texels_in_n64_order: second texel is 80 04");
 }
 
-int main(void) {
-    rgba16_texels_in_n64_order();
-    keyed_rgba16_texels_in_n64_order();
-    alpha_rgba16_texels_in_n64_order();
-    opaque_palette_in_n64_order();
-    alpha_palette_in_n64_order();
-    keyed_palette_in_n64_order();
-    if (failures == 0) {
-        printf("test_game_tlut: ok\n");
-    }
-    return failures != 0;
+TEST(opaque_palette_in_n64_order) {
+    u8 src[6] = {0xF8, 0xF8, 0xE0, 0x00, 0x00, 0xF8};
+    u16 out[2];
+    u8 bytes[4];
+    u16 *end = packTlutEntriesRgba5551(out, 0, src, 2, NULL);
+    memcpy(bytes, out, 4);
+    check(end == out + 2, "opaque_palette_in_n64_order: returns the end");
+    check(bytes[0] == 0xFF && bytes[1] == 0xF9, "opaque_palette_in_n64_order: near white is FF F9");
+    check(bytes[2] == 0x00 && bytes[3] == 0x3F, "opaque_palette_in_n64_order: blue is 00 3F");
+}
+
+TEST(alpha_palette_in_n64_order) {
+    u8 src[8] = {0xF8, 0x00, 0x00, 0xFF, 0x00, 0xF8, 0x00, 0x00};
+    u16 out[2];
+    u8 bytes[4];
+    packTlutEntriesRgba5551(out, 0x8000, src, 2, NULL);
+    memcpy(bytes, out, 4);
+    check(bytes[0] == 0xF8 && bytes[1] == 0x01, "alpha_palette_in_n64_order: opaque red is F8 01");
+    check(bytes[2] == 0x07 && bytes[3] == 0xC0, "alpha_palette_in_n64_order: clear green is 07 C0");
+}
+
+TEST(keyed_palette_in_n64_order) {
+    u8 src[6] = {0x08, 0x08, 0x08, 0xF8, 0xF8, 0xF8};
+    u8 key[3] = {0x08, 0x08, 0x08};
+    u16 out[2];
+    u8 bytes[4];
+    packTlutEntriesRgba5551(out, 0x4000, src, 2, key);
+    memcpy(bytes, out, 4);
+    check(bytes[0] == 0x08 && bytes[1] == 0x42, "keyed_palette_in_n64_order: key colour is clear");
+    check(bytes[2] == 0xFF && bytes[3] == 0xFF, "keyed_palette_in_n64_order: white is FF FF");
 }

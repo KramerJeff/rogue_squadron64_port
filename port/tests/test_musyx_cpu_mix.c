@@ -9,15 +9,8 @@
 u16 D_main_800A1790[256];
 s32 D_main_800A1990[1424];
 
-static int failures;
-
-#define CHECK(cond)                                                    \
-    do {                                                               \
-        if (!(cond)) {                                                 \
-            fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond);    \
-            failures++;                                                \
-        }                                                              \
-    } while (0)
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 #define LOW_BASE 0x30000000u
 
@@ -52,14 +45,14 @@ static void job_init(RS64MixJob *job, const void *src, u32 count, u32 step, s32 
     memset(out, 0x5A, 40 * sizeof(u16));
 }
 
-static void test_zero(void) {
+TEST(test_zero) {
     memset(out, 0x5A, 40 * sizeof(u16));
     zeroAudioBufferWords(out, 8);
     CHECK(out[0] == 0 && out[15] == 0);
     CHECK(out[16] == 0x5A5A);
 }
 
-static void test_copy_s16(void) {
+TEST(test_copy_s16) {
     RS64MixJob job;
     static const u16 looped[8] = {1, 2, 3, 4, 5, 2, 3, 4};
     static const u16 held[8] = {1, 2, 3, 4, 5, 5, 5, 5};
@@ -76,7 +69,7 @@ static void test_copy_s16(void) {
     CHECK(same(out, held, 8));
 }
 
-static void test_copy_lut(void) {
+TEST(test_copy_lut) {
     RS64MixJob job;
     static const u16 looped[8] = {10, 20, 30, 20, 30, 20, 30, 20};
     int i;
@@ -102,7 +95,7 @@ static void ramp8(void) {
     }
 }
 
-static void test_point_table(void) {
+TEST(test_point_table) {
     RS64MixJob job;
     RS64MixState st;
     static const u16 ramp[8] = {0, 50, 100, 150, 200, 250, 300, 350};
@@ -136,7 +129,7 @@ static void test_point_table(void) {
     CHECK(same(out, looped, 8));
 }
 
-static void test_lut(void) {
+TEST(test_lut) {
     RS64MixJob job;
     RS64MixState st;
     static const u16 ended[16] = {10, 15, 20, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
@@ -154,7 +147,7 @@ static void test_lut(void) {
     CHECK(st.frac == 0);
 }
 
-static void test_constant(void) {
+TEST(test_constant) {
     RS64MixJob job;
     RS64MixState st;
     static const u16 ramp[8] = {0, 50, 100, 150, 200, 250, 300, 350};
@@ -170,7 +163,7 @@ static void test_constant(void) {
     CHECK(same(out, ended, 8));
 }
 
-static void test_packed(void) {
+TEST(test_packed) {
     RS64MixJob job;
     RS64MixState st;
     static const u16 ramp[8] = {0, 5, 10, 15, 20, 25, 30, 35};
@@ -199,15 +192,5 @@ int main(void) {
     for (i = 0; i < 256; i++) {
         D_main_800A1790[i] = (u16)(i * 10);
     }
-    test_zero();
-    test_copy_s16();
-    test_copy_lut();
-    test_point_table();
-    test_lut();
-    test_constant();
-    test_packed();
-    if (failures == 0) {
-        printf("cpu mixer ok\n");
-    }
-    return failures != 0;
+    return rs64_test_run();
 }

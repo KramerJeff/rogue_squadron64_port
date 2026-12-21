@@ -7,14 +7,7 @@
 #include "main/npc_slots.h"
 #include "main/heavy_mech_effects.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 extern struct NpcContext rs64t_owner;
 extern void *rs64t_found_node;
@@ -29,7 +22,7 @@ unsigned long rs64t_heavy_chain_mtx(void);
 s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg);
 void setRandomPartLaunch(f32 *tmpl);
 
-static void heavy_mech_nodes_are_mesh_nodes(void) {
+TEST(heavy_mech_nodes_are_mesh_nodes) {
     check(rs64t_heavy_node_parent() == offsetof(struct meshdef0_inner, parent), "heavy mech node parent");
     check(rs64t_heavy_node_mtx() == offsetof(struct meshdef0_inner, mtx), "heavy mech node matrix");
     check(rs64t_heavy_chain_parent() == offsetof(struct meshdef0_inner, parent), "chain node parent");
@@ -39,7 +32,7 @@ static void heavy_mech_nodes_are_mesh_nodes(void) {
 static struct meshdef0_inner gPartParent;
 static struct meshdef0_inner gPart;
 
-static void heavy_mech_part_detaches_by_name(void) {
+TEST(heavy_mech_part_detaches_by_name) {
     static union {
         u8 b[0x100];
         f32 f[0x40];
@@ -92,7 +85,7 @@ static void heavy_mech_part_detaches_by_name(void) {
     check(d.f[0x8C / 4] == 90.0f, "heavy mech part spin rate");
 }
 
-static void heavy_mech_launch_fills_the_template(void) {
+TEST(heavy_mech_launch_fills_the_template) {
     struct HeavyMechPartTmpl tmpl;
 
     memset(&tmpl, 0, sizeof(tmpl));
@@ -105,7 +98,7 @@ static void heavy_mech_launch_fills_the_template(void) {
     check(tmpl.spinRate == 360.0f, "launch spin rate");
 }
 
-static void heavy_mech_spawn_takes_the_owner_slot(void) {
+TEST(heavy_mech_spawn_takes_the_owner_slot) {
     struct HeavyMechPartTmpl tmpl;
 
     memset(&tmpl, 0, sizeof(tmpl));
@@ -126,18 +119,10 @@ int rs64t_train_guided_gun_fits(void);
 
 int rs64t_tow_segment_matrix(void);
 
-int main(void) {
-    heavy_mech_nodes_are_mesh_nodes();
-    heavy_mech_part_detaches_by_name();
-    heavy_mech_launch_fills_the_template();
-    heavy_mech_spawn_takes_the_owner_slot();
+TEST(level_views_keep_whole_pointers) {
     check(rs64t_colored_effect_takes_a_position(), "colored hit effect keeps the whole position pointer");
     check(rs64t_train_link_index(), "train car links take the index from the low half of the swapped word");
     check(rs64t_train_car_template(), "train car templates come from the type 0 list");
     check(rs64t_train_guided_gun_fits(), "train car guided gun state holds an actor gun");
     check(rs64t_tow_segment_matrix(), "tow cable segments draw through their mesh node matrix");
-    if (failures == 0) {
-        printf("test_game_levels: all passed\n");
-    }
-    return failures != 0;
 }

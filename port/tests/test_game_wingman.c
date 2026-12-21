@@ -146,15 +146,33 @@ int rs64t_tie_reset(u32 *item) {
 
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
+
+
+
+int rs64t_probe_spawn(u32 *item, f32 *got, void **frame);
+int rs64t_probe_reset(u32 *item);
+
+int rs64t_troop_init(f32 *runSpeed);
+
+int rs64t_phased_spawn(u32 *item, f32 *got, void **ctx, void **frame, u32 *mesh, u32 *object);
+int rs64t_phased_init(u32 *item, f32 *pathSpeed);
+
+f32 rs64t_tie_radius(u32 *item);
+
+TEST(tie_radius_comes_from_the_object_bounds) {
+    static u32 item[0x40];
+    __builtin_memset(item, 0, sizeof(item));
+    ((u16 *)item)[0] = 0x0C;
+    item[0x8C / 4] = 0xC0;
+    ((char *)item)[0xC0] = '-';
+    *(f32 *)((u8 *)item + 0x28) = 3.0f;
+    wingEntry.afloat_list[2] = 2.0f;
+    check(rs64t_tie_radius(item) == 6.0f, "TIE radius is the object bound radius times the item scale");
 }
-static void wingman_spawn_reads_its_item_and_mesh_by_name(void) {
+
+TEST(wingman_spawn_reads_its_item_and_mesh_by_name) {
     static u32 item[0x40];
     f32 got[5];
     f32 v;
@@ -178,8 +196,7 @@ static void wingman_spawn_reads_its_item_and_mesh_by_name(void) {
     check(mesh == (u32)(uintptr_t)rs64t_wingman_mesh(), "wingman npc holds its mesh");
 }
 
-
-static void wingman_reset_opens_the_s_foils_from_its_item(void) {
+TEST(wingman_reset_opens_the_s_foils_from_its_item) {
     static u32 item[0x40];
     f32 rate;
     int mode;
@@ -189,8 +206,7 @@ static void wingman_reset_opens_the_s_foils_from_its_item(void) {
     check(rate == 0.0f, "wingman reset stops the S-foils");
 }
 
-
-static void tie_spawn_keeps_its_mesh_by_name(void) {
+TEST(tie_spawn_keeps_its_mesh_by_name) {
     static u32 item[0x40];
     void *ctx;
     void *frame;
@@ -207,16 +223,12 @@ static void tie_spawn_keeps_its_mesh_by_name(void) {
     check(mesh == (u32)(uintptr_t)rs64t_wingman_mesh(), "TIE npc holds its mesh");
 }
 
-static void tie_reset_clears_its_state(void) {
+TEST(tie_reset_clears_its_state) {
     static u32 item[0x40];
     check(rs64t_tie_reset(item), "TIE reset clears its state and drop run");
 }
 
-
-int rs64t_probe_spawn(u32 *item, f32 *got, void **frame);
-int rs64t_probe_reset(u32 *item);
-
-static void probe_spawn_reads_its_mesh_by_name(void) {
+TEST(probe_spawn_reads_its_mesh_by_name) {
     static u32 item[0x40];
     f32 got[4];
     f32 v;
@@ -236,24 +248,19 @@ static void probe_spawn_reads_its_mesh_by_name(void) {
     check(got[1] == 1.0f && got[2] == 2.0f && got[3] == 3.0f, "probe mesh matrix is placed at the item");
 }
 
-static void probe_reset_reads_its_context(void) {
+TEST(probe_reset_reads_its_context) {
     static u32 item[0x40];
     check(rs64t_probe_reset(item), "probe reset clears its state and timer");
 }
 
-int rs64t_troop_init(f32 *runSpeed);
-
-static void troop_init_reads_its_context(void) {
+TEST(troop_init_reads_its_context) {
     f32 speed = 0.0f;
     int ok = rs64t_troop_init(&speed);
     check(ok, "ground troop init clears its state and sets its turn rate");
     check(speed == 3.0f, "ground troop run speed comes from its template");
 }
 
-int rs64t_phased_spawn(u32 *item, f32 *got, void **ctx, void **frame, u32 *mesh, u32 *object);
-int rs64t_phased_init(u32 *item, f32 *pathSpeed);
-
-static void phased_craft_spawn_reads_its_mesh_by_name(void) {
+TEST(phased_craft_spawn_reads_its_mesh_by_name) {
     static u32 item[0x40];
     f32 got[4];
     f32 v;
@@ -279,42 +286,11 @@ static void phased_craft_spawn_reads_its_mesh_by_name(void) {
     check(mesh == (u32)(uintptr_t)rs64t_wingman_mesh() && object == 0x1234, "phased craft npc holds its mesh, object untouched");
 }
 
-static void phased_craft_init_reads_its_context(void) {
+TEST(phased_craft_init_reads_its_context) {
     static u32 item[0x40];
     f32 speed = 0.0f;
     f32 v = 4.0f;
     __builtin_memcpy(&item[0x94 / 4], &v, 4);
     check(rs64t_phased_init(item, &speed), "phased craft init clears its state");
     check(speed == 4.0f, "phased craft path speed from its item");
-}
-
-f32 rs64t_tie_radius(u32 *item);
-
-static void tie_radius_comes_from_the_object_bounds(void) {
-    static u32 item[0x40];
-    __builtin_memset(item, 0, sizeof(item));
-    ((u16 *)item)[0] = 0x0C;
-    item[0x8C / 4] = 0xC0;
-    ((char *)item)[0xC0] = '-';
-    *(f32 *)((u8 *)item + 0x28) = 3.0f;
-    wingEntry.afloat_list[2] = 2.0f;
-    check(rs64t_tie_radius(item) == 6.0f, "TIE radius is the object bound radius times the item scale");
-}
-
-int main(void) {
-    tie_radius_comes_from_the_object_bounds();
-    wingman_spawn_reads_its_item_and_mesh_by_name();
-    wingman_reset_opens_the_s_foils_from_its_item();
-    tie_spawn_keeps_its_mesh_by_name();
-    tie_reset_clears_its_state();
-    probe_spawn_reads_its_mesh_by_name();
-    probe_reset_reads_its_context();
-    troop_init_reads_its_context();
-    phased_craft_spawn_reads_its_mesh_by_name();
-    phased_craft_init_reads_its_context();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_wingman: ok\n");
-    return 0;
 }

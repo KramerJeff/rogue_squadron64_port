@@ -9,14 +9,8 @@
 #include "../src/png.h"
 #include "../src/present.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static void green_frame(Rs64GfxFrame *f) {
     static const float corners[6][2] = {{0, 0}, {320, 0}, {320, 240}, {0, 0}, {320, 240}, {0, 240}};
@@ -51,7 +45,7 @@ static void green_frame(Rs64GfxFrame *f) {
     }
 }
 
-static void no_display_falls_back(void) {
+TEST(no_display_falls_back) {
     unsetenv("DISPLAY");
     unsetenv("WAYLAND_DISPLAY");
     check(rs64_present_start(RS64_PRESENT_WINDOW, 320, 240) == RS64_PRESENT_HEADLESS,
@@ -152,7 +146,7 @@ static int submit_then_read(void) {
     return 0;
 }
 
-static void surface_lost_and_restored(void) {
+TEST(surface_lost_and_restored) {
     check(rs64_present_surface_ok(), "the surface starts usable");
     rs64_present_surface_lost();
     check(!rs64_present_surface_ok(), "the surface is lost");
@@ -160,12 +154,17 @@ static void surface_lost_and_restored(void) {
     check(rs64_present_surface_ok(), "the surface is restored");
 }
 
-int main(void) {
-    no_display_falls_back();
-    surface_lost_and_restored();
+static int skipped;
+
+TEST(submit_then_read_off_screen) {
     if (submit_then_read() == 77) {
         fprintf(stderr, "no EGL display; skipping the off screen case\n");
-        return failures != 0 ? 1 : 77;
+        skipped = 1;
     }
-    return failures != 0;
+}
+
+int main(void) {
+    int result = rs64_test_run();
+
+    return skipped && result == 0 ? 77 : result;
 }

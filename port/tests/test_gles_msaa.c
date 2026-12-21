@@ -13,31 +13,28 @@
 #define SIZE 64
 #define SMALL 32
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static Rs64GfxVertex vertices[16];
 static Rs64GfxDraw draws[2];
 static Rs64GfxFrame frame;
 static u8 pixels[SIZE * SIZE * 4];
+static int gl_ready;
+static int want;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-static void off_is_0(void) {
+TEST(off_is_0) {
     check(rs64_msaa_samples(RS64_AA_OFF, 8) == 0, "off_is_0");
     check(rs64_msaa_samples(RS64_AA_2X, 8) == 2, "off_is_0: 2x is 2");
     check(rs64_msaa_samples(RS64_AA_4X, 8) == 4, "off_is_0: 4x is 4");
 }
 
-static void four_x_clamped_to_max_2(void) {
+TEST(four_x_clamped_to_max_2) {
     check(rs64_msaa_samples(RS64_AA_4X, 2) == 2, "4x_clamped_to_max_2");
     check(rs64_msaa_samples(RS64_AA_4X, 3) == 3, "4x_clamped_to_max_2: max 3 gives 3");
 }
 
-static void max_1_means_off(void) {
+TEST(max_1_means_off) {
     check(rs64_msaa_samples(RS64_AA_2X, 1) == 0, "max_1_means_off: 2x");
     check(rs64_msaa_samples(RS64_AA_4X, 1) == 0, "max_1_means_off: 4x");
     check(rs64_msaa_samples(RS64_AA_4X, 0) == 0, "max_1_means_off: no samples at all");
@@ -112,7 +109,27 @@ static int framebuffer_samples(unsigned int fbo) {
     return samples;
 }
 
-static void resolve_keeps_read_pixels(int want) {
+TEST(offscreen_target_starts_without_msaa) {
+    GLint max_samples = 0;
+    int r = rs64_gles_offscreen_init(SIZE, SIZE);
+
+    if (r == 77) {
+        fprintf(stderr, "no EGL display; skipping the GL cases\n");
+        return;
+    }
+    if (!checkf(r == 0, "offscreen init returned %d", r)) {
+        return;
+    }
+    gl_ready = 1;
+    check(rs64_gles_draw_framebuffer() == rs64_gles_framebuffer(), "default: no extra framebuffer before any setting");
+    glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+    want = rs64_msaa_samples(RS64_AA_4X, max_samples);
+}
+
+TEST(resolve_keeps_read_pixels) {
+    if (!gl_ready) {
+        return;
+    }
     check(rs64_gles_msaa_set(RS64_AA_4X) == want, "resolve_keeps_read_pixels: 4x uses the clamped sample count");
     check(want == 0 || rs64_gles_draw_framebuffer() != rs64_gles_framebuffer(),
           "resolve_keeps_read_pixels: 4x draws into its own framebuffer");
@@ -124,11 +141,11 @@ static void resolve_keeps_read_pixels(int want) {
     check(all_pixels(SIZE, 40, 120, 200), "resolve_keeps_read_pixels: read back gives the clear colour");
 }
 
-static void edges_are_smoothed(int want) {
+TEST(edges_are_smoothed) {
     int i;
     int partial = 0;
 
-    if (want < 2) {
+    if (!gl_ready || want < 2) {
         return;
     }
     shade_frame(SIZE);
@@ -146,14 +163,20 @@ static void edges_are_smoothed(int want) {
     check(partial > 0, "edges_are_smoothed: the slanted edge has part-covered pixels");
 }
 
-static void target_follows_size(void) {
+TEST(target_follows_size) {
+    if (!gl_ready) {
+        return;
+    }
     rs64_gles_target_init(SMALL, SMALL);
     cleared_frame(SMALL, 200, 30, 90);
     check(all_pixels(SMALL, 200, 30, 90), "target_follows_size: a resized target still resolves");
     rs64_gles_target_init(SIZE, SIZE);
 }
 
-static void off_has_no_extra_framebuffer(void) {
+TEST(off_has_no_extra_framebuffer) {
+    if (!gl_ready) {
+        return;
+    }
     check(rs64_gles_msaa_set(RS64_AA_OFF) == 0, "off_has_no_extra_framebuffer: off uses no samples");
     check(rs64_gles_draw_framebuffer() == rs64_gles_framebuffer(),
           "off_has_no_extra_framebuffer: off draws straight into the target");
@@ -162,33 +185,7 @@ static void off_has_no_extra_framebuffer(void) {
 }
 
 int main(void) {
-    GLint max_samples = 0;
-    int want;
-    int r;
+    int result = rs64_test_run();
 
-    off_is_0();
-    four_x_clamped_to_max_2();
-    max_1_means_off();
-    r = rs64_gles_offscreen_init(SIZE, SIZE);
-    if (r == 77) {
-        fprintf(stderr, "no EGL display; skipping the GL cases\n");
-        return failures ? 1 : 77;
-    }
-    if (r != 0) {
-        fprintf(stderr, "FAIL offscreen init returned %d\n", r);
-        return 1;
-    }
-    check(rs64_gles_draw_framebuffer() == rs64_gles_framebuffer(), "default: no extra framebuffer before any setting");
-    glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
-    want = rs64_msaa_samples(RS64_AA_4X, max_samples);
-    resolve_keeps_read_pixels(want);
-    edges_are_smoothed(want);
-    target_follows_size();
-    off_has_no_extra_framebuffer();
-    if (failures) {
-        fprintf(stderr, "%d failures\n", failures);
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
+    return gl_ready || result != 0 ? result : 77;
 }

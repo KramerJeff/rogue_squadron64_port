@@ -9,20 +9,14 @@
 #define W 2400
 #define H 1080
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static int lit(const unsigned char *p) {
     return p[0] != 0 || p[1] != 0 || p[2] != 0;
 }
 
-int main(void) {
+TEST(overlay_draws_the_panel_right_of_the_picture) {
     static unsigned char panel[RS64_OVERLAY_W * RS64_OVERLAY_H * 4];
     Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
     unsigned char *screen;
@@ -35,10 +29,6 @@ int main(void) {
     int outside = 0;
     int i;
 
-    if (rs64_gles_offscreen_init(320, 240) != 0) {
-        printf("SKIP: no EGL\n");
-        return 77;
-    }
     glGenFramebuffers(1, &fbo);
     glGenRenderbuffers(1, &rb);
     glBindRenderbuffer(GL_RENDERBUFFER, rb);
@@ -83,9 +73,12 @@ int main(void) {
     check(outside == 0, "nothing is drawn outside the panel");
     check(x >= 1920, "the panel is right of the picture");
     free(screen);
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    if (rs64_gles_offscreen_init(320, 240) != 0) {
+        printf("SKIP: no EGL\n");
+        return 77;
     }
-    printf("test_overlay_gl: ok\n");
-    return 0;
+    return rs64_test_run();
 }

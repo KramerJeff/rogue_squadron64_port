@@ -5,16 +5,10 @@
 
 #include "mission_overlay/craft_animation_slots.h"
 
-static int failures;
+#include "rs64_test.h"
+
 static s32 lastPakPort = -1;
 static s32 terrainSamples;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 struct player_struct gPlayers[4];
 u32 gMissionMode;
@@ -190,7 +184,59 @@ s32 sndAddEmitter(struct SndEmitter *e, struct SndFVector *p, struct SndFVector 
     return 0;
 }
 
-static void crash_reads_the_players_state_flags(void) {
+static CraftAnimEntry trailEntries[1] = { { "eng_a", 0, 0x11, { 0 }, 1.0f, 1.0f } };
+static CraftAnimList trailList = { 1, { 0 }, trailEntries };
+
+TEST(craft_matrices_are_the_players_craft_matrices) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        check((void *)&gPlayerCraftMatrices[i].mtx == (void *)&gPlayers[i].inner.craftMatrix,
+              "gPlayerCraftMatrices[i] is gPlayers[i].inner.craftMatrix");
+    }
+}
+
+TEST(scene_objects_read_the_dat_header_by_name) {
+    check(offsetof(struct SceneObjectList, items) == offsetof(struct dat_file_header, type0_ptrs), "scene objects are the type-0 list");
+    check(sizeof(((struct SceneObjectList *)0)->items) == 4, "scene object list is a word");
+}
+
+TEST(state_flags_half_is_the_word_high_half) {
+    union PlayerFlagWord w;
+    w.word = 0;
+    w.flags = 0x38;
+    check(w.word == 0x380000, "stateFlags.flags is the high half of stateFlags.word");
+}
+
+TEST(crashed_craft_reads_its_own_flags) {
+    struct inner_player_struct *craft = &gPlayers[1].inner;
+    gMissionMode = 0;
+    gDyingPlayerIndex = 0xFF;
+    craft->playerIndex = 1;
+    craft->stateTimer = 0.0f;
+    craft->currentHealth = 5.0f;
+    craft->stateFlags.word = 0;
+    craft->stateFlags.flags = 0x20;
+    terrainSamples = 0;
+    updateCrashedCraft(craft, 0.1f);
+    check(craft->currentHealth == 5.0f && terrainSamples == 0, "a crashed craft already burning stays as it is");
+
+    craft->stateFlags.flags = 0;
+    craft->stateTimer = 0.0f;
+    gDyingPlayerIndex = 0xFF;
+    updateCrashedCraft(craft, 0.1f);
+    check(craft->currentHealth == 0.0f, "a crashed craft starts burning");
+    check(gDyingPlayerIndex == 1, "the dying player is the craft's player index");
+}
+
+TEST(rumble_setup_names_the_player_port) {
+    struct inner_player_struct *craft = &gPlayers[2].inner;
+    craft->playerIndex = 2;
+    lastPakPort = -1;
+    initPlayerRumblePatterns(craft);
+    check(lastPakPort == 2, "rumble setup clears the player's own port");
+}
+
+TEST(crash_reads_the_players_state_flags) {
     struct inner_player_struct *craft = &gPlayers[0].inner;
     __builtin_memset(craft, 0, sizeof(*craft));
     craft->playerIndex = 0;
@@ -201,7 +247,7 @@ static void crash_reads_the_players_state_flags(void) {
     check(hudResets == 0, "a craft already crashing is not crashed again");
 }
 
-static void crash_zeroes_health_and_keeps_the_shadow(void) {
+TEST(crash_zeroes_health_and_keeps_the_shadow) {
     struct inner_player_struct *craft = &gPlayers[0].inner;
     void *shadow = (void *)0x123456789ABCULL;
     __builtin_memset(craft, 0, sizeof(*craft));
@@ -218,7 +264,7 @@ static void crash_zeroes_health_and_keeps_the_shadow(void) {
     check(craft->craftShadow == shadow, "a crash keeps the shadow pointer");
 }
 
-static void ground_wash_reads_the_players_state_flags(void) {
+TEST(ground_wash_reads_the_players_state_flags) {
     struct inner_player_struct *craft = &gPlayers[0].inner;
     __builtin_memset(craft, 0, sizeof(*craft));
     craft->playerIndex = 0;
@@ -229,7 +275,7 @@ static void ground_wash_reads_the_players_state_flags(void) {
     check(washStarts == 1 && craft->groundSoundActive == 1, "a craft near the ground starts its wash sound");
 }
 
-static void push_velocity_lands_in_the_player(void) {
+TEST(push_velocity_lands_in_the_player) {
     struct UnkVec3Words v = { { 1, 2, 3 } };
     __builtin_memset(&gPlayers[1], 0, sizeof(gPlayers[1]));
     setPlayerCraftPushVelocity(1, &v);
@@ -238,14 +284,14 @@ static void push_velocity_lands_in_the_player(void) {
     check(gPlayers[1].inner.deathSpiralTimer == 0.0f, "push velocity leaves the death spiral timer");
 }
 
-static void ground_normals_and_health_views_name_their_fields(void) {
+TEST(ground_normals_and_health_views_name_their_fields) {
     check(offsetof(struct PlayerNormalView, n) == offsetof(struct inner_player_struct, groundNormals), "ground normal view");
     check(offsetof(struct PlayerHealthView, craftType) == offsetof(struct inner_player_struct, craftType), "health view craft type");
     check(offsetof(struct PlayerHealthView, currentHealth) == offsetof(struct inner_player_struct, currentHealth), "health view health");
     check(offsetof(struct PlayerHealthView, maxHealth) == offsetof(struct inner_player_struct, maxHealth), "health view max health");
 }
 
-static void rumble_patterns_are_whole_records(void) {
+TEST(rumble_patterns_are_whole_records) {
     struct inner_player_struct *craft = &gPlayers[0].inner;
     craft->playerIndex = 0;
     initPlayerRumblePatterns(craft);
@@ -253,7 +299,7 @@ static void rumble_patterns_are_whole_records(void) {
     check(((struct PlayerRumblePattern *)gRumblePatterns[12])->offTimes == rumblePatternOffTimes[12], "pattern 12 off times");
 }
 
-static void glow_views_follow_the_mesh(void) {
+TEST(glow_views_follow_the_mesh) {
     size_t o[5];
     rs64t_craft_anim_view(o);
     check(o[0] == offsetof(struct meshdef1, flags), "glow node flags");
@@ -263,10 +309,7 @@ static void glow_views_follow_the_mesh(void) {
     check(o[4] == offsetof(struct facegroup, face_count), "glow mesh face count");
 }
 
-static CraftAnimEntry trailEntries[1] = { { "eng_a", 0, 0x11, { 0 }, 1.0f, 1.0f } };
-static CraftAnimList trailList = { 1, { 0 }, trailEntries };
-
-static void engine_glow_and_trails_read_the_craft(void) {
+TEST(engine_glow_and_trails_read_the_craft) {
     struct inner_player_struct *craft = &gPlayers[0].inner;
     s16 center[3];
     int i;
@@ -308,74 +351,4 @@ static void engine_glow_and_trails_read_the_craft(void) {
           "a glow corner below the centre keeps its place");
     check(glowModel.verts[3][0] == 0 && glowModel.verts[3][1] == 4 && glowModel.verts[3][2] == 8,
           "a glow corner on both sides of the centre keeps its place");
-}
-
-static void craft_matrices_are_the_players_craft_matrices(void) {
-    int i;
-    for (i = 0; i < 4; i++) {
-        check((void *)&gPlayerCraftMatrices[i].mtx == (void *)&gPlayers[i].inner.craftMatrix,
-              "gPlayerCraftMatrices[i] is gPlayers[i].inner.craftMatrix");
-    }
-}
-
-static void state_flags_half_is_the_word_high_half(void) {
-    union PlayerFlagWord w;
-    w.word = 0;
-    w.flags = 0x38;
-    check(w.word == 0x380000, "stateFlags.flags is the high half of stateFlags.word");
-}
-
-static void crashed_craft_reads_its_own_flags(void) {
-    struct inner_player_struct *craft = &gPlayers[1].inner;
-    gMissionMode = 0;
-    gDyingPlayerIndex = 0xFF;
-    craft->playerIndex = 1;
-    craft->stateTimer = 0.0f;
-    craft->currentHealth = 5.0f;
-    craft->stateFlags.word = 0;
-    craft->stateFlags.flags = 0x20;
-    terrainSamples = 0;
-    updateCrashedCraft(craft, 0.1f);
-    check(craft->currentHealth == 5.0f && terrainSamples == 0, "a crashed craft already burning stays as it is");
-
-    craft->stateFlags.flags = 0;
-    craft->stateTimer = 0.0f;
-    gDyingPlayerIndex = 0xFF;
-    updateCrashedCraft(craft, 0.1f);
-    check(craft->currentHealth == 0.0f, "a crashed craft starts burning");
-    check(gDyingPlayerIndex == 1, "the dying player is the craft's player index");
-}
-
-static void rumble_setup_names_the_player_port(void) {
-    struct inner_player_struct *craft = &gPlayers[2].inner;
-    craft->playerIndex = 2;
-    lastPakPort = -1;
-    initPlayerRumblePatterns(craft);
-    check(lastPakPort == 2, "rumble setup clears the player's own port");
-}
-
-static void scene_objects_read_the_dat_header_by_name(void) {
-    check(offsetof(struct SceneObjectList, items) == offsetof(struct dat_file_header, type0_ptrs), "scene objects are the type-0 list");
-    check(sizeof(((struct SceneObjectList *)0)->items) == 4, "scene object list is a word");
-}
-
-int main(void) {
-    craft_matrices_are_the_players_craft_matrices();
-    scene_objects_read_the_dat_header_by_name();
-    state_flags_half_is_the_word_high_half();
-    crashed_craft_reads_its_own_flags();
-    rumble_setup_names_the_player_port();
-    crash_reads_the_players_state_flags();
-    crash_zeroes_health_and_keeps_the_shadow();
-    ground_wash_reads_the_players_state_flags();
-    push_velocity_lands_in_the_player();
-    ground_normals_and_health_views_name_their_fields();
-    rumble_patterns_are_whole_records();
-    glow_views_follow_the_mesh();
-    engine_glow_and_trails_read_the_craft();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_craft: ok\n");
-    return 0;
 }

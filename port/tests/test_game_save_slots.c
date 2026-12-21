@@ -4,19 +4,13 @@
 #include <string.h>
 #include <sys/mman.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static char requested[3][0x20];
 static int requests;
 static struct account_data *high_account;
 static struct ui_element dummy_element;
 static struct ui_element_mk2 dummy_text;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 char *rs_strcpy(char *d, char *s) {
     return strcpy(d, s);
@@ -96,57 +90,6 @@ void setFontTextAlpha(u16 fontId, u16 slot, u8 alpha) {
 void copyTextureContextTiles(struct TextureContext *a, struct TextureContext *b, u16 n) {
 }
 
-static void slot_images_are_requested_by_name(void) {
-    int i;
-    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
-    for (i = 0; i < 3; i++) {
-        gMenuSaveSlots[i].imageState = 3;
-    }
-    requests = 0;
-    gSelectedSaveSlot = 0;
-    queueSaveSlotImage(0, "empty");
-    queueSaveSlotImage(1, "level0");
-    queueSaveSlotImage(2, "level3");
-    updateSaveSlotImages(0, NULL, 0.1f);
-    check(requests == 3, "slot_images_are_requested_by_name: three requests");
-    check(strcmp(requested[0], "empty") == 0, "slot_images_are_requested_by_name: slot 0");
-    check(strcmp(requested[1], "level0") == 0, "slot_images_are_requested_by_name: slot 1");
-    check(strcmp(requested[2], "level3") == 0, "slot_images_are_requested_by_name: slot 2");
-}
-
-static void slot_reply_marks_the_empty_image(void) {
-    reply_token = gMenuSaveSlots[0].imageRequest;
-    gMenuSaveSlots[0].isEmpty = 0;
-    updateSaveSlotImages(0, NULL, 0.1f);
-    check(gMenuSaveSlots[0].imageReady == 1, "slot_reply_marks_the_empty_image: ready");
-    check(gMenuSaveSlots[0].isEmpty == 1, "slot_reply_marks_the_empty_image: empty");
-    reply_token = gMenuSaveSlots[1].imageRequest;
-    gMenuSaveSlots[1].isEmpty = 1;
-    updateSaveSlotImages(0, NULL, 0.1f);
-    check(gMenuSaveSlots[1].imageReady == 1, "slot_reply_marks_the_empty_image: level0 ready");
-    check(gMenuSaveSlots[1].isEmpty == 0, "slot_reply_marks_the_empty_image: level0 not empty");
-}
-
-static void account_above_4gb_is_read(void) {
-    void *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    check(page != MAP_FAILED && (uintptr_t)page > 0xFFFFFFFFu, "account_above_4gb_is_read: high page");
-    if (page == MAP_FAILED) {
-        return;
-    }
-    high_account = page;
-    memcpy(high_account->name, "AAA", 4);
-    high_account->playerRank = 5;
-    high_account->maxUnlockedLevel = 2;
-    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
-    requests = 0;
-    readAccountForSelectionScreen();
-    check((void *)gMenuSaveSlots[0].account == (void *)high_account, "account_above_4gb_is_read: pointer kept");
-    check(strcmp(gMenuSaveSlots[0].name, "AAA") == 0, "account_above_4gb_is_read: name");
-    check(gMenuSaveSlots[0].rank == 5, "account_above_4gb_is_read: rank");
-    check(strcmp(gMenuSaveSlots[0].pendingImage, "level2") == 0, "account_above_4gb_is_read: image");
-    check(gMenuSaveSlots[1].account == 0 && strcmp(gMenuSaveSlots[1].pendingImage, "empty") == 0, "account_above_4gb_is_read: empty slot");
-}
-
 void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     memset(m, 0, sizeof(Mat4x3));
     m[0][0] = x;
@@ -177,7 +120,66 @@ f32 quadraticEaseInOut(f32 t) {
     return t;
 }
 
-static void account_label_reads_a_high_account(void) {
+TEST(high_score_medal_counts_unpack) {
+    struct EliteRogueData d;
+    d.medals.as_short = (3 << 10) | (2 << 5) | 1;
+    check(d.medals.as_bit_field.golds == 3, "golds are bits 10-14");
+    check(d.medals.as_bit_field.silvers == 2, "silvers are bits 5-9");
+    check(d.medals.as_bit_field.bronzes == 1, "bronzes are bits 0-4");
+}
+
+TEST(slot_images_are_requested_by_name) {
+    int i;
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    for (i = 0; i < 3; i++) {
+        gMenuSaveSlots[i].imageState = 3;
+    }
+    requests = 0;
+    gSelectedSaveSlot = 0;
+    queueSaveSlotImage(0, "empty");
+    queueSaveSlotImage(1, "level0");
+    queueSaveSlotImage(2, "level3");
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(requests == 3, "slot_images_are_requested_by_name: three requests");
+    check(strcmp(requested[0], "empty") == 0, "slot_images_are_requested_by_name: slot 0");
+    check(strcmp(requested[1], "level0") == 0, "slot_images_are_requested_by_name: slot 1");
+    check(strcmp(requested[2], "level3") == 0, "slot_images_are_requested_by_name: slot 2");
+}
+
+TEST(slot_reply_marks_the_empty_image) {
+    reply_token = gMenuSaveSlots[0].imageRequest;
+    gMenuSaveSlots[0].isEmpty = 0;
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(gMenuSaveSlots[0].imageReady == 1, "slot_reply_marks_the_empty_image: ready");
+    check(gMenuSaveSlots[0].isEmpty == 1, "slot_reply_marks_the_empty_image: empty");
+    reply_token = gMenuSaveSlots[1].imageRequest;
+    gMenuSaveSlots[1].isEmpty = 1;
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(gMenuSaveSlots[1].imageReady == 1, "slot_reply_marks_the_empty_image: level0 ready");
+    check(gMenuSaveSlots[1].isEmpty == 0, "slot_reply_marks_the_empty_image: level0 not empty");
+}
+
+TEST(account_above_4gb_is_read) {
+    void *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    check(page != MAP_FAILED && (uintptr_t)page > 0xFFFFFFFFu, "account_above_4gb_is_read: high page");
+    if (page == MAP_FAILED) {
+        return;
+    }
+    high_account = page;
+    memcpy(high_account->name, "AAA", 4);
+    high_account->playerRank = 5;
+    high_account->maxUnlockedLevel = 2;
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    requests = 0;
+    readAccountForSelectionScreen();
+    check((void *)gMenuSaveSlots[0].account == (void *)high_account, "account_above_4gb_is_read: pointer kept");
+    check(strcmp(gMenuSaveSlots[0].name, "AAA") == 0, "account_above_4gb_is_read: name");
+    check(gMenuSaveSlots[0].rank == 5, "account_above_4gb_is_read: rank");
+    check(strcmp(gMenuSaveSlots[0].pendingImage, "level2") == 0, "account_above_4gb_is_read: image");
+    check(gMenuSaveSlots[1].account == 0 && strcmp(gMenuSaveSlots[1].pendingImage, "empty") == 0, "account_above_4gb_is_read: empty slot");
+}
+
+TEST(account_label_reads_a_high_account) {
     struct MenuView view;
     void *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     check(page != MAP_FAILED && (uintptr_t)page > 0xFFFFFFFFu, "account_label_reads_a_high_account: high page");
@@ -193,16 +195,7 @@ static void account_label_reads_a_high_account(void) {
     check((void *)last_parsed == page, "account_label_reads_a_high_account: pointer kept");
 }
 
-static void elite_rogues_reset_hands_back_the_state(void) {
-    gEliteRoguesState.state = 3;
-    gEliteRoguesState.start = 5;
-    gEliteRoguesState.timer = 7;
-    check(resetEliteRoguesState() == &gEliteRoguesState, "resetEliteRoguesState returns the state, as v0 holds it on the N64");
-    check(gEliteRoguesState.state == 0 && gEliteRoguesState.start == 0 && gEliteRoguesState.timer == 0,
-          "resetEliteRoguesState clears the state");
-}
-
-static void slot_logo_matrix_goes_in_the_node(void) {
+TEST(slot_logo_matrix_goes_in_the_node) {
     static struct MeshInstance inst;
     struct meshdef1 *mesh = (struct meshdef1 *)&inst.meshdef1[0];
     int i;
@@ -225,25 +218,11 @@ static void slot_logo_matrix_goes_in_the_node(void) {
     check(inst.meshdef0[0].mtx[0][0] == 0.4f && inst.meshdef0[0].mtx[3][2] == 15.0f, "slot_logo_matrix_goes_in_the_node: matrix");
 }
 
-static void high_score_medal_counts_unpack(void) {
-    struct EliteRogueData d;
-    d.medals.as_short = (3 << 10) | (2 << 5) | 1;
-    check(d.medals.as_bit_field.golds == 3, "golds are bits 10-14");
-    check(d.medals.as_bit_field.silvers == 2, "silvers are bits 5-9");
-    check(d.medals.as_bit_field.bronzes == 1, "bronzes are bits 0-4");
-}
-
-int main(void) {
-    high_score_medal_counts_unpack();
-    slot_images_are_requested_by_name();
-    slot_reply_marks_the_empty_image();
-    account_above_4gb_is_read();
-    account_label_reads_a_high_account();
-    slot_logo_matrix_goes_in_the_node();
-    elite_rogues_reset_hands_back_the_state();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_save_slots: ok\n");
-    return 0;
+TEST(elite_rogues_reset_hands_back_the_state) {
+    gEliteRoguesState.state = 3;
+    gEliteRoguesState.start = 5;
+    gEliteRoguesState.timer = 7;
+    check(resetEliteRoguesState() == &gEliteRoguesState, "resetEliteRoguesState returns the state, as v0 holds it on the N64");
+    check(gEliteRoguesState.state == 0 && gEliteRoguesState.start == 0 && gEliteRoguesState.timer == 0,
+          "resetEliteRoguesState clears the state");
 }
