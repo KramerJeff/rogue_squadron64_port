@@ -174,6 +174,13 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 132 | The HUD's `texIds` and `fontTexIds` are material ids (indexes into `gMaterialSlots`), so `rs64_bottom_game_image` reaches the right `TextureDataSlot` through `gMaterialSlots[id].textureSlot` (6 Task 4) | Task 5: the bottom screen's weapon icon and lives digits drawn with `rs64_bottom_game_image` match the top HUD's in level 0 | a wrong or missing picture on the bottom screen |
 | 134 | One GL context drives both desktop windows on every SDL video backend, and swap interval 0 set while the bottom window is current applies only to that window (as with X11 EGL under WSLg) (6 Task 6) | Run the desktop build with two windows on a native X11 and a Wayland session; both windows draw, and the top keeps 30 fps in level 0 | a black or frozen bottom window, or a top that drops to the display rate |
 
+## Simplify plan (Task 0)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 136 | The `game` stage, timed from a game thread's `wait_turn` return to its next `wait_turn` entry, is the game's own CPU time plus `audio`; a game thread does not hold the turn while blocked in a long host wait (RCP idle, PI DMA), which would add port waiting to it (Task 0) | Run `RS64_OS_TRACE=1` with `RS64_PERF=1` in level 0 and check that no host wait longer than a millisecond happens while a thread holds the turn | `game` in `docs/port/perf_baseline.md` |
+| 137 | The top screen's `GL_TIME_ELAPSED_EXT` query measures only the top screen's draw. On the desktop's headless bottom run it read 14 ms against 0.6 ms without the bottom, so Mesa may count bottom-screen work queued before the query began (Task 0) | Put a `glFinish` before the query in a probe build, or time the bottom target with its own query, and see whether the top's GPU time drops back to about 0.6 ms | `gpu` in `docs/port/perf_baseline.md` |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

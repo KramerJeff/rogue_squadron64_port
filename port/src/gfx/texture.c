@@ -4,6 +4,7 @@
 
 #include "gfx.h"
 #include "hd_pack.h"
+#include "../perf.h"
 
 #define MAX_SIDE 1024
 #define TLUT_BASE 0x800
@@ -270,7 +271,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     return (int)(tex - f->textures);
 }
 
-int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
+static int texture_for_tile(Rs64GfxFrame *f, int tile) {
     const Rs64GfxTile *t = rs64_gfx_tile(tile);
     const u8 *tmem = rs64_gfx_tmem();
     u32 tt = rs64_gfx_debug_state()->draw.othermode_h & (3u << G_MDSFT_TEXTLUT);
@@ -291,6 +292,7 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     key = hash_bytes(key, t, sizeof(*t));
     key = hash_bytes(key, &tt, sizeof(tt));
     key = hash_bytes(key, tmem, 4096);
+    rs64_perf_count(RS64_PERF_TMEM_HASHES, 1);
     for (i = 0; i < f->texture_count; i++) {
         if (f->textures[i].key == key) {
             return (int)i;
@@ -315,6 +317,7 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     }
     if (!cached_texels(key, tex->rgba, w * h)) {
         decode_count++;
+        rs64_perf_count(RS64_PERF_TEX_DECODES, 1);
         for (y = 0; y < h; y++) {
             for (x = 0; x < w; x++) {
                 tex->rgba[y * w + x] = fetch(t, tmem, x, y, tt);
@@ -323,6 +326,15 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
         remember_texels(key, tex->rgba, w * h);
     }
     return (int)(tex - f->textures);
+}
+
+int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
+    int r;
+
+    rs64_perf_begin(RS64_PERF_TEXTURE);
+    r = texture_for_tile(f, tile);
+    rs64_perf_end(RS64_PERF_TEXTURE);
+    return r;
 }
 
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {

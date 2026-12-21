@@ -4,6 +4,7 @@
 #include <PR/ultratypes.h>
 
 #include "../gfx/gfx.h"
+#include "../perf.h"
 
 typedef struct {
     unsigned int program;
@@ -38,6 +39,8 @@ void rs64_gles_context_lost(void);
 void rs64_gles_draw_forget(void);
 void rs64_gles_shader_forget(void);
 unsigned int rs64_gles_generation(void);
+void rs64_gles_gpu_timer_begin(void);
+void rs64_gles_gpu_timer_end(void);
 float rs64_gles_decal_factor(int out_h);
 void rs64_gles_span(float a, float b, float scale, int *start, int *length);
 void rs64_gles_set_widescreen(int on);

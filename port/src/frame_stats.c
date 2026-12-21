@@ -1,4 +1,5 @@
 #include "frame_stats.h"
+#include "perf.h"
 
 #define SECOND_NS 1000000000LL
 
@@ -10,6 +11,7 @@ static long long frame_worst;
 static long long render_total;
 
 void rs64_frame_stats_add(long long frame_ns, long long render_ns) {
+    rs64_perf_frame_end();
     frames++;
     frame_total += frame_ns;
     render_total += render_ns;

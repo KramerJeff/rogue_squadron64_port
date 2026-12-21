@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "os_internal.h"
+#include "../perf.h"
 
 #define MAX_THREADS 64
 #define WATCHDOG_NS (5LL * 1000 * 1000 * 1000)
@@ -173,6 +174,9 @@ static void run(Rs64Thread *t) {
     if (trace && t != current) {
         fprintf(stderr, "switch: %s\n", t != NULL ? entry_name(t) : "(none)");
     }
+    if (t != current && t != NULL) {
+        rs64_perf_count(RS64_PERF_THREAD_SWITCHES, 1);
+    }
     current = t;
     if (t == NULL) {
         pthread_cond_broadcast(&gate_changed);
@@ -197,6 +201,7 @@ static void free_host(struct HostThread *host) {
 
 static void wait_turn(Rs64Thread *self) {
     struct HostThread *host = self->host;
+    rs64_perf_end(RS64_PERF_GAME);
     while (current != self || (host != NULL && host->killed)) {
         if (host != NULL && host->killed) {
             free_host(host);
@@ -205,6 +210,7 @@ static void wait_turn(Rs64Thread *self) {
         }
         pthread_cond_wait(&self->cv, &big);
     }
+    rs64_perf_begin(RS64_PERF_GAME);
 }
 
 static void retire(Rs64Thread *t) {

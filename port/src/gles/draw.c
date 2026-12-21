@@ -72,7 +72,7 @@ static u32 field(u32 w, int shift, int width) {
 
 static void colour(int location, u32 rgba) {
     if (location >= 0) {
-        glUniform4f(location, (rgba >> 24) / 255.0f, ((rgba >> 16) & 0xFF) / 255.0f, ((rgba >> 8) & 0xFF) / 255.0f,
+        RS64_GL(glUniform4f)(location, (rgba >> 24) / 255.0f, ((rgba >> 16) & 0xFF) / 255.0f, ((rgba >> 8) & 0xFF) / 255.0f,
                     (rgba & 0xFF) / 255.0f);
     }
 }
@@ -84,32 +84,32 @@ static void setup(DrawCache *c) {
     if (c->vao != 0) {
         return;
     }
-    exts = (const char *)glGetString(GL_EXTENSIONS);
+    exts = (const char *)RS64_GL(glGetString)(GL_EXTENSIONS);
     if (exts != NULL) {
         has_astc = strstr(exts, "GL_KHR_texture_compression_astc_ldr") != NULL;
         rs64_hd_pack_set_astc_supported(has_astc);
         if (strstr(exts, "GL_EXT_texture_filter_anisotropic") != NULL) {
-            glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_aniso);
+            RS64_GL(glGetFloatv)(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_aniso);
             if (max_aniso > 8.0f) {
                 max_aniso = 8.0f;
             }
         }
     }
-    glGenVertexArrays(1, &c->vao);
-    glGenBuffers(1, &c->vbo);
-    glBindVertexArray(c->vao);
-    glBindBuffer(GL_ARRAY_BUFFER, c->vbo);
-    glEnableVertexAttribArray(0);
-    glEnableVertexAttribArray(1);
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, x));
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, s));
-    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, r));
-    glGenTextures(1, &c->white);
-    glBindTexture(GL_TEXTURE_2D, c->white);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white_texel);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    RS64_GL(glGenVertexArrays)(1, &c->vao);
+    RS64_GL(glGenBuffers)(1, &c->vbo);
+    RS64_GL(glBindVertexArray)(c->vao);
+    RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo);
+    RS64_GL(glEnableVertexAttribArray)(0);
+    RS64_GL(glEnableVertexAttribArray)(1);
+    RS64_GL(glEnableVertexAttribArray)(2);
+    RS64_GL(glVertexAttribPointer)(0, 4, GL_FLOAT, GL_FALSE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, x));
+    RS64_GL(glVertexAttribPointer)(1, 2, GL_FLOAT, GL_FALSE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, s));
+    RS64_GL(glVertexAttribPointer)(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Rs64GfxVertex), (void *)offsetof(Rs64GfxVertex, r));
+    RS64_GL(glGenTextures)(1, &c->white);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, c->white);
+    RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white_texel);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 }
 
 static int upload_ktx2(const Rs64GfxTexture *t) {
@@ -141,15 +141,15 @@ static int upload_ktx2(const Rs64GfxTexture *t) {
         free(owned_ktx);
         return -1;
     }
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(kinfo.level_count - 1));
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(kinfo.level_count - 1));
     for (lvl = 0; lvl < kinfo.level_count; lvl++) {
         const Rs64Ktx2Level *ml = &levels[lvl];
         if (kinfo.vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK) {
-            glCompressedTexImage2D(GL_TEXTURE_2D, (GLint)lvl, RS64_GL_COMPRESSED_RGBA_ASTC_4x4_KHR, (GLsizei)ml->width,
+            RS64_GL(glCompressedTexImage2D)(GL_TEXTURE_2D, (GLint)lvl, RS64_GL_COMPRESSED_RGBA_ASTC_4x4_KHR, (GLsizei)ml->width,
                                    (GLsizei)ml->height, 0, (GLsizei)ml->length, ktx_data + ml->offset);
         } else {
-            glTexImage2D(GL_TEXTURE_2D, (GLint)lvl, GL_RGBA8, (GLsizei)ml->width, (GLsizei)ml->height, 0, GL_RGBA,
+            RS64_GL(glTexImage2D)(GL_TEXTURE_2D, (GLint)lvl, GL_RGBA8, (GLsizei)ml->width, (GLsizei)ml->height, 0, GL_RGBA,
                          GL_UNSIGNED_BYTE, ktx_data + ml->offset);
         }
     }
@@ -172,19 +172,20 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips
             slot = c;
         }
     }
+    rs64_perf_count(RS64_PERF_TEX_UPLOADS, 1);
     if (slot->name == 0) {
-        glGenTextures(1, &slot->name);
+        RS64_GL(glGenTextures)(1, &slot->name);
     }
     slot->key = t->key;
     slot->width = t->width;
     slot->height = t->height;
     slot->last_used = cache->frame_number;
-    glBindTexture(GL_TEXTURE_2D, slot->name);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, slot->name);
+    RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
     if (slot->has_lod_state) {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1000);
+        RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1000);
         if (max_aniso > 1.0f) {
-            glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 1.0f);
+            RS64_GL(glTexParameterf)(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 1.0f);
         }
         slot->has_lod_state = 0;
     }
@@ -197,13 +198,13 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips
             *out_has_mips = slot->has_mips;
             return slot->name;
         }
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     }
     if (t->rgba != NULL) {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->rgba);
+        RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->rgba);
     } else {
         static const u8 fallback_white[4] = {255, 255, 255, 255};
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, fallback_white);
+        RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, fallback_white);
     }
     *out_has_mips = 0;
     return slot->name;
@@ -272,26 +273,26 @@ static void bind_textures(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
         float h = t != NULL ? (t->n64_height != 0 ? t->n64_height : t->height) : 1.0f;
         u8 mips = t != NULL ? c->frame_texture_mips[index] : 0;
 
-        glActiveTexture(GL_TEXTURE0 + i);
-        glBindTexture(GL_TEXTURE_2D, t != NULL ? c->frame_textures[index] : c->white);
+        RS64_GL(glActiveTexture)(GL_TEXTURE0 + i);
+        RS64_GL(glBindTexture)(GL_TEXTURE_2D, t != NULL ? c->frame_textures[index] : c->white);
         if (t != NULL) {
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap(t->clamp_s, t->mirror_s));
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap(t->clamp_t, t->mirror_t));
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+            RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap(t->clamp_s, t->mirror_s));
+            RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap(t->clamp_t, t->mirror_t));
+            RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                             sampling == GL_LINEAR && mips ? GL_LINEAR_MIPMAP_LINEAR : sampling);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
+            RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
             if (mips && max_aniso > 1.0f) {
-                glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, max_aniso);
+                RS64_GL(glTexParameterf)(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, max_aniso);
             }
         }
         if (p->tc[i] >= 0) {
             float ms = to_texel_s * shift_scale(tile->shifts);
             float mt = to_texel_t * shift_scale(tile->shiftt);
             float centre = filter == GL_LINEAR && !d->screen_space ? 0.5f : 0.0f;
-            glUniform4f(p->tc[i], ms / w, mt / h, (centre - tile->uls / 4.0f) / w, (centre - tile->ult / 4.0f) / h);
+            RS64_GL(glUniform4f)(p->tc[i], ms / w, mt / h, (centre - tile->uls / 4.0f) / w, (centre - tile->ult / 4.0f) / h);
         }
     }
-    glActiveTexture(GL_TEXTURE0);
+    RS64_GL(glActiveTexture)(GL_TEXTURE0);
 }
 
 static void blend_state(const Rs64GfxDraw *d, u32 cycle) {
@@ -301,17 +302,17 @@ static void blend_state(const Rs64GfxDraw *d, u32 cycle) {
     u32 b = field(l, 16, 2);
 
     if (cycle == G_CYC_FILL || cycle == G_CYC_COPY || !(l & FORCE_BL) || m != G_BL_CLR_MEM) {
-        glDisable(GL_BLEND);
+        RS64_GL(glDisable)(GL_BLEND);
         return;
     }
     if (b == G_BL_1MA) {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        RS64_GL(glEnable)(GL_BLEND);
+        RS64_GL(glBlendFunc)(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     } else if (b == G_BL_1) {
-        glEnable(GL_BLEND);
-        glBlendFunc(a == G_BL_A_IN ? GL_SRC_ALPHA : GL_ONE, GL_ONE);
+        RS64_GL(glEnable)(GL_BLEND);
+        RS64_GL(glBlendFunc)(a == G_BL_A_IN ? GL_SRC_ALPHA : GL_ONE, GL_ONE);
     } else {
-        glDisable(GL_BLEND);
+        RS64_GL(glDisable)(GL_BLEND);
     }
 }
 
@@ -321,18 +322,18 @@ static void depth_state(const Rs64GfxDraw *d, u32 cycle, int out_h) {
     int update = (l & Z_UPD) != 0;
 
     if (d->screen_space || cycle == G_CYC_FILL || cycle == G_CYC_COPY || (!compare && !update)) {
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_POLYGON_OFFSET_FILL);
+        RS64_GL(glDisable)(GL_DEPTH_TEST);
+        RS64_GL(glDisable)(GL_POLYGON_OFFSET_FILL);
         return;
     }
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(compare ? GL_LEQUAL : GL_ALWAYS);
-    glDepthMask(update ? GL_TRUE : GL_FALSE);
+    RS64_GL(glEnable)(GL_DEPTH_TEST);
+    RS64_GL(glDepthFunc)(compare ? GL_LEQUAL : GL_ALWAYS);
+    RS64_GL(glDepthMask)(update ? GL_TRUE : GL_FALSE);
     if ((l & ZMODE_DEC) == ZMODE_DEC) {
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(rs64_gles_decal_factor(out_h), -1.0f);
+        RS64_GL(glEnable)(GL_POLYGON_OFFSET_FILL);
+        RS64_GL(glPolygonOffset)(rs64_gles_decal_factor(out_h), -1.0f);
     } else {
-        glDisable(GL_POLYGON_OFFSET_FILL);
+        RS64_GL(glDisable)(GL_POLYGON_OFFSET_FILL);
     }
 }
 
@@ -359,8 +360,8 @@ static void clip_rows(const Placement *pl, float x0, float x1, float top, float 
         b = t;
     }
     rs64_gles_span(x0 + pl->ox, x1 + pl->ox, pl->sx, &x, &w);
-    glEnable(GL_SCISSOR_TEST);
-    glScissor(x, (GLint)pl->out_h - b, w, b - t);
+    RS64_GL(glEnable)(GL_SCISSOR_TEST);
+    RS64_GL(glScissor)(x, (GLint)pl->out_h - b, w, b - t);
 }
 
 static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w) {
@@ -393,17 +394,17 @@ static void black_sides(const Placement *pl, float fb_w) {
         return;
     }
     rs64_gles_span(pl->ox, fb_w + pl->ox, pl->sx, &x, &w);
-    glEnable(GL_SCISSOR_TEST);
-    glClearColor(0, 0, 0, 1);
+    RS64_GL(glEnable)(GL_SCISSOR_TEST);
+    RS64_GL(glClearColor)(0, 0, 0, 1);
     if (x > 0) {
-        glScissor(0, 0, x, h);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RS64_GL(glScissor)(0, 0, x, h);
+        RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
     }
     if (x + w < out_w) {
-        glScissor(x + w, 0, out_w - (x + w), h);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RS64_GL(glScissor)(x + w, 0, out_w - (x + w), h);
+        RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
     }
-    glDisable(GL_SCISSOR_TEST);
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
 }
 
 static void black_bands(const Placement *pl, int out_w) {
@@ -411,17 +412,17 @@ static void black_bands(const Placement *pl, int out_w) {
     GLint b = (GLint)lroundf(pl->y.bottom);
     GLint h = (GLint)pl->out_h;
 
-    glEnable(GL_SCISSOR_TEST);
-    glClearColor(0, 0, 0, 1);
+    RS64_GL(glEnable)(GL_SCISSOR_TEST);
+    RS64_GL(glClearColor)(0, 0, 0, 1);
     if (t > 0) {
-        glScissor(0, h - t, out_w, t);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RS64_GL(glScissor)(0, h - t, out_w, t);
+        RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
     }
     if (b < h) {
-        glScissor(0, 0, out_w, h - b);
-        glClear(GL_COLOR_BUFFER_BIT);
+        RS64_GL(glScissor)(0, 0, out_w, h - b);
+        RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
     }
-    glDisable(GL_SCISSOR_TEST);
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
 }
 
 static int is_depth_fill(const Rs64GfxDraw *d) {
@@ -443,9 +444,9 @@ static void depth_fill(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Placem
         return;
     }
     clip_rows(pl, x0, x1, pl->y.offset + y0 * pl->y.scale, pl->y.offset + y1 * pl->y.scale);
-    glDepthMask(GL_TRUE);
-    glClearDepthf(1.0f);
-    glClear(GL_DEPTH_BUFFER_BIT);
+    RS64_GL(glDepthMask)(GL_TRUE);
+    RS64_GL(glClearDepthf)(1.0f);
+    RS64_GL(glClear)(GL_DEPTH_BUFFER_BIT);
 }
 
 static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int top_target) {
@@ -471,23 +472,25 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         pl.y.top = 0;
         pl.y.bottom = (float)out_h;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, out_w, out_h);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    RS64_GL(glViewport)(0, 0, out_w, out_h);
+    RS64_GL(glColorMask)(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     if (!top_target) {
-        glDisable(GL_SCISSOR_TEST);
-        glClearColor(0, 0, 0, 1);
-        glClearDepthf(1.0f);
-        glDepthMask(GL_TRUE);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        RS64_GL(glDisable)(GL_SCISSOR_TEST);
+        RS64_GL(glClearColor)(0, 0, 0, 1);
+        RS64_GL(glClearDepthf)(1.0f);
+        RS64_GL(glDepthMask)(GL_TRUE);
+        RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
     black_bands(&pl, out_w);
     black_sides(&pl, fb_w);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-    glBindVertexArray(c->vao);
-    glBindBuffer(GL_ARRAY_BUFFER, c->vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(f->vertex_count * sizeof(Rs64GfxVertex)), f->vertices, GL_STREAM_DRAW);
+    RS64_GL(glColorMask)(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    RS64_GL(glBindVertexArray)(c->vao);
+    RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo);
+    RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)(f->vertex_count * sizeof(Rs64GfxVertex)), f->vertices, GL_STREAM_DRAW);
+    rs64_perf_begin(RS64_PERF_TEXTURE);
     upload_frame_textures(c, f);
+    rs64_perf_end(RS64_PERF_TEXTURE);
 
     for (i = 0; i < f->draw_count; i++) {
         const Rs64GfxDraw *d = &f->draws[i];
@@ -504,39 +507,42 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         }
         sharp = d->screen_space && point_filtered(d) && pl.sx > 1.0f;
         p = rs64_gles_program(d, sharp);
-        glUseProgram(p->program);
+        RS64_GL(glUseProgram)(p->program);
+        rs64_perf_count(RS64_PERF_PROGRAM_CHANGES, 1);
         colour(p->prim, d->prim_color);
         colour(p->env, d->env_color);
         colour(p->fog, d->fog_color);
         colour(p->blend, d->blend_color);
         if (p->lod >= 0) {
-            glUniform1f(p->lod, d->prim_lod_frac / 255.0f);
+            RS64_GL(glUniform1f)(p->lod, d->prim_lod_frac / 255.0f);
         }
         if (p->screen >= 0) {
-            glUniform1i(p->screen, d->screen_space ? 1 : 0);
+            RS64_GL(glUniform1i)(p->screen, d->screen_space ? 1 : 0);
         }
         if (p->vp_scale >= 0) {
-            glUniform4fv(p->vp_scale, 1, d->viewport_scale);
+            RS64_GL(glUniform4fv)(p->vp_scale, 1, d->viewport_scale);
         }
         if (p->vp_trans >= 0) {
-            glUniform4fv(p->vp_trans, 1, d->viewport_trans);
+            RS64_GL(glUniform4fv)(p->vp_trans, 1, d->viewport_trans);
         }
         if (p->fb >= 0) {
-            glUniform2f(p->fb, view_w, fb_h);
+            RS64_GL(glUniform2f)(p->fb, view_w, fb_h);
         }
         if (p->xoff >= 0) {
-            glUniform1f(p->xoff, pl.ox + d->x_shift);
+            RS64_GL(glUniform1f)(p->xoff, pl.ox + d->x_shift);
         }
         if (p->ymap >= 0) {
-            glUniform2f(p->ymap, pl.y.scale / out_h, pl.y.offset / out_h);
+            RS64_GL(glUniform2f)(p->ymap, pl.y.scale / out_h, pl.y.offset / out_h);
         }
         bind_textures(c, f, d, p, sharp);
         blend_state(d, cycle);
         depth_state(d, cycle, out_h);
         scissor(d, &pl, fb_w);
-        glDrawArrays(GL_TRIANGLES, (GLint)d->first_vertex, (GLsizei)d->vertex_count);
+        RS64_GL(glDrawArrays)(GL_TRIANGLES, (GLint)d->first_vertex, (GLsizei)d->vertex_count);
+        rs64_perf_count(RS64_PERF_DRAWS, 1);
+        rs64_perf_count(RS64_PERF_VERTICES, d->vertex_count);
     }
-    glDisable(GL_SCISSOR_TEST);
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
     if (top_target) {
         rs64_gles_msaa_resolve();
     }
@@ -546,8 +552,12 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     int out_w;
     int out_h;
 
+    rs64_perf_begin(RS64_PERF_GL_SUBMIT);
+    rs64_gles_gpu_timer_begin();
     rs64_gles_size(&out_w, &out_h);
     draw_into(&top, f, rs64_gles_draw_framebuffer(), out_w, out_h, 1);
+    rs64_gles_gpu_timer_end();
+    rs64_perf_end(RS64_PERF_GL_SUBMIT);
 }
 
 typedef struct {
@@ -556,14 +566,14 @@ typedef struct {
 
 static Bindings save_bindings(void) {
     Bindings b = {0, 0};
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &b.read);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &b.draw);
+    RS64_GL(glGetIntegerv)(GL_READ_FRAMEBUFFER_BINDING, &b.read);
+    RS64_GL(glGetIntegerv)(GL_DRAW_FRAMEBUFFER_BINDING, &b.draw);
     return b;
 }
 
 static void restore_bindings(Bindings b) {
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)b.read);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)b.draw);
+    RS64_GL(glBindFramebuffer)(GL_READ_FRAMEBUFFER, (GLuint)b.read);
+    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, (GLuint)b.draw);
 }
 
 static int make_target_objects(Rs64GlesTarget *t) {
@@ -574,22 +584,22 @@ static int make_target_objects(Rs64GlesTarget *t) {
     t->cache.vao = 0;
     t->cache.vbo = 0;
     t->cache.white = 0;
-    glGenFramebuffers(1, &t->fbo);
-    glGenRenderbuffers(1, &t->colour);
-    glGenRenderbuffers(1, &t->depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, t->colour);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, t->width, t->height);
-    glBindRenderbuffer(GL_RENDERBUFFER, t->depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, t->width, t->height);
-    glBindFramebuffer(GL_FRAMEBUFFER, t->fbo);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, t->colour);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t->depth);
-    status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    RS64_GL(glGenFramebuffers)(1, &t->fbo);
+    RS64_GL(glGenRenderbuffers)(1, &t->colour);
+    RS64_GL(glGenRenderbuffers)(1, &t->depth);
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, t->colour);
+    RS64_GL(glRenderbufferStorage)(GL_RENDERBUFFER, GL_RGBA8, t->width, t->height);
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, t->depth);
+    RS64_GL(glRenderbufferStorage)(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, t->width, t->height);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, t->fbo);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, t->colour);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t->depth);
+    status = RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER);
     restore_bindings(bound);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
-        glDeleteFramebuffers(1, &t->fbo);
-        glDeleteRenderbuffers(1, &t->colour);
-        glDeleteRenderbuffers(1, &t->depth);
+        RS64_GL(glDeleteFramebuffers)(1, &t->fbo);
+        RS64_GL(glDeleteRenderbuffers)(1, &t->colour);
+        RS64_GL(glDeleteRenderbuffers)(1, &t->depth);
         t->fbo = 0;
         t->colour = 0;
         t->depth = 0;
@@ -607,21 +617,21 @@ static void delete_target_objects(Rs64GlesTarget *t) {
     }
     for (i = 0; i < TEXTURE_CACHE; i++) {
         if (t->cache.textures[i].name != 0) {
-            glDeleteTextures(1, &t->cache.textures[i].name);
+            RS64_GL(glDeleteTextures)(1, &t->cache.textures[i].name);
         }
     }
     if (t->cache.white != 0) {
-        glDeleteTextures(1, &t->cache.white);
+        RS64_GL(glDeleteTextures)(1, &t->cache.white);
     }
     if (t->cache.vbo != 0) {
-        glDeleteBuffers(1, &t->cache.vbo);
+        RS64_GL(glDeleteBuffers)(1, &t->cache.vbo);
     }
     if (t->cache.vao != 0) {
-        glDeleteVertexArrays(1, &t->cache.vao);
+        RS64_GL(glDeleteVertexArrays)(1, &t->cache.vao);
     }
-    glDeleteFramebuffers(1, &t->fbo);
-    glDeleteRenderbuffers(1, &t->colour);
-    glDeleteRenderbuffers(1, &t->depth);
+    RS64_GL(glDeleteFramebuffers)(1, &t->fbo);
+    RS64_GL(glDeleteRenderbuffers)(1, &t->colour);
+    RS64_GL(glDeleteRenderbuffers)(1, &t->depth);
 }
 
 Rs64GlesTarget *rs64_gles_target_create(int width, int height) {
@@ -665,16 +675,16 @@ void rs64_gles_draw_frame_to(Rs64GlesTarget *t, const Rs64GfxFrame *f) {
         return;
     }
     fbo = save_bindings();
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &buffer);
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VIEWPORT, viewport);
+    RS64_GL(glGetIntegerv)(GL_VERTEX_ARRAY_BINDING, &vao);
+    RS64_GL(glGetIntegerv)(GL_ARRAY_BUFFER_BINDING, &buffer);
+    RS64_GL(glGetIntegerv)(GL_CURRENT_PROGRAM, &program);
+    RS64_GL(glGetIntegerv)(GL_VIEWPORT, viewport);
     draw_into(&t->cache, f, t->fbo, t->width, t->height, 0);
     restore_bindings(fbo);
-    glBindVertexArray((GLuint)vao);
-    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)buffer);
-    glUseProgram((GLuint)program);
-    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    RS64_GL(glBindVertexArray)((GLuint)vao);
+    RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, (GLuint)buffer);
+    RS64_GL(glUseProgram)((GLuint)program);
+    RS64_GL(glViewport)(viewport[0], viewport[1], viewport[2], viewport[3]);
 }
 
 void rs64_gles_target_read_rgba(Rs64GlesTarget *t, u8 *out) {
@@ -687,9 +697,9 @@ void rs64_gles_target_read_rgba(Rs64GlesTarget *t, u8 *out) {
         return;
     }
     fbo = save_bindings();
-    glBindFramebuffer(GL_FRAMEBUFFER, t->fbo);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, t->width, t->height, GL_RGBA, GL_UNSIGNED_BYTE, flipped);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, t->fbo);
+    RS64_GL(glPixelStorei)(GL_PACK_ALIGNMENT, 1);
+    RS64_GL(glReadPixels)(0, 0, t->width, t->height, GL_RGBA, GL_UNSIGNED_BYTE, flipped);
     restore_bindings(fbo);
     for (y = 0; y < t->height; y++) {
         memcpy(out + (size_t)y * row, flipped + (size_t)(t->height - 1 - y) * row, row);

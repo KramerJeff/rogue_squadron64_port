@@ -8,6 +8,7 @@
 #include "bottom/layout.h"
 #include "bottom/placement.h"
 #include "frame_stats.h"
+#include "perf.h"
 #include "gles/gles.h"
 #include "lifecycle.h"
 #include "overlay.h"
@@ -272,7 +273,9 @@ static void window_present(void) {
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     overlay_draw(w, h, tw, th);
     rs64_panel_draw(w, h);
+    rs64_perf_begin(RS64_PERF_SWAP);
     SDL_GL_SwapWindow(window);
+    rs64_perf_end(RS64_PERF_SWAP);
 }
 
 void rs64_present_window_event(int event) {
@@ -490,6 +493,7 @@ static int bottom_refresh(void) {
     if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_generation == rs64_gles_generation()) {
         return 0;
     }
+    rs64_perf_count(RS64_PERF_BOTTOM_REBUILDS, 1);
     build(&bottom_state, &bottom_frame);
     rs64_gles_draw_frame_to(bottom_target, &bottom_frame);
     bottom_sequence = bottom_state.sequence;
@@ -511,7 +515,9 @@ static void bottom_present(void) {
         return;
     }
     start = now_ns();
+    rs64_perf_begin(RS64_PERF_BOTTOM);
     if (bottom_refresh() != 0) {
+        rs64_perf_end(RS64_PERF_BOTTOM);
         return;
     }
 #if defined(RS64_HAVE_SDL2) && !defined(__ANDROID__)
@@ -521,6 +527,7 @@ static void bottom_present(void) {
         bottom_ops->show(rs64_gles_target_framebuffer(bottom_target), RS64_BOTTOM_W, RS64_BOTTOM_H);
         bottom_blit = 0;
     }
+    rs64_perf_end(RS64_PERF_BOTTOM);
     took = now_ns() - start;
     bottom_ns += took;
     if (took > bottom_worst_ns) {
@@ -858,6 +865,7 @@ void rs64_present_submit(Rs64GfxFrame *f) {
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return;
     }
+    rs64_perf_begin(RS64_PERF_PRESENT_WAIT);
     pthread_mutex_lock(&lock);
     while ((slot_busy[0] && slot_busy[1]) || queue_count == QUEUE) {
         if (surface_lost) {
@@ -865,6 +873,7 @@ void rs64_present_submit(Rs64GfxFrame *f) {
         }
         pthread_cond_wait(&changed, &lock);
     }
+    rs64_perf_end(RS64_PERF_PRESENT_WAIT);
     if (surface_lost) {
         pthread_mutex_unlock(&lock);
         return;

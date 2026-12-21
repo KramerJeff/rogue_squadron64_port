@@ -79,7 +79,7 @@ set(RS64_NATIVE_INCLUDES
 
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
-add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/perf.c ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
 target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 set_source_files_properties(${RS64_ROOT}/ultralib/src/io/vitbl.c PROPERTIES COMPILE_DEFINITIONS BUILD_VERSION=VERSION_I COMPILE_OPTIONS -Wno-incompatible-library-redeclaration)
@@ -219,7 +219,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     set(RS64_ZLIB_SOURCES ${RS64_GAME_SOURCES})
     list(FILTER RS64_ZLIB_SOURCES INCLUDE REGEX "/src/zlib/")
-    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c
+    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/perf.c
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
     rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
@@ -415,6 +415,8 @@ set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no RO
     LABELS boot)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
+add_test(NAME perf_report_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_perf_report.py)
 add_test(NAME boot_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
@@ -583,7 +585,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool
+    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

@@ -161,16 +161,16 @@ static const char fallback_source[] =
     "void main() { o = v_col; }\n";
 
 static GLuint compile(GLenum kind, const char *source) {
-    GLuint s = glCreateShader(kind);
+    GLuint s = RS64_GL(glCreateShader)(kind);
     GLint ok = 0;
-    glShaderSource(s, 1, &source, NULL);
-    glCompileShader(s);
-    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    RS64_GL(glShaderSource)(s, 1, &source, NULL);
+    RS64_GL(glCompileShader)(s);
+    RS64_GL(glGetShaderiv)(s, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[512];
-        glGetShaderInfoLog(s, sizeof(log), NULL, log);
+        RS64_GL(glGetShaderInfoLog)(s, sizeof(log), NULL, log);
         fprintf(stderr, "gles: shader does not compile: %s\n", log);
-        glDeleteShader(s);
+        RS64_GL(glDeleteShader)(s);
         return 0;
     }
     return s;
@@ -184,19 +184,19 @@ static GLuint link(const char *fragment) {
 
     if (vs == 0 || fs == 0) {
         if (vs != 0) {
-            glDeleteShader(vs);
+            RS64_GL(glDeleteShader)(vs);
         }
         return 0;
     }
-    p = glCreateProgram();
-    glAttachShader(p, vs);
-    glAttachShader(p, fs);
-    glLinkProgram(p);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
-    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    p = RS64_GL(glCreateProgram)();
+    RS64_GL(glAttachShader)(p, vs);
+    RS64_GL(glAttachShader)(p, fs);
+    RS64_GL(glLinkProgram)(p);
+    RS64_GL(glDeleteShader)(vs);
+    RS64_GL(glDeleteShader)(fs);
+    RS64_GL(glGetProgramiv)(p, GL_LINK_STATUS, &ok);
     if (!ok) {
-        glDeleteProgram(p);
+        RS64_GL(glDeleteProgram)(p);
         return 0;
     }
     return p;
@@ -204,27 +204,27 @@ static GLuint link(const char *fragment) {
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
     out->program = p;
-    out->prim = glGetUniformLocation(p, "u_prim");
-    out->env = glGetUniformLocation(p, "u_env");
-    out->fog = glGetUniformLocation(p, "u_fog");
-    out->blend = glGetUniformLocation(p, "u_blend");
-    out->lod = glGetUniformLocation(p, "u_lod");
-    out->screen = glGetUniformLocation(p, "u_screen");
-    out->vp_scale = glGetUniformLocation(p, "u_vp_scale");
-    out->vp_trans = glGetUniformLocation(p, "u_vp_trans");
-    out->fb = glGetUniformLocation(p, "u_fb");
-    out->xoff = glGetUniformLocation(p, "u_xoff");
-    out->ymap = glGetUniformLocation(p, "u_ymap");
-    out->tc[0] = glGetUniformLocation(p, "u_tc0");
-    out->tc[1] = glGetUniformLocation(p, "u_tc1");
-    out->tex[0] = glGetUniformLocation(p, "u_tex0");
-    out->tex[1] = glGetUniformLocation(p, "u_tex1");
-    glUseProgram(p);
+    out->prim = RS64_GL(glGetUniformLocation)(p, "u_prim");
+    out->env = RS64_GL(glGetUniformLocation)(p, "u_env");
+    out->fog = RS64_GL(glGetUniformLocation)(p, "u_fog");
+    out->blend = RS64_GL(glGetUniformLocation)(p, "u_blend");
+    out->lod = RS64_GL(glGetUniformLocation)(p, "u_lod");
+    out->screen = RS64_GL(glGetUniformLocation)(p, "u_screen");
+    out->vp_scale = RS64_GL(glGetUniformLocation)(p, "u_vp_scale");
+    out->vp_trans = RS64_GL(glGetUniformLocation)(p, "u_vp_trans");
+    out->fb = RS64_GL(glGetUniformLocation)(p, "u_fb");
+    out->xoff = RS64_GL(glGetUniformLocation)(p, "u_xoff");
+    out->ymap = RS64_GL(glGetUniformLocation)(p, "u_ymap");
+    out->tc[0] = RS64_GL(glGetUniformLocation)(p, "u_tc0");
+    out->tc[1] = RS64_GL(glGetUniformLocation)(p, "u_tc1");
+    out->tex[0] = RS64_GL(glGetUniformLocation)(p, "u_tex0");
+    out->tex[1] = RS64_GL(glGetUniformLocation)(p, "u_tex1");
+    RS64_GL(glUseProgram)(p);
     if (out->tex[0] >= 0) {
-        glUniform1i(out->tex[0], 0);
+        RS64_GL(glUniform1i)(out->tex[0], 0);
     }
     if (out->tex[1] >= 0) {
-        glUniform1i(out->tex[1], 1);
+        RS64_GL(glUniform1i)(out->tex[1], 1);
     }
 }
 
@@ -281,7 +281,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {
-            glDeleteProgram(overflow.program);
+            RS64_GL(glDeleteProgram)(overflow.program);
         }
         locate(&overflow, p);
         return &overflow;
