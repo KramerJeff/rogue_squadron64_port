@@ -31,6 +31,12 @@
 #define WINDOW_HEIGHT 720
 #define LOST_WAIT_MS 250
 #define REBUILD_RETRY_MS 100
+#define DISPLAY_PERIOD_NS (1000000000LL / 60)
+#define BLOCKING_SWAP_NS (DISPLAY_PERIOD_NS / 4)
+#define TRUSTED_SWAPS 30
+#define BLOCKING_RUN 3
+#define PROBE_NS 500000000LL
+#define SLEEP_BOUND_NS 100000000LL
 
 enum { ITEM_DRAW, ITEM_SHOW, ITEM_SCREENSHOT, ITEM_BOTTOM_SCREENSHOT };
 
@@ -89,6 +95,11 @@ static void *bottom_failed;
 static long long bottom_ns;
 static long long bottom_worst_ns;
 static int bottom_shows;
+static int paced;
+static void (*pace_frame)(long long ns);
+static long long next_idle_ns;
+static int swap_trust;
+static int blocking_run;
 
 static int bottom_available_locked(void) {
     return context_up && !bottom_lost && bottom_latest != NULL && bottom_build != NULL &&
@@ -134,6 +145,20 @@ static SDL_GLContext window_context;
 #ifndef __ANDROID__
 static void bottom_window_open(void);
 #endif
+
+static int interval_set = -1;
+
+static void follow_interval(void) {
+    int want;
+
+    pthread_mutex_lock(&lock);
+    want = paced;
+    pthread_mutex_unlock(&lock);
+    if (window != NULL && want != interval_set && SDL_GL_MakeCurrent(window, window_context) == 0) {
+        SDL_GL_SetSwapInterval(want);
+        interval_set = want;
+    }
+}
 
 static int window_open(void) {
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
@@ -249,7 +274,10 @@ static void overlay_draw(int w, int h, int tw, int th) {
     overlay_dirty = 0;
 }
 
-static void window_present(void) {
+static int window_present(int timed) {
+    void (*frame)(long long ns);
+    long long start;
+    long long now;
     int w;
     int h;
     int tw;
@@ -260,7 +288,7 @@ static void window_present(void) {
     int vh;
 
     if (window == NULL || !rs64_present_surface_ok()) {
-        return;
+        return 0;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
     rs64_gles_size(&tw, &th);
@@ -273,9 +301,34 @@ static void window_present(void) {
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     overlay_draw(w, h, tw, th);
     rs64_panel_draw(w, h);
-    rs64_perf_begin(RS64_PERF_SWAP);
+    if (timed) {
+        rs64_perf_begin(RS64_PERF_SWAP);
+    }
+    start = now_ns();
     SDL_GL_SwapWindow(window);
-    rs64_perf_end(RS64_PERF_SWAP);
+    if (timed) {
+        rs64_perf_end(RS64_PERF_SWAP);
+    }
+    now = now_ns();
+    if (!timed && now - start >= BLOCKING_SWAP_NS) {
+        blocking_run++;
+        if (blocking_run >= BLOCKING_RUN) {
+            swap_trust = TRUSTED_SWAPS;
+        }
+    } else if (!timed) {
+        blocking_run = 0;
+        if (swap_trust > 0) {
+            swap_trust--;
+        }
+    }
+    pthread_mutex_lock(&lock);
+    frame = paced && swap_trust > 0 ? pace_frame : NULL;
+    pthread_mutex_unlock(&lock);
+    next_idle_ns = now + (swap_trust > 0 ? DISPLAY_PERIOD_NS * 3 / 5 : PROBE_NS);
+    if (frame != NULL) {
+        frame(now);
+    }
+    return 1;
 }
 
 void rs64_present_window_event(int event) {
@@ -307,7 +360,7 @@ static int surface_take(void) {
         fprintf(stderr, "rs64: could not rebuild the GL context: %s\n", SDL_GetError());
         return 0;
     }
-    SDL_GL_SetSwapInterval(0);
+    interval_set = -1;
     rs64_gles_context_lost();
     return 1;
 }
@@ -359,9 +412,63 @@ static void panel_tick(void) {
     }
     rs64_input_state(&s);
     rs64_panel_input(&s);
-    window_present();
+    window_present(0);
+}
+
+static void idle_frame(void) {
+    RS64InputState s;
+
+    if (!rs64_panel_open() && now_ns() < next_idle_ns) {
+        return;
+    }
+    if (rs64_panel_open()) {
+        rs64_input_state(&s);
+        rs64_panel_input(&s);
+    }
+    if (!window_present(0)) {
+        next_idle_ns = now_ns() + DISPLAY_PERIOD_NS;
+    }
+}
+
+static int idle_kind(int pausing) {
+    void (*frame)(long long ns) = paced ? pace_frame : NULL;
+
+    return rs64_present_idle_kind(window != NULL && paced, frame != NULL, rs64_panel_open(), pausing);
 }
 #endif
+
+long long rs64_present_idle_wait_ns(int kind, long long to_next_idle_ns) {
+    if (kind == RS64_IDLE_POLL) {
+        return 16 * 1000 * 1000;
+    }
+    if (kind == RS64_IDLE_SLEEP) {
+        return SLEEP_BOUND_NS;
+    }
+    if (kind == RS64_IDLE_TICK || to_next_idle_ns > DISPLAY_PERIOD_NS) {
+        return DISPLAY_PERIOD_NS;
+    }
+    return to_next_idle_ns > 0 ? to_next_idle_ns : 0;
+}
+
+static void deadline_after(struct timespec *until, long long wait) {
+    clock_gettime(CLOCK_REALTIME, until);
+    until->tv_sec += wait / 1000000000LL;
+    until->tv_nsec += wait % 1000000000LL;
+    if (until->tv_nsec >= 1000000000L) {
+        until->tv_sec++;
+        until->tv_nsec -= 1000000000L;
+    }
+}
+
+int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int pausing) {
+    if (!paced_window) {
+        return RS64_IDLE_POLL;
+    }
+    if (feeds) {
+        return RS64_IDLE_SWAP;
+    }
+    return panel_open || pausing ? RS64_IDLE_TICK : RS64_IDLE_SLEEP;
+}
 
 static int has_display(void) {
 #ifdef __ANDROID__
@@ -587,7 +694,7 @@ static void shown(void) {
     count_frame();
 
 #ifdef RS64_HAVE_SDL2
-    window_present();
+    window_present(1);
 #endif
     bottom_present();
     pthread_mutex_lock(&lock);
@@ -737,18 +844,25 @@ static void *present_main(void *unused) {
         Item item;
         struct timespec until;
         int released;
+        int idle = RS64_IDLE_POLL;
+        long long wait;
+#ifdef RS64_HAVE_SDL2
+        int pausing = rs64_game_pause_requested() || rs64_game_paused();
+#endif
 
         follow_bottom_surface();
         if (follow_surface()) {
             continue;
         }
+#ifdef RS64_HAVE_SDL2
+        follow_interval();
+#endif
         pthread_mutex_lock(&lock);
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += 16 * 1000 * 1000;
-        if (until.tv_nsec >= 1000000000L) {
-            until.tv_sec++;
-            until.tv_nsec -= 1000000000L;
-        }
+#ifdef RS64_HAVE_SDL2
+        idle = idle_kind(pausing);
+#endif
+        wait = rs64_present_idle_wait_ns(idle, next_idle_ns - now_ns());
+        deadline_after(&until, wait);
         while (queue_count == 0 && surface_lost == surface_released && !bottom_work_locked()) {
             if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
                 break;
@@ -758,7 +872,11 @@ static void *present_main(void *unused) {
             pthread_mutex_unlock(&lock);
 #ifdef RS64_HAVE_SDL2
             window_events();
-            panel_tick();
+            if (idle == RS64_IDLE_SWAP) {
+                idle_frame();
+            } else {
+                panel_tick();
+            }
 #endif
             continue;
         }
@@ -835,6 +953,14 @@ int rs64_present_start(int mode, int width, int height) {
         pthread_detach(thread);
     }
     return running_mode;
+}
+
+void rs64_present_pace(void (*display_frame)(long long ns)) {
+    pthread_mutex_lock(&lock);
+    paced = 1;
+    pace_frame = display_frame;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_set_render_size(int width, int height) {
