@@ -4,6 +4,8 @@
 // segments behind an NPC (spawnTrailNpc, spawnAttachPointTrailNpc; gTrailRenderNodeTemplate).
 // The GlowNode functions (createMeshGlows, advanceMeshGlowBlink, queueMeshGlowsForDraw, releaseMeshGlows) put
 // blinking light glows on a mesh's "glw*" attach points. loadSfxAsset sets up the trail template and glow tables.
+#include <stdint.h>
+#include <stddef.h>
 #include "common.h"
 #include "game_settings.h"
 #include "main/display_list_builder.h"
@@ -75,8 +77,8 @@ struct UnkBurstVariantTemplate {
     f32 unk58;
     f32 unk5C;
     s32 childHandler;
-    void *sprites;
-    u8 *palette;
+    u32 sprites;
+    u32 palette;
     u8 spriteCount;
     u8 paletteCount;
     s16 animRate;
@@ -95,11 +97,11 @@ u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f3
     f32 zero;
 
     initEmitterTemplate((struct NpcCtxInit *)&tmpl, origin, 0);
-    tmpl.sprites = gExplosionTextures;
+    tmpl.sprites = (u32)(uintptr_t)(gExplosionTextures);
     tmpl.spriteCount = 11;
     tmpl.animRate = 0x1E00;
     tmpl.paletteCount = 0x10;
-    tmpl.palette = gParticlePalette + 0x40;
+    tmpl.palette = (u32)(uintptr_t)(gParticlePalette + 0x40);
     tmpl.flags |= 0x18;
     if (arg2 < 0.0f) {
         tmpl.spriteCount = 20;
@@ -524,30 +526,34 @@ struct UnkSfxQuad {
 struct UnkSfxRoot {
     struct UnkSfxRoot *next; /* draw list link: next */
     struct UnkSfxRoot *prev; /* draw list link: prev */
-    s32 parent;
-    s32 firstChild;
+    intptr_t parent;
+    intptr_t firstChild;
     void *meshdef1Pointer;
     s32 twoFloats;
     u8 pad18[4];
     Mat4x3 mtx;
-    s32 nextMeshdef1;
-    s32 prevMeshdef1;
-    s32 sourceMesh;
+    intptr_t nextMeshdef1;
+    intptr_t prevMeshdef1;
+    intptr_t sourceMesh;
     s32 meshdef1Flags;
-    s32 meshdef1Unk10;
+    intptr_t meshdef1Unk10;
     s32 vertexCount; /* vertex count */
     s32 vertexCount2;
     s32 someFloat;
     void *facegroupPointer;
     void *vertexBuffer; /* vertex buffer */
-    s32 vertexPointer1;
-    u8 pad78[0x30];
-    s32 nextFacegroup;
-    s32 prevFacegroup;
+    intptr_t vertexPointer1;
+    u32 pad78;
+    s32 pad7C;
+    void *pad80[10];
+    intptr_t nextFacegroup;
+    intptr_t prevFacegroup;
     void *faceOffset;
     s32 quadCount; /* quad count */
     struct UnkSfxQuad quads[7];
 }; // size = 0x224
+_Static_assert(offsetof(struct UnkSfxRoot, nextMeshdef1) == sizeof(struct meshdef0_inner), "UnkSfxRoot mesh");
+_Static_assert(offsetof(struct UnkSfxRoot, nextFacegroup) == sizeof(struct meshdef0_inner) + sizeof(struct meshdef1), "UnkSfxRoot facegroup");
 
 struct UnkSfxRoot gTrailRenderNodeTemplate;
 s32 gActiveTrailCount;
@@ -622,7 +628,7 @@ struct MeDrawMsg {
 #define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 /* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
 #define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextNpcIndexInChain((d)->key) : (d)->npc)
@@ -666,7 +672,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     data = (struct MultiEventState *)self->ctx;
     switch (msg) {
         case 1:
-            data = rs_malloc(0x2E0, 0);
+            data = rs_malloc(sizeof(*data), 0);
             self->ctx = data;
             key = MEH_TMPL->directTarget == 0 ? createNpcReference(0xFFFF, MEH_TMPL->npc) : -1;
             data->key = key;
@@ -925,7 +931,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
             if (node->glowType == 0xFF) {
                 node->glowType = 0x80;
                 node->childCountOrEntry = 0;
-                node->children = rs_malloc(0x2A0, 0);
+                node->children = rs_malloc(12 * sizeof(*node->children), 0);
             }
             for (idx = 0; node->childCountOrEntry < 12 && idx < count; idx++, node->childCountOrEntry++) {
                 node->children[node->childCountOrEntry].glowType = 0xFF;
@@ -969,12 +975,12 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
 }
 
 struct UnkDatMeshInfo {
-    u8 pad00[0x18];
+    u8 pad00[offsetof(struct meshdef0_inner, two_floats) + 4];
     s32 flags;
 };
 
 struct UnkDatMesh {
-    u8 pad00[0x10];
+    u8 pad00[offsetof(struct object_entry, meshdef0)];
     struct UnkDatMeshInfo *info;
 };
 
@@ -1064,12 +1070,12 @@ struct DatLink {
 };
 
 struct UnkDatListOwner {
-    u8 pad00[0x20];
+    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
     struct DatLink *glowDrawListHead;
 };
 
 struct UnkDatCamera {
-    u8 pad00[0x18];
+    void *pad00[6];
     Vec3f pos;
     Vec3f dir;
     u8 pad30[0x18];
@@ -1513,7 +1519,7 @@ void spawnShockwaveAtFrame(s32 flags, void *frame, void *color, f32 startScale, 
 /* tmpl.attachIdx (the attach-point index) is left unset, as in the original. trailNpcHandler copies it
  * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind
  * `if (data+0xC >= 0)`, and data+0xC is tmpl.attachId, set to -1 here and never rewritten. So it is never used. */
-u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, u8 directTarget, u8 colorPerSegment) {
+u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, void *offset, void *colors, u8 directTarget, u8 colorPerSegment) {
     struct UnkMultiEventTemplate tmpl;
     struct NpcContext *ctx;
 
@@ -1538,7 +1544,7 @@ u16 spawnTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 offset, s32 colors, 
     return 0xFFFF;
 }
 
-u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachName, u8 attachIdx, s32 color, u8 directTarget) {
+u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, char *attachName, u8 attachIdx, void *color, u8 directTarget) {
     struct UnkMultiEventTemplate tmpl;
     u8 mtx[0x30];
     struct NpcContext *ctx;
@@ -1612,8 +1618,10 @@ void advanceMeshGlowBlink(struct GlowNode *node, void *mesh, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/main/debris_npcs", fake_func_80072CE8);
 
 /* Trailing .rodata words that followed D_main_8003CEE0 (1.0f, now a C literal in spawnOrientedNpc). */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         "    .word 0x152A00C3\n"
         "    .word 0x00000000\n"
         "    .word 0x03688024\n"
         ".section .text");
+#endif

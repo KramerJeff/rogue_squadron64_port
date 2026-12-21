@@ -3,6 +3,7 @@
 // top (yaw) and dish (pitch) nodes toward its target (npcRadarDishComputeAimMotion); when destroyed it explodes
 // into debris. initRadarDishObject is the object init callback.
 #include "common.h"
+#include "factor5_list.h"
 #include "main/npc_cues_emitters.h"
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -78,7 +79,7 @@ struct RadarDish {
     f32 eyeHeight;                          /* 0x5C */
     f32 turnSpeed;                          /* 0x60 */
     u16 slots[4];                           /* 0x64 */
-    u8 audio[0x44];                         /* 0x6C */
+    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u8 audioOn;                             /* 0xB0 */
     u8 state;                               /* 0xB1: 1 alive, 2 destroyed */
     s16 outOfRange;                         /* 0xB2 */
@@ -168,14 +169,14 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
     }
 }
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct UnkMinimalNpcOwner;
 void initRadarDishObject(struct UnkMinimalNpcOwner *);
 
 /* Poses the top (yaw) part of the dish. */
 static inline void radarDishPoseTop(struct RadarDish *npc, u8 *mat, struct meshdef0 *node) {
-    f32 (*m)[3] = (f32 (*)[3])(mat + 0x1C);
+    f32 (*m)[3] = ((struct meshdef0_inner *)mat)->mtx;
 
     setMat34Identity(m);
     if (node->flags & 1) {
@@ -200,7 +201,7 @@ static inline void radarDishPoseTop(struct RadarDish *npc, u8 *mat, struct meshd
 
 /* Poses the dish (pitch) part. */
 static inline void radarDishPoseDish(struct RadarDish *npc, u8 *mat, struct meshdef0 *node) {
-    f32 (*m)[3] = (f32 (*)[3])(mat + 0x1C);
+    f32 (*m)[3] = ((struct meshdef0_inner *)mat)->mtx;
 
     setMat34Identity(m);
     if (node->flags & 1) {
@@ -263,8 +264,8 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
             npc->slots[1] = linkNpcIntoChain(
                 gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x13 : tmpl->detailLevel == 0 ? 0x14 : 0x15], self);
             npc->eyeHeight = (npc->scale / 0.05f) * -4.0f;
-            npc->topMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
-            npc->dishMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
+            npc->topMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (npc->topNode = 0, (s32 *)&npc->topNode));
+            npc->dishMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "dish", (npc->dishNode = 0, (s32 *)&npc->dishNode));
             npc->slots[2] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
             if (tmpl->wantsFourthSlot != 0) {
                 npc->slots[3] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
@@ -421,17 +422,17 @@ struct UnkMinimalNpcStats {
 };
 
 struct UnkMinimalNpcCtx {
-    u8 pad00[0x34];
+    u8 pad00[offsetof(struct RadarDish, tmpl)];
     struct UnkMinimalNpcStats *tmpl;
     void *obj;
-    u8 pad3C[0x24];
+    u8 pad3C[offsetof(struct RadarDish, turnSpeed) - offsetof(struct RadarDish, obj) - sizeof(void *)];
     f32 turnSpeed;
-    u8 pad64[0x4D];
+    u8 pad64[offsetof(struct RadarDish, state) - offsetof(struct RadarDish, turnSpeed) - sizeof(f32)];
     u8 state;
 };
 
 struct UnkMinimalNpcOwner {
-    u8 pad0[4];
+    u8 pad0[offsetof(struct NpcContext, ctx)];
     struct UnkMinimalNpcCtx *ctx;
 };
 
@@ -449,6 +450,8 @@ void initRadarDishObject(struct UnkMinimalNpcOwner *owner) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_radar_dish", fake_func_800DD2C4);
 
 /* Garbage words in the rodata alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x3C018005, 0xC422FE50, 0x46020003\n"
         ".section .text\n");
+#endif

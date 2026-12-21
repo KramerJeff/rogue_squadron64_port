@@ -57,7 +57,23 @@ VwingVec gVwingCockpitBlasterOffsets[2] = {
 
 u32 D_mission_overlay_8010998C = 0x46020002;
 
+struct VwingState {
+    s32 slot;
+    struct meshdef0 *node[2]; /* 0x04 */
+    u8 *obj[2];               /* 0x0C */
+    f32 spiralAngle; /* 0x14 */
+    f32 heat;  /* 0x18 */
+    u8 overheated;
+    u8 triggerLocked;
+    u8 shotCount; /* 0x1E */
+    u8 pad1F;
+    u16 lockTarget;
+    u16 pad22;
+    VwingVec lockPos;
+};
+
 void playerVwingInit(s32 *state, s32 player, s32 flags) {
+    struct VwingState *st = (struct VwingState *)state;
     struct inner_player_struct *p = &gPlayers[player].inner;
     f32 hp;
 
@@ -106,31 +122,17 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     p->flightParams[30] = 60.0f;
     p->flightParams[33] = 5.0f;
     p->blasterTimers[2] = 0.05f;
-    state[6] = 0;
-    ((u8 *)state)[0x1C] = 0;
-    ((u8 *)state)[0x1D] = 0;
+    st->heat = 0.0f;
+    st->overheated = 0;
+    st->triggerLocked = 0;
     p->unk170[0] = 0.0f;
     p->unk170[1] = 0.2f;
     p->unk190 = 0;
-    state[3] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", state + 1);
-    state[4] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", state + 2);
-    *(u16 *)(state + 8) = 0xFFFF;
+    st->obj[0] = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", (st->node[0] = 0, (s32 *)&st->node[0]));
+    st->obj[1] = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", (st->node[1] = 0, (s32 *)&st->node[1]));
+    st->lockTarget = 0xFFFF;
 }
 
-struct VwingState {
-    s32 slot;
-    struct meshdef0 *node[2]; /* 0x04 */
-    u8 *obj[2];               /* 0x0C */
-    f32 spiralAngle; /* 0x14 */
-    f32 heat;  /* 0x18 */
-    u8 overheated;
-    u8 triggerLocked;
-    u8 shotCount; /* 0x1E */
-    u8 pad1F;
-    u16 lockTarget;
-    u16 pad22;
-    VwingVec lockPos;
-};
 
 f32 acosfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
@@ -142,7 +144,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
 void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 
 static inline void poseVwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
-    f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
+    f32 (*mtx)[3] = ((struct meshdef0_inner *)obj)->mtx;
 
     setMat34Identity(mtx);
     if (node->flags & 1) {
@@ -473,7 +475,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
     switch (msg) {
     case 1:
         spawnArgs = (f32 *)msgData;
-        state = rs_malloc(0x30, 0);
+        state = rs_malloc(sizeof(struct VwingState), 0);
         self->ctx = state;
         p = &gPlayers[(s32)*(f32 *)msgData].inner;
         p->object = instantiateHobObjectByName("vwing");
@@ -542,9 +544,9 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
                     buildScaleMat34((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);
                 }
-                submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
+                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->stateFlags.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
+                    updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);

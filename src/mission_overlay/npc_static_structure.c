@@ -59,7 +59,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
             npc->frame.v.pos[2] = t;
         }
         {
-            struct MeshInstance *mesh = instantiateHobObjectByName(*(char **)(data + 0x5C));
+            struct MeshInstance *mesh = instantiateHobObjectByName((char *)(uintptr_t)*(u32 *)(data + 0x5C));
             npc->mesh = mesh;
             mesh->flags |= 0x20;
         }
@@ -81,7 +81,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
             } else {
                 v = *(f32 *)(npc->datRecord + 0x28);
             }
-            npc->cullRadius = *(f32 *)((u8 *)npc->mesh->object_entry + 0x44) * v;
+            npc->cullRadius = npc->mesh->object_entry->afloat_list[2] * v;
         }
         linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
         if (*(u16 *)data != 0x4F) {

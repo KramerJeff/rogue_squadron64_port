@@ -41,24 +41,7 @@ list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-set(RS64_PATCHED ${CMAKE_BINARY_DIR}/patched)
-set(RS64_PATCH_TOOL ${RS64_ROOT}/tools/port/patches.py)
-
-execute_process(
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
-    RESULT_VARIABLE rs64_patch_result)
-if(NOT rs64_patch_result EQUAL 0)
-    message(FATAL_ERROR "port patches do not apply")
-endif()
-
-file(GLOB_RECURSE RS64_REPO_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
-file(GLOB_RECURSE RS64_PATCH_FILES CONFIGURE_DEPENDS ${RS64_ROOT}/port/patches/*.patch)
-set(RS64_GAME_SOURCES "")
-foreach(source IN LISTS RS64_REPO_GAME_SOURCES)
-    file(RELATIVE_PATH rel ${RS64_ROOT} ${source})
-    list(APPEND RS64_GAME_SOURCES ${RS64_PATCHED}/${rel})
-endforeach()
-set_source_files_properties(${RS64_GAME_SOURCES} PROPERTIES GENERATED TRUE)
+file(GLOB_RECURSE RS64_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
 foreach(overlay IN ITEMS mission menu cinematic)
     set(overlay_sources ${RS64_GAME_SOURCES})
     list(FILTER overlay_sources INCLUDE REGEX "/src/${overlay}_overlay/")
@@ -67,12 +50,6 @@ foreach(overlay IN ITEMS mission menu cinematic)
     set_property(SOURCE ${overlay_sources} APPEND PROPERTY OBJECT_DEPENDS
         ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h)
 endforeach()
-
-add_custom_target(rs64_patched ALL
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
-    BYPRODUCTS ${RS64_GAME_SOURCES}
-    COMMENT "Applying port patches"
-    VERBATIM)
 
 set(RS64_GBI_DIR ${CMAKE_BINARY_DIR}/port_include)
 file(READ ${RS64_ROOT}/ultralib/include/PR/gbi.h RS64_GBI)
@@ -96,7 +73,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${RS64_ROOT}/ultr
 set(RS64_NATIVE_INCLUDES
     ${RS64_ROOT}/port/include
     ${RS64_GBI_DIR}
-    ${RS64_PATCHED}/include
+    ${RS64_ROOT}/include
     ${RS64_ROOT}/ultralib/include
 )
 
@@ -152,36 +129,30 @@ endif()
 add_subdirectory(tests)
 
 add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
-add_dependencies(rs64_game rs64_patched)
 target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
 if(NOT ANDROID)
-    add_executable(test_game_tlut ${RS64_ROOT}/port/tests/test_game_tlut.c ${RS64_PATCHED}/src/main/texture_loader.c
+    add_executable(test_game_tlut ${RS64_ROOT}/port/tests/test_game_tlut.c ${RS64_ROOT}/src/main/texture_loader.c
         ${RS64_ROOT}/port/src/byteswap.c)
-    add_dependencies(test_game_tlut rs64_patched)
-    set_source_files_properties(${RS64_PATCHED}/src/main/texture_loader.c PROPERTIES GENERATED TRUE)
     target_compile_options(test_game_tlut PRIVATE ${RS64_NATIVE_FLAGS})
     target_include_directories(test_game_tlut PRIVATE ${RS64_NATIVE_INCLUDES})
     target_link_options(test_game_tlut PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
     add_test(NAME test_game_tlut COMMAND test_game_tlut)
     add_executable(test_game_jfif ${RS64_ROOT}/port/tests/test_game_jfif.c ${RS64_ROOT}/port/src/byteswap.c)
-    add_dependencies(test_game_jfif rs64_patched)
     target_compile_options(test_game_jfif PRIVATE ${RS64_NATIVE_FLAGS})
-    target_include_directories(test_game_jfif PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_include_directories(test_game_jfif PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src)
     target_link_options(test_game_jfif PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
     add_test(NAME test_game_jfif COMMAND test_game_jfif)
     add_executable(test_game_musyx_views ${RS64_ROOT}/port/tests/test_game_musyx_views.c)
-    add_dependencies(test_game_musyx_views rs64_patched)
     target_compile_options(test_game_musyx_views PRIVATE ${RS64_NATIVE_FLAGS})
-    target_include_directories(test_game_musyx_views PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_include_directories(test_game_musyx_views PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src)
     target_link_options(test_game_musyx_views PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
     add_test(NAME test_game_musyx_views COMMAND test_game_musyx_views)
     function(rs64_add_game_test name)
         add_executable(${name} ${RS64_ROOT}/port/tests/${name}.c ${ARGN})
-        add_dependencies(${name} rs64_patched)
         target_compile_options(${name} PRIVATE ${RS64_NATIVE_FLAGS})
-        target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+        target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src)
         target_link_options(${name} PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
         target_link_libraries(${name} PRIVATE m)
         add_test(NAME ${name} COMMAND ${name})
@@ -199,11 +170,11 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text)
     rs64_add_game_test(test_game_letter_wheel)
-    rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/port/tests/game_menu_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/port/tests/game_menu_stubs.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_bridge)
-    rs64_add_game_test(test_game_boot_mission ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_PATCHED}/src/main/cheat_codes_crc.c)
+    rs64_add_game_test(test_game_boot_mission ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/src/main/cheat_codes_crc.c)
     rs64_add_game_test(test_game_intro_crawl)
     rs64_add_game_test(test_game_hit_msg ${RS64_ROOT}/port/tests/game_hit_objective_view.c ${RS64_ROOT}/port/tests/game_hit_slot_action_view.c
         ${RS64_ROOT}/port/tests/game_hit_radius_view.c ${RS64_ROOT}/port/tests/game_hit_anchored_view.c
@@ -215,24 +186,24 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
-    rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
     set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
-    rs64_add_game_test(test_game_pause_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    rs64_add_game_test(test_game_pause_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
     set_tests_properties(test_game_pause_save PROPERTIES FIXTURES_REQUIRED mission_roundtrip_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/mission_roundtrip_save/eeprom.bin)
-    rs64_add_game_test(test_game_results_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    rs64_add_game_test(test_game_results_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
     set_tests_properties(test_game_results_save PROPERTIES FIXTURES_REQUIRED mission_results_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/mission_results_save/eeprom.bin)
-    rs64_add_game_test(test_game_overlay_switch ${RS64_PATCHED}/src/main/overlay_loading.c
-        ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
+    rs64_add_game_test(test_game_overlay_switch ${RS64_ROOT}/src/main/overlay_loading.c
+        ${RS64_ROOT}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
     target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)
     rs64_add_game_test(test_game_craft ${RS64_ROOT}/port/tests/game_craft_anim_view.c)
     target_compile_options(test_game_craft PRIVATE -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
     target_link_options(test_game_craft PRIVATE -fsanitize=float-cast-overflow)
-    rs64_add_game_test(test_game_scene ${RS64_PATCHED}/src/main/level_config.c)
-    rs64_add_game_test(test_game_sound ${RS64_PATCHED}/src/main/speech_playback.c
-        ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c
+    rs64_add_game_test(test_game_scene ${RS64_ROOT}/src/main/level_config.c)
+    rs64_add_game_test(test_game_sound ${RS64_ROOT}/src/main/speech_playback.c
+        ${RS64_ROOT}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c
         ${RS64_ROOT}/port/tests/game_song_cues_view.c)
     target_compile_options(test_game_sound PRIVATE -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
     target_link_options(test_game_sound PRIVATE -fsanitize=float-cast-overflow)
@@ -241,15 +212,15 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
     rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
         ${RS64_ROOT}/port/tests/game_phased_view.c
-        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
-        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
+        ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     set(RS64_ZLIB_SOURCES ${RS64_GAME_SOURCES})
     list(FILTER RS64_ZLIB_SOURCES INCLUDE REGEX "/src/zlib/")
     set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c
-        ${RS64_PATCHED}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
+        ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
     rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
@@ -271,7 +242,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_turret)
     rs64_add_game_test(test_game_tank_droid)
     rs64_add_game_test(test_game_shield)
-    rs64_add_game_test(test_game_camera_los ${RS64_ROOT}/port/tests/game_camera_los_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    rs64_add_game_test(test_game_camera_los ${RS64_ROOT}/port/tests/game_camera_los_stubs.c ${RS64_ROOT}/src/main/math_vec_trig.c)
     rs64_add_game_test(test_game_player_render ${RS64_ROOT}/port/tests/game_player_ywing_view.c ${RS64_ROOT}/port/tests/game_player_awing_view.c
         ${RS64_ROOT}/port/tests/game_player_vwing_view.c ${RS64_ROOT}/port/tests/game_player_naboo_starfighter_view.c
         ${RS64_ROOT}/port/tests/game_player_snow_speeder_view.c ${RS64_ROOT}/port/tests/game_player_falcon_view.c
@@ -285,14 +256,14 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
-        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
         ${RS64_ROOT}/port/tests/game_levels_tow_view.c
-        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
+        ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
@@ -391,7 +362,7 @@ add_test(NAME rs64_exports_nothing
     -P ${RS64_ROOT}/port/tests/check_exports.cmake)
 
 add_test(NAME native_object_count
-    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_PATCHED} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
 
 add_test(NAME undefined_symbols_current
@@ -431,10 +402,6 @@ if(NOT ANDROID)
         ${RS64_ROOT}/rogue_squadron.z64)
     set_tests_properties(apk_contents PROPERTIES SKIP_RETURN_CODE 77 LABELS unit)
 endif()
-add_test(NAME port_patches_apply
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
-add_test(NAME port_patches_tool
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
 add_test(NAME golden_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=title_screen -DTIMEOUT=120
@@ -616,7 +583,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
+    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

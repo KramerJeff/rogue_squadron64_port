@@ -4,7 +4,9 @@
 // the fireShuttleGunsA / fireShuttleGunsB / fireShuttleSecondary callbacks (only with the wings open; the secondary
 // shot sends message 0xA, a ShuttleSlotEvent, to home on the target) and crashes or explodes the craft through
 // npcShuttleHandleDestruction.
+#include <stddef.h>
 #include "common.h"
+#include "factor5_list.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/192E0.h"
 
@@ -110,12 +112,12 @@ struct ShuttleHmNode {
     struct ShuttleHmNode *prev;
     struct ShuttleHmNode *parent;
     struct ShuttleHmNode *child;
-    u8 pad10[0xC];
+    u8 pad10[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer)];
     Mat4x3 m;                           /* 0x1C */
 };
 
 struct ShuttleBone {
-    u8 pad0[0x4C];
+    u8 pad0[offsetof(struct meshdef0, flags)];
     s32 flags;                          /* 0x4C */
     f32 pivot[3];                       /* 0x50 */
     f32 scale[3];                       /* 0x5C */
@@ -152,7 +154,7 @@ typedef struct ShuttleCtx {
     s32 outOfRange;                         /* 0x6C */
     f32 spinAxis[3];                        /* 0x70 */
     f32 spinSpeed;                          /* 0x7C */
-    u8 audio[0x44];                         /* 0x80 */
+    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u8 audioOn;                             /* 0xC4 */
     u8 type;                                /* 0xC5: 0 imp_shuttle, 1 v_hls_hi, 2 mshuttle, 3 raptor */
     u8 padC6[2];
@@ -174,7 +176,7 @@ typedef struct {
 
 /* The pooled object at ShuttleCtx.object (opaque here; the callees each take their own view of it). */
 struct ShuttleObject {
-    u8 pad000[0x198];
+    u8 pad000[offsetof(struct ActorObject, npcSlot)];
     u16 ownerSlot;                      /* 0x198: owner NPC slot (createAndInitObject copies self->slot) */
 };
 
@@ -355,7 +357,7 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
 }
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
     f32 velocity[4];
@@ -448,7 +450,6 @@ struct ShuttleSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-        char *asName;
         struct {
             u16 hi;
             u16 lo;
@@ -473,13 +474,19 @@ struct ShuttleSetMsg {
     u8 subKind;                         /* 0x18 */
 };
 
+struct ShuttleNameMsg {
+    char *name;
+    u8 pad[0x18 - sizeof(char *)];
+    u8 subKind;
+};
+
 /* Message 9 sub-kind 6: a message 5 (hit, same layout as ShuttleHitMsg) the shuttle sends itself. */
 struct ShuttleEvent {
     u16 projectileSlot;
     u16 shooterSlot;
     u16 damageType;
     u16 damage;
-    s32 hitPosVel;
+    f32 *hitPosVel;
 };
 
 extern u8 gCinematicActive;
@@ -606,8 +613,8 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
         rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
         translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         if (ctx->type != 3) {
-            ctx->wingA = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (s32 *)&ctx->boneA);
-            ctx->wingB = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (s32 *)&ctx->boneB);
+            ctx->wingA = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (ctx->boneA = 0, (s32 *)&ctx->boneA));
+            ctx->wingB = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (ctx->boneB = 0, (s32 *)&ctx->boneB));
         }
         self->frame = ctx;
         self->mesh = (u32)ctx->mesh;
@@ -854,7 +861,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                         spawnCameraConeSparkBurst(v, 0.05f, s);
                         spawnExplosionSprite(v, s);
                     } else {
-                        spawnRandomScaleColoredEffectAltVariant((s32)v, 0.4f);
+                        spawnRandomScaleColoredEffectAltVariant(v, 0.4f);
                     }
                 }
                 if (ctx->type != 3) {
@@ -929,7 +936,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 break;
             case 7:
                 {
-                    char *n = set->value.asName;
+                    char *n = ((struct ShuttleNameMsg *)payload)->name;
 
                     if (*n == '+') {
                         initActorAsType4(ctx->object, n + 1, getActorSpeed(ctx->object),
@@ -970,7 +977,9 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_shuttle", fake_func_800D4EC4);
 
 /* Garbage words in the alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x8FC30020\n"
         ".word 0x30624000\n"
         ".section .text\n");
+#endif

@@ -3,6 +3,7 @@
 // setDebugTextCursor / drawDebugTextString queue glyphs (struct glyph_pos, up to 0x800 per frame) at a pixel
 // cursor; flushDebugTextOverlay emits the queued glyphs into the display list and empties the queue.
 #include "common.h"
+#include "rs64_native.h"
 #include "main/main_heap.h"
 
 #include "compiler/gcc/string.h"
@@ -158,6 +159,7 @@ void loadDebugAssets(OSId threadId) {
         fontRom = (void *)findAssetAcrossSegments(threadId, NULL, manifestIdx, (char *)dbgfont, 0U);
         setupAssetDma(threadId, NULL, fontRom, 0U, fontSize, font);
         teardownAssetDma(threadId, fontRom);
+        rs64_image_fix_partial(font);
         // This is hacky on my part, but it works and can't really be done any other way
         tex.pixel_offsets[0] = (void *)((u32)font + 0x3C);
         tex.plte_offset = (void *)((u32)font + 0xC);
@@ -165,7 +167,7 @@ void loadDebugAssets(OSId threadId) {
         tex.width = font->image_pixel_width;
         tex.height = font->image_pixel_height;
         tex.one = 1;
-        tex.flags_type = font->flags_type.as_u8.flags | 0x4000;
+        tex.flags_type = (font->flags_type.as_u16 >> 8) | 0x4000;
         tex.transparency_color.r = 0;
         tex.transparency_color.g = 0;
         tex.transparency_color.b = 0;

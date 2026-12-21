@@ -4,6 +4,7 @@
 // is the sprite-drawn variant. Also the weapon asset loading (loadWeaponsHobObjects: HOBs, lights palette,
 // weapon_info), the collision queries (findNpcHitAlongVelocity*, findNpcAlongDirectionRay) and the point light
 // spawners (spawnTerrainPointLight*).
+#include <stddef.h>
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "PR/ultratypes.h"
@@ -207,7 +208,7 @@ void steerHomingCueToTarget(struct CueTracker *cue, f32 dt) {
     }
 }
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct SprayHit {
     u8 pad00[0x18];
@@ -251,6 +252,7 @@ struct CueSpawnTmpl {
 struct CueTypeQuery {
     u16 unk0;
     s16 type;
+    s32 health;
 };
 
 struct CueDrawMsg {
@@ -335,7 +337,7 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
         case 1:
         case 4:
         case 5:
-            s = self->ctx = rs_malloc(0x120, 0);
+            s = self->ctx = rs_malloc(sizeof(*s), 0);
             break;
         }
         createMeshInstanceFromSource(gWeaponHobObjects[t->type], &s->mesh);
@@ -677,7 +679,7 @@ struct NpcEffectMsg {
     u16 owner;
     u16 kind;
     u16 damage;
-    s32 hit;
+    void *hit;
 };
 
 
@@ -767,13 +769,13 @@ struct SprayInitMsg {
 };
 
 struct SprayListOwner {
-    u8 pad00[0x20];
+    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
     struct SprayLink *head;
 };
 
 struct SprayDrawMsg {
     void *ctx;
-    u8 pad04[0x14];
+    void *pad04[5];
     f32 cam[3];                  /* 0x18 */
     u8 pad24[0x48 - 0x24];
     struct SprayListOwner *list; /* 0x48 */
@@ -820,7 +822,7 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
     case 1: {
         struct SprayInitMsg *msg = msgData;
 
-        s = self->ctx = rs_malloc(0xDC, 0);
+        s = self->ctx = rs_malloc(sizeof(*s), 0);
         s->seg0.unk10 = 0x300;
         s->seg0.r = 0xFF;
         s->seg0.g = 0xFF;
@@ -1119,6 +1121,7 @@ INCLUDE_RODATA("asm/nonmatchings/main/npc_cues_emitters", tieBombSpriteName);
 
 extern char tieBombSpriteName[];
 extern s32 gDataManifestSlot;
+void rs64_weapon_info_swap(void *info, u32 size);
 extern OSId gMainLoopWorkerId;
 void *rs_malloc(u32, u16);
 void initGuidedSoundFreeList(void);
@@ -1153,6 +1156,7 @@ void loadWeaponsHobObjects(void) {
     gCueAudioFreeCount = i;
     initGuidedSoundFreeList();
     gWeaponInfo = load_asset("weapon_info");
+    rs64_weapon_info_swap(gWeaponInfo, get_asset_size_extra(gDataManifestSlot, "weapon_info"));
     gCueCollisionPhase = 0;
     gHomingShotMaxSpeed = 0.5f;
 }

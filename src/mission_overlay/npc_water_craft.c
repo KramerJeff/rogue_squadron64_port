@@ -4,6 +4,9 @@
 // (poseWaterCraftTurrets) and fires through the weapon callbacks fireAssaultBoatTwinGun / fireAssaultBoatSingleGun /
 // fireWaveskimmerGuns. npcWaterCraftHandleDestruction is the explosion on death.
 #include "common.h"
+#include "factor5_list.h"
+
+#include <stddef.h>
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -83,7 +86,7 @@ union CraftFrame {
 };
 
 struct CraftBone {
-    u8 pad0[0x4C];
+    u8 pad0[offsetof(struct meshdef0, flags)];
     s32 flags;
     f32 pivot[3];
     f32 scale[3];
@@ -121,7 +124,7 @@ struct CraftActor {
     f32 pathSpeed;                 /* 0xA0: tmpl->pathSpeed */
     f32 recoilTimer[2];  /* 0xA4: 0 when a gun fires, back up to 1 */
     f32 recoilOffset[2]; /* 0xAC */
-    u8 audio[0x44];             /* 0xB4 */
+    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u8 audioOn;                   /* 0xF8 */
     u8 engineVolume;            /* 0xF9: sndUpdateEmitter volume of audio */
     f32 trailTimer;                  /* 0xFC: wake trail spawn timer */
@@ -574,18 +577,18 @@ void poseWaterCraftTurrets(struct CraftActor *actor, f32 dt UNUSED) {
     struct CraftBone *bone;
     s32 i;
 
-    buildMat34FromFrame((f32 (*)[3])((u8 *)actor->mesh + 0x28), actor->frame.m, actor->scale);
+    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor->frame.m, actor->scale);
     if (getNpcCurrentHealth(actor->obj) > 0) {
         for (i = 0; i < 2; i++) {
             if (actor->topNodes[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->topNodes[i] + 0x1C);
+                m = (CraftMat *)((struct meshdef0_inner *)actor->topNodes[i])->mtx;
                 bone = actor->topBones[i];
                 craftBoneBegin(m, bone);
                 rotateMat34Y(m->m, actor->turretYaw[i]);
                 craftBoneEnd(m, bone);
             }
             if (actor->barrelNodes[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->barrelNodes[i] + 0x1C);
+                m = (CraftMat *)((struct meshdef0_inner *)actor->barrelNodes[i])->mtx;
                 bone = actor->barrelBones[i];
                 craftBoneBegin(m, bone);
                 if (actor->recoilNodes[i] == NULL) {
@@ -595,7 +598,7 @@ void poseWaterCraftTurrets(struct CraftActor *actor, f32 dt UNUSED) {
                 craftBoneEnd(m, bone);
             }
             if (actor->recoilNodes[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->recoilNodes[i] + 0x1C);
+                m = (CraftMat *)((struct meshdef0_inner *)actor->recoilNodes[i])->mtx;
                 bone = actor->recoilBones[i];
                 craftBoneBegin(m, bone);
                 translateMat34(m->m, 0.0f, 0.0f, -actor->recoilOffset[i] * gWaterCraftTurretDefs[actor->kind].recoilDistance[i]);
@@ -617,7 +620,7 @@ typedef struct {
 
 extern CraftColor gWaterCraftExplosionColor;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     CraftVec3 debrisPos;
@@ -788,7 +791,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
     case 1:
         tmpl = data;
         meshName = NULL;
-        ctx = rs_malloc(0x138, 0);
+        ctx = rs_malloc(sizeof(*ctx), 0);
         self->ctx = ctx;
         ctx->tmpl = tmpl;
         switch (tmpl->type) {
@@ -832,19 +835,19 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
         for (i = 0; i < 2; i++) {
             if (gWaterCraftTurretDefs[ctx->kind].topNodeNames[i] != NULL) {
                 ctx->topNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].topNodeNames[i],
-                                                        (s32 *)&ctx->topBones[i]);
+                                                        (ctx->topBones[i] = 0, (s32 *)&ctx->topBones[i]));
             } else {
                 ctx->topNodes[i] = NULL;
             }
             if (gWaterCraftTurretDefs[ctx->kind].barrelNodeNames[i] != NULL) {
                 ctx->barrelNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].barrelNodeNames[i],
-                                                        (s32 *)&ctx->barrelBones[i]);
+                                                        (ctx->barrelBones[i] = 0, (s32 *)&ctx->barrelBones[i]));
             } else {
                 ctx->barrelNodes[i] = NULL;
             }
             if (gWaterCraftTurretDefs[ctx->kind].recoilNodeNames[i] != NULL) {
                 ctx->recoilNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].recoilNodeNames[i],
-                                                        (s32 *)&ctx->recoilBones[i]);
+                                                        (ctx->recoilBones[i] = 0, (s32 *)&ctx->recoilBones[i]));
             } else {
                 ctx->recoilNodes[i] = NULL;
             }
@@ -946,7 +949,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
                     trailOffset[1] = 0.0f;
                     trailOffset[2] = ctx->scale / 0.05f * -0.7f;
                     spawnSpeedGatedTrailEffect(self->slot, (struct UnkTrailSource *)ctx, ctx->scale / 0.05f * 0.5f, 8.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)trailOffset, ctx->scale / 0.05f * 0.8f);
+                                               trailOffset, ctx->scale / 0.05f * 0.8f);
                 }
                 break;
             case 1:
@@ -970,12 +973,12 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
                     trailOffset[1] = -0.1f;
                     trailOffset[2] = ctx->scale / 0.0375f * -0.8f;
                     spawnSpeedGatedTrailEffect(self->slot, (struct UnkTrailSource *)&m, ctx->scale / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)trailOffset, ctx->scale / 0.0375f * 0.8f);
+                                               trailOffset, ctx->scale / 0.0375f * 0.8f);
                     trailOffset[0] = ctx->scale / 0.0375f * 1.52f;
                     trailOffset[1] = -0.1f;
                     trailOffset[2] = ctx->scale / 0.0375f * -0.8f;
                     spawnSpeedGatedTrailEffect(self->slot, (struct UnkTrailSource *)&m1, ctx->scale / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)trailOffset, ctx->scale / 0.0375f * 0.8f);
+                                               trailOffset, ctx->scale / 0.0375f * 0.8f);
                 }
                 break;
             }

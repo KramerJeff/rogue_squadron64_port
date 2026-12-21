@@ -810,7 +810,7 @@ struct SceneSongItem {
 struct SceneDat {
     u8 pad0[0x30];
     u32 count;
-    struct SceneSongItem **items;
+    u32 items;
 };
 
 struct SongNode {
@@ -843,7 +843,7 @@ void preloadSceneReferencedSongs(void) {
     used = rs_malloc(songCount, 0);
     rs_memset(used, 0, songCount);
     for (i = 0; (u32)i < ((struct SceneDat *)gLevelDat.file)->count; i++) {
-        item = ((struct SceneDat *)gLevelDat.file)->items[i];
+        item = (struct SceneSongItem *)RS64_DAT_ITEM(((struct SceneDat *)gLevelDat.file)->items, i);
         if (item->flags & 0x80) {
             if (item->songIndex0 >= 2) {
                 used[item->songIndex0 - 2] = 1;

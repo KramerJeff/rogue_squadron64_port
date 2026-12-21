@@ -3,6 +3,7 @@
 // collision shape (box or vertical cylinder) in collideSegmentAgainstObjectNodes. A hit fills a SegmentSphereHit
 // (point, surface normal, segment parameter, distance, shape volume, named node hit).
 // Entry points: findSegmentObjectSphereHit, getSegmentSphereEntryT, transformMeshPartIntoWorld.
+#include <stdint.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
@@ -15,7 +16,7 @@
 #include "main/random_effect_npcs.h"
 #include "main/object_collision.h"
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 /* One collision shape of a HOB object (the list at object_entry->header_end_offset, ended by node 0xFF). */
 struct ObjCollShape {
@@ -249,12 +250,12 @@ s32 collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *
             a[2] = (shape->max[2] - shape->min[2]) * sqrtfAsm(m[0][2] * m[0][2] + m[1][2] * m[1][2] + m[2][2] * m[2][2]);
             out->volume = a[0] * a[1] * a[2];
         found:
-            out->part = NULL;
+            out->part = 0;
             names = (struct ObjNamedNode *)obj->object_entry->offs.hdr.namedEntryTables[0];
             if (names != NULL) {
                 while (names->name[0] != 0) {
                     if (names->node == curNode) {
-                        out->part = names;
+                        out->part = (u32)(uintptr_t)names;
                         break;
                     }
                     names++;
@@ -407,7 +408,7 @@ s32 findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *start,
                 out->distance = sqrtfAsm((dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]) * out->t * out->t);
                 radius = sqrtfAsm(sphere[3]);
                 out->volume = sphere[3] * 4.1887903f * radius;
-                out->part = NULL;
+                out->part = 0;
             }
             return 1;
         }

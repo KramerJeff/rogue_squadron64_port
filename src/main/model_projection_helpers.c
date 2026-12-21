@@ -5,9 +5,10 @@
 #include "common.h"
 
 #include "main/model_projection_helpers.h"
+#include "main/scene_slot_types.h"
 #include "main/192E0.h"
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 typedef struct SplineVec3 {
     f32 x;
@@ -87,7 +88,9 @@ void placeOnSplineWithOrientation(void *spline, void *offv, void *outv, void *ro
 }
 
 typedef struct BoundsView {
-    u8 pad0[0x24];
+    void *pad0[4];
+    s32 pad10[4];
+    f32 fov;
     f32 nearZ;
 } BoundsView;
 
@@ -128,7 +131,7 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *m
     f32 *edgeB;
     f32 *edgeA;
 
-    mat3x4Multiply((f32 (*)[3])((u8 *)view + 0x2C), (f32 (*)[3])modelMtx, (f32 (*)[3])mat);
+    mat3x4Multiply((f32 (*)[3])((struct SceneViewCamera *)view)->mtx.m, (f32 (*)[3])modelMtx, (f32 (*)[3])mat);
     for (i = 0; i < 8; i++) {
         cube[i][0] = gUnitCubeCorners[i][0] < 0.0f ? min[0] : max[0];
         cube[i][1] = gUnitCubeCorners[i][1] < 0.0f ? min[1] : max[1];

@@ -5,6 +5,7 @@
 // two slots (createTextCrossFade / crossFadeToText / updateTextCrossFade) and
 // TypewriterText types text out letter by letter (createTypewriterText / ...Flagged / ...Looping).
 #include "common.h"
+#include "rs64_native.h"
 
 #include "PR/os.h"
 
@@ -403,12 +404,13 @@ void loadFontIcons(u8 alphaOnly) {
     struct partial_image_header *image;
 
     mat = gFontGlyphMaterialTemplate;
-    rs_memset(&tex, 0U, 0x34U);
+    rs_memset(&tex, 0U, sizeof(tex));
     tex.texture_name_offset = strFontGlyphTexName;
     tex.one = 1;
     for (i = 0; i < 6; i++) {
         sprintf(path, "fonts/%s", fontIconTextureNames[i]);
         image = load_asset(path);
+        rs64_image_fix_partial(image);
         tex.transparency_color.r = image->transparency_color.r;
         tex.transparency_color.g = image->transparency_color.g;
         tex.transparency_color.b = image->transparency_color.b;

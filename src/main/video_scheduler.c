@@ -44,8 +44,13 @@ u32 gRspGfxTime;
 extern u8 gspF3DEXTextStart[];
 extern u8 gspF3DEXDataStart[];
 
+#ifdef TARGET_NATIVE
+s32 gGfxUcodeText;
+s32 gGfxUcodeData;
+#else
 s32 gGfxUcodeText = (s32)gspF3DEXTextStart;
 s32 gGfxUcodeData = (s32)gspF3DEXDataStart;
+#endif
 OSTask gspTask = { { 1, 0, 0, 0, 0, 0x1000, 0, 0x800, 0, 0x400 } };
 volatile s8 gRetraceWaitActive = 0;
 u8 viModeIndexLan1[4] = { 0x02, 0x10, 0x1E, 0x00 };
@@ -381,15 +386,15 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
             modes[2] = modes[3];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
-                vs[0] += (u32)(top * scale);
-                vs[1] -= (u32)(bot * scale);
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u32)(top * scale);
+                vs[VI_VSTART_LAST] -= (u32)(bot * scale);
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 vs = (u16 *)&modes[i].fldRegs[1].vStart;
-                vs[0] += (u32)(top * scale);
-                vs[1] -= (u32)(bot * scale);
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u32)(top * scale);
+                vs[VI_VSTART_LAST] -= (u32)(bot * scale);
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 modes[i].fldRegs[0].origin = width * 4;
                 modes[i].fldRegs[1].origin = width * 8;
                 modes[i].comRegs.xScale = (width << 10) / 640;
@@ -416,15 +421,15 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
             modes[2] = modes[0];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
-                vs[0] += (u16)(u32)(top * scale) * 2;
-                vs[1] -= (u16)(u32)(bot * scale) * 2;
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u16)(u32)(top * scale) * 2;
+                vs[VI_VSTART_LAST] -= (u16)(u32)(bot * scale) * 2;
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 vs = (u16 *)&modes[i].fldRegs[1].vStart;
-                vs[0] += (u16)(u32)(top * scale) * 2;
-                vs[1] -= (u16)(u32)(bot * scale) * 2;
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u16)(u32)(top * scale) * 2;
+                vs[VI_VSTART_LAST] -= (u16)(u32)(bot * scale) * 2;
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 /* needed to match: the chained ternary store (each arm stores, then the field is reloaded) */
                 modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 4 : 0;
                 modes[i].comRegs.width = width;
@@ -445,15 +450,15 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
             modes[2] = osViModeTable[viModeIndexHaf1[getViModeType()]];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
-                vs[0] += (u32)(top * scale);
-                vs[1] -= (u32)(bot * scale);
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u32)(top * scale);
+                vs[VI_VSTART_LAST] -= (u32)(bot * scale);
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 vs = (u16 *)&modes[i].fldRegs[1].vStart;
-                vs[0] += (u32)(top * scale);
-                vs[1] -= (u32)(bot * scale);
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u32)(top * scale);
+                vs[VI_VSTART_LAST] -= (u32)(bot * scale);
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 modes[i].fldRegs[0].origin = width * 2;
                 modes[i].fldRegs[1].origin = width * 4;
                 modes[i].comRegs.xScale = (width << 10) / 640;
@@ -480,15 +485,15 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
             modes[2] = modes[0];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
-                vs[0] += (u16)(u32)(top * scale) * 2;
-                vs[1] -= (u16)(u32)(bot * scale) * 2;
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u16)(u32)(top * scale) * 2;
+                vs[VI_VSTART_LAST] -= (u16)(u32)(bot * scale) * 2;
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 vs = (u16 *)&modes[i].fldRegs[1].vStart;
-                vs[0] += (u16)(u32)(top * scale) * 2;
-                vs[1] -= (u16)(u32)(bot * scale) * 2;
-                vs[0] -= shift * 2;
-                vs[1] += shift * 2;
+                vs[VI_VSTART_FIRST] += (u16)(u32)(top * scale) * 2;
+                vs[VI_VSTART_LAST] -= (u16)(u32)(bot * scale) * 2;
+                vs[VI_VSTART_FIRST] -= shift * 2;
+                vs[VI_VSTART_LAST] += shift * 2;
                 modes[i].fldRegs[1].origin = modes[i].fldRegs[0].origin = (top != 0) ? width * 2 : 0;
                 modes[i].comRegs.width = width;
                 modes[i].comRegs.xScale = (width << 10) / 640;
@@ -635,10 +640,17 @@ void swapBufferWithViMode(void) {
     }
     gCurrentViMode.mode = *mode;
     /* both fields: low half of vStart = high half (vs walks one OSViFieldRegs at a time) */
+#ifdef TARGET_NATIVE
+    vs = (u16 *)&gCurrentViMode.mode.fldRegs[0].vStart;
+    vs[VI_VSTART_LAST] = vs[VI_VSTART_FIRST];
+    vs = (u16 *)&gCurrentViMode.mode.fldRegs[1].vStart;
+    vs[VI_VSTART_LAST] = vs[VI_VSTART_FIRST];
+#else
     vs = gCurrentViMode.half + VI_VSTART0_HI;
     vs[1] = vs[0];
     vs += VI_FLDREGS_HALVES;
     vs[1] = vs[0];
+#endif
     osViSetMode(&gCurrentViMode.mode);
 }
 
@@ -866,4 +878,6 @@ void dpInterruptHandlerThread(void) {
 INCLUDE_ASM("asm/nonmatchings/main/video_scheduler", fake_func_8001C3FC);
 
 /* Garbage word in the rodata alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n.word 0x22257322\n.section .text\n");
+#endif

@@ -23,8 +23,8 @@ struct SNG_unk04_unkC_type {
 
 struct SNG_unk04_type {
     u32 headerLen;                 /* 0x0 */
-    UNIDENTIFIED_TYPE *pitchBend;  /* 0x4 */
-    UNIDENTIFIED_TYPE *modulation; /* 0x8 */
+    u32 pitchBend;                 /* 0x4 */
+    u32 modulation;                /* 0x8 */
     // The array size here is artificial
     // In reality there is an unpredictable/unknowable(?) amount of entries
     // The array ends when there's an entry with both key and velocity set to 0xFF
@@ -69,10 +69,10 @@ struct SeqPattern {
 }; // size 0x24
 
 struct SNG_file_header {
-    struct SNG_unk00_type **tTab;  /* 0x00 */
-    struct SNG_unk04_type **pTab;  /* 0x04 */
-    u8 *tmTab;                     /* 0x08 */
-    struct SNG_unk0C_type *mTrack; /* 0x0C */
+    u32 tTab;                      /* 0x00 */
+    u32 pTab;                      /* 0x04 */
+    u32 tmTab;                     /* 0x08 */
+    u32 mTrack;                    /* 0x0C */
     u32 info;                      /* 0x10 */
     u32 loopPoint;                 /* 0x14 */
 };

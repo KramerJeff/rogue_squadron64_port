@@ -49,6 +49,7 @@ struct ProbeHit {
 struct ProbeQueryMsg {
     u16 unk0;
     s16 type;
+    s32 health;
 };
 
 struct ProbeOwnerMsg {
@@ -66,7 +67,7 @@ struct ProbeDamageMsg {
 
 extern u8 D_main_bss_80138058[];
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f32 *dir, struct SegmentSphereHit *hit) {
     struct findActiveNpcInSlotChain_arg1 it;
@@ -351,7 +352,9 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
 }
 
 // Garbage words in the rodata alignment padding after the last literal (2^31 for the float to u16 conversion).
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x240300FF\n"
         ".word 0xA0430034\n"
         ".section .text\n");
+#endif

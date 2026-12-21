@@ -3,6 +3,9 @@
 // part_spr / part_pal frames), moves them under its force fields (wind and attractors, addEmitterForceField) and
 // links them for drawing (updateEmitterParticles). It can follow an NPC (attachEmitterToNpc) or be placed
 // (setEmitterPosition). Entry points: allocAndInitParticlePool, initEmitterTemplate, spawnParticleEmitter.
+#include "rs64_native.h"
+#include <stdint.h>
+#include <stddef.h>
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -42,14 +45,15 @@ u8 *gParticleSprites;
 #include "PR/os.h"
 #include "main/main_game_loop.h"
 
-typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
+#define PO(o) ((o) < 0x34 ? (o) : (o) == 0x34 ? 0x38 : (o) == 0x38 ? 0x40 : (o) + 0xC)
+typedef struct { s16 prev; s16 next; u8 pad[PO(0x6C) - 4]; } PartCell;
 
 void allocAndInitParticlePool(void) {
     PartCell *p;
     s32 i;
     u8 *pal;
 
-    p = rs_malloc(0x3600, 0);
+    p = rs_malloc(0x80 * sizeof(PartCell), 0);
     gParticlePool = p;
     i = 0;
     do {
@@ -101,28 +105,30 @@ typedef struct {
     u16 flags;
     u8 pad7E[2];
     BurstNode drawLink;
-    s32 w88;
-    s32 w8C;
+    intptr_t w88;
+    intptr_t w8C;
     void *p90;
     s32 w94;
     u8 pad98[4];
     u8 mtx[0x30];
-    s32 wCC;
-    s32 wD0;
-    s32 wD4;
+    intptr_t wCC;
+    intptr_t wD0;
+    intptr_t wD4;
     s32 wD8;
-    s32 wDC;
+    intptr_t wDC;
     s32 wE0;
     s32 wE4;
     u8 padE8[4];
-    s32 particleList;
-    u8 padF0[0x38];
+    void *particleList;
+    intptr_t padF0[2];
+    u32 padF8;
+    s32 padFC;
+    void *pad100[10];
     BurstWord spawnAccum;
     BurstWord elapsed;
     u16 particleHead;
     u8 pad132[2];
-    s32 forceFields;
-    u8 pad138[8];
+    void *forceFields[3];
     u16 followRef;
     u8 pad142[2];
     f32 followOffset[3];
@@ -148,14 +154,14 @@ s32 particleEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData)
 
     switch (msgId) {
     case 1:
-        s = rs_malloc(0x164, 0);
+        s = rs_malloc(sizeof(*s), 0);
         self->ctx = s;
         zmemcpy(s, msgData, 0x80);
         s->particleHead = 0xFFFF;
         s->followRef = 0xFFFF;
         s->spawnAccum.bits = 0;
         s->elapsed.bits = 0;
-        s->forceFields = 0;
+        s->forceFields[0] = NULL;
         s->finished = 0;
         s->w8C = 0;
         s->w88 = 0;
@@ -280,7 +286,7 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
     f32 quatA[4];
     f32 quatB[4];
     f32 rot[4];
-    s32 childMsg[4];
+    void *childMsg[4];
     u16 nextFree;
     f32 ft;
     f32 speedScale;
@@ -296,16 +302,16 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
         return 0xFFFF;
     }
     {
-        s = (u8 *)gParticlePool + (u16)id * 0x6C;
+        s = (u8 *)gParticlePool + (u16)id * sizeof(PartCell);
         nextFree = *(u16 *)(s + 2);
         gParticleFreeHead = nextFree;
         if (nextFree != 0xFFFF) {
-            *(u16 *)((u8 *)gParticlePool + (u16)gParticleFreeHead * 0x6C) = 0xFFFF;
+            *(u16 *)((u8 *)gParticlePool + (u16)gParticleFreeHead * sizeof(PartCell)) = 0xFFFF;
         }
         if (listHead != 0) {
             *(u16 *)(s + 2) = *(u16 *)listHead;
             if (*(u16 *)(s + 2) != 0xFFFF) {
-                *(u16 *)((u8 *)gParticlePool + *(u16 *)(s + 2) * 0x6C) = id;
+                *(u16 *)((u8 *)gParticlePool + *(u16 *)(s + 2) * sizeof(PartCell)) = id;
             }
             *(u16 *)(s + 0) = 0xFFFF;
             *(u16 *)listHead = id;
@@ -358,18 +364,18 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
         *(f32 *)(s + 0x1C) = ft;
         if (*(u16 *)(emitter + 0x7C) & 0x40) {
             *(f32 *)(s + 0x28) = ft;
-            childMsg[0] = (s32)emitter;
-            childMsg[1] = (s32)s;
+            childMsg[0] = emitter;
+            childMsg[1] = s;
             childMsg[2] = 0;
             childMsg[3] = 0;
-            *(u16 *)(s + 0x24) = spawnNpcOfType(*(npc_update *)(emitter + 0x60), childMsg, (*(u16 *)(emitter + 0x7C) & 0x80) ? 2 : 1, 0xF);
+            *(u16 *)(s + 0x24) = spawnNpcOfType((npc_update)rs64_fn_ptr(*(u32 *)(emitter + 0x60)), childMsg, (*(u16 *)(emitter + 0x7C) & 0x80) ? 2 : 1, 0xF);
             *(u16 *)(s + 0x26) = createNpcReference(0xFFFF, *(u16 *)(s + 0x24));
         } else {
-            *(u16 *)(s + 0x44) = 0;
+            *(u16 *)(s + PO(0x44)) = 0;
             if (*(u16 *)(emitter + 0x7C) & 8) {
-                *(u16 *)(s + 0x44) |= rand() & 0x1C00;
+                *(u16 *)(s + PO(0x44)) |= rand() & 0x1C00;
             }
-            *(s32 *)(s + 0x64) = *(s32 *)(emitter + 0x64);
+            *(s32 *)(s + PO(0x64)) = *(s32 *)(emitter + 0x64);
             if (*(u8 *)(emitter + 0x6C) >= 2) {
                 *(u16 *)(s + 0x24) = *(u8 *)(emitter + 0x6C) << 8;
                 if (*(u16 *)(emitter + 0x7C) & 0x30) {
@@ -383,13 +389,13 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
                 *(u16 *)(s + 0x28) = 0;
             }
             *(u16 *)(s + 0x26) = 0;
-            *(u16 *)(s + 0x46) = **(u16 **)(s + 0x64);
-            *(s32 *)(s + 0x68) = *(s32 *)(emitter + 0x68);
+            *(u16 *)(s + PO(0x46)) = *(u16 *)(uintptr_t)*(u32 *)(s + PO(0x64));
+            *(s32 *)(s + PO(0x68)) = *(s32 *)(emitter + 0x68);
             if (*(u8 *)(emitter + 0x6D) != 0) {
                 *(u16 *)(s + 0x2A) = *(u8 *)(emitter + 0x6D) << 8;
                 *(s16 *)(s + 0x2E) = (u32)((f32)*(u16 *)(s + 0x2A) / *(f32 *)(s + 0x1C));
-                *(u16 *)(s + 0x44) |= 0x200;
-                *(SfW4 *)(s + 0x60) = **(SfW4 **)(s + 0x68);
+                *(u16 *)(s + PO(0x44)) |= 0x200;
+                *(SfW4 *)(s + PO(0x60)) = *(SfW4 *)(uintptr_t)*(u32 *)(s + PO(0x68));
                 *(u16 *)(s + 0x2C) = 0;
             } else {
                 *(u16 *)(s + 0x2A) = 0x100;
@@ -397,26 +403,26 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
                 *(u16 *)(s + 0x2C) = 0;
             }
             scale = (f32)*(u16 *)(emitter + 0x70) * 0.00390625f;
-            *(f32 *)(s + 0x58) = scale;
-            *(f32 *)(s + 0x54) = scale;
+            *(f32 *)(s + PO(0x58)) = scale;
+            *(f32 *)(s + PO(0x54)) = scale;
             if (*(u16 *)(emitter + 0x72) != 0 && *(u16 *)(emitter + 0x72) != *(u16 *)(emitter + 0x70)) {
                 *(s16 *)(s + 0x30) = (s32)((f32)(*(u16 *)(emitter + 0x72) - *(u16 *)(emitter + 0x70)) / *(f32 *)(s + 0x1C));
             } else {
                 *(s16 *)(s + 0x30) = 0;
             }
             if (*(u16 *)(emitter + 0x7C) & 1) {
-                *(u16 *)(s + 0x44) |= 0x100;
+                *(u16 *)(s + PO(0x44)) |= 0x100;
             }
         }
         return id;
     }
 }
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
 void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, void *renderMsg) {
-    u8 **kids = (u8 **)(emitter + 0x134);
+    u8 **kids = (u8 **)(emitter + offsetof(ParticleEmitter, forceFields));
     f32 sx, sy, sz;
     f32 drag = F(emitter, 0x54);
     u16 i;
@@ -446,8 +452,8 @@ void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, voi
     if (next == 0) {
         kids = NULL;
     }
-    for (cur = H(emitter, 0x130); cur != 0xFFFF; cur = next) {
-        part = (u8 *)gParticlePool + cur * 0x6C;
+    for (cur = H(emitter, offsetof(ParticleEmitter, particleHead)); cur != 0xFFFF; cur = next) {
+        part = (u8 *)gParticlePool + cur * sizeof(PartCell);
         F(part, 0x1C) -= dt;
         next = H(part, 2);
         if (F(part, 0x1C) < 0.0f || ((H(part, 0x20) & 0x40) && getNextNpcIndexInChain(H(part, 0x26)) == 0xFFFF)) {
@@ -458,21 +464,21 @@ void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, voi
                 destroyNpcSlotChain(H(part, 0x26));
             }
             if (H(part, 0) != 0xFFFF) {
-                H((u8 *)gParticlePool + H(part, 0) * 0x6C, 2) = next;
+                H((u8 *)gParticlePool + H(part, 0) * sizeof(PartCell), 2) = next;
                 if (next != 0xFFFF) {
-                    H((u8 *)gParticlePool + next * 0x6C, 0) = H(part, 0);
+                    H((u8 *)gParticlePool + next * sizeof(PartCell), 0) = H(part, 0);
                 }
             } else {
-                H(emitter, 0x130) = next;
+                H(emitter, offsetof(ParticleEmitter, particleHead)) = next;
                 if (next != 0xFFFF) {
-                    H((u8 *)gParticlePool + next * 0x6C, 0) = 0xFFFF;
+                    H((u8 *)gParticlePool + next * sizeof(PartCell), 0) = 0xFFFF;
                 }
             }
             H(part, 2) = (u16)gParticleFreeHead;
             if ((u16)gParticleFreeHead == 0xFFFF) {
                 H(part, 0) = 0xFFFF;
             } else {
-                H((u8 *)gParticlePool + (u16)gParticleFreeHead * 0x6C, 0) = cur;
+                H((u8 *)gParticlePool + (u16)gParticleFreeHead * sizeof(PartCell), 0) = cur;
                 H(part, 0) = 0xFFFF;
             }
             gParticleFreeHead = cur;
@@ -551,9 +557,9 @@ void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, voi
                 }
                 continue;
             }
-            *(s16 *)(part + 0x3C) = (s32)(F(part, 4) * 256.0f * 4.0f);
-            *(s16 *)(part + 0x3E) = (s32)(F(part, 8) * 256.0f * 4.0f);
-            *(s16 *)(part + 0x40) = (s32)(F(part, 0xC) * 256.0f * 4.0f);
+            *(s16 *)(part + PO(0x3C)) = (s32)(F(part, 4) * 256.0f * 4.0f);
+            *(s16 *)(part + PO(0x3E)) = (s32)(F(part, 8) * 256.0f * 4.0f);
+            *(s16 *)(part + PO(0x40)) = (s32)(F(part, 0xC) * 256.0f * 4.0f);
             i = H(part, 0x26) & 0xFF00;
             H(part, 0x26) = (u32)((f32)H(part, 0x26) + (f32)H(part, 0x28) * dt);
             if ((H(part, 0x26) & 0xFF00) != i) {
@@ -565,27 +571,27 @@ void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, voi
                         H(part, 0x26) = H(part, 0x26) - H(part, 0x24);
                     }
                 }
-                H(part, 0x46) = ((u16 *)*(void **)(part + 0x64))[H(part, 0x26) >> 8];
+                H(part, PO(0x46)) = ((u16 *)(uintptr_t)*(u32 *)(part + PO(0x64)))[H(part, 0x26) >> 8];
             }
             i = H(part, 0x2C) & 0xFF00;
             H(part, 0x2C) = (u32)((f32)H(part, 0x2C) + (f32)H(part, 0x2E) * dt);
             if ((H(part, 0x2C) & 0xFF00) != i) {
-                *(SfW4 *)(part + 0x60) = ((SfW4 *)*(void **)(part + 0x68))[H(part, 0x2C) >> 8];
+                *(SfW4 *)(part + PO(0x60)) = ((SfW4 *)(uintptr_t)*(u32 *)(part + PO(0x68)))[H(part, 0x2C) >> 8];
             }
-            F(part, 0x54) += (f32)*(s16 *)(part + 0x30) * 0.00390625f * dt;
-            if (F(part, 0x54) < 0.0001f) {
-                F(part, 0x54) = 0.0001f;
+            F(part, PO(0x54)) += (f32)*(s16 *)(part + 0x30) * 0.00390625f * dt;
+            if (F(part, PO(0x54)) < 0.0001f) {
+                F(part, PO(0x54)) = 0.0001f;
             }
-            F(part, 0x58) = F(part, 0x54);
+            F(part, PO(0x58)) = F(part, PO(0x54));
             if (drawList != NULL) {
                 BurstNode **head = (BurstNode **)drawList;
                 BurstNode *n = *head;
-                *(BurstNode **)(part + 0x34) = n;
+                *(BurstNode **)(part + PO(0x34)) = n;
                 if (n != NULL) {
-                    n->b = (BurstNode *)(part + 0x34);
+                    n->b = (BurstNode *)(part + PO(0x34));
                 }
-                *(s32 *)(part + 0x38) = 0;
-                *head = (BurstNode *)(part + 0x34);
+                *(void **)(part + PO(0x38)) = NULL;
+                *head = (BurstNode *)(part + PO(0x34));
             }
         }
     }
@@ -622,13 +628,14 @@ struct UnkTargetVec3Words {
 };
 
 struct EmitterFollowView {
-    u8 pad000[0x140];
+    u8 pad000[offsetof(ParticleEmitter, followRef)];
     u16 followRef;
     u8 pad142[2];
     struct UnkTargetVec3Words followOffset;
     u8 pad150[0xC];
     f32 inheritScale;
 };
+_Static_assert(offsetof(struct EmitterFollowView, inheritScale) == offsetof(ParticleEmitter, inheritScale), "EmitterFollowView inheritScale");
 
 static inline void initEmitterTemplateInl(NpcCtxInit *self, u8 *tf) {
     f32 c10, c2, c1, c07, c5, zero;
@@ -800,7 +807,7 @@ void destroyNpcSlotByIndexU16(u16 slot) {
 }
 
 struct EmitterForceFieldView {
-    u8 pad000[0x134];
+    u8 pad000[offsetof(ParticleEmitter, forceFields)];
     void *forceFields[3];
 };
 

@@ -4,6 +4,7 @@
 // writeSaveRecord, inline or on the save service worker (gSaveServiceWorkerId, saveServiceWorker).
 // Entry points: runIdleFramesAndLoadSaveData, applySaveSlotToMissionState, createAccountProfile,
 // serializeSettingsToSaveAndPersist, persistSaveDataBody, highScoreBubbleSort, registerSaveService.
+#include "rs64_native.h"
 #include "common.h"
 #include "PR/ultratypes.h"
 
@@ -114,6 +115,9 @@ void runIdleFramesAndLoadSaveData(void) {
         setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
+        if (i == 1) {
+            rs64_milestone("first_frame");
+        }
     } while (i < 0x20);
     rs_memset(&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
@@ -125,6 +129,7 @@ void runIdleFramesAndLoadSaveData(void) {
         gGameSettings.saveFailed = 1;
     }
     rs_free(asset);
+    rs64_milestone("save_loaded");
     /* The goto into the first branch reproduces the target's block layout. */
     if (gSaveReformatRequested == 1) {
     reset:
@@ -386,7 +391,7 @@ void applyVolumeSettingsToMixer(void) {
     sndMasterVolume(music, 0, 1, 0);
     sndMasterVolume(sfx, 0, 0, 1);
     setSpeechVolume(speech);
-    setMusyXMonoOutput(((u8 *)gs)[0x13] & 0x80);
+    setMusyXMonoOutput(gs->unlockAndSettingsFlags[1] & 0x80);
 }
 
 
@@ -738,9 +743,9 @@ void persistSaveDataBody(void) {
 }
 
 void triggerSaveMessage(void) {
-    struct ServiceMessage *msg = rs_malloc(0x14, 0);
+    struct ServiceMessage *msg = rs_malloc(sizeof(*msg), 0);
 
-    rs_memset(msg, 0, 0x14);
+    rs_memset(msg, 0, sizeof(*msg));
     sendServiceMessage(gMainLoopWorkerId, gSaveServiceWorkerId, msg, 0);
 }
 

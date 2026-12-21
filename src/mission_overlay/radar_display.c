@@ -4,6 +4,7 @@
 // at the nearest visible objective marker (gRadarObjectiveMarkers, DAT items of type 0x3A).
 // Entry points: initializeRadar, renderRadarMinimap (per frame), recenterRadarOnPlayerCraft,
 // clearRadarObjectiveMarkers / registerRadarObjectiveMarker (from parseDatEventTriggers).
+#include <stdint.h>
 #include "common.h"
 #include "mission_overlay/mission_flow.h"
 #include "player.h"
@@ -48,7 +49,7 @@ struct UnkRegisteredObject {
     u8 pad00[0x10];
     struct RadarVec3 pos;   /* 0x10 */
     u8 pad1C[0x10];
-    u8 *linkedItem;         /* 0x2C: offset of a DAT item name, resolved to the item (or 0) on registration */
+    u32 linkedItem;         /* 0x2C: offset of a DAT item name, resolved to the item (or 0) on registration */
     s32 reqBool;            /* 0x30 */
     s32 reqCountIdx;        /* 0x34 */
     s32 reqCount;           /* 0x38 */
@@ -65,7 +66,7 @@ struct UnkRegisteredObject *gRadarObjectiveMarkers[32];
 s16 gRadarObjectiveMarkerCount;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct RadarFaceView {
     u32 flags;         /* 0x00 */
@@ -73,7 +74,10 @@ struct RadarFaceView {
     u32 material;         /* 0x08 */
     s16 vi[3];         /* 0x0C */
     u16 pad12;
-    s16 tc[3][2];      /* 0x14 */
+    struct {
+        s16 t;
+        s16 s;
+    } tc[3];
     struct rgba color; /* 0x20 */
 }; // size 0x24
 
@@ -276,12 +280,12 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
         face->vi[0] = 10;
         face->vi[1] = n % 8;
         face->vi[2] = (n + 1) % 8;
-        face->tc[0][0] = 0x800;
-        face->tc[0][1] = 0x1000;
-        face->tc[1][0] = 0;
-        face->tc[1][1] = 0;
-        face->tc[2][0] = 0x1000;
-        face->tc[2][1] = 0;
+        face->tc[0].s = 0x800;
+        face->tc[0].t = 0x1000;
+        face->tc[1].s = 0;
+        face->tc[1].t = 0;
+        face->tc[2].s = 0x1000;
+        face->tc[2].t = 0;
         if (n >= 8) {
             face->material = radar->textureId1 << 16;
             face->color.r = 255;
@@ -420,19 +424,19 @@ void updateRadarMapTexCoords(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ
     prevU = (u32)(centerU + (sinA * dirZ + cosA * dirX) * 0.45f * 4096.0f);
     prevV = (u32)(centerV - -(cosA * dirZ - sinA * dirX) * 0.45f * 4096.0f);
     for (i = 0; i < 8; i++, face++) {
-        face->tc[0][0] = centerU;
-        face->tc[0][1] = centerV;
+        face->tc[0].s = centerU;
+        face->tc[0].t = centerV;
         angle = i + 1;
         angle *= M_PI_F;
         angle *= 2.0f;
         angle /= 8.0f;
         angle -= M_PI_F / 8.0f;
-        face->tc[1][0] = prevU;
-        face->tc[1][1] = prevV;
+        face->tc[1].s = prevU;
+        face->tc[1].t = prevV;
         sinA = sinf(angle);
         cosA = cosf(angle);
-        face->tc[2][0] = prevU = (u32)(centerU + (sinA * dirZ + cosA * dirX) * 0.45f * 4096.0f);
-        face->tc[2][1] = prevV = (u32)(centerV - -(cosA * dirZ - sinA * dirX) * 0.45f * 4096.0f);
+        face->tc[2].s = prevU = (u32)(centerU + (sinA * dirZ + cosA * dirX) * 0.45f * 4096.0f);
+        face->tc[2].t = prevV = (u32)(centerV - -(cosA * dirZ - sinA * dirX) * 0.45f * 4096.0f);
         face->color.a = (u32)(alpha * 210.0f);
     }
 }
@@ -549,7 +553,7 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
             visible = 0;
         }
         if (visible) {
-            linked = (struct RadarTargetSource *)marker->linkedItem;
+            linked = (struct RadarTargetSource *)(uintptr_t)marker->linkedItem;
             if (linked != NULL) {
                 if (linked->npcIdx != 0xFFFF && (npcPos = getNpcFrame(linked->npcIdx)) != NULL) {
                     marker->pos = *npcPos;
@@ -685,12 +689,12 @@ void renderRadarSweep(struct Radar *radar, f32 *craft UNUSED, f32 dirX, f32 dirZ
                     verts[8].z = verts[i0].z + (verts[next].z - verts[i0].z) * frac;
                     face->vi[1] = 8;
                 }
-                face->tc[1][0] = (u32)(acc / range * 4096.0f);
+                face->tc[1].s = (u32)(acc / range * 4096.0f);
                 acc += 1.0f - frac;
                 if (acc > range) {
                     acc = range;
                 }
-                face->tc[2][0] = (u32)(acc / range * 4096.0f);
+                face->tc[2].s = (u32)(acc / range * 4096.0f);
                 start += 1.0f - frac;
                 if (start > end) {
                     do { // needed to match: sets the hoisted 0.5f register's priority
@@ -813,12 +817,12 @@ void registerRadarObjectiveMarker(struct UnkRegisteredObject *marker) {
     if (gRadarObjectiveMarkerCount < 32) {
         gRadarObjectiveMarkers[gRadarObjectiveMarkerCount++] = marker;
         if (marker->linkedItem != 0) {
-            if (*(marker->linkedItem + (u32)marker) == '-') {
+            if (*((u8 *)marker + marker->linkedItem) == '-') {
                 marker->linkedItem = 0;
             } else {
-                item = getLevelDatItemByName((char *)(marker->linkedItem + (u32)marker));
+                item = getLevelDatItemByName((char *)marker + marker->linkedItem);
                 if (item != NULL) {
-                    marker->linkedItem = item;
+                    marker->linkedItem = (u32)(uintptr_t)item;
                 } else {
                     marker->linkedItem = 0;
                 }

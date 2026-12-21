@@ -54,7 +54,7 @@ struct ActorObject {
     void *poolBlock;
     u8 poolSlotCount;
     u8 poolSlotIndex;
-    u8 unk006[0x10A];
+    u8 unk006[0x10E];
     s16 actorFlags;
     u8 moveType;
     u8 unk113;

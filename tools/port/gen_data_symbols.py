@@ -86,15 +86,15 @@ def find_decls(names, roots):
 
 def main(argv):
     if len(argv) != 3:
-        print("usage: gen_data_symbols.py <tyler.elf> <patched_root> <names_file>", file=sys.stderr)
+        print("usage: gen_data_symbols.py <tyler.elf> <repo_root> <names_file>", file=sys.stderr)
         return 2
-    elf, patched, names_file = argv
+    elf, root, names_file = argv
     names = sorted(set(pathlib.Path(names_file).read_text().split()))
     sections = parse_sections(subprocess.run(["mips-linux-gnu-objdump", "-h", elf], capture_output=True,
                                              text=True, check=True).stdout)
     symbols = parse_symbols(subprocess.run(["mips-linux-gnu-objdump", "-t", elf], capture_output=True,
                                            text=True, check=True).stdout)
-    decls = find_decls(names, [pathlib.Path(patched) / "include", pathlib.Path(patched) / "src"])
+    decls = find_decls(names, [pathlib.Path(root) / "include", pathlib.Path(root) / "src"])
     sys.stdout.write(render_tsv(build_rows(names, symbols, sections, decls)))
     return 0
 

@@ -3,6 +3,7 @@
 // chin guns (tickAtStCannonFireEffect), and on death swaps to "atstdest" or is removed. The player AT-ST
 // (AtStPlayer) swaps its own camera table into gXWingCameraDefs while driven. Entry points: npcAtStUpdate and
 // playerAtStUpdate (NPC message handlers).
+#include <stddef.h>
 #include "common.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -93,24 +94,24 @@ struct AtStParent {
 };
 
 struct AtStModelHdr {
-    u8 pad00[0x34];
+    u8 pad00[offsetof(struct object_entry, afloat)];
     f32 size;                    /* 0x34: scale is template scale / size */
-    u8 pad38[0x44 - 0x38];
+    u8 pad38[offsetof(struct object_entry, afloat_list[2]) - offsetof(struct object_entry, afloat) - sizeof(f32)];
     f32 radius;                  /* 0x44 */
 };
 
 struct AtStModel {
     struct AtStModelHdr *hdr;
     f32 *lodDistances;                   /* 0x04 */
-    u8 pad08[0x18 - 0x08];
-    s32 animTree;                        /* 0x18 */
-    u8 pad1C[0x28 - 0x1C];
+    u8 pad08[offsetof(struct MeshInstance, meshdef0[0].firstChild) - offsetof(struct MeshInstance, flags)];
+    void *animTree;                        /* 0x18 */
+    u8 pad1C[offsetof(struct MeshInstance, meshdef0[0].mtx) - offsetof(struct MeshInstance, meshdef0[0].firstChild) - sizeof(void *)];
     Mat4x3 mtx;                          /* 0x28 */
 };
 
 /* What findMeshInstanceNodeByName returns (the head and chin parts). */
 struct AtStHmtNode {
-    u8 pad00[0x1C];
+    u8 pad00[offsetof(struct meshdef0_inner, mtx)];
     Mat4x3 mtx;                  /* 0x1C */
 };
 
@@ -192,22 +193,13 @@ f32 gAtStStartStepTimes[2] = { 0.016f, 2.0f };
 u8 gAtStStartStepSounds[4] = { 1, 0, 0, 0 };
 f32 gAtStStopStepTimes[4] = { 0.021f, 0.07f, 0.25f, 2.0f };
 u8 gAtStStopStepSounds[4] = { 0, 1, 0, 0 };
-u32 gAtStCameraDefs[90] = {
-    0x00030001, 0x00000000, 0x3F800000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00020003, 0x00000000, 0x41000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x41200000, 0xC1700000, 0xC1F00000, 0xC1200000, 0x00000000, 0x00000000,
-    0x00010003, 0x00040000, 0x40900000, 0x00000000, 0xC0000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xC1B00000, 0xC1B00000,
-    0x00000000, 0xC1000000, 0x41300000, 0x00010003, 0x00060000, 0x40600000,
-    0x00000000, 0xC0000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0xC1E00000, 0xC1E00000, 0x00000000, 0xC1400000, 0x41700000,
-    0x00010003, 0x00020000, 0x3FE00000, 0x00000000, 0xC0000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xC1F00000, 0xC2340000,
-    0x00000000, 0xC1A00000, 0x41A00000, 0x00000002, 0x00400000, 0x40800000,
-    0x40000000, 0x40000000, 0x40A00000, 0x00000000, 0x00000000, 0x00000000,
-    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+struct UnkEffectPieceDef gAtStCameraDefs[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 10.0f, -15.0f, -30.0f }, { -10.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0004, 0, 4.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -22.0f, -22.0f }, { 0.0f, -8.0f, 11.0f } },
+    { 0x0001, 0x0003, 0x0006, 0, 3.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -28.0f, -28.0f }, { 0.0f, -12.0f, 15.0f } },
+    { 0x0001, 0x0003, 0x0002, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -30.0f, -45.0f }, { 0.0f, -20.0f, 20.0f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
 };
 u32 D_mission_overlay_8010A844[3] = { 0x3C018010, 0xC422974C, 0x46020001 };
 /* Same 12 bytes as AtStVec3, with the f32[3] view the vector helpers take. */
@@ -219,7 +211,7 @@ typedef union {
 /* The head and chin mesh parts findMeshInstanceNodeByName returns (headPart/chinPart): pivot, scale,
  * rotation and offset, each enabled by a flags bit. */
 struct AtStPlayerMaterial {
-    u8 pad00[0x4C];
+    u8 pad00[offsetof(struct meshdef0, flags)];
     s32 flags;                           /* 0x4C: 1 pivot, 2 scale, 4 rotation, 8 offset */
     f32 pivotX;
     f32 pivotY;
@@ -232,6 +224,14 @@ struct AtStPlayerMaterial {
     f32 offsetY;
     f32 offsetZ;
 };
+
+static inline f32 (*atStCameraMtx(struct CameraObject *cam))[3] {
+    return (f32 (*)[3])&cam->mtx;
+}
+
+static inline struct CraftNode **atStRenderPath(void *msg) {
+    return ((struct NpcRenderMsg *)msg)->path;
+}
 
 struct AtStPlayer {
     AtStVec3 pos;
@@ -344,11 +344,7 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
 }
 
 
-static inline f32 fabsfAsm(f32 x) {
-    f32 r;
-    __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
+#include "fp_asm_helpers.h"
 
 #define AV(v) ((f32 *)&(v))
 
@@ -498,7 +494,7 @@ typedef struct {
 } AtStColor;
 
 struct AtStObj198 {
-    u8 pad000[0x198];
+    u8 pad000[offsetof(struct ActorObject, npcSlot)];
     u16 npcSlot;
 };
 
@@ -737,8 +733,8 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         if (health > 0) {
             ctx->slot70 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
             ctx->slot72 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
-            ctx->head = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_hed", (s32 *)&ctx->headPart);
-            ctx->chin = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_chn", (s32 *)&ctx->chinPart);
+            ctx->head = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_hed", (ctx->headPart = 0, (s32 *)&ctx->headPart));
+            ctx->chin = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_chn", (ctx->chinPart = 0, (s32 *)&ctx->chinPart));
             ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
             if (tmpl->wantsFourthSlot != 0) {
                 ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
@@ -923,7 +919,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->scale * 0.3f;
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 2.6f;
                 pos[2] = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
-                m = ((struct AtStModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below (keeps it in s3) */
+                m = atStCameraMtx(gSceneViewSlots[0].camera); /* same variable as the part matrices below (keeps it in s3) */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1454,7 +1450,7 @@ struct AtStCraftCtx {
 
 /* The template of the detached head (spawnHeavyMechSubEffect; see heavyMechSubEffectNpcHandler). */
 struct AtStHeavyMechTmpl {
-    u8 pad00[0x08];
+    u8 pad00[offsetof(struct HeavyMechPartTmpl, velocity)];
     f32 velocity[3];
     f32 verticalAccel;
     f32 timer;
@@ -1519,8 +1515,8 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         path->forwardOffset = -0.08f;
         path->alphaScale = 0.5f;
         ps->craftShadow = path;
-        pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (s32 *)&pl->headPart);
-        pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (s32 *)&pl->chinPart);
+        pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (pl->headPart = 0, (s32 *)&pl->headPart));
+        pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (pl->chinPart = 0, (s32 *)&pl->chinPart));
         pl->headYaw = 0.0f;
         pl->headPitch = 0.0f;
         pl->speed = 0.1f;
@@ -1687,7 +1683,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     slotDispatcherIter(pl->headDebrisSlot, 0xE, arg);
                 }
                 if (!(ps->stateFlags.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
+                    updateCraftShadow(atStRenderPath(arg), *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, (struct HudCam **)args, ps->frame.f);
@@ -1737,6 +1733,8 @@ void updatePlayerAtStCameraFollow(s32 unused UNUSED, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_at_st", fake_func_800D2C98);
 
 // Garbage word in the .rodata alignment padding after updatePlayerAtStCameraFollow's 1.0f.
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x8FBE0008\n"
         ".section .text\n");
+#endif

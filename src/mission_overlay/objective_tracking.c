@@ -153,7 +153,7 @@ struct DatItemDamage {
     u16 owner;
     u16 kind;
     s16 amount;
-    s32 hit;
+    void *hit;
 };
 
 struct DatItemHealthQuery {

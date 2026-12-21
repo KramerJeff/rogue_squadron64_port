@@ -242,6 +242,10 @@ void updateTowCable(f32 *cableOrigin, Mat4x3 *legPoints, f32 dt) {
     }
 }
 
+static inline f32 (*towSegmentMeshMtx(struct TowCableSegment *seg))[3] {
+    return seg->mesh.meshdef0[0].mtx;
+}
+
 void renderTowCable(s32 *renderMsg) {
     Mat4x3 m;
     Vec3f toCamera;
@@ -276,8 +280,7 @@ void renderTowCable(s32 *renderMsg) {
                 pos[1] = seg->pos[1] + seg->matrix[2][1] * 0.165f;
                 pos[2] = seg->pos[2] + seg->matrix[2][2] * 0.165f;
                 buildScaleMat34(m, width, width, 1.0f);
-                /* the destination is the matrix at 0x28 inside the mesh instance (mesh) */
-                mat3x4Multiply(seg->matrix, m, (f32 (*)[3])((u8 *)seg + 0x68));
+                mat3x4Multiply(seg->matrix, m, towSegmentMeshMtx(seg));
                 submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)renderMsg, &seg->mesh, pos, 0.33f);
             }
             i++;
@@ -362,7 +365,7 @@ void loadTowCableSegments(void) {
     struct object_entry *obj;
     u32 i;
 
-    gTowCableSegments = rs_malloc(0x3A20, 0);
+    gTowCableSegments = rs_malloc(0x3C * sizeof(*gTowCableSegments), 0);
     load_hmt_and_hob(strTowCablePath, 0, 0, 0);
     obj = getHobObjectByName(strTowCableObject);
     for (i = 0; i < 0x3C; i++) {

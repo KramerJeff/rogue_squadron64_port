@@ -12,4 +12,6 @@ void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object);
 struct UnkMat4x3Copy;
 void copyCockpitModelMatrix(struct UnkMat4x3Copy *arg0);
 
+void setCockpitNpcTimer(void *ctx, f32 timer);
+
 #endif

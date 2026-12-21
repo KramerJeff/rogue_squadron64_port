@@ -1,9 +1,0 @@
---- a/include/mission_overlay/cockpit_model.h
-+++ b/include/mission_overlay/cockpit_model.h
-@@ -12,4 +12,6 @@
- struct UnkMat4x3Copy;
- void copyCockpitModelMatrix(struct UnkMat4x3Copy *arg0);
- 
-+void setCockpitNpcTimer(void *ctx, f32 timer);
-+
- #endif

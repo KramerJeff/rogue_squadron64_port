@@ -4,6 +4,7 @@
 // updateGridCellColors adds point lights into a per-frame buffer. Lights are linked into the cells they reach
 // through gDoublyLinkedNodePool12 (linkLightToGridCells, linkPointLightToGridCells); terrainPointLightNpcHandler
 // is the NPC that owns a moving, colour-animated point light.
+#include <stdint.h>
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 
@@ -33,7 +34,9 @@ typedef struct GridCell {
     /* 0x1A */ s16 z;
     /* 0x1C */ u16 texMapEntry;
     /* 0x1E */ u16 linkNode;        /* its gDoublyLinkedNodePool12 node */
-    /* 0x20 */ u8 pad20[0x30 - 0x20];
+    void *faceLinks[2];
+    s16 facePos[3];
+    s16 facePad;
     /* 0x30 */ u8 lod;              /* 0 all 25 vertices, 1 corners and half steps, 2 corners only */
     /* 0x31 */ u8 pad31[0x44 - 0x31];
     /* 0x44 */ s8 *heights;
@@ -50,7 +53,7 @@ extern u16 gGridNormalBlockStackCount;
 
 float sqrtf(float);
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 s32 reclaimGridNormalBlocks(void) {
     GridCell *cell;
@@ -99,7 +102,7 @@ typedef struct DebrisMsg {
     /* 0x0C */ f32 radius;
     /* 0x10 */ u16 flags;
     /* 0x12 */ u16 unk12;
-    /* 0x14 */ u8 *frames;
+    /* 0x14 */ u32 frames;
     /* 0x18 */ u8 frameStart;
     /* 0x19 */ u8 frameEnd;
     /* 0x1C */ f32 rate;
@@ -1029,7 +1032,7 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
             }
             if (arg->flags & 2) {
                 if (arg->flags & 0x100) {
-                    light->frames = arg->frames;
+                    light->frames = (u8 *)(uintptr_t)arg->frames;
                     light->frameStart = arg->frameStart;
                     light->frameEnd = arg->frameEnd;
                     light->rate = arg->rate;
@@ -1039,9 +1042,9 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
                     light->color[2] = light->frames[light->frameStart * 4 + 2];
                     light->flags |= arg->flags & 0x300;
                 } else {
-                    light->color[0] = ((u8 *)&arg->frames)[0];
-                    light->color[1] = ((u8 *)&arg->frames)[1];
-                    light->color[2] = ((u8 *)&arg->frames)[2];
+                    light->color[0] = (u8)(arg->frames >> 24);
+                    light->color[1] = (u8)(arg->frames >> 16);
+                    light->color[2] = (u8)(arg->frames >> 8);
                 }
             }
             break;
@@ -1152,7 +1155,9 @@ void updateEdgeCellColors(GridCell *cell) {
 INCLUDE_ASM("asm/nonmatchings/main/grid_cell_mesh", fake_func_8004CCF8);
 
 // The two words after this file's last float literal: garbage the original linker left in the alignment padding.
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x2E020010\n"
         ".word 0x1440FFFA\n"
         ".section .text\n");
+#endif

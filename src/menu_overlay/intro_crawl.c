@@ -3,6 +3,7 @@
 // (built as one quad mesh per glyph by buildIntroCrawlTextMesh), then tilts up for the craft flyby along the
 // "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
 // (unlock bit crawlId + 1). Per-craft state is gPostIntroCrawlCraft (struct UnkModelViewerCraft).
+#include <stddef.h>
 #include "common.h"
 #include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -62,9 +63,9 @@ u32 D_menu_overlay_800CD50C = 0x3C048010;
 
 struct UnkModelViewerView {
     struct meshdef0_inner *scene; /* the mesh list drawn */
-    s32 lights;
-    s32 lateList;
-    s32 earlyList;
+    void *lights;
+    void *lateList;
+    void *earlyList;
     s32 width;
     s32 height;
     s32 centerX;
@@ -232,7 +233,7 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
         frameStartReset();
         gIntroCrawlCameraSetup.scene = NULL;
         time += dt;
-        gIntroCrawlCameraSetup.lateList = (s32)rebuildActiveDisplayObjectList(gIntroCrawlUiTable);
+        gIntroCrawlCameraSetup.lateList = rebuildActiveDisplayObjectList(gIntroCrawlUiTable);
         setIntroCrawlListenerMtx(spin);
         updateIntroCrawlAudio(dt, spin, crawlId);
         VIEW_PUSH(gIntroCrawlModels[0].mesh->meshdef0);
@@ -240,7 +241,7 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
         setupCameraMatrices((struct CameraSetup *)&gIntroCrawlCameraSetup);
         initRenderStateArrays();
         gIntroCrawlCameraSetup.scene = NULL;
-        gIntroCrawlCameraSetup.lateList = (s32)rebuildActiveDisplayObjectList(gIntroCrawlOverlayUiTable);
+        gIntroCrawlCameraSetup.lateList = rebuildActiveDisplayObjectList(gIntroCrawlOverlayUiTable);
         switch (state) {
         case 0:
             buildTranslationMat34(page.mtx, 0.6f, logoY, 4.2f);
@@ -418,7 +419,7 @@ struct UnkGlyphQuad {
     u32 stuffed; /* 0x04 */
     u32 tex;     /* 0x08 */
     u16 idx[4];  /* 0x0C */
-    u16 uv[8];   /* 0x14 */
+    u32 uv[4];   /* 0x14 */
 }; // size 0x24
 
 struct UnkGlyphFace {
@@ -531,7 +532,7 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
                     i = nverts;
                 }
                 if (nverts != 0) {
-                    w = ((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0] +
+                    w = ((f32(*)[3])((u8 *)mesh->verts + vbytes))[-4][0] +
                         getGlyphWidth(3, 0) * 0.015625f * sx;
                     if (centered) {
                         gap = (8.7f - w) * 0.5f;
@@ -592,7 +593,7 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
                 if (alt != 0xFFFF) {
                     tex = alt;
                 }
-                g = (struct UnkGlyphFace *)(face * 0x38 + (u32)gIntroCrawlGlyphFaces); /* integer add: index first in the addu */
+                g = &gIntroCrawlGlyphFaces[face];
                 g->grp.prev_facegroup = NULL;
                 g->grp.next_facegroup = NULL;
                 f = &g->face;
@@ -607,17 +608,12 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
                 f->idx[1] = nverts + 1;
                 f->idx[2] = nverts + 3;
                 f->idx[3] = nverts + 2;
-                f->uv[6] = 0;
-                f->uv[3] = 0;
-                f->uv[1] = 0;
                 f->uv[0] = 0;
-                f->uv[7] = 0xFC0;
-                f->uv[5] = 0xFC0;
-                f->uv[4] = 0xFC0;
-                f->uv[2] = 0xFC0;
+                f->uv[1] = 0xFC0 << 16;
+                f->uv[2] = (0xFC0 << 16) | 0xFC0;
+                f->uv[3] = 0xFC0;
                 g->color = *yellow;
-                v = (f32(*)[3])(vbytes + (s32)&work);
-                v = (f32(*)[3])((u8 *)v + 16);
+                v = (f32(*)[3])((u8 *)work.verts + vbytes);
                 k = 0;
                 for (row = 0; row < 2; row++) {
                     for (col = 0; col < 2; col++) {
@@ -911,7 +907,7 @@ void shutdownIntroCrawl(void) {
 }
 
 struct UnkMeshListOwner {
-    u8 pad00[0x10];
+    u8 pad00[offsetof(struct meshdef0_inner, meshdef1_pointer)];
     struct meshdef1 *lines;
 };
 
@@ -926,12 +922,12 @@ void releaseMeshLinkedList(struct UnkMeshListOwner *page) {
 
 struct UnkModelViewerMesh {
     struct UnkModelViewerMesh *next;
-    u8 pad04[0x58];
+    u8 pad04[offsetof(struct UnkTextMesh, verts) - sizeof(void *)];
     void *verts;
 };
 
 struct UnkModelViewer {
-    u8 pad00[0x10];
+    u8 pad00[offsetof(struct meshdef0_inner, meshdef1_pointer)];
     struct UnkModelViewerMesh *lines;
 };
 
@@ -981,9 +977,9 @@ struct UnkCrawlNode {
 };
 
 struct UnkCrawlLists {
-    u8 pad00[0x10];
+    u8 pad00[offsetof(struct meshdef0_inner, meshdef1_pointer)];
     struct UnkCrawlNode *meshList;
-    u8 pad14[0xC];
+    u8 pad14[offsetof(struct meshdef1, facegroup_pointer) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
     struct UnkCrawlNode *faceGroupList;
 };
 

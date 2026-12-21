@@ -1,6 +1,7 @@
 #ifndef MAIN_ASSET_DMA_MANIFEST_H
 #define MAIN_ASSET_DMA_MANIFEST_H
 
+#include "rs64_native.h"
 #include "PR/ultratypes.h"
 #include "PR/os.h"
 
@@ -38,8 +39,8 @@ struct AssetHandle {
 struct ServiceMessage {
     union {
         struct {
-            u8 flag;              /* 0x00 */
-            u8 type;              /* 0x01 */
+            u8 type;
+            u8 flag;
         } as_struct;
         u16 as_short;             /* 0x00 */
     } flagtype;                   /* 0x00 */
@@ -65,7 +66,7 @@ struct AssetRequest {
     u16      unk0A;                /* 0x0A */
     u32      dmaSlot;              /* 0x0C */
     z_stream stream;               /* 0x10 */
-    u32      loadState[11];        /* 0x48 buffers and counters of a read, see struct asset_load */
+    uintptr_t loadState[11];       /* 0x48 buffers and counters of a read, see struct asset_load */
 }; // size = 0x74
 
 s32   submitDmaSlot(u8*, u8*, s32);

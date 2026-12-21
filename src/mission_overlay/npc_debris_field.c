@@ -1,9 +1,12 @@
+#include <stddef.h>
 // The NPC handler for level dat items of type 0x21 (npcDebrisFieldUpdate, spawned from dat_npc_setup.c, also as
 // a child of another NPC when slot flag 0x20 is set): a static object with a mesh named by its dat item, a
 // health pool on its actor object and a second hit-point pool that only hit kind 0xC lowers. NpcDebrisContext
 // is its context; with no secondary hit points left it sways (advanceDebrisFieldSway), and when its health
 // runs out it explodes into debris. initDebrisFieldObject is its object init callback.
+#include <stdint.h>
 #include "common.h"
+#include "factor5_list.h"
 
 #include "PR/ultratypes.h"
 
@@ -32,7 +35,7 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct NpcDebrisVec3 {
     f32 v[3];
@@ -48,7 +51,7 @@ struct NpcDebrisTemplate {
     f32 scale[3];                       /* 0x28 */
     u16 triggerZones[0x12];                    /* 0x34 */
     s32 secondaryHitPointsMax;           /* 0x58: 0 = use secondaryHitPoints */
-    char *meshName;                     /* 0x5C */
+    u32 meshName;                       /* 0x5C */
     u8 unk60[0xC];
     s32 health;                         /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70 */
@@ -99,16 +102,16 @@ struct NpcDebrisContext {
     f32 swayAmount;                        /* 0x68: ramps up to 1 */
     struct NpcDebrisVec3 restForward;     /* 0x6C */
     struct NpcDebrisVec3 restUp;          /* 0x78 */
-    u8 audio[0x44];                       /* 0x84 */
+    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u8 audioActive;                       /* 0xC8 */
     u8 state;                             /* 0xC9: 0 idle, 1 actor active, 2 swaying, 3 destroyed */
     struct GlowNode dat;                   /* 0xCC */
 }; // size = 0x104
 
 struct NpcDebrisSlot {
-    u8 unk00[4];
+    u8 unk00[offsetof(struct NpcContext, ctx)];
     struct NpcDebrisContext *ctx;     /* 0x04 */
-    u8 unk08[0xC];
+    u8 unk08[offsetof(struct NpcContext, flags) - offsetof(struct NpcContext, ctx) - sizeof(void *)];
     u16 flags;                         /* 0x14: 0x20 spawned by a parent NPC */
 };
 
@@ -231,7 +234,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
     case 8:
         tmpl = payload;
         parent = payload;
-        ctx = rs_malloc(0x104, 0);
+        ctx = rs_malloc(sizeof(*ctx), 0);
         self->ctx = ctx;
         if (!(self->flags & 0x20)) {
             ctx->tmpl = payload;
@@ -253,7 +256,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 ctx->frame.m[0][2] = 0.0f;
             }
         }
-        ctx->mesh = instantiateHobObjectByName(tmpl->meshName);
+        ctx->mesh = instantiateHobObjectByName((char *)(uintptr_t)tmpl->meshName);
         setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         buildScaleMat34(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
@@ -382,7 +385,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
             if (hit->hitKind == 0xC && ctx->tmpl->ignoresSecondaryHits == 0) {
                 if (hit->impact != NULL) {
                     vec3ExtrapolateFirstOrder(hit->impact, 0, vec, 0.2f);
-                    spawnRandomScaleColoredEffectAltVariant((s32)vec, 0.4f);
+                    spawnRandomScaleColoredEffectAltVariant(vec, 0.4f);
                 }
                 if (ctx->secondaryHitPoints > 0) {
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x35, 0x7D, 0x50);
@@ -479,9 +482,11 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
 }
 
 /* Garbage words in the alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".word 0x2404004B\n"
         ".word 0x0C01E9C9\n"
         ".section .text\n");
+#endif
 

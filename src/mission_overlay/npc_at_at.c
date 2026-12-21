@@ -3,6 +3,8 @@
 // troops under its feet, and the destruction effects. Structs: AtAtActor (the context), AtAtTemplate (its DAT item).
 // Also findNearestNpcWithinRange, the snowspeeder tow-cable search for the nearest AT-AT leg point
 // (player_snow_speeder.c).
+#include <stdint.h>
+#include <stddef.h>
 #include "common.h"
 #include "levels.h"
 #include "main/npc_cues_emitters.h"
@@ -159,10 +161,6 @@ struct AtAtActorView {
     void *mesh;
     struct AtAtActorTemplate *tmpl;
     void *obj;
-    u8 pad3C[0xE6 - 0x3C];
-    u8 state;
-    u8 padE7[0xF8 - 0xE7];
-    f32 headTurnSpeed;
 };
 
 struct AtAtActorOwner {
@@ -172,6 +170,9 @@ struct AtAtActorOwner {
 
 extern s32 gMissionDifficulty;
 s32 fireAtAtCannon(struct AtAtActorOwner *owner, s32 gun);
+
+static void atAtSetState(struct AtAtActorView *actor, u8 state);
+static void atAtSetHeadTurnSpeed(struct AtAtActorView *actor, f32 speed);
 
 void initActorFromSpawnTemplate(struct AtAtActorOwner *owner) {
     struct AtAtActorView *actor = owner->actor;
@@ -184,19 +185,19 @@ void initActorFromSpawnTemplate(struct AtAtActorOwner *owner) {
     if (health > 0) {
         tmpl = actor->tmpl;
         if (tmpl->flags >= 0) {
-            actor->state = 0;
+            atAtSetState(actor, 0);
             difficulty = gMissionDifficulty;
-            actor->headTurnSpeed = ((struct AtAtActorTemplate *)(difficulty + (s32 *)actor->tmpl))->headTurnSpeed[0] * 3.0f;
+            atAtSetHeadTurnSpeed(actor, ((struct AtAtActorTemplate *)(difficulty + (s32 *)actor->tmpl))->headTurnSpeed[0] * 3.0f);
             initActorTargeting(actor->obj, (difficulty + (f32 *)tmpl)[0x2C], (difficulty + (f32 *)tmpl)[0x2D],
                                   (difficulty + (f32 *)tmpl)[0x2F], (difficulty + (f32 *)tmpl)[0x30]);
             initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                     fireAtAtCannon, 0, 10.0f, 15.0f, 0);
             setEffectIntensity(actor->obj, tmpl->effectIntensity);
         } else {
-            actor->state = 3;
+            atAtSetState(actor, 3);
         }
     } else {
-        actor->state = 4;
+        atAtSetState(actor, 4);
     }
 }
 
@@ -249,9 +250,9 @@ union AtAtFrame {
 };
 
 struct AtAtModelHdr {
-    u8 pad00[0x34];
+    u8 pad00[offsetof(struct object_entry, afloat)];
     f32 scale;                   /* 0x34: model scale */
-    u8 pad38[0x44 - 0x38];
+    u8 pad38[offsetof(struct object_entry, afloat_list[2]) - offsetof(struct object_entry, afloat) - sizeof(f32)];
     f32 radius;                   /* 0x44: radius */
 };
 
@@ -260,26 +261,26 @@ struct AtAtModel {
     struct AtAtModelHdr *hdr;
     f32 *lodDistances;                  /* 0x04: LOD distances */
     u16 flags;                   /* 0x08: flags */
-    u8 pad0A[0x18 - 0x0A];
-    s32 animTree;                   /* 0x18: animation tree */
-    u8 pad1C[0x28 - 0x1C];
+    u8 pad0A[offsetof(struct MeshInstance, meshdef0[0].firstChild) - offsetof(struct MeshInstance, flags) - sizeof(u16)];
+    void *animTree;                   /* 0x18: animation tree */
+    u8 pad1C[offsetof(struct MeshInstance, meshdef0[0].mtx) - offsetof(struct MeshInstance, meshdef0[0].firstChild) - sizeof(void *)];
     Mat4x3 mtx;                /* 0x28: mesh matrix */
 };
 
 struct AtAtObject {
-    u8 pad000[0x198];
+    u8 pad000[offsetof(struct ActorObject, npcSlot)];
     u16 npcSlot;
 };
 
 /* What findMeshInstanceNodeByName returns (the joint_4 and head parts). */
 struct AtAtHmtNode {
-    u8 pad00[0x1C];
+    u8 pad00[offsetof(struct meshdef0_inner, mtx)];
     Mat4x3 mtx;                  /* 0x1C */
 };
 
 /* The part definitions written through findMeshInstanceNodeByName's third argument. */
 struct AtAtMaterial {
-    u8 pad00[0x4C];
+    u8 pad00[offsetof(struct meshdef0, flags)];
     s32 flags;                   /* 0x4C: 1 pivot, 2 scale, 4 rotation, 8 offset */
     f32 pivotX;
     f32 pivotY;
@@ -372,6 +373,22 @@ struct AtAtActor {
     f32 headTurnSpeed;                   /* 0xF8: head turn speed, then burn timer */
     f32 lodOverrideTimer;                   /* 0xFC: LOD override timer */
 };
+
+_Static_assert(offsetof(struct AtAtActorView, mesh) == offsetof(struct AtAtActor, mesh), "AT-AT view mesh");
+_Static_assert(offsetof(struct AtAtActorView, tmpl) == offsetof(struct AtAtActor, tmpl), "AT-AT view template");
+_Static_assert(offsetof(struct AtAtActorView, obj) == offsetof(struct AtAtActor, obj), "AT-AT view object");
+
+static void atAtSetState(struct AtAtActorView *actor, u8 state) {
+    ((struct AtAtActor *)actor)->state = state;
+}
+
+static void atAtSetHeadTurnSpeed(struct AtAtActorView *actor, f32 speed) {
+    ((struct AtAtActor *)actor)->headTurnSpeed = speed;
+}
+
+static inline f32 (*atAtCameraMtx(struct CameraObject *cam))[3] {
+    return (f32 (*)[3])&cam->mtx;
+}
 
 /* A vec3 padded to 16 bytes, for the then-branch vectors of tickAtAtBodyTransform (stack slot reuse, as in
  * aimAtStHeadAtTarget in npc_at_st.c) */
@@ -613,7 +630,7 @@ typedef struct {
     u8 c[4];
 } AtAtColor;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 extern AtAtColor atAtExplosionColor;
 extern char strAtAtHeadAttach[];
@@ -732,8 +749,8 @@ struct AtAtDustEmitterTmpl {
     f32 unk58;
     s32 unk5C;
     u8 pad60[4];
-    void *spriteFrames;
-    void *paletteFrames;
+    u32 spriteFrames;
+    u32 paletteFrames;
     u8 spriteFrameCount;
     u8 paletteFrameCount;
     u8 pad6E[2];
@@ -774,9 +791,9 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     params.drag = 0.8f;
     params.unk58 = 1.0f;
     params.unk5C = 0;
-    params.spriteFrames = gParticleSprites + 0x1C;
+    params.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
     params.spriteFrameCount = 1;
-    params.paletteFrames = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt;
+    params.paletteFrames = (u32)(uintptr_t)(!isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt);
     params.paletteFrameCount = 0x10;
     params.scaleStart = (u32)(sx * 256.0f);
     params.scaleEnd = (u32)(sy * 256.0f);
@@ -839,7 +856,7 @@ struct AtAtDrawMsg {
 /* What a hit came from: the part name. */
 struct AtAtHitPart {
     u8 pad00[0x24];
-    char *name;                  /* 0x24 */
+    u32 name;
 };
 
 /* Message 5 (hit). */
@@ -954,8 +971,8 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         self->mesh = (u32)ctx->mesh;
         if (health > 0) {
             ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
-            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (s32 *)&ctx->jointPart);
-            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (s32 *)&ctx->headPart);
+            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (ctx->jointPart = 0, (s32 *)&ctx->jointPart));
+            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (ctx->headPart = 0, (s32 *)&ctx->headPart));
             ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
             if (tmpl->linkSlotCat12 != 0) {
                 ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
@@ -983,8 +1000,8 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         } else {
             ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
-            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (s32 *)&ctx->jointPart);
-            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (s32 *)&ctx->headPart);
+            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (ctx->jointPart = 0, (s32 *)&ctx->jointPart));
+            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (ctx->headPart = 0, (s32 *)&ctx->headPart));
             ctx->bodyChild = 0xFFFF;
             ctx->headChild = 0xFFFF;
         }
@@ -1257,7 +1274,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = ((struct AtAtModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below */
+                m = atAtCameraMtx(gSceneViewSlots[0].camera); /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1326,11 +1343,11 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
         if (getNpcCurrentHealth(ctx->obj) > 0) {
             weakSpot = 0;
-            if (hit->part != NULL && hit->part->name != NULL && rs_strcmp(hit->part->name, "body") != 0) {
-                if (rs_strcmp(hit->part->name, "head") == 0) {
+            if (hit->part != NULL && hit->part->name != 0 && rs_strcmp((char *)(uintptr_t)hit->part->name, "body") != 0) {
+                if (rs_strcmp((char *)(uintptr_t)hit->part->name, "head") == 0) {
                     damageScale = 0.6f;
                     weakSpot = 1;
-                } else if (rs_strcmp(hit->part->name, "neck") == 0) {
+                } else if (rs_strcmp((char *)(uintptr_t)hit->part->name, "neck") == 0) {
                     damageScale = 1.0f;
                     weakSpot = 1;
                 } else {

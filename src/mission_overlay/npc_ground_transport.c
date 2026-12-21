@@ -4,6 +4,10 @@
 // NpcTmpl its dat item, gGroundTransportTurretDefs / gGroundTransportShadowParams / gGroundTransportGunParams its
 // per-kind tables. Entry points: npcGroundTransportUpdate (the message handler) and resetGroundTransportSpeechTimer.
 #include "common.h"
+
+#include <stddef.h>
+
+#include "factor5_list.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "PR/ultratypes.h"
@@ -86,7 +90,7 @@ union NpcFrame {
 };
 
 struct NpcNodeXform {
-    u8 pad00[0x4C];
+    u8 pad00[offsetof(struct meshdef0, flags)];
     u32 flags;
     f32 pivot[3];
     f32 scale[3];
@@ -114,7 +118,7 @@ struct NpcActor {
     struct CraftShadow *shadow;             /* 0x7C */
     f32 bobPhase;                           /* 0x80 */
     f32 bobSpeed;                           /* 0x84 */
-    u8 audio[0x44];                         /* 0x88: engine audio node */
+    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u16 pitchBend;                          /* 0xCC: 0x2000, the centre value */
     u8 engineAudioActive;                   /* 0xCE */
     u8 kind;                                /* 0xCF: 0 rebel transport, 1 cargo, 2 combat */
@@ -385,14 +389,14 @@ void fireGroundTransportGunsWhenVisible(struct NpcActor *actor, f32 dt) {
 }
 
 struct NpcObjState {
-    u8 node[0x44];       /* 0x00: turret motor audio node */
+    u8 node[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u16 pitchBend;       /* 0x44 */
     u8 turretAudioActive; /* 0x46 */
     struct GlowNode dat;  /* 0x48 */
 };
 
 struct NpcObj {
-    u8 pad0[0x1A8];
+    u8 pad0[offsetof(struct ActorObject, payload)];
     struct NpcObjState *objState;
 };
 
@@ -599,7 +603,7 @@ void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt UNUSED) 
 
     for (i = 0; i < 2; i++) {
         if (actor->yawNodes[i] != NULL) {
-            mtx = (f32 (*)[3])(actor->yawNodes[i] + 0x1C);
+            mtx = ((struct meshdef0_inner *)actor->yawNodes[i])->mtx;
             node = actor->yawNodeDefs[i];
             setMat34Identity(mtx);
             if (node->flags & 1) {
@@ -622,7 +626,7 @@ void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt UNUSED) 
             }
         }
         if (actor->barrelNodes[i] != NULL) {
-            mtx = (f32 (*)[3])(actor->barrelNodes[i] + 0x1C);
+            mtx = ((struct meshdef0_inner *)actor->barrelNodes[i])->mtx;
             node = actor->barrelNodeDefs[i];
             setMat34Identity(mtx);
             if (node->flags & 1) {
@@ -772,13 +776,13 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
         for (i = 0; i < 2; i++) {
             if (gGroundTransportTurretDefs[ctx->kind].yawNodeNames[i] != NULL) {
                 ctx->yawNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gGroundTransportTurretDefs[ctx->kind].yawNodeNames[i],
-                                                        (s32 *)&ctx->yawNodeDefs[i]);
+                                                        (ctx->yawNodeDefs[i] = 0, (s32 *)&ctx->yawNodeDefs[i]));
             } else {
                 ctx->yawNodes[i] = NULL;
             }
             if (gGroundTransportTurretDefs[ctx->kind].barrelNodeNames[i] != NULL) {
                 ctx->barrelNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gGroundTransportTurretDefs[ctx->kind].barrelNodeNames[i],
-                                                        (s32 *)&ctx->barrelNodeDefs[i]);
+                                                        (ctx->barrelNodeDefs[i] = 0, (s32 *)&ctx->barrelNodeDefs[i]));
             } else {
                 ctx->barrelNodes[i] = NULL;
             }

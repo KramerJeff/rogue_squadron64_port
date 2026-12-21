@@ -28,14 +28,11 @@ typedef struct TcSrc {
     f32 sizeX;          /* 0x28: box size along x */
     u8 pad2C[4];
     f32 sizeZ;          /* 0x30: box size along z */
-    u8 pad34[0xA];
-    u16 enterSong;      /* 0x3E: song selector sent on entering */
-    u8 pad40[2];
-    u16 h42;
-    u8 pad44[2];
-    u16 h46;
-    u8 pad48[2];
-    u16 exitSong;       /* 0x4A: song selector sent on leaving */
+    u8 pad34[8];
+    u32 enterSong;
+    u32 h42;
+    u32 h46;
+    u32 exitSong;
     f32 innerScale;     /* 0x4C: the entry box is the box scaled by this, centred */
     f32 f50;
     f32 f54;
@@ -46,15 +43,12 @@ typedef struct TcSrc {
     s32 w68;
     s32 exitsLeft;      /* 0x6C: when nonzero, the zone is destroyed on the exit that brings it to 0 */
     f32 cooldown;       /* 0x70: seconds before the zone reacts again after an exit */
-    u8 pad74[3];
-    u8 b77;
+    u32 b77;
     f32 f78;
-    u8 pad7C[0x1B];
-    u8 b97;
-    u8 pad98[3];
-    u8 b9B;
-    u8 pad9C[3];
-    u8 b9F;
+    u8 pad7C[0x18];
+    u32 b97;
+    u32 b9B;
+    u32 b9F;
     s32 wA0;
 } TcSrc;
 
@@ -284,16 +278,18 @@ typedef struct CmData {
 } CmData;
 
 typedef struct CmNpc {
-    u8 pad0[4];
+    npc_update update;
     CmData *data;
     void *self;
-    u8 pad[0xA];
+    u32 mesh;
+    u32 object;
+    u16 flags;
     u16 slot;
 } CmNpc;
 
 typedef struct CmTable {
     u8 pad[0x34];
-    CmRef **refs;
+    u32 refs;
 } CmTable;
 
 
@@ -305,7 +301,7 @@ s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
     switch (msg) {
     case 1: {
         CmSrc *src;
-        ((CmNpc *)self)->self = (void *)((u8 *)zone + 8);
+        ((CmNpc *)self)->self = (void *)&zone->x;
         zone->src = (CmSrc *)arg;
         zone->x = ((CmSrc *)arg)->x;
         zone->y = ((CmSrc *)arg)->y;
@@ -316,8 +312,8 @@ s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
         zone->f0 = 0;
         src = zone->src;
         if (src->hasRef != 0) {
-            s32 refIdx = *(u16 *)(src->refOff + (s32)src + 0xA6);
-            CmRef *ref = ((CmTable *)gLevelDat.file)->refs[refIdx];
+            s32 refIdx = (u16)*(u32 *)((u8 *)src + src->refOff + 0xA4);
+            CmRef *ref = (CmRef *)RS64_DAT_ITEM(((CmTable *)gLevelDat.file)->refs, refIdx);
             zone->boxMinX = ref->x;
             zone->boxMinZ = ref->z;
             zone->boxMaxX = zone->boxMinX + ref->dx;
@@ -364,8 +360,10 @@ void resetMusicZones(void) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);
 
 /* garbage words in the rodata alignment padding after the last literal */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x1043000B\n"
         ".word 0x00000000\n"
         ".word 0x0802A3CF\n"
         ".section .text\n");
+#endif

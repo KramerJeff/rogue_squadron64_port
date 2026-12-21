@@ -2,6 +2,7 @@
 // cinematics in the cinematic overlay, and each mission in the mission overlay (applyVideoConfig, initMission,
 // runMissionLoop, endMissionCleanup). After a mission it switches on gMissionState.missionResult:
 // 0 quit from the pause menu, 1 complete, 2 failed, 3 game over, 4/5 demo ended.
+#include "rs64_native.h"
 #include "common.h"
 
 #include "PR/os.h"
@@ -56,9 +57,69 @@ f32 gMissionElapsedTime;
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/boot_threads.h"
+#include "main/cheat_codes_crc.h"
+#include "cheat_codes.h"
 
 // Interim BSS externs
 extern u8 gMissionFirstAttempt;
+
+static void rs64BootMission(struct game_config_0x10 *videoMode) {
+    struct MissionState *ms = &gMissionState;
+    s32 level = rs64_mission_level();
+    s32 i;
+    u8 saveable;
+    u8 result;
+    s32 armed;
+
+    if (level >= 0) {
+        gGameSettings.unlockAndSettingsFlags[1] &= ~(0x20 | 0x200 | 0x400);
+        gGameSettings.cheatCodeFlags[0] &= ~0x20;
+        gGameSettings.eliteRogueRank = 0;
+        ms->showLegalScreen = 0;
+        ms->unk22 = 0;
+        ms->unk23 = 0;
+    }
+    if (rs64_cheat_count() > 0) {
+        gDataManifestSlot = loadDataBlockManifest("data");
+        for (i = 0; i < rs64_cheat_count(); i++) {
+            armed = CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX);
+            result = applyCheatCodeFromInput((char *)rs64_cheat_code(i), 0, &saveable);
+            rs64_cheat_note(rs64_cheat_code(i), result != 0 || armed ||
+                                                    CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX));
+        }
+        freeManifestSegmentAssets(gDataManifestSlot);
+        rs64_naboo_key_note(gGameSettings.nabooStarfighterCheatHash);
+    }
+    if (level < 0) {
+        return;
+    }
+    gMissionFirstAttempt = 1;
+    initializeNumLives();
+    gGameSettings.currentLevel = level;
+    gGameSettings.vehicleId = rs64_mission_craft(level < NUM_LEVELS ? dDefaultCraftForLevel[level] : 0);
+    if (!rs64_mission_craft_ready(gGameSettings.vehicleId, gGameSettings.nabooStarfighterCheatHash)) {
+        rs64_exit(1);
+    }
+    if (rs64_cutscene()) {
+        loadOverlay(2);
+        cinematicLoopBody(level, 0, 0);
+    }
+    loadOverlay(0);
+    saveSettingsForDemoMission();
+    applyLevelScreenAndCameraSettings();
+    applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
+    gDataManifestSlot = loadDataBlockManifest("data");
+    rs64_mission_note(level, gGameSettings.vehicleId);
+    initMission();
+    runMissionLoop();
+    rs64_mission_result_note(ms->missionResult);
+    rs64_milestone("mission_end");
+    endMissionCleanup();
+    freeManifestSegmentAssets(gDataManifestSlot);
+    ms->pilotLoaded = 0;
+    ms->missionResult = 0;
+    gGameSettings.currentLevel = 0;
+}
 
 void mainGameLoop(s32 *self) {
     u8 i;
@@ -72,6 +133,7 @@ void mainGameLoop(s32 *self) {
     s32 m20;
     s32 m800;
 
+    rs64_milestone("main_loop");
     gMainLoopWorkerId = *self;
     setProfilerBarsEnabled(0);
     bindControllerPadBuffer(1, gPolledControllerPads);
@@ -80,6 +142,7 @@ void mainGameLoop(s32 *self) {
     loadOverlay(1);
     runIdleFramesAndLoadSaveData();
     gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
+    rs64BootMission(&gBootConfig.videoMode);
     for (;;) {
         ms = &gMissionState;
         gs = &gGameSettings;
@@ -160,6 +223,8 @@ void mainGameLoop(s32 *self) {
             gDataManifestSlot = loadDataBlockManifest("data");
             initMission();
             runMissionLoop();
+            rs64_mission_result_note(ms->missionResult);
+            rs64_milestone("mission_end");
             endMissionCleanup();
             freeManifestSegmentAssets(gDataManifestSlot);
             ms->pilotLoaded = 0;
@@ -183,6 +248,8 @@ void mainGameLoop(s32 *self) {
             gDataManifestSlot = loadDataBlockManifest("data");
             initMission();
             runMissionLoop();
+            rs64_mission_result_note(ms->missionResult);
+            rs64_milestone("mission_end");
             endMissionCleanup();
             freeManifestSegmentAssets(gDataManifestSlot);
             if (ms->missionResult != 4 && ms->missionResult != 5 && ms->missionResult != 1) {
