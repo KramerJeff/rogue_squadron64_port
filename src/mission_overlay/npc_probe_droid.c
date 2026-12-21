@@ -79,13 +79,12 @@ typedef struct {
     ProbeVec3 unused;
 } ProbeFrame;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 fireProbeDroidShot(void *self);
 
 void initProbeDroidObject(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *selfPtr = self;
-    Probe *probe = *(Probe **)((u8 *)selfPtr + 4);
+    Probe *probe = (Probe *)((struct NpcContext *)selfPtr)->ctx;
     u8 *rec;
 
     probe->state = 0;
@@ -113,7 +112,7 @@ s32 fireProbeDroidShot(void *self) {
     Probe *probe;
     s32 fired;
 
-    probe = *(Probe **)((u8 *)self + 4);
+    probe = (Probe *)((struct NpcContext *)self)->ctx;
     targetPos = getObjectMeshTransformOrLocal(probe->obj, mtx);
     dir[0] = targetPos[0] - probe->pos.v[0];
     dir[1] = targetPos[1] - probe->pos.v[1];
@@ -289,7 +288,7 @@ u32 D_mission_overlay_8010A604[3] = { 0x00041880, 0x00621821, 0x00032080 };
 typedef struct {
     u16 a, b;
     u16 c, d;
-    f32 e;
+    void *e;
 } SlotMsg;
 
 s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
@@ -314,7 +313,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
     switch (action) {
     case 1:
         rec = data;
-        probe = rs_malloc(0x11C, 0);
+        probe = rs_malloc(sizeof(*probe), 0);
         self->ctx = probe;
         probe->rec = data;
         probe->mesh = instantiateHobObjectByName("probe_droid");
@@ -329,9 +328,9 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
         if (*(f32 *)(data + 0x30) > probe->scale) {
             probe->scale = *(f32 *)(data + 0x30);
         }
-        buildMat34FromFrame((f32 (*)[3])((u8 *)probe->mesh + 0x28), (f32 (*)[3])probe, probe->scale);
+        buildMat34FromFrame(probe->mesh->meshdef0[0].mtx, (f32 (*)[3])probe, probe->scale);
         self->frame = probe;
-        self->mesh = (u32)probe->mesh;
+        self->mesh = (u32)(uintptr_t)probe->mesh;
         {
             u8 *heads = (u8 *)gNpcCategoryHeads;
             s32 headOffset;
@@ -367,10 +366,10 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
         probe->hopStep = 0.0f;
         probe->outCount = 0;
         probe->hopHeight = 1.0f;
-        probe->radius = *(f32 *)(*(u8 **)probe->mesh + 0x44) * probe->scale;
+        probe->radius = probe->mesh->object_entry->afloat_list[2] * probe->scale;
         createAndInitObject((struct ActorObject **)&probe->obj, 0, self, initProbeDroidObject, 0);
         {
-            char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
+            char *name = (char *)rec + *(s32 *)(rec + 0x8C);
             u8 *item;
             if (*name != '-' && (item = getLevelDatItemByName(name)) != NULL) {
                 probe->home = *(ProbeVec3 *)(item + 0x10);
@@ -419,7 +418,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
             probe->soundTimer -= dt;
             if (probe->soundTimer <= 0.0f) {
                 u16 id;
-                *(f32 *)((u8 *)probe + 0xDC) = 5.0f; /* soundTimer; a plain field store schedules differently */
+                probe->soundTimer = 5.0f; /* soundTimer; a plain field store schedules differently */
                 id = findActiveNpcInSlotChain(gNpcCategoryHeads[1], 0);
                 if (id != 0xFFFF) {
                     f32 *p = getNpcFrame(id);
@@ -503,7 +502,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
         renderMsg = data; /* the separate copies of data in cases 4 and 6 are needed to match */
         scratch.v = probe->pos;
         probe->pos.v[1] += (probe->hopHeight - 0.5f) * -0.08f;
-        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)data, (struct MeshInstance *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree.glowType != 0xFF) {
+        if (selectMeshLodAndSubmitForRender(((struct NpcRenderMsg *)data)->ctx, (struct MeshInstance *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree.glowType != 0xFF) {
             queueMeshGlowsForDraw(&probe->tree, (struct UnkDatAttachOwner *)probe->mesh, (struct UnkDatCamera *)data);
         }
         probe->pos = scratch.v;
@@ -537,7 +536,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
                 spawnExplosionSprite((f32 *)probe, 0.5f);
                 sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
                 {
-                    s32 *h = (s32 *)(gMissionDifficulty * 4 + (s32)probe->rec);
+                    s32 *h = (s32 *)(probe->rec + gMissionDifficulty * 4);
                     if (h[0x6C / 4] > 0) {
                         u8 *r;
                         h[0x6C / 4] = 0;
@@ -557,7 +556,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
                 scratch.msg.a = 0xFFFF;
                 scratch.msg.b = 0xFFFF;
                 scratch.msg.d = 0x32;
-                scratch.msg.e = 0.0f;
+                scratch.msg.e = NULL;
                 scratch.msg.c = 7;
                 slotDispatcherIter(*(u16 *)pushMsg, 5, &scratch);
             }

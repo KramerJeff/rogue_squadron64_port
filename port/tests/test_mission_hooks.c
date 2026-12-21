@@ -3,16 +3,9 @@
 
 #include "../src/mission_hooks.h"
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-int main(void) {
+TEST(command_line_mission_options) {
     int i;
     int fired = 0;
     check(!rs64_fixed_step(), "fixed step off by default");
@@ -101,9 +94,4 @@ int main(void) {
     check(!rs64_mission_craft_ready(8, 0), "the Naboo without a key is refused");
     check(rs64_cheat_note("TOUGHGUY", 1), "an accepted cheat is reported as accepted");
     check(!rs64_cheat_note("ABCDEFGH", 0), "a cheat the game does not know is reported as not accepted");
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_mission_hooks: ok\n");
-    return 0;
 }

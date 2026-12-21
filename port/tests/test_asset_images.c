@@ -14,14 +14,7 @@ void rs_free(void *p) {
     free(p);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -45,7 +38,45 @@ static void header(u8 *rec, u32 image_size, u16 w, u16 h, u16 flags) {
     rec[4 + 0x30] = 9;
 }
 
-static void test_partial(void) {
+TEST(test_last_record_unpadded) {
+    u8 *file = calloc(1, 0xA6);
+    u32 native_size = 0;
+    u8 *n;
+    struct full_image_header *a;
+    struct full_image_header *b;
+    header(file, 0x64, 8, 8, 0x0002);
+    put32(file + 4, 0x34);
+    header(file + 0x68, 0x3A, 4, 2, 0x0003);
+    put32(file + 0x68 + 4, 0x34);
+    memset(file + 0x68 + 0x38, 0xF0, 6);
+    n = rs64_image_file_native(file, 0xA6, &native_size);
+    check(n != NULL, "unpadded_converted");
+    if (n != NULL) {
+        a = (struct full_image_header *)n;
+        b = (struct full_image_header *)(n + ((a->image_size + 7) & ~3));
+        check(b->ent.width == 4 && b->ent.flags_type == 3, "unpadded_second_dims");
+        check(((u8 *)b->ent.pixel_offsets[0])[5] == 0xF0, "unpadded_second_pixels");
+    }
+    free(file);
+}
+
+TEST(test_single) {
+    u8 *file = rs_malloc(0x40, 0);
+    struct full_image_header *h;
+    header(file, 0x39, 4, 4, 0x0005);
+    put32(file + 4, 0x34);
+    put32(file + 4 + 0x24, 0x3C - 4);
+    memset(file + 0x38, 0xE0, 4);
+    memcpy(file + 0x3C, "xy", 3);
+    h = rs64_image_single_replace(file);
+    check(h != NULL && h->ent.width == 4 && h->ent.flags_type == 5, "single_dims");
+    check(h != NULL && ((u8 *)h->ent.pixel_offsets[0])[0] == 0xE0, "single_pixels");
+    check(h != NULL && h->ent.texture_name_offset != NULL && strcmp(h->ent.texture_name_offset, "xy") == 0,
+          "single_name");
+    free(h);
+}
+
+TEST(test_partial) {
     u8 img[16] = {0x12, 0x34, 0, 8, 0, 32, 0, 16, 1, 2, 3, 4, 0xEE, 0xEE, 0xEE, 0xEE};
     struct partial_image_header *p = (struct partial_image_header *)img;
     rs64_image_fix_partial(p);
@@ -55,7 +86,7 @@ static void test_partial(void) {
     check(img[12] == 0xEE, "partial_pixels_untouched");
 }
 
-static void test_full_file(void) {
+TEST(test_full_file) {
     u8 *file = calloc(1, 0xB8);
     u32 native_size = 0;
     u32 off = 0;
@@ -97,50 +128,4 @@ static void test_full_file(void) {
     check(b->ent.width == 8 && ((u8 *)b->ent.pixel_offsets[0])[0] == 0xD0, "full_second_image");
     check(b->ent.plte_offset == NULL && b->ent.texture_name_offset == NULL, "full_second_no_palette");
     free(file);
-}
-
-static void test_single(void) {
-    u8 *file = rs_malloc(0x40, 0);
-    struct full_image_header *h;
-    header(file, 0x39, 4, 4, 0x0005);
-    put32(file + 4, 0x34);
-    put32(file + 4 + 0x24, 0x3C - 4);
-    memset(file + 0x38, 0xE0, 4);
-    memcpy(file + 0x3C, "xy", 3);
-    h = rs64_image_single_replace(file);
-    check(h != NULL && h->ent.width == 4 && h->ent.flags_type == 5, "single_dims");
-    check(h != NULL && ((u8 *)h->ent.pixel_offsets[0])[0] == 0xE0, "single_pixels");
-    check(h != NULL && h->ent.texture_name_offset != NULL && strcmp(h->ent.texture_name_offset, "xy") == 0,
-          "single_name");
-    free(h);
-}
-
-static void test_last_record_unpadded(void) {
-    u8 *file = calloc(1, 0xA6);
-    u32 native_size = 0;
-    u8 *n;
-    struct full_image_header *a;
-    struct full_image_header *b;
-    header(file, 0x64, 8, 8, 0x0002);
-    put32(file + 4, 0x34);
-    header(file + 0x68, 0x3A, 4, 2, 0x0003);
-    put32(file + 0x68 + 4, 0x34);
-    memset(file + 0x68 + 0x38, 0xF0, 6);
-    n = rs64_image_file_native(file, 0xA6, &native_size);
-    check(n != NULL, "unpadded_converted");
-    if (n != NULL) {
-        a = (struct full_image_header *)n;
-        b = (struct full_image_header *)(n + ((a->image_size + 7) & ~3));
-        check(b->ent.width == 4 && b->ent.flags_type == 3, "unpadded_second_dims");
-        check(((u8 *)b->ent.pixel_offsets[0])[5] == 0xF0, "unpadded_second_pixels");
-    }
-    free(file);
-}
-
-int main(void) {
-    test_last_record_unpadded();
-    test_single();
-    test_partial();
-    test_full_file();
-    return failures != 0;
 }

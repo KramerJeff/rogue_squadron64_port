@@ -18,6 +18,7 @@
 #undef updateActorTargetSelection
 #include "main/npc_slots.h"
 #include "PR/ultratypes.h"
+u8 isSphereInViewFrustumN64(void *camera, void *mat, void *center, f32 radius, f32 *outDepth);
 #include "common_types.h"
 #include "hob.h"
 #include "main/scene_slots.h"
@@ -450,7 +451,6 @@ u8 evaluateTargetTrackingVisibility(struct ActorObject *actor, f32 range, f32 co
 
 f32 fabsf(f32);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {
@@ -685,12 +685,6 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *ray, u16 chain, struct UnkViewPointSet
     return set->count;
 }
 
-static inline f32 sqrtfAsm(f32 x) {
-    f32 r;
-
-    __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     struct findActiveNpcInSlotChain_arg1 iter;
@@ -1179,7 +1173,7 @@ u8 isSphereVisibleInSceneView(void *pos, f32 radius) {
     vol = gSceneViewSlots;
     for (; i < 1; i++) {
         if (vol->active != 0) {
-            if (isSphereInViewFrustum(&vol->cam, 0, pos, radius, out) != 0) {
+            if (isSphereInViewFrustumN64(&vol->cam, 0, pos, radius, out) != 0) {
                 return 1;
             }
         }

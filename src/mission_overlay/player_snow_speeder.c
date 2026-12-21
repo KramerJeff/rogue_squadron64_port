@@ -47,7 +47,7 @@ struct CraftAnimList gSnowSpeederCraftAnimList = { 0, { 0, 0, 0 }, NULL };
 f32 gSnowSpeederCockpitBlasterOffsets[6] = { -0.19f, 0.0f, -0.3f, 0.19f, 0.0f, -0.3f };
 u32 D_mission_overlay_8010966C = 0x244301A4;
 
-struct UnkVehicleSlotState *gSnowSpeederState;
+struct SnowSpeederState *gSnowSpeederState;
 
 struct SnowSpeederState {
     s32 playerIndex;   /* 0x00 */
@@ -158,10 +158,10 @@ void playerSnowSpeederInit(void *argv, s32 playerIndex, s16 flags) {
     st->leftBrakeTimer = 0.0f;
     st->rightBrakeTimer = 0.0f;
     /* the third argument receives the node pointer (the callee declares it s32 *) */
-    st->bottomLeftFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "botrns_l", (s32 *)&st->bottomLeftFlapNode);
-    st->bottomRightFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "botrns_r", (s32 *)&st->bottomRightFlapNode);
-    st->topLeftFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_l", (s32 *)&st->topLeftFlapNode);
-    st->topRightFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_r", (s32 *)&st->topRightFlapNode);
+    st->bottomLeftFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "botrns_l", (st->bottomLeftFlapNode = 0, (s32 *)&st->bottomLeftFlapNode));
+    st->bottomRightFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "botrns_r", (st->bottomRightFlapNode = 0, (s32 *)&st->bottomRightFlapNode));
+    st->topLeftFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_l", (st->topLeftFlapNode = 0, (s32 *)&st->topLeftFlapNode));
+    st->topRightFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_r", (st->topRightFlapNode = 0, (s32 *)&st->topRightFlapNode));
     p->unk194 = 4;
     resetTowCable();
     st->cableShotsLeft = 0xFF;
@@ -185,7 +185,7 @@ f32 cosf(f32);
 
 /* Rebuilds one flap's transform (the material's matrix at +0x1C) from its node and a rotation angle. */
 static inline void poseSpeederFlap(u8 *material, struct meshdef0 *node, f32 angle) {
-    f32 (*mtx)[3] = (f32 (*)[3])(material + 0x1C);
+    f32 (*mtx)[3] = ((struct meshdef0_inner *)material)->mtx;
 
     setMat34Identity(mtx);
     if (node->flags & 1) {
@@ -210,9 +210,9 @@ static inline void poseSpeederFlap(u8 *material, struct meshdef0 *node, f32 angl
 
 /* gPlayers[i].inner and gPlayers[i].inner.craftMatrix, addressed as the target does: player 0's field plus i player
  * strides in integer arithmetic (indexing gPlayers directly folds the offsets the other way round) */
-#define SPEEDER_PLAYER_ADDR(i) ((s32)&gPlayers[0].inner + (i) * sizeof(struct player_struct))
-#define SPEEDER_PLAYER_MTX(i) \
-    ((struct PlayerMtx *)((s32)&gPlayers[0].inner.craftMatrix + (i) * sizeof(struct player_struct)))
+#define SPEEDER_PLAYER_ADDR(i) ((uintptr_t)&gPlayers[i].inner)
+#define SPEEDER_PLAYER_FLAGS(i) (gPlayers[i].inner.stateFlags.flags)
+#define SPEEDER_PLAYER_MTX(i) ((struct PlayerMtx *)&gPlayers[i].inner.craftMatrix)
 
 /* Called with a literal followDist: the constant is substituted into the call and loaded with lui into a1. */
 static inline void setSpeederFollowCamera(struct SnowSpeederState *st, s32 playerIndex, f32 followDist, f32 scale, f32 dt) {
@@ -234,7 +234,7 @@ void playerSnowSpeederUpdateFlight(void *argv, f32 dt) {
     s32 i;
     f32 scale;
 
-    if (*(u16 *)(SPEEDER_PLAYER_ADDR(p->playerIndex) + 0x180) & 1) { /* gPlayers[p->playerIndex].inner.stateFlags.flags */
+    if (SPEEDER_PLAYER_FLAGS(p->playerIndex) & 1) {
         spd = p->flightParams[8];
         xAxis[0] = SPEEDER_PLAYER_MTX(p->playerIndex)->m[0][0];
         xAxis[1] = SPEEDER_PLAYER_MTX(p->playerIndex)->m[1][0];
@@ -432,7 +432,6 @@ void startPlayerRumblePattern(struct inner_player_struct *, s32);
 s32 countTowCableLaps(f32 *, u8 *, f32 *, f32, u8 *);
 s32 getTowCableAttachId(void);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
     struct SnowSpeederState *st = argv;
@@ -613,10 +612,10 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
     switch (msg) {
     case 1:
         spawnArgs = msgData;
-        state = rs_malloc(0x120, 0);
+        state = rs_malloc(sizeof(*state), 0);
         self->ctx = (void *)state;
         p = &gPlayers[(s32)msgData[0]].inner;
-        gSnowSpeederState = (struct UnkVehicleSlotState *)state;
+        gSnowSpeederState = (struct SnowSpeederState *)state;
         p->object = instantiateHobObjectByName("snowspeeder");
         p->npcSlot = self->slot;
         self->mesh = (u32)p->object;
@@ -695,14 +694,6 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
     return 1;
 }
 
-struct UnkVehicleSlotState {
-    u8 pad00[0x2C];
-    u8 towing;
-    u8 cableAttached;
-    u8 pad2E[0xC2];
-    u16 targetAtAt;
-};
-
 struct UnkVehicleSlotEvent {
     u8 pad00[0x18];
     u8 type;
@@ -712,7 +703,7 @@ struct UnkVehicleSlotEvent {
 
 void releaseSnowSpeederTowCable(void) {
     struct UnkVehicleSlotEvent event;
-    struct UnkVehicleSlotState *state;
+    struct SnowSpeederState *state;
 
     if (getPlayerVehicleId(0) == 4) {
         state = gSnowSpeederState;

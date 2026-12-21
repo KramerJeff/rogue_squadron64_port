@@ -69,11 +69,12 @@ struct CutsceneEntry {
     u8  nameEnd;    /* 0x001: index of the last name character before a numeric "_NN" suffix */
     u8  assetIndex; /* 0x002: index into gCutsceneAssetPaths */
     u8  assetFlags; /* 0x003: low byte of gCutsceneAssetPaths[].flags */
-    u32 nodeNext;   /* 0x004: scene node (CutsceneSceneNode) of an entry without a HOB */
-    u32 nodePrev;   /* 0x008 */
-    u32 nodeParent; /* 0x00C */
-    u32 nodeChild;  /* 0x010 */
-    u8  unk014[0x20 - 0x14]; /* 0x014 */
+    void *nodeNext;   /* 0x004: scene node (CutsceneSceneNode) of an entry without a HOB */
+    void *nodePrev;   /* 0x008 */
+    void *nodeParent; /* 0x00C */
+    void *nodeChild;  /* 0x010 */
+    void *unk014;     /* 0x014 */
+    f32 unk018[2];    /* 0x018 */
     Mat4x3 matrix;  /* 0x020: local transform of an entry without a HOB */
     UNIDENTIFIED_TYPE *hob;          /* 0x050: the object instance (HOB or named mesh) */
     UNIDENTIFIED_TYPE *meshInstance; /* 0x054: set when the asset is a named mesh instance (flag 0x10) */

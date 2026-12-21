@@ -4,14 +4,12 @@
 #include <stdlib.h>
 
 static u8 eeprom[0x200];
-static int failures;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(releaseSerialLock);
+RS64_ZERO_STUB(waitForSerialIdle);
 
 void *rs_malloc(u32 size, u16 tag) {
     return calloc(1, (size_t)size);
@@ -23,12 +21,6 @@ void rs_free(void *p) {
 
 void rs_memset(void *p, u8 v, u32 n) {
     memset(p, v, (size_t)n);
-}
-
-void waitForSerialIdle(void) {
-}
-
-void releaseSerialLock(void) {
 }
 
 s32 osEepromProbe(OSMesgQueue *mq) {
@@ -53,16 +45,13 @@ static s32 no_repair(s32 code) {
     return 0;
 }
 
-int main(void) {
-    const char *path = getenv("RS64_SAVE");
+static FILE *save;
+
+TEST(menu_account_reaches_the_save) {
     static const u8 asset[0x20] = { 'N', 'R', 'S', 'E', 0, 0, 2, 0, 0, 0, 0, 0xB0, 0, 0, 0, 2 };
     struct SaveDataBody body;
-    FILE *f;
+    FILE *f = save;
 
-    if (path == NULL || (f = fopen(path, "rb")) == NULL) {
-        fprintf(stderr, "SKIP no save file; menus_bridge writes it from the ROM\n");
-        return 77;
-    }
     check(fread(eeprom, 1, sizeof(eeprom), f) == sizeof(eeprom), "save file holds 512 bytes");
     fclose(f);
     check(initSaveData((void *)asset, no_repair) == 1, "initSaveData accepts the save");
@@ -74,9 +63,14 @@ int main(void) {
     memset(&body, 0, sizeof(body));
     check(readSaveRecord(1, 0, 1, &body, 0xB0) == 0, "record 1 checksums");
     check(memcmp(body.accounts[0].name, "AAA", 4) == 0, "copy 1 named AAA");
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    const char *path = getenv("RS64_SAVE");
+
+    if (path == NULL || (save = fopen(path, "rb")) == NULL) {
+        fprintf(stderr, "SKIP no save file; menus_bridge writes it from the ROM\n");
+        return 77;
     }
-    printf("test_game_save_readback: ok\n");
-    return 0;
+    return rs64_test_run();
 }

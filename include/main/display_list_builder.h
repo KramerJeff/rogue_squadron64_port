@@ -12,7 +12,7 @@
 extern struct gMaterialSlots *gMaterialSlots;
 
 extern struct FrameRenderState gFrameRenderState;
-extern u8          gVideoThreadStack[0x2000]; // video thread stack
+extern u8          gVideoThreadStack[0x2000 / 4 * sizeof(void *)]; // video thread stack
 extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
 extern OSMesgQueue gSpSchedMesgQueue;
 extern u8         *gTlutArenaLow;
@@ -90,8 +90,8 @@ s32  setFogParams(s32, s32, s32, f32, f32);
 s32  setFogColor(s32, s32, s32);
 void setViewAspectScale(f32);
 
-s32 initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
-u8 advanceVideoFrame(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
+s32 initVideoBootWrapper(s16, s16, u16, u16, s16, uintptr_t, s32, s32, s32, uintptr_t, s32, s32, s32, s32, u32, s32, s32, s32);
+u8 advanceVideoFrame(s16, s16, u16, u16, s16, uintptr_t, s32, s32, s32, uintptr_t, s32, s32, s32, s32, u32, u8, u16, u16);
 struct CameraSetup;
 s32 setupCameraMatrices(struct CameraSetup *);
 

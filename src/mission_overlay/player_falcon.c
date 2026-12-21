@@ -36,7 +36,6 @@
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/input_and_demo_playback.h"
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 
 typedef struct {
@@ -234,10 +233,10 @@ static inline void foldParentNodeMatrices(struct inner_player_struct *p, struct 
 void playerFalconInitTurrets(struct inner_player_struct *p, FalconState *s) {
     f32 zero;
 
-    s->mat[0] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "top_trns", (s32 *)&s->node[0]);
-    s->mat[1] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rohr_t_1", (s32 *)&s->node[1]);
-    s->mat[2] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "top_tr_2", (s32 *)&s->node[2]);
-    s->mat[3] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rohr_t_2", (s32 *)&s->node[3]);
+    s->mat[0] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "top_trns", (s->node[0] = 0, (s32 *)&s->node[0]));
+    s->mat[1] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rohr_t_1", (s->node[1] = 0, (s32 *)&s->node[1]));
+    s->mat[2] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "top_tr_2", (s->node[2] = 0, (s32 *)&s->node[2]));
+    s->mat[3] = (struct meshdef0 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rohr_t_2", (s->node[3] = 0, (s32 *)&s->node[3]));
 
     foldParentNodeMatrices(p, s->mat[0], s->turretBase[0]);
     foldParentNodeMatrices(p, s->mat[2], s->turretBase[1]);
@@ -426,7 +425,7 @@ s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
     switch (msg) {
     case 1:
         spawnArgs = (f32 *)msgData; /* the target keeps a second copy of msgData for the playerFalconInit call */
-        state = rs_malloc(0xC4, 0);
+        state = rs_malloc(sizeof(FalconState), 0);
         self->ctx = state;
         p = &gPlayers[(s32)*(f32 *)msgData].inner;
         p->object = instantiateHobObjectByName("falcon");

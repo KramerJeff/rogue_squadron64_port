@@ -13,17 +13,12 @@
 #define GLYPH_H 8
 #define ADVANCE 7
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static char glyph_log[4096];
 static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void rs64_gfx_texture_epoch_bump(void) {
 }
@@ -237,7 +232,7 @@ static const Rs64GfxDraw *map_draw(const Rs64GfxFrame *f) {
     return NULL;
 }
 
-static void every_item_present_draws(void) {
+TEST(every_item_present_draws) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     const Rs64GfxDraw *m;
@@ -292,7 +287,7 @@ static void every_item_present_draws(void) {
     free(f.textures);
 }
 
-static void map_turns_with_the_heading(void) {
+TEST(map_turns_with_the_heading) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     const Rs64GfxDraw *m;
@@ -323,7 +318,7 @@ static void map_turns_with_the_heading(void) {
     check(map_draw(&f) != NULL, "a second build into the same frame works");
 }
 
-static void missing_items_leave_their_box_empty(void) {
+TEST(missing_items_leave_their_box_empty) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
 
@@ -355,7 +350,7 @@ static void missing_items_leave_their_box_empty(void) {
     check(image_draws_in(&f, 39, RS64_HUD_WEAPON) == 2, "ammo over 99 shows 99");
 }
 
-static void objectives_show_text_and_box_only(void) {
+TEST(objectives_show_text_and_box_only) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     int d;
@@ -402,7 +397,7 @@ static void objectives_show_text_and_box_only(void) {
     }
 }
 
-static void opacity_fades_every_item(void) {
+TEST(opacity_fades_every_item) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
     u32 i;
@@ -418,7 +413,7 @@ static void opacity_fades_every_item(void) {
     check(over == 0, "no vertex is more opaque than the HUD opacity");
 }
 
-static void outside_mission_is_the_panel(void) {
+TEST(outside_mission_is_the_panel) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
 
@@ -435,22 +430,68 @@ static void outside_mission_is_the_panel(void) {
     check(f.draw_count == 0 && f.vertex_count == 0 && f.texture_count == 0, "the panel leaves nothing stale");
 }
 
+static void free_frame(Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->texture_count; i++) {
+        free(f->textures[i].rgba);
+    }
+    free(f->textures);
+    free(f->vertices);
+    free(f->draws);
+}
+
+static int same_textures(const Rs64GfxFrame *a, const Rs64GfxFrame *b) {
+    u32 i;
+
+    if (a->texture_count != b->texture_count) {
+        return 0;
+    }
+    for (i = 0; i < a->texture_count; i++) {
+        const Rs64GfxTexture *x = &a->textures[i];
+        const Rs64GfxTexture *y = &b->textures[i];
+        if (x->width != y->width || x->height != y->height || x->key != y->key || x->rgba == y->rgba ||
+            memcmp(x->rgba, y->rgba, (size_t)x->width * x->height * 4) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+TEST(same_text_is_composed_once) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame a;
+    Rs64GfxFrame b;
+    unsigned before;
+    unsigned first;
+
+    memset(&a, 0, sizeof(a));
+    memset(&b, 0, sizeof(b));
+    strcpy(s.objective_text[2], "GUARD THE SANDCRAWLER");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &a);
+    first = rs64_bottom_text_composed() - before;
+    check(first > 0, "same_text: new strings are composed");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &b);
+    checkf(rs64_bottom_text_composed() == before, "same_text: a rebuild composes no text, composed %u",
+           rs64_bottom_text_composed() - before);
+    check(same_textures(&a, &b), "same_text: the rebuild has the same texture pixels and keys in its own copies");
+    check(a.vertex_count == b.vertex_count && memcmp(a.vertices, b.vertices, a.vertex_count * sizeof(*a.vertices)) == 0,
+          "same_text: the rebuild has the same vertices");
+    strcpy(s.objective_text[2], "GUARD THE JAWAS");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &b);
+    check(rs64_bottom_text_composed() == before + 1, "same_text: only the changed line is composed");
+    free_frame(&a);
+    free_frame(&b);
+}
+
 int main(void) {
     int i;
 
     for (i = 0; i < GLYPH_W * GLYPH_H; i++) {
         glyph_pixels[i] = RS64_RGBA(255, 255, 255, 255);
     }
-    every_item_present_draws();
-    map_turns_with_the_heading();
-    missing_items_leave_their_box_empty();
-    objectives_show_text_and_box_only();
-    opacity_fades_every_item();
-    outside_mission_is_the_panel();
-    if (failures) {
-        fprintf(stderr, "test_bottom_build: %d failed\n", failures);
-        return 1;
-    }
-    printf("test_bottom_build: all passed\n");
-    return 0;
+    return rs64_test_run();
 }

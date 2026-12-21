@@ -53,7 +53,7 @@ struct DatType0Item {
     u8 pad50[4];
     s32 unk54;                     /* 0x54 */
     u8 pad58[4];
-    char *meshName;                /* 0x5C */
+    u32 meshName;                  /* 0x5C */
 };
 
 /* Any dat item seen as header and position (all a type 2 item has that the loader reads). */
@@ -66,10 +66,10 @@ struct DatPosItem {
 struct DatType3Item {
     struct dat_item_header header; /* 0x00 */
     u8 pad10[0x10];
-    void *unk20;                   /* 0x20 */
+    u32 unk20;                     /* 0x20 */
     u8 pad24[4];
     u32 unk28;                     /* 0x28: count for 0x2C */
-    void *unk2C;                   /* 0x2C */
+    u32 unk2C;                     /* 0x2C */
 };
 
 /* Type 6 dat item (boxes: LOD regions, music). */
@@ -139,7 +139,7 @@ extern u8 gCutsceneIsExtro;
 extern s32 gMissionDifficulty;
 
 int sprintf(char *, const char *, ...);
-void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
+void parseDatEventTriggers(u32 *, s32);                          /* mission_overlay/dat_event_triggers */
 struct MeshInstance *instantiateHobObjectByName(char *name);    /* main/mesh_objects */
 
 struct dat_file_header *loadDatFile(char *levelDir) {
@@ -152,6 +152,10 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     sprintf(path, "%s/dat", levelDir);
     dat = load_asset(path);
+    if (rs64_dat_swap((u8 *)dat, get_asset_size_extra(gDataManifestSlot, path)) != 0) {
+        rs64_exit(1);
+        return NULL;
+    }
     minPos[0] = gLevelTerrain.extentX[0];
     minPos[2] = gLevelTerrain.extentZ[0];
     maxPos[0] = gLevelTerrain.extentX[1];
@@ -160,25 +164,25 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     i = 0;
     if (dat->type0_count != 0) {
-        struct DatType0Item **list = (struct DatType0Item **)((u8 *)dat + (u32)dat->type0_ptrs);
+        u32 *list = (u32 *)((u8 *)dat + dat->type0_ptrs);
 
-        dat->type0_ptrs = (struct dat_entry_type_0 **)list;
+        dat->type0_ptrs = RS64_U32(list);
         /* Count tested again after the store, as in the target; a for loop here compiles to sltu against i. */
         if (dat->type0_count != 0) {
             do {
                 struct DatType0Item *item;
 
-                item = (struct DatType0Item *)((u8 *)list + (u32)list[i]);
-                list[i] = item;
-                if (item->header.item_name != NULL) {
-                    item->header.item_name = (char *)item + (u32)item->header.item_name;
+                item = (struct DatType0Item *)((u8 *)list + list[i]);
+                list[i] = RS64_U32(item);
+                if (item->header.item_name != 0) {
+                    item->header.item_name = RS64_U32((char *)item + item->header.item_name);
                     item->unk34 = 0xFFFF;
                     item->header.npcSlot = 0xFFFF;
                     item->unk54 = 0x80000000;
                 }
                 if (!(item->flags & 2)) {
-                    if (item->meshName != NULL) {
-                        item->meshName = (char *)item + (u32)item->meshName;
+                    if (item->meshName != 0) {
+                        item->meshName = RS64_U32((char *)item + item->meshName);
                     }
                 }
                 if (gCinematicActive != 0) {
@@ -233,22 +237,22 @@ struct dat_file_header *loadDatFile(char *levelDir) {
             } while ((u32)i < dat->type0_count);
         }
     } else {
-        dat->type0_ptrs = NULL;
+        dat->type0_ptrs = 0;
     }
 
     i = 0;
     if (dat->type2_count != 0) {
-        struct DatPosItem **list = (struct DatPosItem **)((u8 *)dat + (u32)dat->type2_ptrs);
+        u32 *list = (u32 *)((u8 *)dat + dat->type2_ptrs);
 
-        dat->type2_ptrs = (struct dat_entry_type_2 **)list;
+        dat->type2_ptrs = RS64_U32(list);
         if (dat->type2_count != 0) {
             do {
                 struct DatPosItem *item;
 
-                item = (struct DatPosItem *)((u8 *)list + (u32)list[i]);
-                list[i] = item;
-                if (item->header.item_name != NULL) {
-                    item->header.item_name = (char *)item + (u32)item->header.item_name;
+                item = (struct DatPosItem *)((u8 *)list + list[i]);
+                list[i] = RS64_U32(item);
+                if (item->header.item_name != 0) {
+                    item->header.item_name = RS64_U32((char *)item + item->header.item_name);
                 }
                 v = item->pos[0];
                 if (v < minPos[0]) {
@@ -272,49 +276,49 @@ struct dat_file_header *loadDatFile(char *levelDir) {
             } while ((u32)i < dat->type2_count);
         }
     } else {
-        dat->type2_ptrs = NULL;
+        dat->type2_ptrs = 0;
     }
 
     i = 0;
     if (dat->type3_count != 0) {
-        struct DatType3Item **list = (struct DatType3Item **)((u8 *)dat + (u32)dat->type3_ptrs);
+        u32 *list = (u32 *)((u8 *)dat + dat->type3_ptrs);
 
-        dat->type3_ptrs = (struct dat_entry_type_3 **)list;
+        dat->type3_ptrs = RS64_U32(list);
         if (dat->type3_count != 0) {
             do {
                 struct DatType3Item *item;
 
-                item = (struct DatType3Item *)((u8 *)list + (u32)list[i]);
-                list[i] = item;
-                if (item->header.item_name != NULL) {
-                    item->header.item_name = (char *)item + (u32)item->header.item_name;
+                item = (struct DatType3Item *)((u8 *)list + list[i]);
+                list[i] = RS64_U32(item);
+                if (item->header.item_name != 0) {
+                    item->header.item_name = RS64_U32((char *)item + item->header.item_name);
                 }
-                if (item->unk20 != NULL) {
-                    item->unk20 = (u8 *)item + (u32)item->unk20;
+                if (item->unk20 != 0) {
+                    item->unk20 = RS64_U32((u8 *)item + item->unk20);
                 }
                 if (item->unk28 != 0) {
-                    item->unk2C = (u8 *)item + (u32)item->unk2C;
+                    item->unk2C = RS64_U32((u8 *)item + item->unk2C);
                 }
                 i++;
             } while ((u32)i < dat->type3_count);
         }
     } else {
-        dat->type3_ptrs = NULL;
+        dat->type3_ptrs = 0;
     }
 
     i = 0;
     if (dat->type6_count != 0) {
-        struct DatType6Item **list = (struct DatType6Item **)((u8 *)dat + (u32)dat->type6_ptrs);
+        u32 *list = (u32 *)((u8 *)dat + dat->type6_ptrs);
 
-        dat->type6_ptrs = (struct dat_entry_type_6 **)list;
+        dat->type6_ptrs = RS64_U32(list);
         if (dat->type6_count != 0) {
             do {
                 struct DatType6Item *item;
 
-                item = (struct DatType6Item *)((u8 *)list + (u32)list[i]);
-                list[i] = item;
-                if (item->header.item_name != NULL) {
-                    item->header.item_name = (char *)item + (u32)item->header.item_name;
+                item = (struct DatType6Item *)((u8 *)list + list[i]);
+                list[i] = RS64_U32(item);
+                if (item->header.item_name != 0) {
+                    item->header.item_name = RS64_U32((char *)item + item->header.item_name);
                     item->header.npcSlot = 0xFFFF;
                 }
                 switch (item->header.subtype) {
@@ -331,65 +335,68 @@ struct dat_file_header *loadDatFile(char *levelDir) {
             } while ((u32)i < dat->type6_count);
         }
     } else {
-        dat->type6_ptrs = NULL;
+        dat->type6_ptrs = 0;
     }
 
     i = 0;
     if (dat->type7_count != 0) {
-        struct DatType7Item **list = (struct DatType7Item **)((u8 *)dat + (u32)dat->type7_ptrs);
+        u32 *list = (u32 *)((u8 *)dat + dat->type7_ptrs);
 
-        dat->type7_ptrs = (struct dat_entry_type_7 **)list;
+        dat->type7_ptrs = RS64_U32(list);
         if (dat->type7_count != 0) {
             do {
                 struct DatType7Item *item;
 
-                item = (struct DatType7Item *)((u8 *)list + (u32)list[i]);
-                list[i] = item;
-                if (item->header.item_name != NULL) {
-                    item->header.item_name = (char *)item + (u32)item->header.item_name;
+                item = (struct DatType7Item *)((u8 *)list + list[i]);
+                list[i] = RS64_U32(item);
+                if (item->header.item_name != 0) {
+                    item->header.item_name = RS64_U32((char *)item + item->header.item_name);
                     item->header.npcSlot = 0xFFFF;
                 }
                 i++;
             } while ((u32)i < dat->type7_count);
         }
     } else {
-        dat->type7_ptrs = NULL;
+        dat->type7_ptrs = 0;
     }
 
-    if (dat->buckets != NULL) {
-        dat->buckets = (struct data_hashmap_bucket **)((u8 *)dat->buckets + (u32)dat);
+    if (dat->buckets != 0) {
+        u32 *table = (u32 *)((u8 *)dat + dat->buckets);
+        dat->buckets = RS64_U32(table);
         for (i = 0; i < 0x100; i++) {
             struct data_hashmap_bucket *b;
 
-            if (dat->buckets[i] != NULL) {
-                b = (struct data_hashmap_bucket *)((u8 *)dat->buckets[i] + (u32)dat->buckets);
-                dat->buckets[i] = b;
-                for (; b->dat_entry != (void *)-1; b++) {
-                    switch ((u32)b->dat_entry) {
+            if (table[i] != 0) {
+                b = (struct data_hashmap_bucket *)((u8 *)table + table[i]);
+                table[i] = RS64_U32(b);
+                for (; b->dat_entry != 0xFFFFFFFF; b++) {
+                    u32 list;
+                    switch (b->dat_entry) {
                         case 0:
-                            b->dat_entry = dat->type0_ptrs[(u32)b->entry_name];
-                            b->entry_name = ((struct dat_item_header *)b->dat_entry)->item_name;
+                            list = dat->type0_ptrs;
                             break;
                         case 2:
-                            b->dat_entry = dat->type2_ptrs[(u32)b->entry_name];
-                            b->entry_name = ((struct dat_item_header *)b->dat_entry)->item_name;
+                            list = dat->type2_ptrs;
                             break;
                         case 3:
-                            b->dat_entry = dat->type3_ptrs[(u32)b->entry_name];
-                            b->entry_name = ((struct dat_item_header *)b->dat_entry)->item_name;
+                            list = dat->type3_ptrs;
                             break;
                         case 6:
-                            b->dat_entry = dat->type6_ptrs[(u32)b->entry_name];
-                            b->entry_name = ((struct dat_item_header *)b->dat_entry)->item_name;
+                            list = dat->type6_ptrs;
                             break;
                         case 7:
-                            b->dat_entry = dat->type7_ptrs[(u32)b->entry_name];
-                            b->entry_name = ((struct dat_item_header *)b->dat_entry)->item_name;
+                            list = dat->type7_ptrs;
                             break;
                         default:
-                            b->dat_entry = NULL;
-                            b->entry_name = NULL;
+                            list = 0;
                             break;
+                    }
+                    if (list != 0) {
+                        b->dat_entry = ((u32 *)RS64_P32(list))[b->entry_name];
+                        b->entry_name = ((struct dat_item_header *)RS64_P32(b->dat_entry))->item_name;
+                    } else {
+                        b->dat_entry = 0;
+                        b->entry_name = 0;
                     }
                 }
             }
@@ -440,19 +447,19 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     gLevelDat.maxZ = maxPos[2];
 
     if (gCinematicActive == 0) {
-        parseDatEventTriggers((u8 **)dat->type7_ptrs, dat->type7_count);
+        parseDatEventTriggers((u32 *)RS64_P32(dat->type7_ptrs), dat->type7_count);
     }
     load_dat_file_assets();
 
     if (gCinematicActive != 0) {
         for (i = 0; (u32)i < gLevelDat.file->type0_count; i++) {
-            struct DatType0Item *item = (struct DatType0Item *)gLevelDat.file->type0_ptrs[i];
+            struct DatType0Item *item = (struct DatType0Item *)RS64_DAT_ITEM(gLevelDat.file->type0_ptrs, i);
             u16 subtype = item->header.subtype;
 
             if (subtype != 0xFFFF && subtype != DAT_TYPE_0_GENERIC_BUILDING && subtype != DAT_TYPE_0_SHIELD &&
                 subtype != DAT_TYPE_0_POWER_GENERATOR) {
-                if (item->meshName == NULL) {
-                    item->meshName = getAssetNameForNpcType(subtype);
+                if (item->meshName == 0) {
+                    item->meshName = RS64_U32(rs64_arena_string(getAssetNameForNpcType(subtype)));
                 }
                 item->header.subtype = 0;
             }
@@ -466,7 +473,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     gConditionalSpawnCount = 0;
     for (i = 0; (u32)i < dat->type0_count; i++) {
-        struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
+        struct DatType0Item *item = (struct DatType0Item *)RS64_DAT_ITEM(dat->type0_ptrs, i);
         s32 spawnMode;
 
         if (!(item->flags & 4)) {
@@ -476,7 +483,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                 spawnMode = 1;
             }
             if (spawnMode == 1) {
-                item = (struct DatType0Item *)dat->type0_ptrs[i];
+                item = (struct DatType0Item *)RS64_DAT_ITEM(dat->type0_ptrs, i);
                 insertDatItemIntoGrid(item, item->pos);
             } else if (spawnMode == 2) {
                 gConditionalSpawnCount++;
@@ -487,13 +494,13 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     if (gConditionalSpawnCount != 0) {
         s32 n;
 
-        gConditionalSpawnItems = rs_malloc(gConditionalSpawnCount * 4, 0);
+        gConditionalSpawnItems = rs_malloc(gConditionalSpawnCount * sizeof(*gConditionalSpawnItems), 0);
         n = 0;
         for (i = 0; (u32)i < dat->type0_count; i++) {
-            struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
+            struct DatType0Item *item = (struct DatType0Item *)RS64_DAT_ITEM(dat->type0_ptrs, i);
 
             if (!(item->flags & 4) && getDatItemSpawnMode((u8 *)item, gMissionDifficulty) == 2) {
-                gConditionalSpawnItems[n++] = (struct DatType0Item *)dat->type0_ptrs[i];
+                gConditionalSpawnItems[n++] = (struct DatType0Item *)RS64_DAT_ITEM(dat->type0_ptrs, i);
             }
         }
     } else {
@@ -502,14 +509,14 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
     if (gCinematicActive == 0) {
         for (i = 0; (u32)i < dat->type7_count; i++) {
-            struct DatType7Item *item = (struct DatType7Item *)dat->type7_ptrs[i];
+            struct DatType7Item *item = (struct DatType7Item *)RS64_DAT_ITEM(dat->type7_ptrs, i);
 
             if (!(item->flags & 4)) {
                 insertDatItemIntoGrid(item, item->pos);
             }
         }
         for (i = 0; (u32)i < dat->type6_count; i++) {
-            struct DatType6Item *item = (struct DatType6Item *)dat->type6_ptrs[i];
+            struct DatType6Item *item = (struct DatType6Item *)RS64_DAT_ITEM(dat->type6_ptrs, i);
 
             if (item->flags & 0x80) {
                 setupNpcUpdateFunctions((u8 *)item);
@@ -686,7 +693,7 @@ s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, void *payload) {
     switch (msg) {
         case 1:
             item = &arg->item;
-            name = arg->item.meshName;
+            name = RS64_P32(arg->item.meshName);
             if (gCinematicActive == 1) {
                 found = getCutsceneDestroyedModel(name, nameBuf, (s32)arg->item.pos, 0);
                 if (found) {
@@ -786,13 +793,13 @@ static inline void *getDatItemInline(struct dat_file_header *hdr, char *name) {
     while (*s != 0) {
         hash = *s++ + (u16)hash * 33;
     }
-    b = hdr->buckets[hash & 0xFF];
+    b = RS64_P32(((u32 *)RS64_P32(hdr->buckets))[hash & 0xFF]);
     if (b == NULL) {
         return NULL;
     }
-    for (; b->dat_entry != (void *)-1; b++) {
+    for (; b->dat_entry != 0xFFFFFFFF; b++) {
         s = (u8 *)name;
-        t = (u8 *)b->entry_name;
+        t = (u8 *)RS64_P32(b->entry_name);
         while (*s == *t) {
             if (*s == 0) {
                 break;
@@ -801,7 +808,7 @@ static inline void *getDatItemInline(struct dat_file_header *hdr, char *name) {
             t++;
         }
         if (*s == 0 && *t == 0) {
-            return b->dat_entry;
+            return RS64_P32(b->dat_entry);
         }
     }
     return NULL;

@@ -231,7 +231,7 @@ u8 enqueueSpeechClip(u32 clip, u8 vol) {
     if (clip < 0x2F4) {
         gSpeechRingIndex = (gSpeechRingIndex + 1) % 8;
         /* the target reads the ring index's low byte (big-endian, +1) with lbu where it passes or returns a u8 */
-        stopSpeechHandleInline(((u8 *)&gSpeechRingIndex)[1]);
+        stopSpeechHandleInline((u8)gSpeechRingIndex);
         handle = allocAndConfigureNewVoice((s16)voiceIdtoTextIdMap[clip], 0, 0xFF,
                                            (u8)(gSpeechEffectiveVolume * vol), 0x40, 0, 0);
         if (handle != -1) {
@@ -240,7 +240,7 @@ u8 enqueueSpeechClip(u32 clip, u8 vol) {
 
             base[idx] = handle;
             gSpeechSlotVolumes[idx] = vol;
-            return ((u8 *)&gSpeechRingIndex)[1] + 1;
+            return (u8)gSpeechRingIndex + 1;
         }
     }
     return 0;
@@ -533,7 +533,7 @@ void stopAllSpeechSlots(void) {
 }
 
 void stopNewestSpeechSlot(void) {
-    stopSpeechHandleInline(((u8 *)&gSpeechRingIndex)[1]);
+    stopSpeechHandleInline((u8)gSpeechRingIndex);
     if (--gSpeechRingIndex < 0) {
         gSpeechRingIndex += 8;
     }

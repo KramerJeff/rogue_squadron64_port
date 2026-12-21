@@ -41,7 +41,6 @@
 #include "main/mesh_objects.h"
 #include "main/model_animation.h"
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct AtPtVec3 {
     f32 x, y, z;
@@ -525,8 +524,8 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         self->mesh = (u32)ctx->mesh;
         ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
         ctx->slotCat22 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
-        ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
-        ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
+        ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (ctx->gunPart = 0, (s32 *)&ctx->gunPart));
+        ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (ctx->barrelPart = 0, (s32 *)&ctx->barrelPart));
         ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
         if (tmpl->linkSlotCat12 != 0) {
             ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
@@ -876,7 +875,9 @@ void resetAtPtHitSpeechCooldown(void) {
 }
 
 /* Garbage words in the alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0xE4400000\n"
         ".word 0x8FC20020\n"
         ".section .text\n");
+#endif

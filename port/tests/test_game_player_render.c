@@ -31,7 +31,26 @@ void rs64t_ywing_pose(void *obj, struct meshdef0 *node);
 void rs64t_snow_speeder_pose(void *obj, struct meshdef0 *node);
 int rs64t_xwing_spawn(struct NpcContext *self, void *arg);
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(allocateCraftAnimationStateForSlot);
+RS64_ZERO_STUB(allocateCraftShadow);
+RS64_ZERO_STUB(countTrailingZeros16);
+RS64_ZERO_STUB(gButtonHoldTime);
+RS64_ZERO_STUB(gControllerBindings);
+RS64_ZERO_STUB(initPlayerCraftMovementMode);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(loadPlayerStartPosition);
+RS64_ZERO_STUB(refreshPlayerSecondaryWeaponHud);
+RS64_ZERO_STUB(releaseMeshInstanceId);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rs64t_awing_accumulate);
+RS64_ZERO_STUB(rs64t_awing_attach);
+RS64_ZERO_STUB(rs64t_awing_cue);
+RS64_ZERO_STUB(rs64t_awing_rotate);
+RS64_ZERO_STUB(updatePlayerHudFrame);
+
 static void *drawnCtx;
 static void *shadowCtx;
 static void *shadowPath;
@@ -41,16 +60,6 @@ struct SceneViewSlot gSceneViewSlots[4];
 u32 gMissionFlags;
 struct GameSettings gGameSettings;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-void releaseMeshInstanceId(struct MeshInstance *inst) {
-}
-
 s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *mesh, Vec3f pos, f32 r) {
     drawnCtx = ctx;
     return 0;
@@ -59,9 +68,6 @@ s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *m
 void updateCraftShadow(void *path, void *ctx, void *basis, void *shadow) {
     shadowPath = path;
     shadowCtx = ctx;
-}
-
-void updatePlayerHudFrame(u8 idx, void *cam, f32 *aim) {
 }
 
 static u32 firstAllocSize;
@@ -85,29 +91,8 @@ void *rs_malloc(u32 size, u16 flags) {
     return p;
 }
 
-void rs_free(void *p) {
-}
-
 struct MeshInstance *instantiateHobObjectByName(char *name) {
     return &spawnMesh;
-}
-
-void loadPlayerStartPosition(void *p, void *at) {
-}
-
-void *refreshPlayerSecondaryWeaponHud(s32 i) {
-    return NULL;
-}
-
-void allocateCraftAnimationStateForSlot(void *p, s32 i, void *list) {
-}
-
-u16 linkNpcIntoChain(u16 head, struct NpcContext *self) {
-    return 0;
-}
-
-void *allocateCraftShadow(f32 a, f32 b, s32 c) {
-    return NULL;
 }
 
 u16 spawnNpcOfType(npc_update fn, void *args, u32 a, u8 b) {
@@ -193,15 +178,9 @@ static void render_message_reaches_the_draw(int (*render)(struct NpcContext *, v
 int rs64t_awing_gun_yaw(void);
 int rs64t_snow_speeder_releases_its_cable(void);
 
-int main(void) {
-    if (!rs64t_awing_gun_yaw()) {
-        fprintf(stderr, "FAIL a-wing cockpit blasters read the gun yaw by name\n");
-        failures++;
-    }
-    if (!rs64t_snow_speeder_releases_its_cable()) {
-        fprintf(stderr, "FAIL snowspeeder releases its cable through its own state\n");
-        failures++;
-    }
+TEST(player_craft_draw_through_their_own_state) {
+    check(rs64t_awing_gun_yaw(), "a-wing cockpit blasters read the gun yaw by name");
+    check(rs64t_snow_speeder_releases_its_cable(), "snowspeeder releases its cable through its own state");
     render_message_reaches_the_draw(rs64t_ywing_render, "y-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_awing_render, "a-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_vwing_render, "v-wing draws through the whole render message");
@@ -231,8 +210,4 @@ int main(void) {
         rs64t_xwing_spawn(&self, arg);
         check(eulerMtx == (void *)spawnNode.inner.mtx, "x-wing folds its wings through the node's matrix");
     }
-    if (failures == 0) {
-        printf("test_game_player_render: ok\n");
-    }
-    return failures != 0;
 }

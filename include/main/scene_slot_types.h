@@ -106,7 +106,7 @@ struct SceneViewSlot {
  * entries are 0x2A0 bytes apart. */
 struct ScenePlayerMtxSlot {
     struct PlayerMtx mtx;
-    u8 pad30[0x2A0 - 0x30];
+    u8 pad30[sizeof(struct player_struct) - sizeof(struct PlayerMtx)];
 };
 
 #endif

@@ -2,19 +2,29 @@
 
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(addEmitterForceField);
+RS64_ZERO_STUB(applyRgbaTintToMeshVertices);
+RS64_ZERO_STUB(gCurrentLevel);
+RS64_ZERO_STUB(gNpcCategoryHeads);
+RS64_ZERO_STUB(gParticlePalette);
+RS64_ZERO_STUB(gSceneViewSlots);
+RS64_ZERO_STUB(gWaterWaveAmplitudeWorld);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(quatFromAxisAngle);
+RS64_ZERO_STUB(quatMultiply);
+RS64_ZERO_STUB(rotateVec3ByQuat);
+RS64_ZERO_STUB(setMeshInstanceFlags);
+RS64_ZERO_STUB(spawnOrientedEffectIfBudgetOkAlt);
+RS64_ZERO_STUB(vec3Cross);
+RS64_ZERO_STUB(vec3Length);
+
 static void *attachedOffset;
 static u16 attachedParent;
 static f32 source[4][3];
 static u8 state[0x200] __attribute__((aligned(16)));
 static u8 white[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static struct UnkWaterSprayArgs sprayArgs;
 static struct NpcContext sprayParent;
@@ -77,7 +87,7 @@ void attachEmitterToNpc(u16 emitter, u16 npc, struct UnkTargetVec3Words *offset,
     attachedParent = npc;
 }
 
-int main(void) {
+TEST(wake_and_debris_keep_whole_pointers) {
     struct NpcContext self = { 0 };
     struct UnkTrailTemplate tmpl = { 0 };
     f32 trailOffset[3] = { 1.0f, 2.0f, 3.0f };
@@ -105,5 +115,4 @@ int main(void) {
     if (failures == 0) {
         printf("test_game_wake: ok\n");
     }
-    return failures != 0;
 }

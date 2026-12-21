@@ -2,18 +2,12 @@
 
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
 static int released_voice = -1;
 
 void musyxStartVoiceRelease(u8 voice, s32 mode) {
     released_voice = voice;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static struct SynthVoice *voice_in_slot(int slot) {
@@ -24,7 +18,7 @@ static struct SynthVoice *voice_in_slot(int slot) {
     return v;
 }
 
-static void views_read_the_slot_from_the_id(void) {
+TEST(views_read_the_slot_from_the_id) {
     struct SynthVoice *v = voice_in_slot(5);
     check(((struct UnkWaitVoice *)v)->idSlot == 5, "views_read_the_slot_from_the_id: UnkWaitVoice");
     check(((struct UnkSoundMacroVoice *)v)->idSlot == 5, "views_read_the_slot_from_the_id: UnkSoundMacroVoice");
@@ -33,7 +27,7 @@ static void views_read_the_slot_from_the_id(void) {
     check(((struct UnkChannelVoice *)v)->idSlot == 5, "views_read_the_slot_from_the_id: UnkChannelVoice");
 }
 
-static void views_read_the_integer_volume_and_pan(void) {
+TEST(views_read_the_integer_volume_and_pan) {
     struct SynthVoice *v = voice_in_slot(6);
     check(((struct UnkSynthVoice *)v)->volumeHi == 0x7F, "views_read_the_integer_volume_and_pan: UnkSynthVoice volume");
     check(((struct UnkSampleVoice *)v)->volumeHi == 0x7F, "views_read_the_integer_volume_and_pan: UnkSampleVoice volume");
@@ -41,7 +35,7 @@ static void views_read_the_integer_volume_and_pan(void) {
     check(((struct UnkKeyOnVoice *)v)->panningInt == 0x40, "views_read_the_integer_volume_and_pan: UnkKeyOnVoice pan");
 }
 
-static void views_keep_their_other_fields(void) {
+TEST(views_keep_their_other_fields) {
     struct SynthVoice *v = voice_in_slot(7);
     v->pbLowerKeyRange = 3;
     v->pbUpperKeyRange = 4;
@@ -56,21 +50,9 @@ static void views_keep_their_other_fields(void) {
     check(((struct UnkKeyOnVoice *)v)->id == v->id, "views_keep_their_other_fields: id");
 }
 
-static void key_off_releases_its_own_slot(void) {
+TEST(key_off_releases_its_own_slot) {
     struct SynthVoice *v = voice_in_slot(5);
     released_voice = -1;
     mcmdKeyOff((struct UnkSoundMacroVoice *)v);
     check(released_voice == 5, "key_off_releases_its_own_slot");
-}
-
-int main(void) {
-    views_read_the_slot_from_the_id();
-    views_read_the_integer_volume_and_pan();
-    views_keep_their_other_fields();
-    key_off_releases_its_own_slot();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_musyx_views: ok\n");
-    return 0;
 }

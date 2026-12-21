@@ -11,15 +11,8 @@
 #include "../src/os/os_internal.h"
 #include "../src/rdram.h"
 
-static int failures;
-
-#define CHECK(cond)                                                    \
-    do {                                                               \
-        if (!(cond)) {                                                 \
-            fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #cond);    \
-            failures++;                                                \
-        }                                                              \
-    } while (0)
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static u8 table[RS64_MIXER_DATA_SIZE];
 static u8 *base;
@@ -108,14 +101,14 @@ static int all_bytes(const u8 *p, u32 n, u8 v) {
     return 1;
 }
 
-static void test_silence(void) {
+TEST(test_silence) {
     reset();
     block->records[0].out = addr_of(ai);
     CHECK(rs64_mixer_run(&task) == 0);
     CHECK(all_bytes(ai, 0x300, 0));
 }
 
-static void test_dc_offset_decays(void) {
+TEST(test_dc_offset_decays) {
     int n;
     int ok = 1;
     reset();
@@ -130,7 +123,7 @@ static void test_dc_offset_decays(void) {
     CHECK(state[0x108 / 2] == 0x0F85);
 }
 
-static void test_pcm_voice(void) {
+TEST(test_pcm_voice) {
     int n;
     int ok = 1;
     reset();
@@ -147,7 +140,7 @@ static void test_pcm_voice(void) {
     CHECK(state[0] == 500 && state[1] == 1000 && state[2] == 0 && state[3] == 0);
 }
 
-static void test_pitch_2x(void) {
+TEST(test_pitch_2x) {
     int n;
     int ok = 1;
     reset();
@@ -168,7 +161,7 @@ static int wrapped(int n) {
     return n < 40 ? n : 8 + (n - 40) % 32;
 }
 
-static void test_loop(void) {
+TEST(test_loop) {
     int n;
     int ok = 1;
     reset();
@@ -187,7 +180,7 @@ static void test_loop(void) {
     CHECK(ok);
 }
 
-static void test_zero_length_loop_at_top_pitch(void) {
+TEST(test_zero_length_loop_at_top_pitch) {
     int n;
     reset();
     for (n = 0; n < 16; n++) {
@@ -294,18 +287,18 @@ static void run_adpcm(const s16 *c1, const s16 *c2, u8 hdr) {
     CHECK(ok);
 }
 
-static void test_adpcm_flat_codebook(void) {
+TEST(test_adpcm_flat_codebook) {
     static const s16 zero[8] = {0};
     run_adpcm(zero, zero, 0x0C);
 }
 
-static void test_adpcm_predictor(void) {
+TEST(test_adpcm_predictor) {
     static const s16 c1[8] = {-0x100, 0x80, 0x40, 0, -0x40, 0x20, 0, 0x10};
     static const s16 c2[8] = {0x600, -0x200, 0x100, 0x80, 0, -0x80, 0x40, 0};
     run_adpcm(c1, c2, 0x0B);
 }
 
-static void test_echo_wraps_the_ring(void) {
+TEST(test_echo_wraps_the_ring) {
     int n;
     int ok = 1;
     int ok_ring = 1;
@@ -361,7 +354,7 @@ static int run_task(void) {
     return rs64_mixer_run(&task);
 }
 
-static void test_bad_address_silences_the_voice(void) {
+TEST(test_bad_address_silences_the_voice) {
     int n;
     int ok = 1;
     int result;
@@ -383,7 +376,7 @@ static void test_bad_address_silences_the_voice(void) {
     CHECK(state[4] == 500 && state[5] == 1000);
 }
 
-static void test_two_bad_voices_report_once(void) {
+TEST(test_two_bad_voices_report_once) {
     int result;
     reset();
     pcm_voice(&block->records[0], 0x00001000, 400, 0x1000);
@@ -394,7 +387,7 @@ static void test_two_bad_voices_report_once(void) {
     CHECK(all_bytes(ai, 0x300, 0));
 }
 
-static void test_full_block_without_output_skips_the_ai_write(void) {
+TEST(test_full_block_without_output_skips_the_ai_write) {
     RS64TaskBlock *next;
     u8 *victim = base + 0x6000;
     int n;
@@ -428,7 +421,7 @@ static void count_write(u32 addr, u32 size) {
     }
 }
 
-static void test_install_runs_audio_tasks(void) {
+TEST(test_install_runs_audio_tasks) {
     int n;
     reset();
     for (n = 0; n < 400; n++) {
@@ -453,23 +446,5 @@ int main(void) {
     base = rs64_rdram_base();
     make_table();
     rs64_mixer_set_data(table);
-    test_silence();
-    test_dc_offset_decays();
-    test_pcm_voice();
-    test_pitch_2x();
-    test_loop();
-    test_zero_length_loop_at_top_pitch();
-    test_adpcm_flat_codebook();
-    test_adpcm_predictor();
-    test_echo_wraps_the_ring();
-    test_bad_address_silences_the_voice();
-    test_two_bad_voices_report_once();
-    test_full_block_without_output_skips_the_ai_write();
-    test_install_runs_audio_tasks();
-    if (failures != 0) {
-        fprintf(stderr, "%d failures\n", failures);
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
+    return rs64_test_run();
 }

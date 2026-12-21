@@ -5,18 +5,14 @@
 
 #include "factor5_list.h"
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(rotateMat34Y);
+
 static void *frameDst;
 static void *identityDst;
 static f32 firstMove[3];
 static int moves;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void buildMat34FromFrame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
     frameDst = dst;
@@ -34,14 +30,11 @@ void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     }
 }
 
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
 s32 getNpcCurrentHealth(struct ActorObject *obj) {
     return 1;
 }
 
-static void turret_pose_uses_the_mesh_matrices_by_name(void) {
+TEST(turret_pose_uses_the_mesh_matrices_by_name) {
     static struct {
         struct MeshInstance mi;
         struct meshdef0_inner more[4];
@@ -65,16 +58,6 @@ static void turret_pose_uses_the_mesh_matrices_by_name(void) {
           "turret pose reads the bone pivot");
 }
 
-static void craft_audio_node_holds_an_emitter(void) {
+TEST(craft_audio_node_holds_an_emitter) {
     check(sizeof(((struct CraftActor *)0)->audio) >= sizeof(struct SndEmitter), "water craft audio node holds an emitter");
-}
-
-int main(void) {
-    turret_pose_uses_the_mesh_matrices_by_name();
-    craft_audio_node_holds_an_emitter();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_water_craft: ok\n");
-    return 0;
 }

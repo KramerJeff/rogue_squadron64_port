@@ -22,7 +22,9 @@ u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 
 static struct CameraObject camera;
-static int failures;
+
+#include "rs64_test.h"
+
 static int vehicle;
 static u8 ammo;
 static f32 craft[6];
@@ -38,11 +40,6 @@ static u8 palette[0x30] = {
 void renderRadarMinimap(struct Radar *radar) {
     (void)radar;
     minimap_calls++;
-}
-
-u8 hasCockpitRadarPanel(struct Radar *radar) {
-    (void)radar;
-    return 0;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
@@ -79,13 +76,6 @@ char *getGameOrFrontText(s32 textId) {
 f32 *getPlayerCraftPosition(s32 player) {
     (void)player;
     return craft;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static struct HudState hud;
@@ -164,7 +154,7 @@ static int near(float a, float b) {
     return __builtin_fabsf(a - b) < 1e-4f;
 }
 
-static void capture_copies_map_palette_and_status(void) {
+TEST(capture_copies_map_palette_and_status) {
     Rs64BottomState s;
     u32 before;
 
@@ -214,7 +204,7 @@ static void capture_copies_map_palette_and_status(void) {
     check(s.sequence == before + 2, "captures with the bottom screen too");
 }
 
-static void no_radar_on_level_0x14(void) {
+TEST(no_radar_on_level_0x14) {
     Rs64BottomState s;
     setup();
     gCurrentLevel = 0x14;
@@ -247,7 +237,7 @@ static void no_radar_on_level_0x14(void) {
     check(latest().has_radar == 0, "no radar object: no radar");
 }
 
-static void no_weapon_for_vehicle_4_or_0xFF(void) {
+TEST(no_weapon_for_vehicle_4_or_0xFF) {
     Rs64BottomState s;
 
     setup();
@@ -276,7 +266,7 @@ static void no_weapon_for_vehicle_4_or_0xFF(void) {
     check(latest().has_weapon == 1, "x-wing weapon 2: weapon");
 }
 
-static void unlimited_ammo_is_minus_one(void) {
+TEST(unlimited_ammo_is_minus_one) {
     setup();
     ammo = 0xFF;
     draw();
@@ -286,7 +276,76 @@ static void unlimited_ammo_is_minus_one(void) {
     check(latest().weapon_ammo == 0, "0 ammo is 0");
 }
 
-static void pause_keeps_the_last_mission_frame(void) {
+TEST(identical_draws_publish_once) {
+    Rs64BottomState s;
+    u32 seq;
+    int i;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    for (i = 0; i < 59; i++) {
+        draw();
+    }
+    check(latest().sequence == seq, "59 identical draws publish nothing new");
+    hud.colors[2] = (struct rgba){ 0xEA, 0x00, 0x00, 0x40 };
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    s = latest();
+    check(s.sequence == seq + 1, "a shield change publishes once");
+    check(s.shield_upper == RS64_RGBA(0xEA, 0x00, 0x00, 0x40), "the published state has the new shields");
+    hud.secondaryWeaponType = 3;
+    gMissionState.secondaryWeapon = 3;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    s = latest();
+    check(s.sequence == seq + 2, "a weapon switch publishes once");
+    check(s.weapon_id == 3, "the published state has the new weapon");
+}
+
+static u8 craft_texels[4 * 2 * 2];
+static struct gMaterialSlots craft_materials[32];
+static struct TextureDataSlot craft_slots[1];
+
+TEST(new_art_publishes_once) {
+    u32 seq;
+    int i;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    __builtin_memset(craft_texels, 0xFF, sizeof(craft_texels));
+    craft_materials[21].material_type = 1;
+    craft_materials[21].textureSlot = 0;
+    craft_slots[0].format = 3;
+    craft_slots[0].levels = 1;
+    craft_slots[0].width = 4;
+    craft_slots[0].height = 2;
+    craft_slots[0].texture_data = craft_texels;
+    gMaterialSlots = craft_materials;
+    gTextureDataSlots = craft_slots;
+    gTextureSlotCount = 1;
+    gFrameRenderState.nMats = 32;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    check(latest().sequence == seq + 1, "the craft image arriving publishes once");
+    craft_texels[0] = 0x00;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    check(latest().sequence == seq + 2, "new craft texels publish once");
+    gMaterialSlots = NULL;
+    gTextureDataSlots = NULL;
+    gTextureSlotCount = 0;
+    gFrameRenderState.nMats = 0;
+    draw();
+    check(latest().sequence == seq + 3, "the craft image going publishes once");
+}
+
+TEST(pause_keeps_the_last_mission_frame) {
     Rs64BottomState s;
     u32 seq;
 
@@ -311,7 +370,7 @@ static void pause_keeps_the_last_mission_frame(void) {
     check(s.paused == 0 && s.map[1] == 0x11 && s.lives == 1, "unpaused: live again");
 }
 
-static void mission_end_clears_in_mission(void) {
+TEST(mission_end_clears_in_mission) {
     Rs64BottomState s;
     u32 seq;
 
@@ -333,7 +392,7 @@ static void mission_end_clears_in_mission(void) {
     hud.dimState = 0;
 }
 
-static void cutscene_fade_is_captured(void) {
+TEST(cutscene_fade_is_captured) {
     setup();
     draw();
     check(latest().hud_opacity == 1.0f, "play: hud opacity 1");
@@ -389,7 +448,7 @@ static void *reader(void *arg) {
     return NULL;
 }
 
-static void latest_is_consistent_under_concurrent_capture(void) {
+TEST(latest_is_consistent_under_concurrent_capture) {
     pthread_t w, rd;
     setup();
     rs64_bottom_capture(&hud, &radar);
@@ -402,20 +461,4 @@ static void latest_is_consistent_under_concurrent_capture(void) {
     pthread_join(rd, NULL);
     check(bad_reads == 0, "every read matches its sequence");
     check(latest().sequence == seq_base + ROUNDS, "every round published");
-}
-
-int main(void) {
-    capture_copies_map_palette_and_status();
-    no_radar_on_level_0x14();
-    no_weapon_for_vehicle_4_or_0xFF();
-    unlimited_ammo_is_minus_one();
-    pause_keeps_the_last_mission_frame();
-    mission_end_clears_in_mission();
-    cutscene_fade_is_captured();
-    latest_is_consistent_under_concurrent_capture();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_bottom_snapshot: ok\n");
-    return 0;
 }

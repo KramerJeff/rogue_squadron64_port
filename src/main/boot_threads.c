@@ -75,6 +75,7 @@ extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];
+void rs64_os_idle(void);
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);
 extern s32 reinitMusyXSound(s32, u8, u8, u8, u16, s32);
@@ -99,16 +100,6 @@ void mainBootstrapWorker(s32 *self) {
     osStopThread(&gVideoThread);
     gBootWorkerId = *self;
     loadDebugAssets(gBootWorkerId);
-    size = (u32)gBootHeapFixedRegion - (u32)func_entry_80000400 - 0x100000;
-    if (size > 0) {
-        osCreateMesgQueue(&mq, &msg, 1);
-        req.size = (size + 0xF) & ~0xF;
-        req.devAddr = (u32)D_B0101000;
-        req.vAddr = D_80100400;
-        submitDmaRequestBatch(&req, 1, &mq);
-        osRecvMesg(&mq, NULL, 1);
-        osInvalICache(req.vAddr, req.size);
-    }
     initSiQueue();
     if (gBootConfigPtr->periodicCallback != 0) {
         installPeriodicCallback(gBootConfigPtr->periodicCallback, gBootConfigPtr->periodicCallbackMs);
@@ -122,19 +113,19 @@ void mainBootstrapWorker(s32 *self) {
     gBootConfigPtr->bootWorkerEntry(self);
 }
 
-u8 partitionFramebufferMemory(struct FramebufferPartition *region, s32 *heapEndOut, s16 width, s16 height, s16 depth, u8 zbuffer) {
+u8 partitionFramebufferMemory(struct FramebufferPartition *region, intptr_t *heapEndOut, s16 width, s16 height, s16 depth, u8 zbuffer) {
     s32 colorSize;
     s32 depthSize;
     u32 matrixBufSize;
     u32 dlPoolSize;
     u32 textureArenaSize;
     u32 outBufSize;
-    s32 ramTop;
-    s32 depthBuffer;
-    s32 spareCursor;
+    intptr_t ramTop;
+    intptr_t depthBuffer;
+    intptr_t spareCursor;
     u32 spareLeft;
     u32 oneMiB; // a named temp for 0x100000 makes gcc give colorSize/depthSize the target's registers
-    u32 belowFbCursor;
+    uintptr_t belowFbCursor;
 
     if (depth >= 0x18) {
         colorSize = width * height * 4;
@@ -153,9 +144,9 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *region, s32 *heapEndO
     outBufSize = (gBootConfigPtr->memoryConfig.outBufSize + 0xF) & ~0xF;
     textureArenaSize = (gBootConfigPtr->memoryConfig.textureArenaSize + 0xF) & ~0xF;
     if (gBootConfigPtr->memoryConfig.flags & 0x2000) {
-        ramTop = 0x80400000;
+        ramTop = (intptr_t)rs64_rdram_base() + 0x400000;
     } else {
-        ramTop = osMemSize | 0x80000000;
+        ramTop = (intptr_t)rs64_rdram_end();
     }
     depthBuffer = ramTop - depthSize;
     gVideoBufferAddresses[3] = depthBuffer;
@@ -237,21 +228,14 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *region, s32 *heapEndO
 // End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so gBootHeapFixedRegion
 // is loaded again here as in the target.
 static inline u8 *mainBssEnd(void) {
-    u8 *start = (u8 *)gBootHeapFixedRegion;
-    s32 size;
-
-    // the block keeps the size load after the start address, as in the target
-    do {
-        size = (s32)main_bss_BSS_SIZE;
-    } while (0);
-    return start + size;
+    return rs64_rdram_base();
 }
 
 void thread3_video_handle(void *unused UNUSED) {
-    s32 heapEnd;
+    intptr_t heapEnd;
     u32 regionCount;
     struct FramebufferPartition *base;
-    s32 heapTop;
+    intptr_t heapTop;
     // original game bug, kept to match: width, height, depth, viTop and viBottom (s1..s5) are read unset when cfg->unk00 != 0
     u16 width UB_INIT(0), height UB_INIT(0), depth UB_INIT(0), viTop UB_INIT(0), viBottom UB_INIT(0);
     struct game_config *cfg;
@@ -291,9 +275,9 @@ void thread3_video_handle(void *unused UNUSED) {
         while (1) {}
     }
     setViModeType();
-    initVideoBootWrapper(width, height, viTop, viBottom, depth, (s32)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
+    initVideoBootWrapper(width, height, viTop, viBottom, depth, (uintptr_t)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
                          gVideoBufferAddresses[4], (gBootConfigPtr->memoryConfig.dlPoolSize + 0xF) & ~0xF,
-                         (s32)&gVideoBufferAddresses[6], gVideoBufferAddresses[8],
+                         (uintptr_t)&gVideoBufferAddresses[6], gVideoBufferAddresses[8],
                          (gBootConfigPtr->memoryConfig.textureArenaSize + 0xF) & ~0xF, gVideoBufferAddresses[5],
                          (gBootConfigPtr->memoryConfig.outBufSize + 0xF) & ~0xF, gBootConfigPtr->memoryConfig.flags,
                          gBootConfigPtr->videoMode.minRetraces, gBootConfigPtr->memoryConfig.materialCount,
@@ -301,11 +285,13 @@ void thread3_video_handle(void *unused UNUSED) {
     if (gBootConfigPtr->bootWorkerEntry != NULL) {
         startServiceWorker(registerServiceWorker(8, 0x2000, 0xA, (void (*)(s32 *))mainBootstrapWorker));
     }
-    while (1) {}
+    for (;;) {
+        rs64_os_idle();
+    }
 }
 
 s32 applyVideoConfig(struct game_config_0x10 *videoMode, struct game_config_0x2C *memConfig, struct game_config_0x1C *sound) {
-    s32 heapEnd;
+    intptr_t heapEnd;
     u16 width, height, depth, viTop, viBottom;
     s32 ret;
 
@@ -320,14 +306,14 @@ s32 applyVideoConfig(struct game_config_0x10 *videoMode, struct game_config_0x2C
     }
     if (partitionFramebufferMemory(&gRebuildHeapFixedRegion, &heapEnd, width, height, depth, ((memConfig->flags >> 9) ^ 1) & 1)) {
         rebuildMainHeap(1, (struct HeapFixedRegion *)&gRebuildHeapFixedRegion,
-                               (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)rs64_rdram_base(),
                                (struct heapBlockHeader *)gVideoBufferAddresses[3]);
     } else {
-        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)rs64_rdram_base(),
                                (struct heapBlockHeader *)heapEnd);
     }
-    if (advanceVideoFrame(width, height, viTop, viBottom, depth, (s32)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
-                          gVideoBufferAddresses[4], (memConfig->dlPoolSize + 0xF) & ~0xF, (s32)&gVideoBufferAddresses[6],
+    if (advanceVideoFrame(width, height, viTop, viBottom, depth, (uintptr_t)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
+                          gVideoBufferAddresses[4], (memConfig->dlPoolSize + 0xF) & ~0xF, (uintptr_t)&gVideoBufferAddresses[6],
                           gVideoBufferAddresses[8], (memConfig->textureArenaSize + 0xF) & ~0xF, gVideoBufferAddresses[5],
                           (memConfig->outBufSize + 0xF) & ~0xF, memConfig->flags, videoMode->minRetraces, memConfig->materialCount, memConfig->lutSize)) {
         if (gSoundInitialized != 0 && sound->voices != 0) {
@@ -358,8 +344,6 @@ static inline void clearBootBss(void) {
 }
 
 void rs_main(void) {
-    clearBootBss();
-    clearMainBss();
     osInitialize();
     osCreateThread(&gIdleThread, 0, (void (*)(void *))idle_thread_handle, NULL, gIdleThreadStackTop, 10);
     osStartThread(&gIdleThread);
@@ -384,7 +368,9 @@ void preNmiResetThread(void) {
     osViBlack(1U);
     noopHandler_80004FD0();
     disableRumbleAndStopMotors();
-    while(1);
+    for (;;) {
+        rs64_os_idle();
+    }
 }
 
 void idle_thread_handle(void) {
@@ -393,5 +379,7 @@ void idle_thread_handle(void) {
     osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&gVideoThreadStack + sizeof(gVideoThreadStack), 9);
     osStartThread(&gVideoThread);
     osSetThreadPri(NULL, 0);
-    while(1);
+    for (;;) {
+        rs64_os_idle();
+    }
 }

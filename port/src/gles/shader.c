@@ -4,6 +4,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "../hash.h"
 
 #define CACHE_SIZE 1024
 #define FOG_NONE 0
@@ -25,19 +26,29 @@ static Entry cache[CACHE_SIZE];
 static int break_next;
 static Rs64GlesProgram overflow;
 
-static const char vertex_source[] =
-    "#version 300 es\n"
+static const char draw_block[] =
+    "layout(std140) uniform Draw {\n"
+    "    highp vec4 u_prim;\n"
+    "    highp vec4 u_env;\n"
+    "    highp vec4 u_fog;\n"
+    "    highp vec4 u_blend;\n"
+    "    highp vec4 u_vp_scale;\n"
+    "    highp vec4 u_vp_trans;\n"
+    "    highp vec4 u_tc0;\n"
+    "    highp vec4 u_tc1;\n"
+    "    highp vec2 u_fb;\n"
+    "    highp vec2 u_ymap;\n"
+    "    highp float u_xoff;\n"
+    "    highp float u_lod;\n"
+    "    highp int u_screen;\n"
+    "};\n";
+
+static const char vertex_head[] = "#version 300 es\n";
+
+static const char vertex_body[] =
     "layout(location = 0) in vec4 a_pos;\n"
     "layout(location = 1) in vec2 a_st;\n"
     "layout(location = 2) in vec4 a_col;\n"
-    "uniform int u_screen;\n"
-    "uniform vec4 u_vp_scale;\n"
-    "uniform vec4 u_vp_trans;\n"
-    "uniform vec2 u_fb;\n"
-    "uniform float u_xoff;\n"
-    "uniform vec2 u_ymap;\n"
-    "uniform vec4 u_tc0;\n"
-    "uniform vec4 u_tc1;\n"
     "out vec4 v_col;\n"
     "out vec2 v_uv0;\n"
     "out vec2 v_uv1;\n"
@@ -111,11 +122,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "in vec2 v_uv1;\n"
                    "uniform sampler2D u_tex0;\n"
                    "uniform sampler2D u_tex1;\n"
-                   "uniform vec4 u_prim;\n"
-                   "uniform vec4 u_env;\n"
-                   "uniform vec4 u_fog;\n"
-                   "uniform vec4 u_blend;\n"
-                   "uniform float u_lod;\n"
+                   "%s"
                    "out vec4 o;\n"
                    "%s"
                    "void main() {\n"
@@ -123,7 +130,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "    vec4 t0 = %s;\n"
                    "    vec4 t1 = %s;\n"
                    "    vec4 c = vec4(0.0);\n",
-                   k->sharp ? sharp_helper : "",
+                   draw_block, k->sharp ? sharp_helper : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
                    k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0");
     if (k->cycle == G_CYC_FILL >> G_MDSFT_CYCLETYPE) {
@@ -160,71 +167,64 @@ static const char fallback_source[] =
     "out vec4 o;\n"
     "void main() { o = v_col; }\n";
 
-static GLuint compile(GLenum kind, const char *source) {
-    GLuint s = glCreateShader(kind);
+static GLuint compile(GLenum kind, const char *const *sources, int count) {
+    GLuint s = RS64_GL(glCreateShader)(kind);
     GLint ok = 0;
-    glShaderSource(s, 1, &source, NULL);
-    glCompileShader(s);
-    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    RS64_GL(glShaderSource)(s, count, sources, NULL);
+    RS64_GL(glCompileShader)(s);
+    RS64_GL(glGetShaderiv)(s, GL_COMPILE_STATUS, &ok);
     if (!ok) {
         char log[512];
-        glGetShaderInfoLog(s, sizeof(log), NULL, log);
+        RS64_GL(glGetShaderInfoLog)(s, sizeof(log), NULL, log);
         fprintf(stderr, "gles: shader does not compile: %s\n", log);
-        glDeleteShader(s);
+        RS64_GL(glDeleteShader)(s);
         return 0;
     }
     return s;
 }
 
 static GLuint link(const char *fragment) {
-    GLuint vs = compile(GL_VERTEX_SHADER, vertex_source);
-    GLuint fs = fragment != NULL ? compile(GL_FRAGMENT_SHADER, fragment) : 0;
+    static const char *const vertex[] = {vertex_head, draw_block, vertex_body};
+    GLuint vs = compile(GL_VERTEX_SHADER, vertex, 3);
+    GLuint fs = fragment != NULL ? compile(GL_FRAGMENT_SHADER, &fragment, 1) : 0;
     GLuint p;
     GLint ok = 0;
 
     if (vs == 0 || fs == 0) {
         if (vs != 0) {
-            glDeleteShader(vs);
+            RS64_GL(glDeleteShader)(vs);
         }
         return 0;
     }
-    p = glCreateProgram();
-    glAttachShader(p, vs);
-    glAttachShader(p, fs);
-    glLinkProgram(p);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
-    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    p = RS64_GL(glCreateProgram)();
+    RS64_GL(glAttachShader)(p, vs);
+    RS64_GL(glAttachShader)(p, fs);
+    RS64_GL(glLinkProgram)(p);
+    RS64_GL(glDeleteShader)(vs);
+    RS64_GL(glDeleteShader)(fs);
+    RS64_GL(glGetProgramiv)(p, GL_LINK_STATUS, &ok);
     if (!ok) {
-        glDeleteProgram(p);
+        RS64_GL(glDeleteProgram)(p);
         return 0;
     }
     return p;
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
+    GLuint block = RS64_GL(glGetUniformBlockIndex)(p, "Draw");
+
     out->program = p;
-    out->prim = glGetUniformLocation(p, "u_prim");
-    out->env = glGetUniformLocation(p, "u_env");
-    out->fog = glGetUniformLocation(p, "u_fog");
-    out->blend = glGetUniformLocation(p, "u_blend");
-    out->lod = glGetUniformLocation(p, "u_lod");
-    out->screen = glGetUniformLocation(p, "u_screen");
-    out->vp_scale = glGetUniformLocation(p, "u_vp_scale");
-    out->vp_trans = glGetUniformLocation(p, "u_vp_trans");
-    out->fb = glGetUniformLocation(p, "u_fb");
-    out->xoff = glGetUniformLocation(p, "u_xoff");
-    out->ymap = glGetUniformLocation(p, "u_ymap");
-    out->tc[0] = glGetUniformLocation(p, "u_tc0");
-    out->tc[1] = glGetUniformLocation(p, "u_tc1");
-    out->tex[0] = glGetUniformLocation(p, "u_tex0");
-    out->tex[1] = glGetUniformLocation(p, "u_tex1");
-    glUseProgram(p);
+    if (block != GL_INVALID_INDEX) {
+        RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_DRAW_BLOCK);
+    }
+    out->tex[0] = RS64_GL(glGetUniformLocation)(p, "u_tex0");
+    out->tex[1] = RS64_GL(glGetUniformLocation)(p, "u_tex1");
+    RS64_GL(glUseProgram)(p);
     if (out->tex[0] >= 0) {
-        glUniform1i(out->tex[0], 0);
+        RS64_GL(glUniform1i)(out->tex[0], 0);
     }
     if (out->tex[1] >= 0) {
-        glUniform1i(out->tex[1], 1);
+        RS64_GL(glUniform1i)(out->tex[1], 1);
     }
 }
 
@@ -239,13 +239,7 @@ static int fog_on(const Rs64GfxDraw *d) {
 }
 
 static u32 hash(const Key *k) {
-    const u8 *p = (const u8 *)k;
-    u32 h = 2166136261u;
-    size_t i;
-    for (i = 0; i < sizeof(*k); i++) {
-        h = (h ^ p[i]) * 16777619u;
-    }
-    return h;
+    return (u32)rs64_hash_bytes(0, k, sizeof(*k));
 }
 
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
@@ -281,7 +275,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {
-            glDeleteProgram(overflow.program);
+            RS64_GL(glDeleteProgram)(overflow.program);
         }
         locate(&overflow, p);
         return &overflow;

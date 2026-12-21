@@ -3,14 +3,7 @@
 #include <stddef.h>
 #include <stdio.h>
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 void rs64t_grid_mesh_view(size_t *o);
 void rs64t_grid_layer_view(size_t *o);
@@ -23,7 +16,7 @@ void rs64t_point_light_colour(u32 word, f32 *out);
 #define CELL(f) offsetof(struct GridCellNode, f)
 #define FACE(f) (CELL(f) - CELL(faceLinks))
 
-static void grid_cell_views_line_up(void) {
+TEST(grid_cell_views_line_up) {
     size_t mesh[6], layer[6], raster[4], dl[8];
     rs64t_grid_mesh_view(mesh);
     rs64t_grid_layer_view(layer);
@@ -55,32 +48,20 @@ static void grid_cell_views_line_up(void) {
     check(dl[7] == FACE(unk4E), "UnlitMat flags");
 }
 
-static void flat_form_needs_the_four_corner_levels(void) {
+TEST(flat_form_needs_the_four_corner_levels) {
     static const u8 flat[5] = {2, 2, 2, 2, 2};
     static const u8 lastDiffers[5] = {2, 2, 2, 3, 2};
     check((rs64t_unlit_first_word(flat) & 0xFF00) == 0x200, "all corners at level 2 use the flat form");
     check((rs64t_unlit_first_word(lastDiffers) & 0xFF) == 2, "a fourth corner at level 3 uses the full form");
 }
 
-static void point_light_colour_is_the_word_s_top_three_bytes(void) {
+TEST(point_light_colour_is_the_word_s_top_three_bytes) {
     f32 c[3];
     rs64t_point_light_colour(0x11223344u, c);
     check(c[0] == 0x11 && c[1] == 0x22 && c[2] == 0x33, "point light colour from the word's first three bytes");
 }
 
-static void depth_image_is_the_depth_buffer_s_own_address(void) {
+TEST(depth_image_is_the_depth_buffer_s_own_address) {
     check(rs64t_frame_clear_depth_image(0x11F90000u) == 0x11F90000u,
           "the depth image is the native depth buffer address, with no KSEG0 offset taken off");
-}
-
-int main(void) {
-    grid_cell_views_line_up();
-    flat_form_needs_the_four_corner_levels();
-    point_light_colour_is_the_word_s_top_three_bytes();
-    depth_image_is_the_depth_buffer_s_own_address();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_grid: ok\n");
-    return 0;
 }

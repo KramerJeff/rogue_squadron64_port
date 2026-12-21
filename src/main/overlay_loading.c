@@ -84,7 +84,7 @@ void loadOverlay(s32 overlay) {
     default:
         break;
     }
-    processOverlayDmaStruct(&dma);
+    rs64_overlay_restore(overlay);
     gCurrentLoadedOverlay = overlay;
 }
 

@@ -13,14 +13,7 @@ typedef struct {
     s16 x, y, z, w;
 } TestVtx;
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int near(float a, float b) {
     return fabsf(a - b) < 0.001f;
@@ -119,7 +112,10 @@ static void run(Gfx *list, Rs64GfxFrame *f) {
     rs64_gfx_interpret(addr32(list), f);
 }
 
-static void identity_triangle_passes_through(Rs64GfxFrame *f) {
+static Rs64GfxFrame frame;
+
+TEST(identity_triangle_passes_through) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(0);
     u8 *c = four_colours(1);
@@ -147,7 +143,8 @@ static void identity_triangle_passes_through(Rs64GfxFrame *f) {
     check(f->draws[0].first_vertex == 0 && f->draws[0].vertex_count == 3, "identity: draw range");
 }
 
-static void matrix_mul_then_load(Rs64GfxFrame *f) {
+TEST(matrix_mul_then_load) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(3);
     u8 *c = four_colours(4);
@@ -172,7 +169,8 @@ static void matrix_mul_then_load(Rs64GfxFrame *f) {
     check(near(f->vertices[3].x, 100), "mul: triangle after a load is not shifted");
 }
 
-static void task_start_empties_matrix_stack(Rs64GfxFrame *f) {
+TEST(task_start_empties_matrix_stack) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     int i;
 
@@ -193,7 +191,8 @@ static void task_start_empties_matrix_stack(Rs64GfxFrame *f) {
     check(f->errors == 0, "stack: a new task starts with an empty stack");
 }
 
-static void task_start_clears_segments(Rs64GfxFrame *f) {
+TEST(task_start_clears_segments) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     Gfx *seg = (Gfx *)arena(13);
 
@@ -207,7 +206,8 @@ static void task_start_clears_segments(Rs64GfxFrame *f) {
     check(f->errors == 1, "segments: a segment set by an earlier task is unset");
 }
 
-static void tri2_inline_data(Rs64GfxFrame *f) {
+TEST(tri2_inline_data) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(6);
     u8 *c = four_colours(7);
@@ -239,7 +239,8 @@ static void tri2_inline_data(Rs64GfxFrame *f) {
     check(o[5].r == 10 && o[5].a == 40, "tri2: fourth corner colour");
 }
 
-static void viewport_recorded(Rs64GfxFrame *f) {
+TEST(viewport_recorded) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(9);
     u8 *c = four_colours(14);
@@ -266,7 +267,8 @@ static void viewport_recorded(Rs64GfxFrame *f) {
     check(near(d->viewport_scale[2], 0x1FF) && near(d->viewport_trans[2], 0x1FF), "viewport: depth");
 }
 
-static void state_change_splits_draws(Rs64GfxFrame *f) {
+TEST(state_change_splits_draws) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(16);
     u8 *c = four_colours(17);
@@ -291,7 +293,8 @@ static void state_change_splits_draws(Rs64GfxFrame *f) {
     check(f->draws[1].prim_color == 0x09090909, "split: second draw has the new prim colour");
 }
 
-static void unloaded_slot_is_reported(Rs64GfxFrame *f) {
+TEST(unloaded_slot_is_reported) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     TestVtx *v = three_vertices(19);
     u8 *c = four_colours(20);
@@ -308,7 +311,8 @@ static void unloaded_slot_is_reported(Rs64GfxFrame *f) {
     check(f->vertex_count == 3, "slot: the good triangle is still drawn");
 }
 
-static void blocks_past_memory_end_are_rejected(Rs64GfxFrame *f) {
+TEST(blocks_past_memory_end_are_rejected) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     u8 *end = rs64_rdram_end();
     u8 *c = four_colours(22);
@@ -325,7 +329,8 @@ static void blocks_past_memory_end_are_rejected(Rs64GfxFrame *f) {
     check(f->vertex_count == 0, "range: nothing drawn");
 }
 
-static void sprite_inline_data_is_skipped(Rs64GfxFrame *f) {
+TEST(sprite_inline_data_is_skipped) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
 
     begin(&p, 24, &list);
@@ -364,7 +369,8 @@ static void cull_list(Rs64GfxFrame *f, u32 mode) {
     run(list, f);
 }
 
-static void back_faces_are_culled(Rs64GfxFrame *f) {
+TEST(back_faces_are_culled) {
+    Rs64GfxFrame *f = &frame;
     cull_list(f, G_CULL_BACK);
     check(f->errors == 0, "cull back: no errors");
     check(f->vertex_count == 3, "cull back: only the clockwise triangle is drawn");
@@ -373,7 +379,8 @@ static void back_faces_are_culled(Rs64GfxFrame *f) {
     }
 }
 
-static void front_bit_leaves_back_culling_alone(Rs64GfxFrame *f) {
+TEST(front_bit_leaves_back_culling_alone) {
+    Rs64GfxFrame *f = &frame;
     cull_list(f, G_CULL_BOTH);
     check(f->vertex_count == 3, "cull both bits: only the clockwise triangle is drawn");
     if (f->vertex_count == 3) {
@@ -381,17 +388,20 @@ static void front_bit_leaves_back_culling_alone(Rs64GfxFrame *f) {
     }
 }
 
-static void front_bit_alone_culls_nothing(Rs64GfxFrame *f) {
+TEST(front_bit_alone_culls_nothing) {
+    Rs64GfxFrame *f = &frame;
     cull_list(f, G_CULL_FRONT);
     check(f->vertex_count == 6, "cull front bit alone: both triangles are drawn");
 }
 
-static void no_cull_draws_both(Rs64GfxFrame *f) {
+TEST(no_cull_draws_both) {
+    Rs64GfxFrame *f = &frame;
     cull_list(f, 0);
     check(f->vertex_count == 6, "no cull: both triangles are drawn");
 }
 
-static void quads_cull_each_half(Rs64GfxFrame *f) {
+TEST(quads_cull_each_half) {
+    Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
 
     begin(&p, 29, &list);
@@ -526,7 +536,8 @@ static int is_grid_vertex(const Rs64GfxVertex *v, int gx, int gz, float y, float
            near(v->s, s) && near(v->t, t) && v->r == k && v->g == 2 * k && v->b == 3 * k && v->a == 200 + k;
 }
 
-static void trigen_full_detail_draws_every_quad(Rs64GfxFrame *f) {
+TEST(trigen_full_detail_draws_every_quad) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(32), grid_colours(33), 0);
     const Rs64GfxVertex *o;
 
@@ -550,7 +561,8 @@ static void trigen_full_detail_draws_every_quad(Rs64GfxFrame *f) {
     check(is_grid_vertex(&o[95], 3, 4, 3 + 16 * height_at(23), 23.25f, 0, 23), "trigen full: last corner");
 }
 
-static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
+TEST(trigen_coarsest_draws_one_quad) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(35), grid_colours(36), 2);
     const Rs64GfxVertex *o;
 
@@ -568,7 +580,8 @@ static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
     check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 0, 20), "trigen coarse: z corner");
 }
 
-static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
+TEST(trigen_flat_form_matches_coarsest) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(38), grid_colours(39), 2);
     const Rs64GfxVertex *o;
 
@@ -586,7 +599,8 @@ static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
     check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 0, 20), "trigen flat: z corner");
 }
 
-static void trigen_coarse_edge_follows_its_neighbour(Rs64GfxFrame *f) {
+TEST(trigen_coarse_edge_follows_its_neighbour) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(41), grid_colours(42), 1);
     const Rs64GfxVertex *v;
 
@@ -604,7 +618,8 @@ static void trigen_coarse_edge_follows_its_neighbour(Rs64GfxFrame *f) {
           "trigen edge: the middle keeps its height");
 }
 
-static void trigen_blend_morphs_toward_the_coarser_level(Rs64GfxFrame *f) {
+TEST(trigen_blend_morphs_toward_the_coarser_level) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(44), grid_colours(45), 1);
     const Rs64GfxVertex *v;
     float coarse;
@@ -627,7 +642,8 @@ static void trigen_blend_morphs_toward_the_coarser_level(Rs64GfxFrame *f) {
     check(v != NULL && near(v->y, 3 + 16 * height_at(24)), "trigen blend: corners never move");
 }
 
-static void trigen_faces_up_in_a_y_down_world(Rs64GfxFrame *f) {
+TEST(trigen_faces_up_in_a_y_down_world) {
+    Rs64GfxFrame *f = &frame;
     float down[4][4] = {{1, 0, 0, 0}, {0, 0, 1, 1}, {0, -1, 0, 0}, {0, 0, 0, 1000}};
     TestCell m = cell(grid_heights(73), grid_colours(74), 0);
     u32 *view = (u32 *)arena(75);
@@ -646,7 +662,8 @@ static void trigen_faces_up_in_a_y_down_world(Rs64GfxFrame *f) {
     check(f->errors == 0 && f->vertex_count == 96, "trigen cull: a tile seen from above, y down, keeps every triangle");
 }
 
-static void trigen_empty_grid_draws_nothing(Rs64GfxFrame *f) {
+TEST(trigen_empty_grid_draws_nothing) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(47), grid_colours(48), 0);
 
     m.n = 0;
@@ -658,7 +675,8 @@ static void trigen_empty_grid_draws_nothing(Rs64GfxFrame *f) {
     check(f->errors == 0 && f->vertex_count == 0, "trigen empty: n 1 draws nothing");
 }
 
-static void trigen_reads_no_further_than_its_blocks(Rs64GfxFrame *f) {
+TEST(trigen_reads_no_further_than_its_blocks) {
+    Rs64GfxFrame *f = &frame;
     u8 *end = rs64_rdram_end();
     s8 *h = (s8 *)(end - 25);
     u8 *c = end - 100;
@@ -684,7 +702,8 @@ static void trigen_reads_no_further_than_its_blocks(Rs64GfxFrame *f) {
     check(f->errors == 0 && f->vertex_count == 96, "trigen end: a shift reads a smaller colour block");
 }
 
-static void trigen_rejects_a_side_that_does_not_halve(Rs64GfxFrame *f) {
+TEST(trigen_rejects_a_side_that_does_not_halve) {
+    Rs64GfxFrame *f = &frame;
     u8 *end = rs64_rdram_end();
     s8 *h = (s8 *)(end - 49);
     u8 *c = end - 49 * 4 - 49;
@@ -711,7 +730,8 @@ static void trigen_rejects_a_side_that_does_not_halve(Rs64GfxFrame *f) {
     check(f->errors == 1 && f->vertex_count == 0, "trigen side: side 8 is reported and skipped");
 }
 
-static void trigen_colour_shift_samples_every_other_vertex(Rs64GfxFrame *f) {
+TEST(trigen_colour_shift_samples_every_other_vertex) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(51), grid_colours(52), 0);
     const Rs64GfxVertex *v;
 
@@ -755,7 +775,8 @@ static void fog_list(Rs64GfxFrame *f, u32 geometry, TestVtx *v, u32 *projection,
     run(list, f);
 }
 
-static void fog_alpha_follows_depth(Rs64GfxFrame *f) {
+TEST(fog_alpha_follows_depth) {
+    Rs64GfxFrame *f = &frame;
     fog_list(f, G_FOG, depth_vertices(61, 0, 64, 0), NULL, 62);
     check(f->errors == 0 && f->vertex_count == 3, "fog: one triangle");
     if (f->vertex_count != 3) {
@@ -766,7 +787,8 @@ static void fog_alpha_follows_depth(Rs64GfxFrame *f) {
     check(f->vertices[0].r == 255 && f->vertices[1].g == 255, "fog: colours are untouched");
 }
 
-static void fog_alpha_clamps(Rs64GfxFrame *f) {
+TEST(fog_alpha_clamps) {
+    Rs64GfxFrame *f = &frame;
     fog_list(f, G_FOG, depth_vertices(63, 1000, -1000, 0), NULL, 64);
     check(f->vertex_count == 3, "fog clamp: one triangle");
     if (f->vertex_count != 3) {
@@ -776,7 +798,8 @@ static void fog_alpha_clamps(Rs64GfxFrame *f) {
     check(f->vertices[1].a == 0, "fog clamp: near is not fogged");
 }
 
-static void fog_behind_the_camera_is_clear(Rs64GfxFrame *f) {
+TEST(fog_behind_the_camera_is_clear) {
+    Rs64GfxFrame *f = &frame;
     float m[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, -1}};
     u32 *proj = (u32 *)arena(65);
 
@@ -788,7 +811,8 @@ static void fog_behind_the_camera_is_clear(Rs64GfxFrame *f) {
     }
 }
 
-static void fog_of_nan_is_clear(Rs64GfxFrame *f) {
+TEST(fog_of_nan_is_clear) {
+    Rs64GfxFrame *f = &frame;
     Rs64GfxState s;
     volatile float zero = 0.0f;
     float nan = zero / zero;
@@ -802,7 +826,8 @@ static void fog_of_nan_is_clear(Rs64GfxFrame *f) {
     check(rs64_gfx_fog_alpha(&s, 0.0f, 1.0f) == 128, "fog nan: a finite depth still fogs");
 }
 
-static void fog_off_keeps_vertex_alpha(Rs64GfxFrame *f) {
+TEST(fog_off_keeps_vertex_alpha) {
+    Rs64GfxFrame *f = &frame;
     fog_list(f, 0, depth_vertices(68, 1000, -1000, 0), NULL, 69);
     check(f->vertex_count == 3, "fog off: one triangle");
     if (f->vertex_count != 3) {
@@ -812,7 +837,8 @@ static void fog_off_keeps_vertex_alpha(Rs64GfxFrame *f) {
           "fog off: alpha comes from the colour block");
 }
 
-static void fog_reaches_the_triangle_generator(Rs64GfxFrame *f) {
+TEST(fog_reaches_the_triangle_generator) {
+    Rs64GfxFrame *f = &frame;
     TestCell m = cell(grid_heights(70), grid_colours(71), 0);
     Gfx *list, *p;
     const Rs64GfxVertex *v;
@@ -830,42 +856,4 @@ static void fog_reaches_the_triangle_generator(Rs64GfxFrame *f) {
     check(v != NULL && v->a == 125, "fog trigen: the near corner");
     v = vertex_at(f, 1512, 2512);
     check(v != NULL && v->a == 157, "fog trigen: the far corner");
-}
-
-int main(void) {
-    static Rs64GfxFrame frame;
-
-
-    identity_triangle_passes_through(&frame);
-    matrix_mul_then_load(&frame);
-    task_start_empties_matrix_stack(&frame);
-    task_start_clears_segments(&frame);
-    tri2_inline_data(&frame);
-    viewport_recorded(&frame);
-    state_change_splits_draws(&frame);
-    unloaded_slot_is_reported(&frame);
-    blocks_past_memory_end_are_rejected(&frame);
-    sprite_inline_data_is_skipped(&frame);
-    back_faces_are_culled(&frame);
-    front_bit_leaves_back_culling_alone(&frame);
-    front_bit_alone_culls_nothing(&frame);
-    no_cull_draws_both(&frame);
-    quads_cull_each_half(&frame);
-    trigen_full_detail_draws_every_quad(&frame);
-    trigen_coarsest_draws_one_quad(&frame);
-    trigen_flat_form_matches_coarsest(&frame);
-    trigen_coarse_edge_follows_its_neighbour(&frame);
-    trigen_blend_morphs_toward_the_coarser_level(&frame);
-    trigen_faces_up_in_a_y_down_world(&frame);
-    trigen_empty_grid_draws_nothing(&frame);
-    trigen_reads_no_further_than_its_blocks(&frame);
-    trigen_rejects_a_side_that_does_not_halve(&frame);
-    trigen_colour_shift_samples_every_other_vertex(&frame);
-    fog_alpha_follows_depth(&frame);
-    fog_alpha_clamps(&frame);
-    fog_behind_the_camera_is_clear(&frame);
-    fog_of_nan_is_clear(&frame);
-    fog_off_keeps_vertex_alpha(&frame);
-    fog_reaches_the_triangle_generator(&frame);
-    return failures != 0;
 }

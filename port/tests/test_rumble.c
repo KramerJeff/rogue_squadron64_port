@@ -8,16 +8,10 @@
 #include "../src/input/rumble.h"
 
 
-static int failures;
+#include "rs64_test.h"
+
 static int calls;
 static int last;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
 
 static void sink(int on) {
     calls++;
@@ -33,7 +27,7 @@ static void reset(void (*s)(int on)) {
     last = -1;
 }
 
-static void test_motor_start_stop_reach_sink(void) {
+TEST(test_motor_start_stop_reach_sink) {
     OSPfs pfs;
     OSMesgQueue mq;
     memset(&pfs, 0, sizeof(pfs));
@@ -43,7 +37,7 @@ static void test_motor_start_stop_reach_sink(void) {
     check(osMotorStop(&pfs) == 0 && calls == 2 && last == 0, "osMotorStop turns the sink off");
 }
 
-static void test_desktop_reports_no_pak(void) {
+TEST(test_desktop_reports_no_pak) {
     OSPfs pfs;
     OSMesgQueue mq;
     memset(&pfs, 0, sizeof(pfs));
@@ -53,7 +47,7 @@ static void test_desktop_reports_no_pak(void) {
     check(osMotorStop(&pfs) == PFS_ERR_NOPACK, "no sink: osMotorStop reports no pak");
 }
 
-static void test_only_port_0_has_a_pak(void) {
+TEST(test_only_port_0_has_a_pak) {
     OSPfs pfs;
     OSMesgQueue mq;
     int port;
@@ -65,7 +59,7 @@ static void test_only_port_0_has_a_pak(void) {
     check(osPfsInitPak(&mq, &pfs, 0) == PFS_ERR_NOPACK, "the Controller Pak stays absent");
 }
 
-static void test_repeated_state_reaches_sink_once(void) {
+TEST(test_repeated_state_reaches_sink_once) {
     reset(sink);
     rs64_rumble_set(1);
     rs64_rumble_set(1);
@@ -75,7 +69,7 @@ static void test_repeated_state_reaches_sink_once(void) {
     check(calls == 2 && last == 0, "a second stop does not reach the sink");
 }
 
-static void test_pause_stops_motor_and_resume_restores(void) {
+TEST(test_pause_stops_motor_and_resume_restores) {
     reset(sink);
     rs64_rumble_set(1);
     rs64_rumble_pause(1);
@@ -106,7 +100,7 @@ static void device(int on) {
     device_last = on;
 }
 
-static void test_route_prefers_the_pad(void) {
+TEST(test_route_prefers_the_pad) {
     pad_result = 0;
     pad_calls = device_calls = 0;
     rs64_rumble_route(1, pad, device);
@@ -114,7 +108,7 @@ static void test_route_prefers_the_pad(void) {
     check(pad_calls == 2 && device_calls == 0, "a pad that rumbles keeps the device motor out of it");
 }
 
-static void test_route_falls_back_to_the_device(void) {
+TEST(test_route_falls_back_to_the_device) {
     pad_result = -1;
     pad_calls = device_calls = 0;
     rs64_rumble_route(1, pad, device);
@@ -125,27 +119,11 @@ static void test_route_falls_back_to_the_device(void) {
     check(device_calls == 2, "a stop with the device motor off does not reach it");
 }
 
-static void test_route_stops_the_device_after_a_pad_appears(void) {
+TEST(test_route_stops_the_device_after_a_pad_appears) {
     pad_result = -1;
     pad_calls = device_calls = 0;
     rs64_rumble_route(1, pad, device);
     pad_result = 0;
     rs64_rumble_route(0, pad, device);
     check(device_calls == 2 && device_last == 0, "a device motor started before the pad rumbled is still stopped");
-}
-
-int main(void) {
-    test_motor_start_stop_reach_sink();
-    test_desktop_reports_no_pak();
-    test_only_port_0_has_a_pak();
-    test_repeated_state_reaches_sink_once();
-    test_pause_stops_motor_and_resume_restores();
-    test_route_prefers_the_pad();
-    test_route_falls_back_to_the_device();
-    test_route_stops_the_device_after_a_pad_appears();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_rumble: ok\n");
-    return 0;
 }

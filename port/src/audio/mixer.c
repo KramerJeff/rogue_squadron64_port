@@ -3,14 +3,17 @@
 #include <string.h>
 
 #include "mixer.h"
+#include "resample.h"
+#include "swap.h"
 #include "../os/os_internal.h"
+#include "../perf.h"
 #include "../rdram.h"
 
 #if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
 #error "the mixer assumes a little-endian host"
 #endif
 
-#define DMEM_SIZE 0x1000
+#define DMEM_SIZE RS64_DMEM_BYTES
 #define DMEM_MASK 0xFFF
 #define BLOCK_SIZE 0xA10
 #define BLOCK_HEADER 0x10
@@ -55,40 +58,17 @@
 #define SECOND_INDEX 0x378
 #define FOLD_DECAY 0xF850
 
-enum { REGION_HALVES, REGION_BLOCKS, REGION_ECHO };
-
 typedef struct Region {
     u32 start;
     u32 size;
     int kind;
+    u8 *data;
 } Region;
-
-typedef struct Field {
-    u8 offset;
-    u8 width;
-} Field;
-
-static const Field header_fields[] = {{0x00, 2}, {0x02, 2}, {0x04, 4}, {0x08, 4}, {0x0C, 4}};
-
-static const Field record_fields[] = {
-    {0x00, 4}, {0x04, 4}, {0x08, 4}, {0x0C, 4}, {0x10, 4}, {0x14, 4}, {0x18, 4}, {0x1C, 4},
-    {0x20, 2}, {0x22, 2}, {0x24, 4}, {0x28, 4}, {0x2C, 2}, {0x2E, 2}, {0x30, 4}, {0x34, 4},
-    {0x38, 2}, {0x3A, 2}, {0x44, 4}, {0x48, 2}, {0x4A, 2}, {0x4C, 2}, {0x4E, 2},
-};
-
-static const Field echo_fields[] = {
-    {0x00, 4}, {0x04, 4}, {0x08, 2}, {0x0A, 2}, {0x0C, 4}, {0x10, 4}, {0x14, 4}, {0x18, 4},
-    {0x1C, 4}, {0x20, 4}, {0x24, 4}, {0x28, 4}, {0x2C, 2}, {0x2E, 2}, {0x30, 2}, {0x32, 2},
-    {0x34, 2}, {0x36, 2}, {0x38, 2}, {0x3A, 2}, {0x3C, 2}, {0x3E, 2}, {0x40, 2}, {0x42, 2},
-    {0x44, 2}, {0x46, 2},
-};
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 int rs64_image_bounds(uintptr_t *first, uintptr_t *last);
 
-static u8 dmem[DMEM_SIZE];
-static u8 ucode_data[RS64_MIXER_DATA_SIZE];
+static u16 dmem[DMEM_SIZE / 2];
+static u16 ucode_data[RS64_MIXER_DATA_SIZE / 2];
 static int have_data;
 static Region regions[MAX_REGIONS];
 static int region_count;
@@ -117,12 +97,19 @@ static s16 clamp_word(u16 hi, u16 lo) {
     return clamp16((s32)(((u32)hi << 16) | lo));
 }
 
+static u8 *byte_at(u32 a) {
+    return (u8 *)dmem + ((a & DMEM_MASK) ^ 1);
+}
+
 static u8 rd8(u32 a) {
-    return dmem[a & DMEM_MASK];
+    return *byte_at(a);
 }
 
 static u16 rd16(u32 a) {
-    return (u16)((dmem[a & DMEM_MASK] << 8) | dmem[(a + 1) & DMEM_MASK]);
+    if (a & 1) {
+        return (u16)((rd8(a) << 8) | rd8(a + 1));
+    }
+    return dmem[(a & DMEM_MASK) >> 1];
 }
 
 static s16 rds(u32 a) {
@@ -134,8 +121,12 @@ static u32 rd32(u32 a) {
 }
 
 static void wr16(u32 a, u16 v) {
-    dmem[a & DMEM_MASK] = (u8)(v >> 8);
-    dmem[(a + 1) & DMEM_MASK] = (u8)v;
+    if (a & 1) {
+        *byte_at(a) = (u8)(v >> 8);
+        *byte_at(a + 1) = (u8)v;
+        return;
+    }
+    dmem[(a & DMEM_MASK) >> 1] = v;
 }
 
 static void wr32(u32 a, u32 v) {
@@ -173,60 +164,10 @@ static u8 *host(u32 addr, u32 size) {
     return NULL;
 }
 
-static u32 field_byte(const Field *fields, u32 count, u32 off) {
-    u32 i;
-    for (i = 0; i < count; i++) {
-        u32 s = fields[i].offset;
-        u32 w = fields[i].width;
-        if (off >= s && off < s + w) {
-            return s + (w - 1 - (off - s));
-        }
-    }
-    return off;
-}
-
-static u32 block_byte(u32 start, u32 off) {
-    u32 b = off % BLOCK_SIZE;
-    u32 block = start + off - b;
-    u32 ro;
-    u32 record;
-    if (b < BLOCK_HEADER) {
-        return block + field_byte(header_fields, COUNT(header_fields), b);
-    }
-    ro = (b - BLOCK_HEADER) % RECORD_SIZE;
-    record = block + b - ro;
-    if (ro >= 0x40 && ro < 0x44) {
-        if (*host(record + 0x3C, 1) != 0) {
-            return record + 0x40 + (3 - (ro - 0x40));
-        }
-        return record + (ro ^ 1);
-    }
-    return record + field_byte(record_fields, COUNT(record_fields), ro);
-}
-
-static u8 *native_byte(u32 addr) {
-    int i;
-    for (i = 0; i < region_count; i++) {
-        const Region *r = &regions[i];
-        u32 off = addr - r->start;
-        if (off >= r->size) {
-            continue;
-        }
-        switch (r->kind) {
-        case REGION_HALVES:
-            return host(r->start + (off ^ 1), 1);
-        case REGION_BLOCKS:
-            return host(block_byte(r->start, off), 1);
-        case REGION_ECHO:
-            return host(r->start + field_byte(echo_fields, COUNT(echo_fields), off), 1);
-        }
-    }
-    return host(addr, 1);
-}
-
 static void add_region(u32 start, u32 size, int kind) {
+    u8 *data = host(start, size);
     int i;
-    if (host(start, size) == NULL) {
+    if (data == NULL) {
         report("task state outside memory at", start, size);
         return;
     }
@@ -239,6 +180,7 @@ static void add_region(u32 start, u32 size, int kind) {
         regions[region_count].start = start;
         regions[region_count].size = size;
         regions[region_count].kind = kind;
+        regions[region_count].data = data;
         region_count++;
     }
 }
@@ -257,24 +199,41 @@ static int collect_regions(u32 data_ptr, u32 blocks) {
         report("task data outside memory at", data_ptr, (u32)total);
         return -1;
     }
-    add_region(data_ptr, (u32)total, REGION_BLOCKS);
+    add_region(data_ptr, (u32)total, RS64_SWAP_BLOCKS);
     for (b = 0; b < blocks; b++) {
         u32 header = data_ptr + b * BLOCK_SIZE;
         u32 state = native32(header + 8);
         u32 echo = native32(header + 12);
         if (state != 0) {
-            add_region(state, STATE_SIZE, REGION_HALVES);
+            add_region(state, STATE_SIZE, RS64_SWAP_HALVES);
         }
         if (echo != 0 && host(echo, ECHO_SIZE) != NULL) {
             u32 ring = native32(echo);
             u32 len = native32(echo + 4);
-            add_region(echo, ECHO_SIZE, REGION_ECHO);
+            add_region(echo, ECHO_SIZE, RS64_SWAP_ECHO);
             if (ring != 0 && len < 0x80000000u) {
-                add_region(ring, len * 2, REGION_HALVES);
+                add_region(ring, len * 2, RS64_SWAP_HALVES);
             }
         }
     }
     return 0;
+}
+
+static const Region *region_at(u32 a, u32 *run) {
+    int i;
+    for (i = 0; i < region_count; i++) {
+        const Region *r = &regions[i];
+        if (a - r->start < r->size) {
+            if (r->start + r->size - a < *run) {
+                *run = r->start + r->size - a;
+            }
+            return r;
+        }
+        if (r->start > a && r->start - a < *run) {
+            *run = r->start - a;
+        }
+    }
+    return NULL;
 }
 
 static u32 dma_size(u32 len) {
@@ -285,14 +244,13 @@ static u32 dma_size(u32 len) {
 static void dmem_zero(u32 mem, u32 n) {
     u32 i;
     for (i = 0; i < n; i++) {
-        dmem[(mem + i) & DMEM_MASK] = 0;
+        *byte_at(mem + i) = 0;
     }
 }
 
 static void dma_read(u32 mem, u32 dram, u32 len) {
     u32 n = dma_size(len);
     u32 a = dram & ~7u;
-    u32 i;
     if (n == 0) {
         return;
     }
@@ -301,21 +259,40 @@ static void dma_read(u32 mem, u32 dram, u32 len) {
         dmem_zero(mem, n);
         return;
     }
-    for (i = 0; i < n; i++) {
-        dmem[(mem + i) & DMEM_MASK] = *native_byte(a + i);
+    while (n != 0) {
+        u32 run = n;
+        const Region *r = region_at(a, &run);
+        if (r != NULL) {
+            rs64_swap_to_dmem(dmem, mem, r->data, r->size, a - r->start, run, r->kind);
+        } else {
+            rs64_swap_to_dmem(dmem, mem, host(a, run), run, 0, run, RS64_SWAP_RAW);
+        }
+        mem += run;
+        a += run;
+        n -= run;
     }
 }
 
 static void dma_write(u32 mem, u32 dram, u32 len) {
     u32 n = dma_size(len);
     u32 a = dram & ~7u;
-    u32 i;
+    u32 left = n;
+    u32 at = a;
     if (host(a, n) == NULL) {
         report("write outside memory at", a, n);
         return;
     }
-    for (i = 0; i < n; i++) {
-        *native_byte(a + i) = dmem[(mem + i) & DMEM_MASK];
+    while (left != 0) {
+        u32 run = left;
+        const Region *r = region_at(at, &run);
+        if (r != NULL) {
+            rs64_swap_from_dmem(r->data, r->size, at - r->start, dmem, mem, run, r->kind);
+        } else {
+            rs64_swap_from_dmem(host(at, run), run, 0, dmem, mem, run, RS64_SWAP_RAW);
+        }
+        mem += run;
+        at += run;
+        left -= run;
     }
     if (write_hook != NULL) {
         write_hook(a, n);
@@ -489,23 +466,6 @@ static void addresses(const s16 *pos, const u16 *frac, u16 *sample, u16 *filter)
     }
 }
 
-static s16 resample(u16 sample, u16 filter) {
-    s16 p[4];
-    int k;
-    for (k = 0; k < 4; k++) {
-        p[k] = vmulf(rds(sample + k * 2), rds(filter + k * 2));
-    }
-    return clamp16((s32)clamp16((s32)p[0] + p[1]) + clamp16((s32)p[2] + p[3]));
-}
-
-static s16 mix(u32 addr, s16 sample, s16 vol) {
-    s64 acc = (s64)sample * vol * 2 + 0x8000;
-    s16 product = clamp16(acc >> 16);
-    acc += (s64)rds(addr) << 16;
-    wr16(addr, (u16)clamp16(acc >> 16));
-    return product;
-}
-
 static void resample_and_mix(u32 r, u32 offset) {
     static const u32 buses[4] = {D_LEFT, D_RIGHT, D_SURROUND, D_ECHO_SEND};
     u32 half = rd16(D_DECODE_START) >> 1;
@@ -542,19 +502,15 @@ static void resample_and_mix(u32 r, u32 offset) {
     }
     for (t = 0; t < 24; t++) {
         s16 in[8];
-        for (l = 0; l < 8; l++) {
-            in[l] = resample(sample[l], filter[l]);
-        }
+        rs64_resample((const s16 *)dmem, sample, filter, in);
         for (l = 0; l < 8; l++) {
             u32 sum = (u32)frac[l] + advance_lo;
             frac[l] = (u16)sum;
             pos[l] = wrap(clamp16((s32)pos[l] + advance_hi + (s32)(sum >> 16)), end, loop);
         }
         addresses(pos, frac, sample, filter);
-        for (l = 0; l < 8; l++) {
-            for (b = 3; b >= 0; b--) {
-                product[b] = mix(buses[b] + t * 16 + l * 2, in[l], vol_hi[b][l]);
-            }
+        for (b = 3; b >= 0; b--) {
+            product[b] = rs64_mix((s16 *)dmem + ((buses[b] + t * 16) >> 1), in, vol_hi[b]);
         }
         for (l = 0; l < 8; l++) {
             vol_lo[3][l] = (u16)clamp16((s32)(s16)vol_lo[3][l] + (s16)delta_lo[3]);
@@ -645,7 +601,7 @@ static u32 fetch_voice(u32 r, u32 other, u32 next, int bad) {
 
 static void count_voice(void) {
     u32 n = rd8(D_VOICE_COUNT);
-    dmem[D_VOICE_COUNT] = (u8)(n + 1);
+    *byte_at(D_VOICE_COUNT) = (u8)(n + 1);
     if (n != 0 && (n & 0xF) == 0) {
         dma_write(D_HISTORY, rd32(D_STATE) + (((n & 0xF0) - 0x10) << 3), 0x7F);
     }
@@ -687,8 +643,8 @@ static u32 mix_voices(u32 rec) {
             flush_history();
             return cur;
         }
-        dmem[D_RECORD_SLOT] ^= 1;
-        cur = dmem[D_RECORD_SLOT] != 0 ? D_RECORD_B : D_RECORD_A;
+        *byte_at(D_RECORD_SLOT) ^= 1;
+        cur = rd8(D_RECORD_SLOT) != 0 ? D_RECORD_B : D_RECORD_A;
         if (++voices >= BLOCK_RECORDS) {
             report("no output record in the block at", rd32(D_BLOCK), BLOCK_SIZE);
             return 0;
@@ -782,8 +738,8 @@ static void run_block(u32 block, int first) {
     wr32(D_BLOCK, block);
     fold_finished_voices();
     seed_echo_send();
-    dmem[D_VOICE_COUNT] = 0;
-    dmem[D_RECORD_SLOT] = 0;
+    *byte_at(D_VOICE_COUNT) = 0;
+    *byte_at(D_RECORD_SLOT) = 0;
     dma_read(D_RECORD_A, block + BLOCK_HEADER, RECORD_SIZE - 1);
     fold_surround_bus();
     if (rd16(cur + 0x2C) != 0) {
@@ -858,7 +814,7 @@ int rs64_mixer_run(const OSTask *task) {
 }
 
 void rs64_mixer_set_data(const u8 *data) {
-    memcpy(ucode_data, data, sizeof(ucode_data));
+    rs64_swap_to_dmem(ucode_data, 0, data, RS64_MIXER_DATA_SIZE, 0, RS64_MIXER_DATA_SIZE, RS64_SWAP_RAW);
     have_data = 1;
 }
 
@@ -867,7 +823,9 @@ void rs64_mixer_set_write_hook(void (*hook)(u32 addr, u32 size)) {
 }
 
 static void mixer_hook(OSTask *task) {
+    rs64_perf_begin(RS64_PERF_AUDIO);
     rs64_mixer_run(task);
+    rs64_perf_end(RS64_PERF_AUDIO);
     if (previous_hook != NULL) {
         previous_hook(task);
     }

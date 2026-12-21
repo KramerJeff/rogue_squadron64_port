@@ -6,20 +6,13 @@
 #define MS 1000000LL
 #define SECOND 1000000000LL
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int near(double a, double b, double tolerance) {
     return fabs(a - b) <= tolerance;
 }
 
-static void test_steady_second(void) {
+TEST(test_steady_second) {
     Rs64FrameStats s = {-1, -1, -1, -1};
     long long t = 10 * SECOND;
     int i;
@@ -36,7 +29,7 @@ static void test_steady_second(void) {
     check(near(s.render_ms, 5.0, 0.01), "render 5.0 ms");
 }
 
-static void test_one_slow_frame_sets_worst(void) {
+TEST(test_one_slow_frame_sets_worst) {
     Rs64FrameStats s;
     long long t = 12 * SECOND;
     int i;
@@ -51,7 +44,7 @@ static void test_one_slow_frame_sets_worst(void) {
     check(s.avg_ms > 16.7 && s.avg_ms < 17.4, "the average moves a little");
 }
 
-static void test_empty_second(void) {
+TEST(test_empty_second) {
     Rs64FrameStats s = {-1, -1, -1, -1};
     long long t = 13 * SECOND;
 
@@ -59,7 +52,7 @@ static void test_empty_second(void) {
     check(s.fps == 0 && s.avg_ms == 0 && s.worst_ms == 0 && s.render_ms == 0, "no frames give zeros");
 }
 
-static void test_long_second_scales_fps(void) {
+TEST(test_long_second_scales_fps) {
     Rs64FrameStats s;
     long long t = 13 * SECOND;
     int i;
@@ -70,16 +63,4 @@ static void test_long_second_scales_fps(void) {
     check(rs64_frame_stats_take(t + 2 * SECOND, &s) == 1, "a late take reports");
     check(s.fps == 30, "60 frames in 2 s give 30 fps");
     check(near(s.render_ms, 10.0, 0.01), "render 10.0 ms");
-}
-
-int main(void) {
-    test_steady_second();
-    test_one_slow_frame_sets_worst();
-    test_empty_second();
-    test_long_second_scales_fps();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_frame_stats: ok\n");
-    return 0;
 }

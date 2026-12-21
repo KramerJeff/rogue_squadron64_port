@@ -5,14 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static u8 *blocks[8];
 static size_t blockSizes[8];
@@ -26,10 +19,6 @@ void *rs_malloc(u32 size, u16 flags) {
     blockSizes[blockCount] = size;
     blockCount++;
     return p;
-}
-
-void rs_free(void *p) {
-    (void)p;
 }
 
 s32 allocateNpcSlot(struct NpcContext *npc) {
@@ -56,7 +45,7 @@ static int inside_a_block(u8 *p, size_t n) {
     return 0;
 }
 
-static void pooled_objects_fit_their_block(void) {
+TEST(pooled_objects_fit_their_block) {
     struct ActorObject *objs[4];
     int i;
     int j;
@@ -91,7 +80,7 @@ static void pooled_objects_fit_their_block(void) {
     }
 }
 
-static void pooled_object_takes_the_spawn_counters(void) {
+TEST(pooled_object_takes_the_spawn_counters) {
     static s32 destroyed;
     static s32 live;
     void *params[6] = { "name", NULL, NULL, NULL, &destroyed, &live };
@@ -99,14 +88,4 @@ static void pooled_object_takes_the_spawn_counters(void) {
     npcs[3].slot = 20;
     createAndInitObject(&obj, 0, &npcs[3], NULL, (struct UnkObjectSpawnData *)params);
     check(obj != NULL && obj->destroyedCountPtr == &destroyed && obj->liveCountPtr == &live, "pool object takes the spawn record's counters");
-}
-
-int main(void) {
-    pooled_objects_fit_their_block();
-    pooled_object_takes_the_spawn_counters();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_pool: ok\n");
-    return 0;
 }

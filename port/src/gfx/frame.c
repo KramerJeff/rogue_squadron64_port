@@ -7,8 +7,6 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     u32 i;
 
     for (i = 0; i < f->texture_count; i++) {
-        free(f->textures[i].rgba);
-        f->textures[i].rgba = NULL;
         free(f->textures[i].ktx2);
         f->textures[i].ktx2 = NULL;
         f->textures[i].ktx2_size = 0;
@@ -26,6 +24,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->errors = 0;
     f->lit_reported = 0;
     f->vi.valid = 0;
+    f->open_state = NULL;
 }
 
 static void *grow(void *p, u32 *cap, u32 need, size_t size) {
@@ -53,6 +52,7 @@ Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count) {
 }
 
 Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f) {
+    f->open_state = NULL;
     f->draws = grow(f->draws, &f->draw_cap, f->draw_count + 1, sizeof(*f->draws));
     return &f->draws[f->draw_count++];
 }

@@ -20,6 +20,7 @@ enum {
 void rs64_bottom_art_prepare_on_game_thread(const u16 *texture_ids, int count);
 void rs64_bottom_art_load_fonts_on_game_thread(void);
 void rs64_bottom_art_reset(void);
+u32 rs64_bottom_art_version(void);
 
 u32 *rs64_bottom_game_image_copy(u16 texture_id, u16 *width, u16 *height);
 int rs64_bottom_glyph(int font, unsigned char c, Rs64BottomImage *out, int *advance);

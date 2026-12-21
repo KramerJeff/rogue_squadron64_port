@@ -622,6 +622,11 @@ u16 *packTlutEntriesRgba5551(u16 *dst, u16 flags, u8 *src, s16 count, u8 *trans)
             *dst = GPACK_RGBA5551(src[0], src[1], src[2], 1);
         }
     }
+#ifdef TARGET_NATIVE
+    if (count > 0) {
+        rs64_swap16(dst - count, (unsigned long)count);
+    }
+#endif
     return dst;
 }
 
@@ -638,8 +643,8 @@ inline u16 allocTextureTlutBlock(u16 slot, u8 *src, u16 flags, u8 *trans) {
         default:
             return 0xFFFF;
     }
-    if (((u32)src & 0xFF000000) != 0x80000000) {
-        return (u32)src;
+    if ((uintptr_t)src < 0x10000) {
+        return (u32)(uintptr_t)src;
     }
     if (slot == 0xFFFF) {
         for (slot = 0; slot < gTextureTlutSlotCount; slot++) {
@@ -698,6 +703,8 @@ void freeTextureDataSlot(u16 slot) {
     unlinkTextureMaterialList(slot);
     end = gTextureDataSlots[slot].texture_data + gTextureDataSlots[slot].texture_size;
     data = gTextureDataSlots[slot].texture_data;
+    rs64_gfx_on_texture_arena_free((u32)(uintptr_t)data, gTextureDataSlots[slot].texture_size,
+                                   (u32)(uintptr_t)gTextureArenaNext);
     n = gTextureArenaNext - end;
     gTextureDataSlots[slot].format = 0;
     if (n != 0) {
@@ -854,6 +861,11 @@ u8 *swizzleTextureRowsToTmem(u8 *dst, u8 *src, u32 width, u32 stride, u32 height
  * 4-bit copy), the 16-bit loops advance src in the for increment, and alpha is its own variable so that
  * px | alpha is not folded into a branch.
  */
+static inline void rs64_tex_put16(u8 *p, u32 v) {
+    p[0] = (u8)(v >> 8);
+    p[1] = (u8)v;
+}
+
 u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *trans) {
     u16 stride;
     s32 lvl;
@@ -1048,10 +1060,10 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
                         s32 swap = (y & 1) << 1;
                         for (x = 0; x < w; x++, src += 2) {
                             px = (src[0] >> 7) | ((src[0] << 9) | (src[1] << 1));
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
                         }
                         for (; x < stride; x++) {
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
                         }
                         dst += stride * 2;
                     }
@@ -1062,11 +1074,11 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
                         for (x = 0; x < w; x++, src += 2) {
                             px = (src[0] << 9) | (src[1] << 1);
                             alpha = px != key16;
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px | alpha;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px | alpha);
                         }
                         px = (px != key16) ? px | 1 : px;
                         for (; x < stride; x++) {
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
                         }
                         dst += stride * 2;
                     }
@@ -1075,10 +1087,10 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
                         s32 swap = (y & 1) << 1;
                         for (x = 0; x < w; x++, src += 2) {
                             px = (src[0] << 9) | (src[1] << 1) | 1;
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
                         }
                         for (; x < stride; x++) {
-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
+                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
                         }
                         dst += stride * 2;
                     }
@@ -1158,6 +1170,7 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
         for (i = 0; i < gTextureSlotCount; i++) {
             if (gTextureDataSlots[i].format != 0 &&
                 rs_strncmp(gTextureDataSlots[i].texture_name, name, 16) == 0) {
+                rs64_gfx_set_pending_asset_key(NULL);
                 return i;
             }
         }
@@ -1184,9 +1197,9 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
     }
     next = parseImageFile(dst, fmt, width, height, levels, pixels, trans);
     if (fmt & 0x800) {
-        next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
+        next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + sizeof(void *), NULL);
     } else if (fmt & 0x400) {
-        next = parseImageFile(next, 5, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
+        next = parseImageFile(next, 5, width >> lod, height >> lod, 1, (u8 *)pixels + sizeof(void *), NULL);
     }
     dst = (u8 *)(((u32)next + 15) & ~15);
     if (fmt & 0x20) {
@@ -1206,8 +1219,10 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
     } else {
         allocTextureTlutBlock(gTextureDataSlots[i].tlutSlot, plte, fmt, (u8 *)trans);
     }
+    rs64_gfx_commit_pending_asset_tag((u32)(uintptr_t)gTextureDataSlots[i].texture_data, width, height);
     return i;
     }
+    rs64_gfx_set_pending_asset_key(NULL);
     return 0xFFFF;
 }
 
@@ -1959,6 +1974,7 @@ s32 initTextureMaterialPools(void) {
     }
     gTextureArenaNext = gTextureArenaStart;
     gTlutArenaLow = gTextureArenaEnd;
+    rs64_gfx_clear_texture_tags();
     buildMaterialFreeList();
     nMats = &gFrameRenderState.nMats; // ???
     for (i = 1; i < *nMats; i++) {

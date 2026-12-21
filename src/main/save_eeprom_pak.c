@@ -372,6 +372,8 @@ u8 initSaveData(void *asset, s32 (*callback)(s32)) {
 
     gSaveErrorCallback = callback;
     memcpy(&gGamesaveAsset, asset, 0x20);
+    rs64_swap32(&gGamesaveAsset, 3);
+    rs64_swap16(&gGamesaveAsset.company_code, 2);
     D_main_bss_8011272C = 1;
     gSaveSiMesgQueue = &gSIEventMesgQueue;
     gSaveControllerBits = gControllerBits;

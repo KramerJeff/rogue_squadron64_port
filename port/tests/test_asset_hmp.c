@@ -10,14 +10,7 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -79,7 +72,7 @@ static void build(u8 *f) {
     put16(f + TILE_AT + 0x1E, 6);
 }
 
-static void test_header(void) {
+TEST(test_header) {
     u8 f[FILE_SIZE];
     struct hmp_header *h;
     build(f);
@@ -95,7 +88,7 @@ static void test_header(void) {
     check(h->tile_indices[0] == 0 && h->tile_indices[1] == 1 && h->tile_indices[3] == 1, "tile indices");
 }
 
-static void test_tiles(void) {
+TEST(test_tiles) {
     u8 f[FILE_SIZE];
     struct hmp_header *h;
     build(f);
@@ -110,7 +103,7 @@ static void test_tiles(void) {
     check(h->tiles[1].texmap_idx == 6, "second tile");
 }
 
-static void test_lights(void) {
+TEST(test_lights) {
     u8 f[FILE_SIZE];
     struct hmp_header *h;
     build(f);
@@ -129,7 +122,7 @@ static void test_lights(void) {
     check(h->light_data->lights[0].location[2] == 9.0f && h->light_data->lights[0].size_scale == 4.0f, "light floats");
 }
 
-static void test_bad_offset(void) {
+TEST(test_bad_offset) {
     u8 f[FILE_SIZE];
     build(f);
     put32(f + 0x1C, FILE_SIZE - 4);
@@ -142,18 +135,9 @@ static void test_bad_offset(void) {
     check(rs64_hmp_load(f, FILE_SIZE) == NULL, "grid past the end");
 }
 
-static void test_tex_swap(void) {
+TEST(test_tex_swap) {
     u8 t[8] = {0x12, 0x34, 0xFF, 0xFF, 0x00, 0x05, 0xAB, 0xCD};
     u16 *w = (u16 *)t;
     rs64_hmp_tex_swap(t, sizeof(t));
     check(w[0] == 0x1234 && w[1] == 0xFFFF && w[2] == 5 && w[3] == 0xABCD, "tex swap");
-}
-
-int main(void) {
-    test_header();
-    test_tiles();
-    test_lights();
-    test_bad_offset();
-    test_tex_swap();
-    return failures != 0;
 }

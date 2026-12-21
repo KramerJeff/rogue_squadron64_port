@@ -9,7 +9,6 @@
 #include "panel.h"
 
 #define LINE_H (RS64_FONT_H + 2)
-#define CHAR_W (RS64_FONT_W + 1)
 
 enum {
     ACT_MENU = 1 << 0,
@@ -390,9 +389,7 @@ static int lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], in
 
 void rs64_panel_lines(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1]) {
     int sel_line;
-    pthread_mutex_lock(&lock);
-    lines_locked(lines, &sel_line);
-    pthread_mutex_unlock(&lock);
+    rs64_panel_text(lines, &sel_line);
 }
 
 static int height_for(int count) {
@@ -407,49 +404,12 @@ int rs64_panel_height(void) {
     return height_for(n);
 }
 
-void rs64_panel_render(unsigned char *rgba) {
-    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+int rs64_panel_text(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {
     int count;
-    int sel_line;
-    int box_h;
-    int i;
-    int l;
-
     pthread_mutex_lock(&lock);
-    count = lines_locked(lines, &sel_line);
+    count = lines_locked(lines, sel_line);
     pthread_mutex_unlock(&lock);
-    box_h = height_for(count);
-    for (i = 0; i < RS64_PANEL_W * RS64_PANEL_H; i++) {
-        rgba[i * 4] = 0;
-        rgba[i * 4 + 1] = 0;
-        rgba[i * 4 + 2] = 0;
-        rgba[i * 4 + 3] = i / RS64_PANEL_W < box_h ? 200 : 0;
-    }
-    for (l = 0; l < count; l++) {
-        int c;
-        int yellow = l == sel_line;
-        for (c = 0; c < RS64_PANEL_COLUMNS && lines[l][c] != '\0'; c++) {
-            unsigned char rows[RS64_FONT_H];
-            int r;
-            if (!rs64_font_glyph(lines[l][c], rows)) {
-                continue;
-            }
-            for (r = 0; r < RS64_FONT_H; r++) {
-                int b;
-                for (b = 0; b < RS64_FONT_W; b++) {
-                    int px = RS64_PANEL_MARGIN + c * CHAR_W + b;
-                    int py = RS64_PANEL_MARGIN + l * LINE_H + r;
-                    unsigned char *p = rgba + (py * RS64_PANEL_W + px) * 4;
-                    if (rows[r] & (0x10 >> b)) {
-                        p[0] = 255;
-                        p[1] = yellow ? 224 : 255;
-                        p[2] = yellow ? 64 : 255;
-                        p[3] = 255;
-                    }
-                }
-            }
-        }
-    }
+    return count;
 }
 
 void rs64_panel_place(int w, int h, int *x, int *y, int *pw, int *ph) {

@@ -28,9 +28,34 @@ typedef struct HmNode {
     struct HmNode *prev;
     struct HmNode *parent;
     struct HmNode *child;
-    u8 pad10[0xC];
+    u8 pad10[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer)];
     f32 m[12];
 } HmNode;
+
+struct HeavyMechPartState {
+    u16 ownerRef;
+    u8 pad02[2];
+    u32 node;
+    f32 frame[9];
+    f32 velocity[3];
+    f32 accelY;
+    f32 bounce;
+    f32 timer;
+    f32 rest[12];
+    f32 pivot[3];
+    f32 spinAxis[3];
+    f32 spinRate;
+    f32 airTime;
+};
+
+_Static_assert(offsetof(struct HeavyMechPartState, frame) == 0x8, "frame");
+_Static_assert(offsetof(struct HeavyMechPartState, velocity) == 0x2C, "velocity");
+_Static_assert(offsetof(struct HeavyMechPartState, accelY) == 0x38, "accelY");
+_Static_assert(offsetof(struct HeavyMechPartState, rest) == 0x44, "rest");
+_Static_assert(offsetof(struct HeavyMechPartState, pivot) == 0x74, "pivot");
+_Static_assert(offsetof(struct HeavyMechPartState, airTime) == 0x90, "airTime");
+
+#define HM_NODE(d) ((HmNode *)(uintptr_t)((struct HeavyMechPartState *)(d))->node)
 
 typedef struct { f32 x, y, z; } HmV3;
 
@@ -80,10 +105,11 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         void *dst;
 
         tmpIdx = 0;
-        *(HmNode **)(d + 4) = findMeshInstanceNodeByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->mesh,
-                                                      (char *)*(s32 *)(arg + 4), 0);
-        *(u16 *)d = createNpcReference(npc->slot, *(u16 *)arg);
-        node = *(HmNode **)(d + 4);
+        ((struct HeavyMechPartState *)d)->node = (u32)(uintptr_t)findMeshInstanceNodeByName(
+            (struct UnkHmtOwner *)getNpcContextByIndex(((struct HeavyMechPartTmpl *)arg)->ownerSlot)->mesh,
+            ((struct HeavyMechPartTmpl *)arg)->name, 0);
+        *(u16 *)d = createNpcReference(npc->slot, ((struct HeavyMechPartTmpl *)arg)->ownerSlot);
+        node = HM_NODE(d);
         parent = node->parent;
         tmpMtx = u.tmp;
         if (parent == NULL) {
@@ -100,7 +126,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
                 src = dst;
             } while ((node = node->parent) != NULL);
         }
-        *(HmV3 *)(d + 0x74) = *(HmV3 *)(arg + 0x20);
+        *(HmV3 *)(d + 0x74) = *(HmV3 *)((struct HeavyMechPartTmpl *)arg)->pivot;
         one = 1.0f;
         z = 0.0f;
         HF(0x8) = HF(0x68);
@@ -109,7 +135,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         HF(0x68) = -HF(0x74);
         HF(0x6C) = -HF(0x78);
         HF(0x70) = -HF(0x7C);
-        *(HmV3 *)(d + 0x2C) = *(HmV3 *)(arg + 8);
+        *(HmV3 *)(d + 0x2C) = *(HmV3 *)((struct HeavyMechPartTmpl *)arg)->velocity;
         HF(0x1C) = one;
         HF(0x24) = one;
         HF(0x80) = -HF(0x34);
@@ -123,29 +149,29 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
             HF(0x80) = one;
         }
         normalize_vector((f32 *)(d + 0x80));
-        HF(0x8C) = *(f32 *)(arg + 0x2C);
-        HF(0x38) = *(f32 *)(arg + 0x14);
-        HF(0x40) = *(f32 *)(arg + 0x18);
-        HF(0x3C) = *(f32 *)(arg + 0x1C);
+        HF(0x8C) = ((struct HeavyMechPartTmpl *)arg)->spinRate;
+        HF(0x38) = ((struct HeavyMechPartTmpl *)arg)->accelY;
+        HF(0x40) = ((struct HeavyMechPartTmpl *)arg)->timer;
+        HF(0x3C) = ((struct HeavyMechPartTmpl *)arg)->bounce;
         HF(0x90) = 0.0f;
-        n = *(HmNode **)(d + 4);
+        n = HM_NODE(d);
         if (n->prev == NULL) {
             if (n->next != NULL) {
                 n->next->prev = NULL;
-                (*(HmNode **)(d + 4))->parent->child = (*(HmNode **)(d + 4))->next;
+                HM_NODE(d)->parent->child = HM_NODE(d)->next;
             } else {
                 n->parent->child = NULL;
             }
         } else {
             if ((n->prev->next = n->next) != NULL) {
-                (*(HmNode **)(d + 4))->next->prev = (*(HmNode **)(d + 4))->prev;
+                HM_NODE(d)->next->prev = HM_NODE(d)->prev;
             }
         }
-        (*(HmNode **)(d + 4))->parent = NULL;
-        n = *(HmNode **)(d + 4);
+        HM_NODE(d)->parent = NULL;
+        n = HM_NODE(d);
         n->next = n->prev = NULL;
         // Stored through a plain pointer: the load of gNpcCategoryHeads[10] below must not move above it.
-        *(u8 **)((u8 *)npc + 8) = d + 8;
+        npc->frame = (void *)(d + 8);
         linkNpcIntoChain(gNpcCategoryHeads[10], npc);
         slotDispatcherIter(npc->slot, 0xE, 0);
         break;
@@ -253,7 +279,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         break;
     }
     case 0xE: {
-        HmNode *mesh = *(HmNode **)(d + 4);
+        HmNode *mesh = HM_NODE(d);
 
         buildMat34FromFrame((f32 (*)[3])worldMtx, (f32 (*)[3])(d + 8), 1.0f);
         translateMat34((f32 (*)[3])worldMtx, HF(0x74), HF(0x78), HF(0x7C));
@@ -276,9 +302,9 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
 }
 
 struct MeshParentNode {
-    u8 pad00[8];
+    u8 pad00[offsetof(struct meshdef0_inner, parent)];
     struct MeshParentNode *parent;
-    u8 pad0C[0x10];
+    u8 pad0C[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, firstChild)];
     f32 mtx[12];
 };
 
@@ -327,36 +353,28 @@ static inline void setRandomFacingDirectionInline(f32 *dir, s16 maxPitch) {
     dir[2] = -m[2][1];
 }
 
-void setRandomPartLaunch(f32 *tmpl) {
-    setRandomFacingDirectionInline(tmpl + 2, 45);
-    tmpl[2] *= 4.0f;
-    tmpl[5] = 8.0f;
-    tmpl[11] = 360.0f;
-    tmpl[8] = 0;
-    tmpl[7] = 0.5f;
-    tmpl[6] = -2.0f;
-    tmpl[3] *= 4.0f;
-    tmpl[9] = -0.05f;
-    tmpl[4] *= 4.0f;
-    tmpl[10] = 0;
+void setRandomPartLaunch(f32 *arg) {
+    struct HeavyMechPartTmpl *tmpl = (struct HeavyMechPartTmpl *)arg;
+
+    setRandomFacingDirectionInline(tmpl->velocity, 45);
+    tmpl->velocity[0] *= 4.0f;
+    tmpl->accelY = 8.0f;
+    tmpl->spinRate = 360.0f;
+    tmpl->pivot[0] = 0;
+    tmpl->bounce = 0.5f;
+    tmpl->timer = -2.0f;
+    tmpl->velocity[1] *= 4.0f;
+    tmpl->pivot[1] = -0.05f;
+    tmpl->velocity[2] *= 4.0f;
+    tmpl->pivot[2] = 0;
 }
-
-struct UnkHeavyMechTemplate {
-    u16 ownerSlot;
-    u8 pad2[2];
-    char *name;
-};
-
-struct UnkHeavyMechSource {
-    u8 pad00[0x16];
-    u16 slot;
-    u8 pad18;
-    u8 priority;
-};
 
 s32 heavyMechSubEffectNpcHandler(struct NpcContext *, u16, void *);
 
-u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *tmpl, struct UnkHeavyMechSource *owner, char *nodeName) {
+u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg, struct UnkHeavyMechSource *src, char *nodeName) {
+    struct HeavyMechPartTmpl *tmpl = (struct HeavyMechPartTmpl *)arg;
+    struct NpcContext *owner = (struct NpcContext *)src;
+
     tmpl->ownerSlot = owner->slot;
     tmpl->name = nodeName;
     return spawnNpcOfType(heavyMechSubEffectNpcHandler, tmpl, 2, owner->priority + 1);

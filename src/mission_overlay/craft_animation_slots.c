@@ -15,6 +15,8 @@
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "levels.h"
+#include "npc_common.h"
+#include "player.h"
 
 struct CraftAnimSlot {
     /* 0x00 */ u8 *craft;
@@ -36,17 +38,20 @@ typedef struct {
 
 /* Face list of a glow node: face records start at `faces`. */
 typedef struct {
-    /* 0x00 */ u8 pad00[8];
-    /* 0x08 */ u8 *faces;
-    /* 0x0C */ u32 faceCount;
+    void *pad00[2];
+    u8 *faces;
+    u32 faceCount;
 } CraftGlowMesh;
 
 typedef struct {
-    /* 0x00 */ u8 pad00[0xC];
-    /* 0x0C */ s32 flags;
-    /* 0x10 */ u8 pad10[0x10];
-    /* 0x20 */ CraftGlowMesh *mesh;
-    /* 0x24 */ CraftGlowVtx *verts;
+    void *pad00[2];
+    uintptr_t pad08;
+    s32 flags;
+    uintptr_t pad10;
+    u32 pad14[2];
+    f32 pad1C;
+    CraftGlowMesh *mesh;
+    CraftGlowVtx *verts;
 } CraftGlowNode;
 
 /* Engine glow quads of the player craft (gPlayerEngineGlow). */
@@ -75,7 +80,7 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
     u8 *face;
     u16 *idx;
 
-    switch (*(u16 *)(craft + 0xB4)) {
+    switch (((struct inner_player_struct *)craft)->craftType) {
     case 0:
         gPlayerEngineGlow.nodes[0] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
         gPlayerEngineGlow.nodes[1] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
@@ -98,7 +103,7 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
         node->flags &= ~8;
         face = node->mesh->faces;
         for (j = 0; j < node->mesh->faceCount; j++) {
-            idx = (u16 *)(face + (*(u16 *)(face + 4) & 0xFC));
+            idx = (u16 *)(face + ((((struct face *)face)->stuffed_data >> 16) & 0xFC));
             gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0] = &node->verts[idx[0]];
             gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][0] = node->verts[idx[0]];
             gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1] = &node->verts[idx[1]];
@@ -122,11 +127,11 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
                       gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->z +
                       gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->z +
                       gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->z) >> 2;
-            face += (face[4] & 0x3F) * 4;
+            face += ((((struct face *)face)->stuffed_data >> 24) & 0x3F) * 4;
             gPlayerEngineGlow.quadCount++;
         }
     }
-    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.prevSpeed = ((struct inner_player_struct *)craft)->flightParams[7];
     gPlayerEngineGlow.glowScale = 1.0f;
 }
 
@@ -143,9 +148,13 @@ typedef struct {
     /* 0x20 */ f32 maxAccel;
 } CraftGlowParams;
 
-s32 gCraftSpeedTrailColor[1] = { 0xFFFFFF69 };
-s32 gCraftThrustEffectColors[4] = { 0xFFFFFF55, 0xFF323255, 0x00BEFF55, 0xFFFF5A64 };
-s32 gCraftSpecialEffectColors[4] = { 0xFFFFFF64, 0xFF323264, 0x00BEFF64, 0xFFFF5A78 };
+struct Color4b gCraftSpeedTrailColor[1] = { { 0xFF, 0xFF, 0xFF, 0x69 } };
+struct Color4b gCraftThrustEffectColors[4] = {
+    { 0xFF, 0xFF, 0xFF, 0x55 }, { 0xFF, 0x32, 0x32, 0x55 }, { 0x00, 0xBE, 0xFF, 0x55 }, { 0xFF, 0xFF, 0x5A, 0x64 },
+};
+struct Color4b gCraftSpecialEffectColors[4] = {
+    { 0xFF, 0xFF, 0xFF, 0x64 }, { 0xFF, 0x32, 0x32, 0x64 }, { 0x00, 0xBE, 0xFF, 0x64 }, { 0xFF, 0xFF, 0x5A, 0x78 },
+};
 CraftGlowParams gCraftEngineGlowParams[9] = {
     { 2.25f, 3.75f, 0.95f, 0.18f, 1.8f, 0.5f, 2.0f, 0.35f, 15.0f },
     { 1.6875f, 3.375f, 0.95f, 0.18f, 2.6f, 0.9f, 2.0f, 0.35f, 15.0f },
@@ -179,8 +188,8 @@ void scaleEngineGlowQuads(u8 *craft, f32 dt) {
     if (gPlayerEngineGlow.quadCount == 0) {
         return;
     }
-    speed = *(f32 *)(craft + 0xE8);
-    params = &gCraftEngineGlowParams[*(u16 *)(craft + 0xB4)];
+    speed = ((struct inner_player_struct *)craft)->flightParams[7];
+    params = &gCraftEngineGlowParams[((struct inner_player_struct *)craft)->craftType];
     baseScale = params->scaleBase + params->scaleRange * (speed - params->speedMin) / (params->speedMax - params->speedMin);
     prevSpeed = gPlayerEngineGlow.prevSpeed;
     if (prevSpeed < speed) {
@@ -218,17 +227,17 @@ void scaleEngineGlowQuads(u8 *craft, f32 dt) {
             offsets[j][1] = (gPlayerEngineGlow.restVerts[i][j].y - center[1]) * target;
             offsets[j][2] = (gPlayerEngineGlow.restVerts[i][j].z - center[2]) * target;
         }
-        angle = vec3Dot(gCraftGlowUpAxis, (f32 *)(craft + 0x1C)) * 90.0f;
+        angle = vec3Dot(gCraftGlowUpAxis, (f32 *)&((struct inner_player_struct *)craft)->frame.v.up) * 90.0f;
         vec3Cross(out, offsets[0], offsets[1]);
         quatFromAxisAngleSafe(quat, out, angle);
         for (j = 0; j < 4; j++) {
             rotateVec3ByQuat(quat, offsets[j], out);
-            gPlayerEngineGlow.quadVerts[i][j]->x = center[0] + (u32)out[0];
-            gPlayerEngineGlow.quadVerts[i][j]->y = center[1] + (u32)out[1];
-            gPlayerEngineGlow.quadVerts[i][j]->z = center[2] + (u32)out[2];
+            gPlayerEngineGlow.quadVerts[i][j]->x = center[0] + (u32)(s32)out[0];
+            gPlayerEngineGlow.quadVerts[i][j]->y = center[1] + (u32)(s32)out[1];
+            gPlayerEngineGlow.quadVerts[i][j]->z = center[2] + (u32)(s32)out[2];
         }
     }
-    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.prevSpeed = ((struct inner_player_struct *)craft)->flightParams[7];
 }
 
 void despawnCraftAnimationSlotNpcs(u8 slot) {
@@ -270,7 +279,7 @@ static __inline__ void resetCraftAnimationSlotInline(u8 index) {
     gCraftAnimationSlots[index].speedEffectsOn = 0;
     gCraftAnimationSlots[index].requestedMode = 0;
     gCraftAnimationSlots[index].activeMode = 0;
-    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.prevSpeed = ((struct inner_player_struct *)craft)->flightParams[7];
     gPlayerEngineGlow.glowScale = 1.0f;
 }
 
@@ -314,9 +323,9 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
                 for (i = 0; i < s->attachList->count; i++) {
                     if ((s->attachList->entries[i].flags & 1) && (trailsAllowed || (s->attachList->entries[i].flags & 0xF0))) {
                         if (s->requestedMode == 1) {
-                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 6.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftThrustEffectColors[s->attachList->entries[i].flags >> 4], 1);
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(((struct inner_player_struct *)s->craft)->npcSlot, s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 6.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, &gCraftThrustEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         } else {
-                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 7.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftSpecialEffectColors[s->attachList->entries[i].flags >> 4], 1);
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(((struct inner_player_struct *)s->craft)->npcSlot, s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 7.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, &gCraftSpecialEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         }
                     }
                 }
@@ -348,21 +357,21 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
             break;
         }
         if (trailsAllowed) {
-            switch (*(u16 *)(s->craft + 0xB4)) {
+            switch (((struct inner_player_struct *)s->craft)->craftType) {
             case 0:
                 speedEffectsWanted = !areXwingSFoilsOpen(0);
                 break;
             case 2:
-                speedEffectsWanted = 4.5f < *(f32 *)(s->craft + 0xE8);
+                speedEffectsWanted = 4.5f < ((struct inner_player_struct *)s->craft)->flightParams[7];
                 break;
             case 3:
-                speedEffectsWanted = 3.6000001f < *(f32 *)(s->craft + 0xE8);
+                speedEffectsWanted = 3.6000001f < ((struct inner_player_struct *)s->craft)->flightParams[7];
                 break;
             case 7:
-                speedEffectsWanted = 3.8999999f < *(f32 *)(s->craft + 0xE8);
+                speedEffectsWanted = 3.8999999f < ((struct inner_player_struct *)s->craft)->flightParams[7];
                 break;
             case 8:
-                speedEffectsWanted = 4.8f < *(f32 *)(s->craft + 0xE8);
+                speedEffectsWanted = 4.8f < ((struct inner_player_struct *)s->craft)->flightParams[7];
                 break;
             default:
                 speedEffectsWanted = 0;
@@ -373,7 +382,7 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
                     n = 0;
                     for (i = 0; i < s->attachList->count; i++) {
                         if (s->attachList->entries[i].flags & 2) {
-                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)gCraftSpeedTrailColor, 1);
+                            s->npcs[1][i] = spawnAttachPointTrailNpc(((struct inner_player_struct *)s->craft)->npcSlot, s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, gCraftSpeedTrailColor, 1);
                             n++;
                         }
                     }
@@ -413,7 +422,7 @@ void resetCraftAnimationStateForSlot(u8 index) {
     gCraftAnimationSlots[index].speedEffectsOn = 0;
     gCraftAnimationSlots[index].requestedMode = 0;
     gCraftAnimationSlots[index].activeMode = 0;
-    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.prevSpeed = ((struct inner_player_struct *)craft)->flightParams[7];
     gPlayerEngineGlow.glowScale = 1.0f;
 }
 

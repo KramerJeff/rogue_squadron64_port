@@ -311,7 +311,7 @@ s32 openAssetHandle(s32 *outHandle) {
 
 // The request part of a ServiceMessage message, starting at its 0x18 field
 struct asset_req {
-    s32 handle; /* 0x00 (msg 0x18) index into gAssetHandles */
+    intptr_t handle; /* 0x00 (msg 0x18) index into gAssetHandles */
     u32 offset; /* 0x04 (msg 0x1C) */
     u32 size;   /* 0x08 (msg 0x20) */
     u8 *dest;   /* 0x0C (msg 0x24) */
@@ -394,7 +394,7 @@ s32 processAssetLoadStep(u8 *outResult) {
             req->dest += req->size - 1;
             ev->slot = submitDmaSlot(tbl[sub->segment].data + sub->manifestEntry->data_offset + req->offset, ev->buf, 8);
         } else {
-            ev->odd = ((u8 *)req)[0xB] & 1;
+            ev->odd = req->size & 1;
             if (req->size == 1) {
                 ev->buf = rs_malloc(0x10, 9);
                 ev->flags |= 0x8400;
@@ -622,7 +622,7 @@ u8 initDmaSlots(s32 heapSize, s32 (*unusedCallback)(void) UNUSED) {
     for (i = 0xF; i >= 0; i--) {
         gAssetHandles[i].inUse = 0;
     }
-    if (((u8 *)gBootConfigPtr)[0x31] != 0) {
+    if (((gBootConfigPtr->memoryConfig.dlPoolSize >> 16) & 0xFF) != 0) {
         gRsHeapRequestedSize = heapSize;
         gRsHeapSize = heapSize;
         if (heapSize != 0) {
@@ -634,14 +634,20 @@ u8 initDmaSlots(s32 heapSize, s32 (*unusedCallback)(void) UNUSED) {
         gRsHeapBuffer = NULL;
     }
     initRsMallocHeap((struct RsHeapBlock *)gRsHeapBuffer, gRsHeapSize);
-    i = (s32)&dataBlockHeaderSize;
+    i = 0x40;
     nextOpenDmaSlot = 0;
     dmaSlotsAvailable = 8;
     dmaSlotMutex = 0;
     gDataBlockHeaderCount = (u32)i >> 5;
     gDataBlockHeaders = rs_malloc(i, 0x81);
-    waitDmaSlotComplete(submitDmaSlot(D_B0144340, (u8 *)gDataBlockHeaders, i));
-    gDataBlocksRomStart = D_B0144380;
+    waitDmaSlotComplete(submitDmaSlot((u8 *)(uintptr_t)0xB0144340, (u8 *)gDataBlockHeaders, i));
+    {
+        u32 k;
+        for (k = 0; k < gDataBlockHeaderCount; k++) {
+            rs64_swap32(&gDataBlockHeaders[k].unk10, 4);
+        }
+    }
+    gDataBlocksRomStart = (u8 *)(uintptr_t)0xB0144380;
     initPiDmaWorker();
     gAssetWorkerId = registerServiceWorker(8, 0x2000, 0x20, mainEventQueueWorker);
     return startServiceWorker(gAssetWorkerId);
@@ -673,6 +679,7 @@ s32 loadDataBlockManifest(char *name) {
     seg = &gManifestTable[segment];
     if (gDataBlockHeaders[header].noManifest == 0) {
         waitDmaSlotComplete(submitDmaSlot(&gDataBlocksRomStart[dataOffset], (u8 *)blockHeader, 8));
+        rs64_swap32(blockHeader, 2);
         manifestOffset = blockHeader->manifestOffset;
         manifestSize = blockHeader->manifestSize & 0x7FFFFFFF;
         rs_free(blockHeader);
@@ -684,6 +691,7 @@ s32 loadDataBlockManifest(char *name) {
         seg->entry_count = manifestSize >> 5;
         seg->unk4C = 0;
         waitDmaSlotComplete(submitDmaSlot(gDataBlocksRomStart + dataOffset + manifestOffset, (u8 *)seg->manifest, manifestSize));
+        rs64_swap_manifest_entries(seg->manifest, manifestSize >> 5);
     }
     return segment;
 }
@@ -720,12 +728,15 @@ s32 freeManifestSegmentAssets(s32 segment) {
 
 struct svc_reply {
     u16 flag;
-    u8 pad[0x16];
+    u8 pad[sizeof(struct ServiceMessage) - 2];
 };
 
 struct svc_request {
     u16 flag;                     /* 0x00 */
-    u8 pad02[0x0E];               /* 0x02 */
+    u16 serial;
+    u8 sendFlags;
+    OSMesgQueue *replyQueue;
+    u32 result;
     struct ServiceMessage *next; /* 0x10 */
     OSId id;                      /* 0x14 */
     void *source;                 /* 0x18 */

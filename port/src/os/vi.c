@@ -49,14 +49,48 @@ void rs64_vi_retrace(void) {
     pthread_mutex_unlock(&vi_lock);
 }
 
+#define PERIOD_NS (1000000000LL / 60)
+#define LONGEST_FRAME_NS (100000000LL)
+
+static int display;
+static int resync = 1;
+static long long last_frame_ns;
+static long long last_tick_ns;
+static long long acc_ns;
+static long long acc_at_ns;
+static long long display_period_ns;
+static int long_frames;
+
+static long long mono_ns(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+void (*rs64_vi_resume_hook)(void);
+
 void rs64_vi_pause(int on) {
+    int resumed;
     pthread_mutex_lock(&vi_lock);
+    resumed = paused && !on;
     paused = on;
+    resync = 1;
     pthread_cond_broadcast(&vi_resumed);
     while (on && posting > 0) {
         pthread_cond_wait(&vi_resumed, &vi_lock);
     }
     pthread_mutex_unlock(&vi_lock);
+    if (resumed && rs64_vi_resume_hook != NULL) {
+        rs64_vi_resume_hook();
+    }
+}
+
+int rs64_vi_paused(void) {
+    int p;
+    pthread_mutex_lock(&vi_lock);
+    p = paused;
+    pthread_mutex_unlock(&vi_lock);
+    return p;
 }
 
 unsigned long rs64_vi_ticks(void) {
@@ -65,6 +99,110 @@ unsigned long rs64_vi_ticks(void) {
     n = tick;
     pthread_mutex_unlock(&vi_lock);
     return n;
+}
+
+void rs64_vi_display_pacing(int on) {
+    pthread_mutex_lock(&vi_lock);
+    display = on != 0;
+    resync = 1;
+    last_frame_ns = 0;
+    last_tick_ns = mono_ns();
+    pthread_cond_broadcast(&vi_resumed);
+    pthread_mutex_unlock(&vi_lock);
+}
+
+static void measure_period_locked(long long d) {
+    if (display_period_ns == 0 || long_frames >= 4) {
+        display_period_ns = d;
+        long_frames = 0;
+    } else if (d * 2 >= display_period_ns * 3) {
+        long_frames++;
+    } else {
+        long_frames = 0;
+        display_period_ns += (d - display_period_ns) / 16;
+    }
+}
+
+static int pace_locked(long long t) {
+    long long pd = display_period_ns > 0 ? display_period_ns : PERIOD_NS;
+    long long n = (PERIOD_NS + pd / 2) / pd;
+    long long q;
+    long long threshold;
+    long long cap;
+    int locked;
+
+    if (n < 1) {
+        n = 1;
+    }
+    q = n * pd;
+    locked = (q > PERIOD_NS ? q - PERIOD_NS : PERIOD_NS - q) * 100 < PERIOD_NS;
+    if (!locked) {
+        q = PERIOD_NS;
+    }
+    threshold = q - pd / 2;
+    cap = 2 * q - pd > q + pd * 3 / 4 ? 2 * q - pd : q + pd * 3 / 4;
+    acc_ns += t - acc_at_ns;
+    acc_at_ns = t;
+    if (acc_ns > cap) {
+        acc_ns = cap;
+    }
+    if (acc_ns < threshold) {
+        return 0;
+    }
+    acc_ns -= q;
+    if (locked && acc_ns < pd / 2) {
+        acc_ns = 0;
+    }
+    last_tick_ns = t;
+    return 1;
+}
+
+int rs64_vi_display_frame(long long frame_ns) {
+    long long d;
+    int due = 0;
+
+    pthread_mutex_lock(&vi_lock);
+    d = frame_ns - last_frame_ns;
+    if (last_frame_ns != 0 && d <= 0) {
+        pthread_mutex_unlock(&vi_lock);
+        return 0;
+    }
+    last_frame_ns = frame_ns;
+    if (!display || paused) {
+        resync = 1;
+    } else if (resync) {
+        resync = 0;
+        acc_ns = 0;
+        acc_at_ns = frame_ns;
+    } else {
+        if (d < LONGEST_FRAME_NS) {
+            measure_period_locked(d);
+        }
+        due = pace_locked(frame_ns);
+    }
+    pthread_mutex_unlock(&vi_lock);
+    if (due) {
+        rs64_vi_retrace();
+    }
+    return due;
+}
+
+static int display_fallback_locked(struct timespec *until) {
+    long long now = mono_ns();
+    long long due = last_frame_ns + PERIOD_NS * 3 / 2;
+
+    if (due < last_tick_ns + PERIOD_NS) {
+        due = last_tick_ns + PERIOD_NS;
+    }
+    if (now < due) {
+        until->tv_sec = due / 1000000000LL;
+        until->tv_nsec = due % 1000000000LL;
+        return 0;
+    }
+    last_tick_ns = now - due < PERIOD_NS ? due : now;
+    acc_ns = 0;
+    acc_at_ns = last_tick_ns;
+    return 1;
 }
 
 static void *vi_main(void *p) {
@@ -77,6 +215,19 @@ static void *vi_main(void *p) {
                 pthread_cond_wait(&vi_resumed, &vi_lock);
             }
             clock_gettime(CLOCK_MONOTONIC, &next);
+            last_tick_ns = mono_ns();
+        }
+        if (display) {
+            struct timespec until;
+            int fallback = display_fallback_locked(&until);
+            pthread_mutex_unlock(&vi_lock);
+            if (fallback) {
+                rs64_vi_retrace();
+            } else {
+                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL);
+            }
+            clock_gettime(CLOCK_MONOTONIC, &next);
+            continue;
         }
         pthread_mutex_unlock(&vi_lock);
         next.tv_nsec += 1000000000L / 60;

@@ -6,27 +6,22 @@ LITERAL = re.compile(r'\brs64_milestone\(\s*"([^"]+)"\s*\)')
 VARIABLE = re.compile(r'\brs64_milestone\(\s*([A-Za-z_]\w*)\s*\)')
 
 
-def source_text(path):
-    text = path.read_text(errors="replace")
-    if path.suffix != ".patch":
-        return text
-    lines = []
-    for line in text.splitlines():
-        if line.startswith(("---", "+++", "@@", "-")):
-            continue
-        lines.append(line[1:])
-    return "\n".join(lines)
+def enclosing_function(text, at):
+    start = text.rfind("\n}", 0, at)
+    end = text.find("\n}", at)
+    return text[start + 1 if start >= 0 else 0:end if end >= 0 else len(text)]
 
 
 def find_milestones(root):
     root = pathlib.Path(root)
-    files = sorted((root / "port" / "patches").rglob("*.patch")) + sorted((root / "port" / "src").rglob("*.c"))
+    files = sorted((root / "src").rglob("*.c")) + sorted((root / "port" / "src").rglob("*.c"))
     names = set()
     for path in files:
-        text = source_text(path)
+        text = path.read_text(errors="replace")
         names.update(LITERAL.findall(text))
-        for var in set(VARIABLE.findall(text)):
-            names.update(re.findall(r'\b' + re.escape(var) + r'\s*=\s*"([^"]+)"', text))
+        for call in VARIABLE.finditer(text):
+            assign = re.compile(r'(?<![\w.>])' + re.escape(call.group(1)) + r'\s*=\s*"([^"]+)"')
+            names.update(assign.findall(enclosing_function(text, call.start())))
     return sorted(names)
 
 

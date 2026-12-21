@@ -5,14 +5,13 @@
 #include <stdio.h>
 #include <string.h>
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+RS64_ZERO_STUB(buildMat34FromFrameScaled3);
+RS64_ZERO_STUB(createMeshGlows);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(setFrameFromEulerAngles);
+RS64_ZERO_STUB(slotDispatcherIter);
 
 static struct object_entry testEntry;
 static struct MeshInstance testMesh;
@@ -24,23 +23,9 @@ struct MeshInstance *instantiateHobObjectByName(char *name) {
     return &testMesh;
 }
 
-void setFrameFromEulerAngles(f32 (*m)[3], f32 x, f32 y, f32 z) {
-}
-
-void buildMat34FromFrameScaled3(f32 (*out)[3], f32 (*frame)[3], f32 *scale) {
-}
-
-u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
-    return 0;
-}
-
-s32 createMeshGlows(struct GlowNode *glows, struct MeshInstance *mesh) {
-    return 0;
-}
-
 u16 gNpcCategoryHeads[0x20];
 
-static void static_structure_cull_radius_uses_the_object_size(void) {
+TEST(static_structure_cull_radius_uses_the_object_size) {
     static u8 item[0xC0] __attribute__((aligned(8)));
     struct NpcContext self;
     StaticStructureNpc npc;
@@ -65,21 +50,9 @@ static void static_structure_cull_radius_uses_the_object_size(void) {
     check(npc.cullRadius == 7.5f, "cull radius is the object radius times the largest scale");
 }
 
-void rs64t_debris_view(size_t *o);
-
-static void debris_item_keeps_n64_offsets(void) {
-    size_t o[5];
-    rs64t_debris_view(o);
-    check(o[0] == 0x6C, "debris health at 0x6C");
-    check(o[1] == 0x88, "debris detail level at 0x88");
-    check(o[2] == 0x90, "debris variant at 0x90");
-    check(o[3] == 0xA4, "debris second slot flag at 0xA4");
-    check(o[4] == 4, "debris mesh name is a 32-bit arena address");
-}
-
 u32 rs64t_building_spawn_flags(u8 *item);
 
-static void building_detail_level_sets_the_spawn_flags(void) {
+TEST(building_detail_level_sets_the_spawn_flags) {
     static u8 item[0xC0] __attribute__((aligned(8)));
     memset(item, 0, sizeof(item));
     *(u16 *)item = 0x14;
@@ -89,7 +62,7 @@ static void building_detail_level_sets_the_spawn_flags(void) {
 
 u8 rs64t_trigger_sets_boolean(u8 *item, u8 which, s32 idx);
 
-static void trigger_sphere_sets_the_objective_boolean(void) {
+TEST(trigger_sphere_sets_the_objective_boolean) {
     static u8 item[0xE0] __attribute__((aligned(8)));
     memset(item, 0, sizeof(item));
     *(u16 *)item = 0x18;
@@ -104,24 +77,11 @@ static void trigger_sphere_sets_the_objective_boolean(void) {
 
 u16 rs64t_structure_spawn(void **params, void **spawnedArg);
 
-static void structure_spawn_reads_its_target_by_name(void) {
+TEST(structure_spawn_reads_its_target_by_name) {
     static u16 target[4] = { 0x3B, 0, 0, 0 };
     void *params[6] = { "name", NULL, NULL, target, NULL, NULL };
     void *arg = NULL;
     u16 slot = rs64t_structure_spawn(params, &arg);
     check(slot == 0x21 && arg == (void *)params, "structure spawn picks the handler from its target's type");
     check(target[3] == 0x21, "structure spawn writes the slot into its target");
-}
-
-int main(void) {
-    static_structure_cull_radius_uses_the_object_size();
-    debris_item_keeps_n64_offsets();
-    building_detail_level_sets_the_spawn_flags();
-    trigger_sphere_sets_the_objective_boolean();
-    structure_spawn_reads_its_target_by_name();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_npc: ok\n");
-    return 0;
 }

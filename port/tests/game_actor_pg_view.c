@@ -2,18 +2,15 @@
 
 #include <stddef.h>
 
-unsigned long rs64t_actor_pg_hit_part(void) {
-    return offsetof(struct PgHitSrc, part);
-}
+#include "main/object_collision.h"
 
-void rs64t_heavy_tmpl_pg(unsigned long *o) {
-    o[0] = offsetof(struct PgHeavyTmpl, velocity);
-    o[1] = offsetof(struct PgHeavyTmpl, gravity);
-    o[2] = offsetof(struct PgHeavyTmpl, lifetime);
-    o[3] = offsetof(struct PgHeavyTmpl, bounce);
-    o[4] = offsetof(struct PgHeavyTmpl, pivotX);
-    o[5] = offsetof(struct PgHeavyTmpl, spinRate);
-}
+_Static_assert(offsetof(struct PgHitSrc, part) == offsetof(struct SegmentSphereHit, part), "explosion hit view part");
+_Static_assert(offsetof(struct PgHeavyTmpl, velocity) == offsetof(struct HeavyMechPartTmpl, velocity), "power generator template velocity");
+_Static_assert(offsetof(struct PgHeavyTmpl, gravity) == offsetof(struct HeavyMechPartTmpl, accelY), "power generator template accelY");
+_Static_assert(offsetof(struct PgHeavyTmpl, lifetime) == offsetof(struct HeavyMechPartTmpl, timer), "power generator template timer");
+_Static_assert(offsetof(struct PgHeavyTmpl, bounce) == offsetof(struct HeavyMechPartTmpl, bounce), "power generator template bounce");
+_Static_assert(offsetof(struct PgHeavyTmpl, pivotX) == offsetof(struct HeavyMechPartTmpl, pivot), "power generator template pivot");
+_Static_assert(offsetof(struct PgHeavyTmpl, spinRate) == offsetof(struct HeavyMechPartTmpl, spinRate), "power generator template spinRate");
 
 static struct ActorObject *pgHealthObj;
 static s32 *pgHealthTable;

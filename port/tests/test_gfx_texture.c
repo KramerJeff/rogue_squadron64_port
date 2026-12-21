@@ -8,14 +8,7 @@
 #include "rs64_native.h"
 #include "../src/gfx/gfx.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static u32 addr32(const void *p) {
     return (u32)(uintptr_t)p;
@@ -80,7 +73,10 @@ static const Rs64GfxTexture *load_and_decode(Rs64GfxFrame *f, int slot, const u8
     return decode(f, G_TX_RENDERTILE);
 }
 
-static void decode_rgba16(Rs64GfxFrame *f) {
+static Rs64GfxFrame frame;
+
+TEST(decode_rgba16) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0xF8, 0x01, 0x07, 0xC1, 0x00, 0x3F, 0xFF, 0xFE,
                              0x00, 0x01, 0x84, 0x21, 0xF8, 0x00, 0x07, 0xC0};
     const Rs64GfxTexture *t = load_and_decode(f, 0, b, sizeof(b), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1);
@@ -98,7 +94,8 @@ static void decode_rgba16(Rs64GfxFrame *f) {
     check(t->clamp_t && !t->mirror_t && t->mirror_s && !t->clamp_s, "rgba16: clamp and mirror flags");
 }
 
-static void decode_rgba32(Rs64GfxFrame *f) {
+TEST(decode_rgba32) {
+    Rs64GfxFrame *f = &frame;
     u8 b[32];
     int i;
     const Rs64GfxTexture *t;
@@ -116,7 +113,8 @@ static void decode_rgba32(Rs64GfxFrame *f) {
     check(texel(t, 1, 1, b[20], b[21], b[22], b[23]), "rgba32: second row");
 }
 
-static void decode_ia16(Rs64GfxFrame *f) {
+TEST(decode_ia16) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
                              0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0xFF};
     const Rs64GfxTexture *t = load_and_decode(f, 4, b, sizeof(b), G_IM_FMT_IA, G_IM_SIZ_16b, 1);
@@ -128,7 +126,8 @@ static void decode_ia16(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_ia8(Rs64GfxFrame *f) {
+TEST(decode_ia8) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0x3C, 0xF0, 0x0F, 0x81, 0, 0, 0, 0, 0xA5, 0x11, 0x22, 0x33, 0, 0, 0, 0};
     const Rs64GfxTexture *t = load_and_decode(f, 6, b, sizeof(b), G_IM_FMT_IA, G_IM_SIZ_8b, 1);
 
@@ -140,7 +139,8 @@ static void decode_ia8(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_ia4(Rs64GfxFrame *f) {
+TEST(decode_ia4) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0xE1, 0x2F, 0, 0, 0, 0, 0, 0, 0x81, 0x00, 0, 0, 0, 0, 0, 0};
     const Rs64GfxTexture *t = load_and_decode(f, 8, b, sizeof(b), G_IM_FMT_IA, G_IM_SIZ_4b, 1);
 
@@ -153,7 +153,8 @@ static void decode_ia4(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_i8(Rs64GfxFrame *f) {
+TEST(decode_i8) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0x00, 0x40, 0x80, 0xFF, 0, 0, 0, 0, 0x12, 0x34, 0x56, 0x78, 0, 0, 0, 0};
     const Rs64GfxTexture *t = load_and_decode(f, 10, b, sizeof(b), G_IM_FMT_I, G_IM_SIZ_8b, 1);
 
@@ -164,7 +165,8 @@ static void decode_i8(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_i4(Rs64GfxFrame *f) {
+TEST(decode_i4) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0x8F, 0x01, 0, 0, 0, 0, 0, 0, 0x5A, 0xC3, 0, 0, 0, 0, 0, 0};
     const Rs64GfxTexture *t = load_and_decode(f, 12, b, sizeof(b), G_IM_FMT_I, G_IM_SIZ_4b, 1);
 
@@ -184,7 +186,8 @@ static Gfx *load_tlut(Gfx *p, const u8 *pal, int count, int tmem) {
     return p;
 }
 
-static void decode_ci8(Rs64GfxFrame *f) {
+TEST(decode_ci8) {
+    Rs64GfxFrame *f = &frame;
     u8 *pal = arena(14);
     u8 *img = arena(15);
     Gfx *list = list_begin(16);
@@ -216,7 +219,8 @@ static void decode_ci8(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_ci4(Rs64GfxFrame *f) {
+TEST(decode_ci4) {
+    Rs64GfxFrame *f = &frame;
     u8 *pal = arena(17);
     u8 *img = arena(18);
     Gfx *list = list_begin(19);
@@ -249,7 +253,8 @@ static void decode_ci4(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_ci8_ia16_tlut(Rs64GfxFrame *f) {
+TEST(decode_ci8_ia16_tlut) {
+    Rs64GfxFrame *f = &frame;
     u8 *pal = arena(20);
     u8 *img = arena(21);
     Gfx *list = list_begin(22);
@@ -275,7 +280,8 @@ static void decode_ci8_ia16_tlut(Rs64GfxFrame *f) {
     }
 }
 
-static void loadtile_odd_row_swap(Rs64GfxFrame *f) {
+TEST(loadtile_odd_row_swap) {
+    Rs64GfxFrame *f = &frame;
     u8 *img = arena(23);
     Gfx *list = list_begin(24);
     Gfx *p = list;
@@ -306,7 +312,8 @@ static void loadtile_odd_row_swap(Rs64GfxFrame *f) {
     }
 }
 
-static void oversized_load_clamped(Rs64GfxFrame *f) {
+TEST(oversized_load_clamped) {
+    Rs64GfxFrame *f = &frame;
     u8 *img = rs64_rdram_base() + 0x600000;
     Gfx *list = list_begin(25);
     Gfx *p = list;
@@ -335,7 +342,8 @@ static void oversized_load_clamped(Rs64GfxFrame *f) {
     check(rs64_gfx_tmem_guard_intact(), "oversized: decode leaves the guard bytes alone");
 }
 
-static void cache_hits_on_same_bytes(Rs64GfxFrame *f) {
+TEST(cache_hits_on_same_bytes) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0xF8, 0x01, 0x07, 0xC1, 0x00, 0x3F, 0xFF, 0xFE,
                              0x00, 0x01, 0x84, 0x21, 0xF8, 0x00, 0x07, 0xC0};
     u8 *img = arena(26);
@@ -381,7 +389,8 @@ static void cache_hits_on_same_bytes(Rs64GfxFrame *f) {
     }
 }
 
-static void decode_reused_across_frames(Rs64GfxFrame *f) {
+TEST(decode_reused_across_frames) {
+    Rs64GfxFrame *f = &frame;
     static const u8 b[16] = {0x12, 0x35, 0x56, 0x79, 0x9A, 0xBD, 0xDE, 0xF1,
                              0x0F, 0xED, 0xCB, 0xA9, 0x87, 0x65, 0x43, 0x21};
     static const u8 c[16] = {0x21, 0x43, 0x65, 0x87, 0xA9, 0xCB, 0xED, 0x0F,
@@ -403,24 +412,4 @@ static void decode_reused_across_frames(Rs64GfxFrame *f) {
     t = load_and_decode(f, 30, c, sizeof(c), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1);
     check(rs64_gfx_texture_decode_count() == before + 1, "reuse: different bytes decode");
     check(t != NULL && memcmp(t->rgba, first, sizeof(first)) != 0, "reuse: different bytes give different texels");
-}
-
-int main(void) {
-    static Rs64GfxFrame frame;
-
-    decode_rgba16(&frame);
-    decode_rgba32(&frame);
-    decode_ia16(&frame);
-    decode_ia8(&frame);
-    decode_ia4(&frame);
-    decode_i8(&frame);
-    decode_i4(&frame);
-    decode_ci8(&frame);
-    decode_ci4(&frame);
-    decode_ci8_ia16_tlut(&frame);
-    loadtile_odd_row_swap(&frame);
-    oversized_load_clamped(&frame);
-    cache_hits_on_same_bytes(&frame);
-    decode_reused_across_frames(&frame);
-    return failures != 0;
 }

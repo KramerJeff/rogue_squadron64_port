@@ -12,7 +12,5 @@ void rs64t_parse_triggers(u32 *list, s32 count) {
     parseDatEventTriggers(list, count);
 }
 
-void rs64t_trigger_list_view(size_t *o) {
-    o[0] = offsetof(DatObjectList, objs);
-    o[1] = sizeof(((DatObjectList *)0)->objs);
-}
+_Static_assert(offsetof(DatObjectList, objs) == offsetof(struct dat_file_header, type7_ptrs), "trigger zones are the type-7 list");
+_Static_assert(sizeof(((DatObjectList *)0)->objs) == 4, "trigger zone list is a word");

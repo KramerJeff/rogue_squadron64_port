@@ -7,14 +7,8 @@
 
 #include "../src/png.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
 static long file_size(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -28,7 +22,10 @@ static long file_size(const char *path) {
     return n;
 }
 
-static void round_trip(const char *path) {
+static char path[512];
+static char bad[600];
+
+TEST(round_trip) {
     static const u8 image[3 * 2 * 4] = {
         255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255,
         10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 0,
@@ -44,7 +41,7 @@ static void round_trip(const char *path) {
     free(back);
 }
 
-static void bad_crc_rejected(const char *path, const char *bad) {
+TEST(bad_crc_rejected) {
     FILE *in = fopen(path, "rb");
     long n = file_size(path);
     u8 *bytes = malloc((size_t)n);
@@ -67,7 +64,7 @@ static void bad_crc_rejected(const char *path, const char *bad) {
     free(bytes);
 }
 
-static void big_image_spans_blocks(const char *path) {
+TEST(big_image_spans_blocks) {
     int w = 200;
     int h = 100;
     u8 *image = malloc((size_t)w * h * 4);
@@ -87,21 +84,18 @@ static void big_image_spans_blocks(const char *path) {
 }
 
 int main(void) {
-    char path[512];
-    char bad[600];
     int fd;
+    int result;
+
     snprintf(path, sizeof(path), "%s/rs64_png_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
     fd = mkstemp(path);
-
     if (fd < 0) {
         return 1;
     }
     close(fd);
     snprintf(bad, sizeof(bad), "%s.bad", path);
-    round_trip(path);
-    bad_crc_rejected(path, bad);
-    big_image_spans_blocks(path);
+    result = rs64_test_run();
     unlink(path);
     unlink(bad);
-    return failures != 0;
+    return result;
 }

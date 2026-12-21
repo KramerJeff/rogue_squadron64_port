@@ -120,7 +120,7 @@ void streamCorrectLoops(void) {
 
 struct SampleInfo {
     u32 info;
-    u16 *addr;
+    u32 addr;
     s32 offset;
     u32 length;
     s32 loop;
@@ -148,13 +148,14 @@ s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 s
             streamInfo[voice].last = 0;
             streamInfo[voice].user = user;
             sample.info = frq | 0x400000;
-            sample.addr = buffer;
+            sample.addr = (u32)(uintptr_t)buffer;
             sample.offset = 0;
             sample.length = size;
             sample.loop = 0;
             sample.loopLength = size;
             sample.compType = 0;
             musyxInitVoiceFromSample(voice, &sample, 1);
+            rs64_musyx_voice_in_ram(voice);
             musyxSetVoicePitchBend(voice, (u32)((f32)frq / (f32)synthInfoMixFrq * 4096.0f));
             setVoiceModulationParams(voice, vol << 16, pan << 16, span << 16, fxVol << 16);
             musyxTriggerVoiceAttack(voice);
@@ -287,13 +288,13 @@ void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan UNUSED, 
     s32 vid = em->vid;
 
     if (em->flags & 0x100000) {
-        synthFXVolume(vid, clip127(em->fade * vol * 127.0f));
+        synthFXVolume(vid, clip127(f32ToU32TruncWS(em->fade * vol * 127.0f)));
     } else {
-        synthFXVolume(vid, clip127(vol * 127.0f));
+        synthFXVolume(vid, clip127(f32ToU32TruncWS(vol * 127.0f)));
     }
-    synthFXPanning(vid, clip127((1.0f + xPan) * 64.0f));
-    synthFXSurroundPanning(vid, clip127((1.0f - zPan) * 64.0f));
-    synthFXDoppler(vid, clip3FFF(doppler * 8192.0f));
+    synthFXPanning(vid, clip127(f32ToU32TruncWS((1.0f + xPan) * 64.0f)));
+    synthFXSurroundPanning(vid, clip127(f32ToU32TruncWS((1.0f - zPan) * 64.0f)));
+    synthFXDoppler(vid, clip3FFF(f32ToU32TruncWS(doppler * 8192.0f)));
 }
 
 
@@ -465,7 +466,7 @@ s32 sndRemoveEmitter(struct SndEmitter *em) {
 }
 
 struct SndEmitterVoiceView {
-    u8 pad00[8];
+    void *link[2];
     u32 flags;
     u8 pad0C[0x28];
     s32 vid;

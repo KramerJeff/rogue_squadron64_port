@@ -65,7 +65,13 @@ u16 rumblePatternOnTimes[13][20];
 u32 D_mission_overlay_8010B9B8[2];
 u16 rumblePatternOffTimes[13][20];
 u32 D_mission_overlay_8010BBC8[2];
-u8 gRumblePatterns[13][12];
+struct PlayerRumblePattern {
+    u16 len;       /* total time */
+    u16 stepCount;
+    u16 *onTimes;  /* motor-on time of each step */
+    u16 *offTimes; /* motor-off time of each step */
+};
+u8 gRumblePatterns[13][sizeof(struct PlayerRumblePattern)];
 f32 gGroundPitchBlend;
 f32 gGroundRollBlend;
 
@@ -166,12 +172,6 @@ u16 rumblePatternFirstOffTimes[] = {
     0x0002,
 };
 
-struct PlayerRumblePattern {
-    u16 len;       /* total time */
-    u16 stepCount;
-    u16 *onTimes;  /* motor-on time of each step */
-    u16 *offTimes; /* motor-off time of each step */
-};
 
 
 
@@ -182,13 +182,13 @@ static inline void startPlayerRumblePatternInline(struct inner_player_struct *cr
     if (gMissionMode != 0) {
         return;
     }
-    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
+    if (patternId < craft->rumblePatternId && isRumbleSlotActive((u8)craft->playerIndex)) {
         return;
     }
     if (craft->rumbleHandle != -1) {
         stopRumbleEffect(craft->rumbleHandle);
     }
-    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+    craft->rumbleHandle = startRumbleEffect((u8)craft->playerIndex, (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
     if (craft->rumbleHandle != -1) {
         craft->rumblePatternId = patternId;
     }
@@ -202,7 +202,7 @@ void initPlayerRumblePatterns(struct inner_player_struct *craft) {
     f32 offTime;
 
     stopAllRumbleEffects();
-    clearControllerPakPresence(((u8 *)&craft->playerIndex)[3]);
+    clearControllerPakPresence((u8)craft->playerIndex);
     craft->rumblePatternId = 0;
     craft->rumbleHandle = -1;
     for (i = 0; i < 13; i++) {
@@ -234,7 +234,6 @@ struct UnkPlayerMtx {
 extern Vec3f gLevelCenter;
 void normalizeVec3IfNonZero(Vec3f);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;
@@ -395,9 +394,9 @@ void applyCraftPushVelocity(struct inner_player_struct *craft, f32 dt) {
 
 
 struct PlayerCraftFlagsView {
-    u8 pad000[0x184];
+    u8 pad000[offsetof(struct player_struct, inner.stateFlags.flags)];
     u16 craftFlags; /* gPlayers[i].inner.stateFlags.flags */
-    u8 pad186[0x11A];
+    u8 pad186[sizeof(struct player_struct) - offsetof(struct player_struct, inner.stateFlags.flags) - sizeof(u16)];
 };
 extern u8 D_main_bss_80138058[];
 
@@ -429,7 +428,7 @@ struct TerrainSample {
 
 /* inner_player_struct 0x1A4: two smoothed ground normals (u32 groundNormals[6] in player.h) */
 struct PlayerNormalView {
-    u8 pad000[0x1A4];
+    u8 pad000[offsetof(struct inner_player_struct, groundNormals)];
     struct Struct3f n[2];
 };
 
@@ -493,7 +492,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             effectScaleB = 0.2f;
             if (heightAboveGround < groundEffectHeight) {
                 if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
-                    spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
+                    spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, buf, effectScaleB);
                 }
                 startCraftGroundWashSound(craft);
             } else if (craft->groundSoundActive != 0) {
@@ -522,7 +521,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     }
     if (heightAboveGround < groundEffectHeight) {
         if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
-            spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
+            spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, buf, effectScaleB);
         }
         startCraftGroundWashSound(craft);
     } else if (craft->groundSoundActive != 0) {
@@ -739,7 +738,7 @@ struct SceneObjectEntry {
 
 struct SceneObjectList {
     u32 count;
-    struct SceneObjectEntry **items;
+    u32 items;
 };
 
 extern s32 gObjectiveCounts[0x80];
@@ -756,7 +755,7 @@ struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *point) {
     bestDist = 1e7f;
     best = NULL;
     for (i = 0; i < ((struct SceneObjectList *)gLevelDat.file)->count; i++) {
-        obj = ((struct SceneObjectList *)gLevelDat.file)->items[i];
+        obj = (struct SceneObjectEntry *)RS64_DAT_ITEM(((struct SceneObjectList *)gLevelDat.file)->items, i);
         if (obj->type != 2) {
             continue;
         }
@@ -957,7 +956,7 @@ void crashPlayerCraft(struct inner_player_struct *craft, u8 hitGround) {
 burst:
     startCrashOrbitCamera(craft);
 skip:
-    *(f32 *)((u8 *)craft + 0xC0) = 0.0f;
+    craft->currentHealth = 0.0f;
 
     startPlayerRumblePatternInline(craft, 12);
     sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
@@ -1156,7 +1155,7 @@ void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
     if (craft->stateTimer <= 0.0f) {
         flags = craft->stateFlags.flags | 0x100;
         craft->stateFlags.flags = flags;
-        if (*(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0) & 0x20) {
+        if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 0x20) {
             return;
         }
         craft->stateFlags.flags = (flags & 0xFFE6) | 0x20;
@@ -1168,7 +1167,7 @@ void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
             craft->frame.v.pos[1] = ground[1] - 0.125f;
         }
         if (gMissionMode == 0) {
-            gDyingPlayerIndex = ((u8 *)&craft->playerIndex)[3];
+            gDyingPlayerIndex = (u8)craft->playerIndex;
             gMissionEventRequests |= 2;
         }
         return;
@@ -1434,7 +1433,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     if (gDebugFreeCameraActive != 0 && (gSceneViewSlots[craft->playerIndex].camera->flags & 0x80)) {
         return;
     }
-    flags = *(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0);
+    flags = gPlayers[craft->playerIndex].inner.stateFlags.flags;
     if (flags & 8) {
         updateCraftDeathSpiral(craft, dt);
         return;
@@ -2035,13 +2034,13 @@ void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) 
     if (gMissionMode != 0) {
         return;
     }
-    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
+    if (patternId < craft->rumblePatternId && isRumbleSlotActive((u8)craft->playerIndex)) {
         return;
     }
     if (craft->rumbleHandle != -1) {
         stopRumbleEffect(craft->rumbleHandle);
     }
-    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+    craft->rumbleHandle = startRumbleEffect((u8)craft->playerIndex, (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
     if (craft->rumbleHandle != -1) {
         craft->rumblePatternId = patternId;
     }
@@ -2108,9 +2107,9 @@ struct UnkVec3Words {
 };
 
 struct UnkPlayerSlotPos {
-    u8 pad000[0x19C];
+    u8 pad000[offsetof(struct player_struct, inner.pushVelocity)];
     struct UnkVec3Words pushVelocity; /* inner.pushVelocity */
-    u8 pad1A8[0xF8];
+    u8 pad1A8[sizeof(struct player_struct) - offsetof(struct player_struct, inner.pushVelocity) - sizeof(struct UnkVec3Words)];
 };
 
 void setPlayerCraftPushVelocity(u8 playerIndex, struct UnkVec3Words *velocity) {
@@ -2148,9 +2147,9 @@ f32 getFlightLimitMinY(void) {
 }
 
 struct PlayerHealthView {
-    u8 pad00[0xB4];
+    u8 pad00[offsetof(struct inner_player_struct, craftType)];
     u16 craftType;
-    u8 padB6[0xA];
+    u8 padB6[offsetof(struct inner_player_struct, currentHealth) - offsetof(struct inner_player_struct, craftType) - sizeof(u16)];
     f32 currentHealth;
     f32 maxHealth;
 };

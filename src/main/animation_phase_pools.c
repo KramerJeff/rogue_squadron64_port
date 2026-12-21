@@ -2,6 +2,7 @@
 // tickAnimatedTextures) holds textures whose frames all come from one asset; each frame is uploaded
 // in turn as an 8.8 fixed-point phase advances at a set rate. The 8 texture anim slots (registerTextureAnimSlot,
 // tickTextureAnimSlots) cycle a run of entries in a texture's TLUT (palette cycling).
+#include "textures.h"
 #include "common.h"
 
 #include "main/animation_phase_pools.h"
@@ -105,20 +106,21 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName) {
     h = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, (void *)h, 0, size, file);
     teardownAssetDma(gMainLoopWorkerId, (void *)h);
+    file = rs64_image_file_replace(file, size, (u32 *)&size);
+    p = file;
     e->frameCount = 0;
     while ((u32)(file + size - p) > 0x10) {
-        p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);
+        p = (u8 *)(((uintptr_t)p + *(s32 *)p + 7) & ~(uintptr_t)3);
         e->frameCount++;
     }
     e->frames = rs_malloc(e->frameCount * desc.size + 0x14, 0);
     p = file;
     zmemcpy(e->frames, &desc, 0x14);
     for (i = 0; i < e->frameCount; i++) {
-        full_header_image_offset_convert((struct texture_entry *)(p + 4), (u32)(p + 4));
-        pal = *(u8 **)(p + 0x24);
+        pal = ((struct full_image_header *)p)->ent.plte_offset;
         dst = (u8 *)e->frames + (desc.size * i + 0x14);
-        loadAndDecodeTexture((struct TextureDescriptor *)e->frames, &dst, p + 4, pal);
-        p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);
+        loadAndDecodeTexture((struct TextureDescriptor *)e->frames, &dst, (u8 *)&((struct full_image_header *)p)->ent, pal);
+        p = (u8 *)(((uintptr_t)p + *(s32 *)p + 7) & ~(uintptr_t)3);
     }
     rs_free(file);
     return slot;

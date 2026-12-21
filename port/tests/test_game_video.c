@@ -6,53 +6,25 @@
 struct FrameRenderState gFrameRenderState;
 u8 gVideoFlags[12];
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(discardFramebufferHeap);
+RS64_ZERO_STUB(getViModeType);
+RS64_ZERO_STUB(osCreateMesgQueue);
+RS64_ZERO_STUB(osRecvMesg);
+RS64_ZERO_STUB(osSendMesg);
+RS64_ZERO_STUB(osViSetSpecialFeatures);
+RS64_ZERO_STUB(osViSwapBuffer);
+RS64_ZERO_STUB(osWritebackDCache);
+RS64_ZERO_STUB(osYieldThread);
+RS64_ZERO_STUB(rs_memset);
+
 static OSViMode *set_mode;
 static u16 fb_a[512 * 448];
 static u16 fb_b[512 * 448];
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count) {
-}
-
-s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag) {
-    return 0;
-}
-
-s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag) {
-    return 0;
-}
-
-void osYieldThread(void) {
-}
-
-void osWritebackDCache(void *p, s32 n) {
-}
-
-void osViSwapBuffer(void *p) {
-}
-
 void osViSetMode(OSViMode *mode) {
     set_mode = mode;
-}
-
-void osViSetSpecialFeatures(u32 func) {
-}
-
-void discardFramebufferHeap(void) {
-}
-
-void rs_memset(u8 *p, u8 v, u32 n) {
-}
-
-u8 getViModeType(void) {
-    return 0;
 }
 
 static void init(s16 width, s16 height, u16 top, u16 bottom, u8 interlace, u8 shared) {
@@ -64,7 +36,7 @@ static void init(s16 width, s16 height, u16 top, u16 bottom, u8 interlace, u8 sh
     initVideoSubsystem(width, height, top, bottom, 16, 1, 1, 0, 0, interlace, shared, 0, 0, fbs, 1, 1);
 }
 
-static void title_mode(void) {
+TEST(title_mode) {
     int i;
     init(512, 448, 16, 16, 1, 1);
     check(set_mode == &gViModes[0], "title: antialiased mode 0 set");
@@ -77,7 +49,7 @@ static void title_mode(void) {
     }
 }
 
-static void mission_mode(void) {
+TEST(mission_mode) {
     int i;
     init(320, 224, 8, 8, 0, 0);
     check(set_mode == &gViModes[0], "mission: antialiased mode 0 set");
@@ -90,7 +62,7 @@ static void mission_mode(void) {
     }
 }
 
-static void blanking_keeps_the_first_line(void) {
+TEST(blanking_keeps_the_first_line) {
     init(512, 448, 16, 16, 1, 1);
     swapBufferWithViMode();
     check(set_mode == &gCurrentViMode.mode, "swap: the copy is set");
@@ -100,11 +72,4 @@ static void blanking_keeps_the_first_line(void) {
     selectAndApplyViMode();
     check(gCurrentViMode.mode.fldRegs[0].vStart == ((53u << 16) | 53), "select: field 0 blanked at line 53");
     check(gCurrentViMode.mode.fldRegs[1].vStart == ((53u << 16) | 53), "select: field 1 blanked at line 53");
-}
-
-int main(void) {
-    title_mode();
-    mission_mode();
-    blanking_keeps_the_first_line();
-    return failures != 0;
 }

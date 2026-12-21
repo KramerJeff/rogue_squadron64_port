@@ -3,9 +3,10 @@
 
 #include "PR/ultratypes.h"
 
-extern u8 gExplosionTextures[];
-extern u8 gSmokeColorRampAlt[16][4];
-extern u8 gSmokeColorRamp[16][4];
+extern u8 *gExplosionTextures;
+u8 (*rs64_smoke_ramp(int alt))[4];
+#define gSmokeColorRamp (rs64_smoke_ramp(0))
+#define gSmokeColorRampAlt (rs64_smoke_ramp(1))
 
 void spawnRandomScaleColoredEffectFromCaller(void *pos, f32 scale, f32 finalScale, u8 *color);
 
@@ -19,7 +20,7 @@ s32 ionExplosionNpcHandler(struct NpcContext *npc, u16 cmd, void *arg);
 void loadExplosionTextures(void);
 void spawnRandomScaleEffectDefault(void *pos);
 void spawnExplosionSprite(void *pos, f32 scale);
-void spawnRandomScaleColoredEffectAltVariant(s32 pos, f32 scale);
+void spawnRandomScaleColoredEffectAltVariant(f32 *pos, f32 scale);
 void spawnSmokePuff(f32 *pos, f32 scale, void *color);
 
 #endif

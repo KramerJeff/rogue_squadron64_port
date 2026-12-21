@@ -2,21 +2,15 @@
 
 #include <stdio.h>
 
-static int failures;
-static u8 heap[0x100];
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+static u8 heap[0x100];
 
 void *rs_malloc(u32 size, u16 flags) {
     return size <= sizeof(heap) ? heap : NULL;
 }
 
-static void shield_mesh_state_reads_the_mesh_by_name(void) {
+TEST(shield_mesh_state_reads_the_mesh_by_name) {
     static struct MeshInstance inst;
     static struct meshdef1 instMesh;
     static struct meshdef1 src;
@@ -56,13 +50,4 @@ static void shield_mesh_state_reads_the_mesh_by_name(void) {
     state.slot[1].active = 0;
     transformMeshVerticesForNpc((struct NpcMeshState *)&state);
     check((src.flags & 0x20) != 0, "shield colours mark the source mesh");
-}
-
-int main(void) {
-    shield_mesh_state_reads_the_mesh_by_name();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_shield: ok\n");
-    return 0;
 }

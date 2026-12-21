@@ -451,11 +451,11 @@ s32 isCraftAvailableByIdx(s32 craftId) {
 }
 
 u16 getScreenWidth(void) {
-    return *(u16 *)((u8 *)&gBootConfig + 0x12);
+    return gBootConfig.videoMode.width;
 }
 
 u16 getScreenHeight(void) {
-    return *(u16 *)((u8 *)&gBootConfig + 0x14);
+    return gBootConfig.videoMode.height;
 }
 
 s32 getLevelMeshFlagsPrimary(void) {

@@ -9,6 +9,7 @@
 #include "../gfx/gfx.h"
 #include "../os/os_internal.h"
 #include "art.h"
+#include "../hash.h"
 
 void *malloc(size_t size);
 void *calloc(size_t count, size_t size);
@@ -50,6 +51,7 @@ typedef struct {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static CachedImage images[MAX_IMAGES];
 static u32 image_next;
+static u32 art_version;
 static FontArt fonts[2];
 static const int game_font_ids[2] = {0, 4};
 
@@ -59,16 +61,6 @@ static u32 be16(const u8 *p) {
 
 static u32 be32(const u8 *p) {
     return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u64 hash(u64 h, const void *data, size_t n) {
-    const u8 *p = data;
-    size_t i;
-    for (i = 0; i < n; i++) {
-        h ^= p[i];
-        h *= 0x100000001B3ull;
-    }
-    return h;
 }
 
 static int describe(const struct TextureDataSlot *t, Rs64GfxImage *img) {
@@ -135,6 +127,7 @@ static void forget(u16 texture_id) {
     if (slot != NULL) {
         free(slot->rgba);
         slot->rgba = NULL;
+        art_version++;
     }
     pthread_mutex_unlock(&lock);
 }
@@ -171,12 +164,12 @@ static void prepare_one(u16 texture_id) {
         img.tlut_type = G_TT_RGBA16;
         tlut_bytes = img.siz == G_IM_SIZ_4b ? 16 * 2 : 256 * 2;
     }
-    key = hash(0xCBF29CE484222325ull, &t->format, sizeof(t->format));
-    key = hash(key, &t->width, sizeof(t->width));
-    key = hash(key, &t->height, sizeof(t->height));
-    key = hash(key, img.texels, (size_t)img.line * img.height);
+    key = rs64_hash_bytes(0xCBF29CE484222325ull, &t->format, sizeof(t->format));
+    key = rs64_hash_bytes(key, &t->width, sizeof(t->width));
+    key = rs64_hash_bytes(key, &t->height, sizeof(t->height));
+    key = rs64_hash_bytes(key, img.texels, (size_t)img.line * img.height);
     if (tlut_bytes != 0) {
-        key = hash(key, img.tlut, tlut_bytes);
+        key = rs64_hash_bytes(key, img.tlut, tlut_bytes);
     }
 
     pthread_mutex_lock(&lock);
@@ -202,6 +195,7 @@ static void prepare_one(u16 texture_id) {
     slot->height = img.height;
     slot->key = key;
     slot->rgba = rgba;
+    art_version++;
     pthread_mutex_unlock(&lock);
 }
 
@@ -244,7 +238,17 @@ void rs64_bottom_art_reset(void) {
         images[i].rgba = NULL;
     }
     image_next = 0;
+    art_version++;
     pthread_mutex_unlock(&lock);
+}
+
+u32 rs64_bottom_art_version(void) {
+    u32 v;
+
+    pthread_mutex_lock(&lock);
+    v = art_version;
+    pthread_mutex_unlock(&lock);
+    return v;
 }
 
 static int name_is(const u8 *entry, const char *name, size_t len) {
@@ -418,6 +422,7 @@ static void publish_font(int font, int state, const Glyph *glyphs) {
         __builtin_memcpy(fonts[font].glyph, glyphs, sizeof(fonts[font].glyph));
     }
     fonts[font].state = state;
+    art_version++;
     pthread_mutex_unlock(&lock);
 }
 

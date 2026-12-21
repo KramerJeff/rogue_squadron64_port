@@ -34,19 +34,43 @@ class FindTest(unittest.TestCase):
     def test_literal_and_variable_calls(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            write(root, "port/patches/src/a.c.patch",
-                  "--- a/src/a.c\n+++ b/src/a.c\n@@ -1 +1,9 @@\n"
-                  "+    rs64_milestone(\"alpha\");\n"
-                  "-    rs64_milestone(\"removed\");\n"
-                  "+    switch (s) {\n"
-                  "+    case 1:\n"
-                  "+        name = \"beta\";\n"
-                  "+        break;\n"
-                  "+    }\n"
-                  "+    rs64_milestone(name);\n")
+            write(root, "src/main/a.c",
+                  "void a(int s) {\n"
+                  "    rs64_milestone(\"alpha\");\n"
+                  "    switch (s) {\n"
+                  "    case 1:\n"
+                  "        name = \"beta\";\n"
+                  "        break;\n"
+                  "    }\n"
+                  "    rs64_milestone(name);\n"
+                  "}\n")
             write(root, "port/src/b.c", "void f(void) {\n    rs64_milestone(\"gamma\");\n}\n")
             write(root, "port/src/c.c", "void rs64_milestone(const char *name) {\n    other = \"not_one\";\n}\n")
             self.assertEqual(gen_milestones.find_milestones(root), ["alpha", "beta", "gamma"])
+
+    def test_variable_names_come_from_the_calling_function_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write(root, "src/menu_overlay/a.c",
+                  "void setup(void) {\n"
+                  "    scenes[0].name = \"+field\";\n"
+                  "    scene->name = \"-arrow\";\n"
+                  "}\n"
+                  "void other(void) {\n"
+                  "    char *name;\n"
+                  "    name = \"elsewhere\";\n"
+                  "}\n"
+                  "void entry(int s) {\n"
+                  "    char *name = \"first\";\n"
+                  "    if (s) {\n"
+                  "        name = \"second\";\n"
+                  "    }\n"
+                  "    rs64_milestone(name);\n"
+                  "}\n"
+                  "void after(void) {\n"
+                  "    name = \"later\";\n"
+                  "}\n")
+            self.assertEqual(gen_milestones.find_milestones(root), ["first", "second"])
 
     def test_no_milestones_fails(self):
         with tempfile.TemporaryDirectory() as tmp:

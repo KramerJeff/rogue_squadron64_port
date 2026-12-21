@@ -11,6 +11,7 @@
 
 static u32 segments[16];
 static u32 segments_set;
+static u32 resolves;
 static uintptr_t image_first;
 static uintptr_t image_last;
 
@@ -112,10 +113,16 @@ static void *resolve_direct(u32 addr) {
     return NULL;
 }
 
+u32 rs64_gfx_resolve_count(void) {
+    return resolves;
+}
+
 void *rs64_gfx_resolve(u32 addr) {
-    void *p = resolve_direct(addr);
+    void *p;
     int segment;
 
+    resolves++;
+    p = resolve_direct(addr);
     if (p != NULL) {
         return p;
     }
@@ -124,6 +131,21 @@ void *rs64_gfx_resolve(u32 addr) {
         if (segments_set & (1u << segment)) {
             return resolve_direct(segments[segment] + (addr & 0xFFFFFF));
         }
+    }
+    return NULL;
+}
+
+const u8 *rs64_gfx_region_end(const void *p) {
+    uintptr_t at = (uintptr_t)p;
+    uintptr_t end = (uintptr_t)rs64_rdram_end();
+    uintptr_t first;
+    uintptr_t last;
+
+    if (at >= (uintptr_t)rs64_rdram_base() && at < end) {
+        return (const u8 *)end;
+    }
+    if (image_window(&first, &last) && at >= first && at <= last) {
+        return (const u8 *)last + 1;
     }
     return NULL;
 }

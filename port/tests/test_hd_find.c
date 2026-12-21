@@ -5,14 +5,7 @@
 
 #include "../src/gfx/hd_pack.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void make_dir(char *dir, size_t size) {
     const char *base = getenv("TMPDIR");
@@ -47,7 +40,7 @@ static void make_packs(char *save, size_t size, char *packs, size_t packs_size) 
     }
 }
 
-static void cli_wins(void) {
+TEST(cli_wins) {
     char save[512];
     char packs[600];
     char out[1024];
@@ -57,7 +50,7 @@ static void cli_wins(void) {
     check(strcmp(out, "/x/cli.zip") == 0, "cli_wins: path is the cli one");
 }
 
-static void env_beats_folder(void) {
+TEST(env_beats_folder) {
     char save[512];
     char packs[600];
     char out[1024];
@@ -69,7 +62,7 @@ static void env_beats_folder(void) {
     check(strcmp(out, "/x/env.zip") == 0, "env_beats_folder: empty cli gives env");
 }
 
-static void folder_first_zip_by_name(void) {
+TEST(folder_first_zip_by_name) {
     char save[512];
     char packs[600];
     char want[1024];
@@ -82,7 +75,7 @@ static void folder_first_zip_by_name(void) {
     check(strcmp(out, want) == 0, "folder_first_zip_by_name: picks a.zip");
 }
 
-static void none_returns_0(void) {
+TEST(none_returns_0) {
     char save[512];
     char packs[600];
     char out[1024];
@@ -92,7 +85,7 @@ static void none_returns_0(void) {
     check(rs64_hd_find(NULL, NULL, "/nonexistent/rs64_hd_find", out, sizeof(out)) == 0, "none_returns_0: missing dir");
 }
 
-static void ignores_non_zip(void) {
+TEST(ignores_non_zip) {
     char save[512];
     char packs[600];
     char want[1024];
@@ -105,13 +98,4 @@ static void ignores_non_zip(void) {
     snprintf(want, sizeof(want), "%s/c.zip", packs);
     check(rs64_hd_find(NULL, NULL, save, out, sizeof(out)) == 1, "ignores_non_zip: zip found");
     check(strcmp(out, want) == 0, "ignores_non_zip: picks the zip");
-}
-
-int main(void) {
-    cli_wins();
-    env_beats_folder();
-    folder_first_zip_by_name();
-    none_returns_0();
-    ignores_non_zip();
-    return failures != 0;
 }

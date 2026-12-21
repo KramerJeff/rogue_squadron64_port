@@ -9,16 +9,10 @@
 
 #define GUARD 64
 
-static int failures;
+#include "rs64_test.h"
+
 static u8 arena[0x4000];
 static u32 alloc_size;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void *rs_malloc(u32 size, u16 flags) {
     alloc_size = size;
@@ -65,7 +59,7 @@ static int inside(const void *p) {
     return (const u8 *)p >= arena && (const u8 *)p < arena + alloc_size;
 }
 
-static void wheel_nodes_read_as_scene_nodes(void) {
+TEST(wheel_nodes_read_as_scene_nodes) {
     struct LetterWheel *w = allocLetterWheel();
     struct meshdef0_inner *n0 = (struct meshdef0_inner *)&w->link;
     struct meshdef0_inner *n1 = (struct meshdef0_inner *)&w->link2;
@@ -108,7 +102,7 @@ static void wheel_nodes_read_as_scene_nodes(void) {
     check(w->front[3].vert0 == 12 && w->front[3].vert1 == 14 && w->back[3].vert1 == 13, "wheel_nodes_read_as_scene_nodes: face vertices");
 }
 
-static void glyphs_place_vertices_and_normals_by_name(void) {
+TEST(glyphs_place_vertices_and_normals_by_name) {
     struct LetterWheel *w = allocLetterWheel();
     f32 angle = (5.0f * 6.2831855f) / 29.0f - 0.108330786f;
     f32 len;
@@ -133,7 +127,7 @@ static u32 face_uv_word(const void *face, int k) {
     return w;
 }
 
-static void glyph_texture_coordinates_read_as_words(void) {
+TEST(glyph_texture_coordinates_read_as_words) {
     struct LetterWheel *w = allocLetterWheel();
     static const u32 front[4] = {0x00000000, 0x00001000, 0x10001000, 0x10000000};
     static const u32 back[4] = {0x00000000, 0x10000000, 0x10001000, 0x00001000};
@@ -148,7 +142,7 @@ static void glyph_texture_coordinates_read_as_words(void) {
     }
 }
 
-static void menu_lights_read_as_scene_lights(void) {
+TEST(menu_lights_read_as_scene_lights) {
     struct Rs64Light *wheel = (struct Rs64Light *)&gLetterWheelLight;
     struct Rs64Light *logo = (struct Rs64Light *)&gRogueLogoLight.light[0];
     struct Rs64Light *medal = (struct Rs64Light *)&gMedalLight.light[1];
@@ -163,16 +157,4 @@ static void menu_lights_read_as_scene_lights(void) {
     check(offsetof(struct MenuLight, color) == offsetof(struct Rs64Light, color), "menu lights: colour");
     check(sizeof(struct MenuLight) >= sizeof(struct Rs64Light), "menu lights: size");
     check(sizeof(struct LetterWheelLight) >= sizeof(struct Rs64Light), "menu lights: wheel size");
-}
-
-int main(void) {
-    wheel_nodes_read_as_scene_nodes();
-    glyphs_place_vertices_and_normals_by_name();
-    glyph_texture_coordinates_read_as_words();
-    menu_lights_read_as_scene_lights();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_letter_wheel: ok\n");
-    return 0;
 }

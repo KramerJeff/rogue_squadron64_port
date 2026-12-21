@@ -3,14 +3,7 @@
 
 #include "../src/app_pause.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void *request_many(void *unused) {
     int i;
@@ -20,7 +13,7 @@ static void *request_many(void *unused) {
     return NULL;
 }
 
-int main(void) {
+TEST(app_pause_requests) {
     pthread_t t;
     int taken = 0;
     int i;
@@ -55,5 +48,4 @@ int main(void) {
     if (failures == 0) {
         printf("test_app_pause: ok\n");
     }
-    return failures != 0;
 }

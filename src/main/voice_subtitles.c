@@ -65,11 +65,11 @@ void initVoiceSubtitleSystem(void) {
 }
 
 struct subtitle_owner {
-    u8 pad0[8];
-    struct ui_element *head; /* 0x08 */
-    u8 padC[4];
-    s32 viewWidth;  /* 0x10 */
-    s32 viewHeight; /* 0x14 */
+    void *pad0[2];
+    struct ui_element *head;
+    void *padC;
+    s32 viewWidth;
+    s32 viewHeight;
 };
 
 void linkHudNodeAndComputeScreenPos(struct subtitle_owner *owner) {

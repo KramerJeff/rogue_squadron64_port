@@ -18,7 +18,7 @@ struct SeqNote seqNote[0x100];
 struct SeqInstance *gCurrentSong;
 struct SeqNote *noteFree;
 u32 curSeqId;
-extern u8 curSeqIdByte;
+#define curSeqIdByte ((u8)curSeqId)
 s32 gSeqKeyOffNoteCount;
 
 static inline s32 seqGetPrivateIdByAlias(u32 seqId) {
@@ -508,7 +508,7 @@ void stepSongPitchBendLanes(void) {
                         }
                         gCurrentSong->pattern[i].pitchBendValue += delta;
                         inpSetMidiCtrl(0x80, gCurrentSong->pattern[i].midi, curSeqIdByte, (gCurrentSong->pattern[i].pitchBendValue >> 7) & 0xFF);
-                        inpSetMidiCtrl(0x81, gCurrentSong->pattern[i].midi, curSeqIdByte, ((u8 *) &gCurrentSong->pattern[i].pitchBendValue)[1] & 0x7F);
+                        inpSetMidiCtrl(0x81, gCurrentSong->pattern[i].midi, curSeqIdByte, (u8)gCurrentSong->pattern[i].pitchBendValue & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -563,7 +563,7 @@ void stepSongModulationLanes(void) {
                         }
                         gCurrentSong->pattern[i].modulationValue += delta;
                         inpSetMidiCtrl(0x01, gCurrentSong->pattern[i].midi, curSeqIdByte, (gCurrentSong->pattern[i].modulationValue >> 7) & 0xFF);
-                        inpSetMidiCtrl(0x21, gCurrentSong->pattern[i].midi, curSeqIdByte, ((u8 *) &gCurrentSong->pattern[i].modulationValue)[1] & 0x7F);
+                        inpSetMidiCtrl(0x21, gCurrentSong->pattern[i].midi, curSeqIdByte, (u8)gCurrentSong->pattern[i].modulationValue & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -622,21 +622,21 @@ s32 handleTrackEvents(void) {
                     song->pattern[i].timeHigh = 0;
                     song->pattern[i].timeLow = 0;
                     song->pattern[i].addr = (struct SNG_unk04_unkC_type *) (trk + 0xC);
-                    if (((struct SNG_unk04_type *) trk)->pitchBend != NULL) {
+                    if (((struct SNG_unk04_type *) trk)->pitchBend != 0) {
                         song->pattern[i].pitchBendAddr = (u8 *) ((struct SNG_unk04_type *) trk)->pitchBend + (u32) song->SNG_file;
                     } else {
                         song->pattern[i].pitchBendAddr = NULL;
                     }
                     gCurrentSong->pattern[i].pitchBendTime = 0;
                     gCurrentSong->pattern[i].pitchBendValue = 0x2000;
-                    if (((struct SNG_unk04_type *) trk)->modulation != NULL) {
+                    if (((struct SNG_unk04_type *) trk)->modulation != 0) {
                         gCurrentSong->pattern[i].modulationAddr = (u8 *) ((struct SNG_unk04_type *) trk)->modulation + (u32) gCurrentSong->SNG_file;
                     } else {
                         gCurrentSong->pattern[i].modulationAddr = NULL;
                     }
                     gCurrentSong->pattern[i].modulationTime = 0;
                     gCurrentSong->pattern[i].modulationValue = 0;
-                    gCurrentSong->pattern[i].midi = (gCurrentSong->SNG_file->tmTab + (u32) gCurrentSong->SNG_file)[i];
+                    gCurrentSong->pattern[i].midi = ((u8 *) (gCurrentSong->SNG_file->tmTab + (u32) gCurrentSong->SNG_file))[i];
                     gCurrentSong->pattern[i].velocityAdd = tentry->velocityAdd;
                     gCurrentSong->pattern[i].transpose = tentry->transpose;
                     gCurrentSong->pattern[i].trackId = i;

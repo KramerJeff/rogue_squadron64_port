@@ -3,31 +3,74 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/font.h"
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
+#include "../src/panel.h"
+#include "../src/window_text.h"
 
 #define W 2400
 #define H 1080
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
+static Rs64GfxFrame frame;
+static GLuint fbo;
+static unsigned char *screen;
+
+void rs64_gfx_texture_epoch_bump(void) {
 }
 
-static int lit(const unsigned char *p) {
-    return p[0] != 0 || p[1] != 0 || p[2] != 0;
-}
-
-int main(void) {
-    static unsigned char panel[RS64_OVERLAY_W * RS64_OVERLAY_H * 4];
-    Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
-    unsigned char *screen;
-    GLuint fbo;
+static void target(void) {
     GLuint rb;
+
+    glGenFramebuffers(1, &fbo);
+    glGenRenderbuffers(1, &rb);
+    glBindRenderbuffer(GL_RENDERBUFFER, rb);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
+    screen = malloc((size_t)W * H * 4);
+}
+
+static void draw(const Rs64FrameStats *s) {
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glViewport(0, 0, W, H);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0.2f, 0.4f, 0.6f, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
+    rs64_window_text_build(&frame, s, W, H, 1440, 1080);
+    rs64_gles_draw_frame_over(&frame, W, H);
+}
+
+static void read_screen(void) {
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
+    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, screen);
+}
+
+static int lit_in(const char *line, int columns, int col, int row) {
+    unsigned char rows[RS64_FONT_H];
+    int c = col / (RS64_FONT_W + 1);
+    int b = col % (RS64_FONT_W + 1);
+    if (c >= columns || c >= (int)strlen(line) || b >= RS64_FONT_W || row < 0 || row >= RS64_FONT_H) {
+        return 0;
+    }
+    return rs64_font_glyph(line[c], rows) && (rows[row] & (0x10 >> b));
+}
+
+static const unsigned char *at(int x, int y) {
+    return screen + ((size_t)(H - 1 - y) * W + x) * 4;
+}
+
+static int is(const unsigned char *p, int r, int g, int b) {
+    return p[0] == r && p[1] == g && p[2] == b;
+}
+
+TEST(overlay_draws_the_panel_right_of_the_picture) {
+    Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
+    char lines[RS64_OVERLAY_LINES][16];
     GLint read_binding;
     int x, y, pw, ph, scale;
     int px, py;
@@ -35,57 +78,111 @@ int main(void) {
     int outside = 0;
     int i;
 
-    if (rs64_gles_offscreen_init(320, 240) != 0) {
-        printf("SKIP: no EGL\n");
-        return 77;
-    }
-    glGenFramebuffers(1, &fbo);
-    glGenRenderbuffers(1, &rb);
-    glBindRenderbuffer(GL_RENDERBUFFER, rb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
-    glViewport(0, 0, W, H);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
-
-    rs64_overlay_draw(&s, 1, W, H, 1440, 1080);
-
+    draw(&s);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_binding);
-    check((GLuint)read_binding == rs64_gles_framebuffer(), "the read framebuffer is put back");
-    screen = malloc((size_t)W * H * 4);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
-    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, screen);
+    check((GLuint)read_binding == rs64_gles_framebuffer(), "the read framebuffer is kept");
+    read_screen();
     check(glGetError() == GL_NO_ERROR, "no GL error");
 
     rs64_overlay_place(W, H, 1440, 1080, &x, &y, &pw, &ph);
     scale = pw / RS64_OVERLAY_W;
-    rs64_overlay_render(&s, panel);
-    for (py = 0; py < RS64_OVERLAY_H; py++) {
-        for (px = 0; px < RS64_OVERLAY_W; px++) {
-            int sx = x + px * scale + scale / 2;
-            int sy = H - 1 - (y + py * scale + scale / 2);
-            if (lit(panel + (py * RS64_OVERLAY_W + px) * 4) != lit(screen + ((size_t)sy * W + sx) * 4)) {
+    rs64_overlay_lines(&s, lines);
+    for (py = 0; py < ph; py++) {
+        for (px = 0; px < pw; px++) {
+            int cx = px / scale - RS64_OVERLAY_MARGIN;
+            int cy = py / scale - RS64_OVERLAY_MARGIN;
+            int line = cy >= 0 ? cy / (RS64_FONT_H + 2) : -1;
+            int lit = cx >= 0 && line >= 0 && line < RS64_OVERLAY_LINES &&
+                      lit_in(lines[line], RS64_OVERLAY_COLUMNS, cx, cy % (RS64_FONT_H + 2));
+            if (!(lit ? is(at(x + px, y + py), 255, 224, 64) : is(at(x + px, y + py), 0, 0, 0))) {
                 mismatches++;
             }
         }
     }
     for (i = 0; i < W * H; i++) {
         int sx = i % W;
-        int sy = H - 1 - i / W;
-        if (lit(screen + (size_t)i * 4) && (sx < x || sx >= x + pw || sy < y || sy >= y + ph)) {
+        int sy = i / W;
+        if (!is(at(sx, sy), 51, 102, 153) && (sx < x || sx >= x + pw || sy < y || sy >= y + ph)) {
             outside++;
         }
     }
-    printf("panel at %d,%d %dx%d, %d mismatched pixels, %d lit outside\n", x, y, pw, ph, mismatches, outside);
+    printf("panel at %d,%d %dx%d, %d mismatched pixels, %d changed outside\n", x, y, pw, ph, mismatches, outside);
     check(mismatches == 0, "the screen shows the panel the right way up, pixel for pixel");
     check(outside == 0, "nothing is drawn outside the panel");
     check(x >= 1920, "the panel is right of the picture");
-    free(screen);
-    if (failures != 0) {
-        return 1;
+}
+
+TEST(settings_panel_blends_over_the_picture) {
+    RS64InputState in;
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int x, y, pw, ph, scale, sel, count, px, py;
+    int mismatches = 0;
+
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    memset(&in, 0, sizeof(in));
+    rs64_panel_input(&in);
+    check(rs64_panel_open(), "the panel is open");
+    draw(NULL);
+    read_screen();
+    rs64_panel_place(W, H, &x, &y, &pw, &ph);
+    scale = pw / RS64_PANEL_W;
+    count = rs64_panel_text(lines, &sel);
+    for (py = 0; py < ph; py++) {
+        for (px = 0; px < pw; px++) {
+            int cx = px / scale - RS64_PANEL_MARGIN;
+            int cy = py / scale - RS64_PANEL_MARGIN;
+            int line = cy >= 0 ? cy / (RS64_FONT_H + 2) : -1;
+            int lit = cx >= 0 && line >= 0 && line < count &&
+                      lit_in(lines[line], RS64_PANEL_COLUMNS, cx, cy % (RS64_FONT_H + 2));
+            const unsigned char *p = at(x + px, y + py);
+            int ok = !lit ? abs(p[0] - 11) <= 1 && abs(p[1] - 22) <= 1 && abs(p[2] - 33) <= 1
+                     : line == sel ? is(p, 255, 224, 64)
+                                   : is(p, 255, 255, 255);
+            mismatches += !ok;
+        }
     }
-    printf("test_overlay_gl: ok\n");
-    return 0;
+    printf("settings panel at %d,%d %dx%d, %d mismatched pixels\n", x, y, pw, ph, mismatches);
+    check(mismatches == 0, "the panel shows its rows over a darkened picture, pixel for pixel");
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    memset(&in, 0, sizeof(in));
+    rs64_panel_input(&in);
+}
+
+TEST(overlay_and_panel_cost_few_draws_and_no_uploads) {
+    Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
+    RS64InputState in;
+    unsigned long long draws, uploads;
+
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    memset(&in, 0, sizeof(in));
+    rs64_panel_input(&in);
+    draw(&s);
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    s.fps = 59;
+    draw(&s);
+    rs64_perf_frame_end();
+    draws = rs64_perf_last()->counter[RS64_PERF_DRAWS];
+    uploads = rs64_perf_last()->counter[RS64_PERF_TEX_UPLOADS];
+    rs64_perf_enable(0);
+    checkf(draws <= 4, "the overlay and the panel take %llu draws, want 4 at most", draws);
+    checkf(uploads == 0, "changed text uploads %llu textures, want none", uploads);
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    memset(&in, 0, sizeof(in));
+    rs64_panel_input(&in);
+}
+
+int main(void) {
+    if (rs64_gles_offscreen_init(320, 240) != 0) {
+        printf("SKIP: no EGL\n");
+        return 77;
+    }
+    target();
+    return rs64_test_run();
 }

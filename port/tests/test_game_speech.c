@@ -9,7 +9,13 @@
 #define CLIP_FRAMES 40
 #define CLIP_WORDS 0x400
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(osGetTime);
+RS64_ZERO_STUB(registerSiCallback);
+RS64_ZERO_STUB(rs_free);
+RS64_ZERO_STUB(unregisterSiCallback);
+
 unsigned int rs64_gsm_frames(void);
 static u32 clip[CLIP_WORDS];
 static u8 pool[0x8000] __attribute__((aligned(16)));
@@ -22,22 +28,11 @@ static int alloc_calls;
 static int yields;
 static int frees;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
 void *rs_malloc(u32 size, u16 flags) {
     void *p = pool + pool_used;
     (void)flags;
     pool_used += (size + 15) & ~15u;
     return p;
-}
-
-void rs_free(void *p) {
-    (void)p;
 }
 
 void bzero(void *p, int n) {
@@ -76,17 +71,8 @@ s32 osRecvMesg(OSMesgQueue *q, OSMesg *m, s32 flag) {
     return 0;
 }
 
-OSTime osGetTime(void) {
-    return 0;
-}
-
 s32 sndStreamAllocLength(s32 num) {
     return (num + 4) * 2;
-}
-
-s32 registerSiCallback(void (*fn)(void)) {
-    (void)fn;
-    return 0;
 }
 
 void synchronousDmaTransfer(u8 *src, u8 *dst, s32 size) {
@@ -106,10 +92,6 @@ s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 s
 void sndStreamFree(s32 id) {
     (void)id;
     frees++;
-}
-
-void unregisterSiCallback(void (*fn)(void)) {
-    (void)fn;
 }
 
 void osYieldThread(void) {
@@ -154,7 +136,7 @@ static void decode_reference(s16 *out) {
     decodeAndFillVoiceBlock((struct VoiceDecodeState *)&ref, (u8 *)out);
 }
 
-static void check_layout(void) {
+TEST(check_layout) {
     check(offsetof(struct SpeechStream, framesLeft) == offsetof(struct SpeechStreamDecoderSvc, framesLeft),
           "SpeechStream.framesLeft lines up with the decoder");
     check(offsetof(struct SpeechStream, decodeState) == offsetof(struct SpeechStreamDecoderSvc, decodeState),
@@ -171,7 +153,7 @@ static void check_layout(void) {
           "the slot fields start after the decoder");
 }
 
-static void check_playback(void) {
+TEST(check_playback) {
     struct SpeechStreamDecoderSvc *v = (struct SpeechStreamDecoderSvc *)&gSpeechStreams[0];
     static s16 want[160];
     s32 handle;
@@ -214,7 +196,7 @@ static void check_playback(void) {
     check(same, "the stream buffer holds the decoded frame in N64 byte order");
 }
 
-static void check_shutdown_lets_the_retrace_stop_the_voice(void) {
+TEST(check_shutdown_lets_the_retrace_stop_the_voice) {
     check(gSpeechStreams[0].slotState == 2, "a voice plays before the shutdown");
     signal(SIGALRM, spun);
     alarm(5);
@@ -223,15 +205,4 @@ static void check_shutdown_lets_the_retrace_stop_the_voice(void) {
     check(gSpeechStreams[0].slotState == 0, "the shutdown waits until the voice stops");
     check(yields >= 4, "the shutdown yields while the voice counts down");
     check(frees == 1, "the voice's stream is freed once");
-}
-
-int main(void) {
-    check_layout();
-    check_playback();
-    check_shutdown_lets_the_retrace_stop_the_voice();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("ok\n");
-    return 0;
 }

@@ -2,6 +2,5 @@
 
 #include <stddef.h>
 
-int rs64t_hit_probe(void) {
-    return offsetof(SlotMsg, e) == 8 && sizeof(((SlotMsg *)0)->e) == sizeof(void *);
-}
+_Static_assert(offsetof(SlotMsg, e) == 8, "the probe droid's hit message has a pointer at 8");
+_Static_assert(sizeof(((SlotMsg *)0)->e) == sizeof(void *), "the probe droid's hit message has a pointer at 8");

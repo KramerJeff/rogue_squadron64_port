@@ -11,14 +11,7 @@ struct FaceBuckets gMaterialBuckets;
 struct FaceBucketNode *gDepthBucketHeads[0x400];
 u8 gDepthBucketStamps[0x400];
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 struct HighScene {
     struct LitMesh mesh;
@@ -27,7 +20,7 @@ struct HighScene {
     f32 verts[2][3];
 };
 
-static void faces_above_4gb_sort_by_depth(void) {
+TEST(faces_above_4gb_sort_by_depth) {
     struct HighScene *s = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     f32 m[12] = { 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 10.0f };
     Mat4x3 lm = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 0, 0, 0 } };
@@ -59,7 +52,7 @@ static void faces_above_4gb_sort_by_depth(void) {
 }
 
 
-static void light_layout_matches_the_lighting_code(void) {
+TEST(light_layout_matches_the_lighting_code) {
     check(offsetof(struct SceneLight, type) == offsetof(struct Rs64Light, type), "light layout: type");
     check(offsetof(struct SceneLight, pos) == offsetof(struct Rs64Light, pos), "light layout: pos");
     check(offsetof(struct SceneLight, dir) == offsetof(struct Rs64Light, dir), "light layout: dir");
@@ -73,7 +66,7 @@ static void light_layout_matches_the_lighting_code(void) {
 }
 
 
-static void lit_face_reads_a_render_ctx_above_4gb(void) {
+TEST(lit_face_reads_a_render_ctx_above_4gb) {
     u8 *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     struct SceneRenderCtx *rctx;
     struct Rs64Light *light;
@@ -113,7 +106,7 @@ u8 *rs64_rdram_base(void) {
     return test_arena;
 }
 
-static void dl_patches_point_at_the_recorded_commands(void) {
+TEST(dl_patches_point_at_the_recorded_commands) {
     struct DisplayListBuffer *refs, *dlA, *dlB;
     struct meshdef1 mesh;
     struct MeshdefDL *m = (struct MeshdefDL *)&mesh;
@@ -145,20 +138,7 @@ static void dl_patches_point_at_the_recorded_commands(void) {
 }
 
 
-static void bucket_pool_holds_as_many_nodes_as_on_the_n64(void) {
+TEST(bucket_pool_holds_as_many_nodes_as_on_the_n64) {
     check(sizeof(gVideoThreadStack) / sizeof(struct FaceBucketNode) >= 0x2000 / 8, "bucket pool: face nodes");
     check(sizeof(gVideoThreadStack) / sizeof(struct GlyphBucketNode) >= 0x2000 / 8, "bucket pool: glyph nodes");
-}
-
-int main(void) {
-    faces_above_4gb_sort_by_depth();
-    light_layout_matches_the_lighting_code();
-    lit_face_reads_a_render_ctx_above_4gb();
-    dl_patches_point_at_the_recorded_commands();
-    bucket_pool_holds_as_many_nodes_as_on_the_n64();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_lit_faces: ok\n");
-    return 0;
 }

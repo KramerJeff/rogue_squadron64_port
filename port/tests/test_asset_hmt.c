@@ -10,14 +10,7 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -72,7 +65,7 @@ static u8 *build(u32 *size) {
     return f;
 }
 
-static void test_hmt(void) {
+TEST(test_hmt) {
     u32 size;
     u8 *f = build(&size);
     struct Rs64HmtFile *h = rs64_hmt_load(f, size, 0);
@@ -100,7 +93,7 @@ static void test_hmt(void) {
     free(f);
 }
 
-static void test_no_textures(void) {
+TEST(test_no_textures) {
     u8 f[0x2C] = {0};
     struct Rs64HmtFile *h;
     put16(f, 1);
@@ -110,7 +103,7 @@ static void test_no_textures(void) {
     free(h);
 }
 
-static void test_bad_offset(void) {
+TEST(test_bad_offset) {
     u32 size;
     u8 *f = build(&size);
     put32(f + 4, 0x400);
@@ -148,7 +141,7 @@ static u8 *build_naboo(u32 count, u32 *size) {
     return f;
 }
 
-static void test_naboo_check(void) {
+TEST(test_naboo_check) {
     u32 size;
     u8 *f = build(&size);
     u8 *g;
@@ -211,12 +204,4 @@ static void test_naboo_check(void) {
     check(rs64_hmt_naboo_check(f, 0x70) == 0, "naboo_entry_cut_by_size_reads_nothing");
     check(rs64_hmt_naboo_check(f, 4) == 0, "naboo_too_small_fails");
     free(f);
-}
-
-int main(void) {
-    test_hmt();
-    test_no_textures();
-    test_bad_offset();
-    test_naboo_check();
-    return failures != 0;
 }

@@ -4,14 +4,7 @@
 
 #include "../src/gfx/gfx.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int near(float a, float b) {
     return fabsf(a - b) < 1e-4f;
@@ -47,7 +40,7 @@ static OSViMode mission_mode(void) {
     return m;
 }
 
-static void title_is_one_row_per_tv_line(void) {
+TEST(title_is_one_row_per_tv_line) {
     OSViMode m = title_mode();
     Rs64ViPlace p;
     check(rs64_vi_place(&m, 512, &p) == 1 && p.valid, "title: placed");
@@ -57,7 +50,17 @@ static void title_is_one_row_per_tv_line(void) {
     check(near(p.lines_per_row, 0.5f), "title: each row covers half a line");
 }
 
-static void title_output_240(void) {
+TEST(blanked_mode_shows_nothing) {
+    OSViMode m = title_mode();
+    Rs64ViPlace p;
+    Rs64ViOutput o;
+    m.fldRegs[0].vStart = (51u << 16) | 51;
+    check(rs64_vi_place(&m, 512, &p) == 1 && near(p.height, 0.0f), "blanked: placed with no lines");
+    rs64_vi_place_output(&p, 240, &o);
+    check(near(o.top, o.bottom), "blanked: an empty picture");
+}
+
+TEST(title_output_240) {
     OSViMode m = title_mode();
     Rs64ViPlace p;
     Rs64ViOutput o;
@@ -68,7 +71,7 @@ static void title_output_240(void) {
     check(near(o.top, 8.0f) && near(o.bottom, 229.0f), "title 240: picture rows 8 to 229");
 }
 
-static void title_output_480(void) {
+TEST(title_output_480) {
     OSViMode m = title_mode();
     Rs64ViPlace p;
     Rs64ViOutput o;
@@ -78,7 +81,7 @@ static void title_output_480(void) {
     check(near(o.top, 16.0f) && near(o.bottom, 458.0f), "title 480: capture rows 16 to 457");
 }
 
-static void mission_output(void) {
+TEST(mission_output) {
     OSViMode m = mission_mode();
     Rs64ViPlace p;
     Rs64ViOutput o;
@@ -90,7 +93,7 @@ static void mission_output(void) {
     check(near(o.top, 8.0f) && near(o.bottom, 229.0f), "mission 240: picture rows 8 to 229");
 }
 
-static void boot_lpn1_output(void) {
+TEST(boot_lpn1_output) {
     OSViMode m = mission_mode();
     Rs64ViPlace p;
     Rs64ViOutput o;
@@ -100,7 +103,7 @@ static void boot_lpn1_output(void) {
     check(near(o.top, 0.0f) && near(o.bottom, 237.0f), "boot lpn1: 237 lines from the top");
 }
 
-static void thirty_two_bit_rows(void) {
+TEST(thirty_two_bit_rows) {
     OSViMode m = mission_mode();
     Rs64ViPlace p;
     m.comRegs.ctrl = (m.comRegs.ctrl & ~3u) | 3;
@@ -109,7 +112,7 @@ static void thirty_two_bit_rows(void) {
     check(near(p.first_row, 1.0f), "32-bit: origin counted in 4-byte pixels");
 }
 
-static void unusable_modes_are_not_placed(void) {
+TEST(unusable_modes_are_not_placed) {
     OSViMode m = title_mode();
     Rs64ViPlace p;
     check(rs64_vi_place(&m, 0, &p) == 0 && !p.valid, "no framebuffer width");
@@ -121,26 +124,4 @@ static void unusable_modes_are_not_placed(void) {
     m = title_mode();
     m.comRegs.width = 0;
     check(rs64_vi_place(&m, 512, &p) == 0 && !p.valid, "zero width");
-}
-
-static void blanked_mode_shows_nothing(void) {
-    OSViMode m = title_mode();
-    Rs64ViPlace p;
-    Rs64ViOutput o;
-    m.fldRegs[0].vStart = (51u << 16) | 51;
-    check(rs64_vi_place(&m, 512, &p) == 1 && near(p.height, 0.0f), "blanked: placed with no lines");
-    rs64_vi_place_output(&p, 240, &o);
-    check(near(o.top, o.bottom), "blanked: an empty picture");
-}
-
-int main(void) {
-    title_is_one_row_per_tv_line();
-    blanked_mode_shows_nothing();
-    title_output_240();
-    title_output_480();
-    mission_output();
-    boot_lpn1_output();
-    thirty_two_bit_rows();
-    unusable_modes_are_not_placed();
-    return failures != 0;
 }

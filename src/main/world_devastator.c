@@ -5,6 +5,7 @@
 // The turrets aim with aimOrientNpcTowardTarget and fire through the fireWdTurretTwinShot* handlers that
 // initWdTurretActor installs.
 #include "common.h"
+#include "factor5_list.h"
 #include "common_types.h"
 
 #include "main/world_devastator.h"
@@ -118,22 +119,31 @@ struct WdTurretTemplate {
 };
 
 struct WdTurretInitCtx {
-    u8 pad00[0x34];
+    f32 frame[4][3];
+    u8 *mesh;
     struct WdTurretTemplate *tmpl;
     struct ActorObject *actor;
-    u8 pad3C[0x94 - 0x3C];
+    u8 *nodes[3];
+    u8 *meshNodes[3];
+    f32 mat[4][3];
+    f32 scale;
+    f32 radius;
+    f32 yaw;
+    f32 pitch;
     f32 turnRate;
     f32 recoilPhase;
     s32 recoil;
     s32 shotsLeft;
     s16 type;
-    u8 padA6[0xAC - 0xA6];
+    u16 link;
+    u16 slotCat14;
+    u16 slotCat6;
     s16 state;
     s16 muzzleIndex;
 };
 
 struct WdTurretInitOwner {
-    u8 pad0[4];
+    u8 pad0[offsetof(struct NpcContext, ctx)];
     struct WdTurretInitCtx *ctx;
 };
 
@@ -481,7 +491,7 @@ void aimOrientNpcTowardTarget(struct WdTurretAimCtx *turret, f32 dt) {
 }
 
 struct WdActorObject {
-    u8 pad000[0x198];
+    u8 pad000[offsetof(struct ActorObject, npcSlot)];
     u16 ownerSlot;
 };
 
@@ -813,8 +823,8 @@ struct WdCtx {
     u16 partNpc[4];                        /* 0x114: the intact part NPCs (spawnInheritedNpcVariantB) */
     u16 partEffect[4];                     /* 0x11C: a destroyed part falling off (spawnHeavyMechSubEffect) */
     s32 outOfRange;                        /* 0x124 */
-    u8 audio1[0x44];                       /* 0x128 */
-    u8 audio2[0x44];                       /* 0x16C */
+    u8 audio1[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
+    u8 audio2[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
     u8 audio1Active;                       /* 0x1B0 */
     u8 audio2Active;                       /* 0x1B1 */
     s16 state;                             /* 0x1B2 */
@@ -1031,8 +1041,8 @@ struct WdEmitterTemplate {
     f32 unk58;
     f32 unk5C;
     s32 childHandler;
-    u8 *spriteFrames;
-    void *paletteFrames;
+    u32 spriteFrames;
+    u32 paletteFrames;
     u8 spriteFrameCount;
     u8 paletteFrameCount;
     s16 unk6E;
@@ -1076,14 +1086,14 @@ void emitGroundDustBurst(f32 *pos) {
     tmpl.drag = 0.8f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.spriteFrames = gParticleSprites + 0x1C;
+    tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
     tmpl.spriteFrameCount = 1;
     if (isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) == 0) {
         pal = (u8 *)gSmokeColorRamp;
     } else {
         pal = (u8 *)gSmokeColorRampAlt;
     }
-    tmpl.paletteFrames = pal;
+    tmpl.paletteFrames = (u32)(uintptr_t)(pal);
     tmpl.paletteFrameCount = 0x10;
     tmpl.scaleStart = (u32)(a * 256.0f);
     tmpl.scaleEnd = (u32)(b * 256.0f);
@@ -1150,7 +1160,7 @@ struct WdKillMsg {
     u16 owner;
     u16 weaponType;
     u16 strength;
-    s32 hit;
+    void *hit;
 };
 
 
@@ -1344,7 +1354,6 @@ struct WdVacuumCtx {
 };
 
 f32 fabsf(f32);
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
     struct WdVecFrame tex;
@@ -1431,16 +1440,16 @@ void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
         tmpl.drag = 0.8f;
         tmpl.unk58 = 1.0f;
         tmpl.unk5C = 0.0f;
-        tmpl.spriteFrames = gParticleSprites + 0x1C;
+        tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
         tmpl.spriteFrameCount = 1;
-        tmpl.paletteFrames = gParticlePalette;
+        tmpl.paletteFrames = (u32)(uintptr_t)(gParticlePalette);
         tmpl.paletteFrameCount = 0x10;
         tmpl.scaleStart = (u32)(a * 256.0f);
         tmpl.scaleEnd = (u32)(b * 256.0f);
         tmpl.particleLimit = (u32)tmpl.spawnRate;
         tmpl.unk78 = 0x09000000;
         tmpl.flags = 0x41;
-        tmpl.childHandler = (s32)vacuumDebrisParticleHandler;
+        tmpl.childHandler = (s32)rs64_fn_handle((void *)vacuumDebrisParticleHandler);
         slot = spawnParticleEmitter(&tmpl);
         addEmitterForceField(slot, &wd->seg[0]);
         addEmitterForceField(slot, &wd->seg[1]);
@@ -1473,9 +1482,9 @@ void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
         tmpl.drag = 0.8f;
         tmpl.unk58 = 1.0f;
         tmpl.unk5C = 0.0f;
-        tmpl.spriteFrames = gParticleSprites + 0x1C;
+        tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
         tmpl.spriteFrameCount = one;
-        tmpl.paletteFrames = gParticlePalette;
+        tmpl.paletteFrames = (u32)(uintptr_t)(gParticlePalette);
         tmpl.paletteFrameCount = 0x10;
         tmpl.scaleStart = (u32)(a * 256.0f);
         tmpl.scaleEnd = (u32)(b * 256.0f);
@@ -1490,7 +1499,7 @@ void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
 
 /* The actor object (ctx->obj); only its movement type at 0x112 is read here (0: not on a scripted path). */
 struct WdActorMoveView {
-    u8 pad000[0x112];
+    u8 pad000[offsetof(struct ActorObject, moveType)];
     u8 moveType;
 };
 
@@ -1517,7 +1526,7 @@ struct WdDrawMsg {
 struct WdHitSrc {
     f32 pos[3];
     u8 pad0C[0x24 - 0xC];
-    char *part;
+    u32 part;
 };
 
 /* Message 5. */
@@ -1670,7 +1679,7 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
     switch (msg) {
     case 1:
         tmpl = arg;
-        ctx = rs_malloc(0x2F4, 0);
+        ctx = rs_malloc(sizeof(*ctx), 0);
         self->ctx = ctx;
         self->flags |= 0x100;
         ctx->tmpl = tmpl;
@@ -1850,7 +1859,7 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
                 }
                 if (ctx->state < 3) {
-                    char *name = hit->src->part;
+                    char *name = (char *)(uintptr_t)hit->src->part;
 
                     if (name != NULL && name[0] == 'f' && name[1] == '_' && ctx->shieldUp == 0) {
                         s32 idx = name[3] - '1';
@@ -2045,25 +2054,25 @@ struct WdTurretDeathMsg {
 
 #define WD_TURRET_JOINT_HEAD(k) \
     m = obj->meshNodes[k]; \
-    n = (f32 (*)[3])(obj->nodes[k] + 0x1C); \
+    n = ((struct meshdef0_inner *)obj->nodes[k])->mtx; \
     setMat34Identity(n); \
-    if (*(s32 *)(m + 0x4C) & 1) { \
-        translateMat34(n, -*(f32 *)(m + 0x50), -*(f32 *)(m + 0x54), -*(f32 *)(m + 0x58)); \
+    if ((s32)((struct meshdef0 *)m)->flags & 1) { \
+        translateMat34(n, -((struct meshdef0 *)m)->somevector0[0], -((struct meshdef0 *)m)->somevector0[1], -((struct meshdef0 *)m)->somevector0[2]); \
     } \
-    if (*(s32 *)(m + 0x4C) & 2) { \
-        applyScaleToMat3x4(n, *(f32 *)(m + 0x5C), *(f32 *)(m + 0x60), *(f32 *)(m + 0x64)); \
+    if ((s32)((struct meshdef0 *)m)->flags & 2) { \
+        applyScaleToMat3x4(n, ((struct meshdef0 *)m)->somevector1[0], ((struct meshdef0 *)m)->somevector1[1], ((struct meshdef0 *)m)->somevector1[2]); \
     } \
-    if (*(s32 *)(m + 0x4C) & 4) { \
-        rotateMat34ByQuat(n, (f32 *)(m + 0x68)); \
+    if ((s32)((struct meshdef0 *)m)->flags & 4) { \
+        rotateMat34ByQuat(n, ((struct meshdef0 *)m)->somequat0); \
     }
 #define WD_TURRET_JOINT_TAIL() \
-    { s32 fl = *(s32 *)(m + 0x4C); \
+    { s32 fl = (s32)((struct meshdef0 *)m)->flags; \
     if ((fl & 9) == 9) { \
-        translateMat34(n, *(f32 *)(m + 0x78) + *(f32 *)(m + 0x50), *(f32 *)(m + 0x7C) + *(f32 *)(m + 0x54), *(f32 *)(m + 0x80) + *(f32 *)(m + 0x58)); \
+        translateMat34(n, ((struct meshdef0 *)m)->somevector2[0] + ((struct meshdef0 *)m)->somevector0[0], ((struct meshdef0 *)m)->somevector2[1] + ((struct meshdef0 *)m)->somevector0[1], ((struct meshdef0 *)m)->somevector2[2] + ((struct meshdef0 *)m)->somevector0[2]); \
     } else if ((fl & 9) == 8) { \
-        translateMat34(n, *(f32 *)(m + 0x78), *(f32 *)(m + 0x7C), *(f32 *)(m + 0x80)); \
+        translateMat34(n, ((struct meshdef0 *)m)->somevector2[0], ((struct meshdef0 *)m)->somevector2[1], ((struct meshdef0 *)m)->somevector2[2]); \
     } else if (fl & 1) { \
-        translateMat34(n, *(f32 *)(m + 0x50), *(f32 *)(m + 0x54), *(f32 *)(m + 0x58)); \
+        translateMat34(n, ((struct meshdef0 *)m)->somevector0[0], ((struct meshdef0 *)m)->somevector0[1], ((struct meshdef0 *)m)->somevector0[2]); \
     } }
 
 /* aim the object's forward and up vectors by its two joint angles, starting from the saved frame */
@@ -2076,7 +2085,7 @@ static inline void avRotateSaved(struct WdTurretCtx *obj, struct WdTurretFrame *
 }
 
 s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
-    struct WdTurretCtx *obj = *(struct WdTurretCtx **)(self + 4);
+    struct WdTurretCtx *obj = (struct WdTurretCtx *)((struct NpcContext *)self)->ctx;
     f32 parentMat[4][3];
     f32 invMat[4][3];
     f32 rel[3];
@@ -2120,20 +2129,20 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             obj->frame.r = *(struct WdTurretFrame *)(spawn + 4);
             obj->frame.r.vel.v[0] = obj->frame.r.vel.v[1] = obj->frame.r.vel.v[2] = 0.0f;
             {
-                f32 sc = (1.0f / *(f32 *)(*(u8 **)obj->mesh + 0x34)) * *(f32 *)(spawn + 0x34);
+                f32 sc = (1.0f / ((struct MeshInstance *)obj->mesh)->object_entry->afloat) * *(f32 *)(spawn + 0x34);
                 obj->scale = sc;
-                buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), obj->frame.m, sc);
+                buildMat34FromFrame(((struct MeshInstance *)obj->mesh)->meshdef0[0].mtx, obj->frame.m, sc);
             }
-            *(struct WdTurretCtx **)(self + 8) = obj;
-            *(u8 **)(self + 0xC) = obj->mesh;
+            ((struct NpcContext *)self)->frame = (void *)obj;
+            ((struct NpcContext *)self)->mesh = (u32)(uintptr_t)obj->mesh;
             obj->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
             obj->slotCat6 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
-            obj->nodes[0] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[0], (s32 *)&obj->meshNodes[0]);
-            obj->nodes[1] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[1], (s32 *)&obj->meshNodes[1]);
-            obj->nodes[2] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[2], (s32 *)&obj->meshNodes[2]);
+            obj->nodes[0] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[0], (obj->meshNodes[0] = 0, (s32 *)&obj->meshNodes[0]));
+            obj->nodes[1] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[1], (obj->meshNodes[1] = 0, (s32 *)&obj->meshNodes[1]));
+            obj->nodes[2] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[2], (obj->meshNodes[2] = 0, (s32 *)&obj->meshNodes[2]));
             obj->yaw = 0.0f;
             obj->pitch = 0.0f;
-            obj->radius = *(f32 *)(*(u8 **)obj->mesh + 0x44) * obj->scale;
+            obj->radius = ((struct MeshInstance *)obj->mesh)->object_entry->afloat_list[2] * obj->scale;
             createAndInitObject((struct ActorObject **)&obj->obj, 0, (struct NpcContext *)self, initWdTurretActor, 0);
             obj->link = *(u16 *)(spawn + 0x38);
             {
@@ -2216,7 +2225,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                     if (--obj->count <= 0) {
                         spawnExplosionSprite(obj->frame.r.pos.v, obj->radius * 5.0f);
                         sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.6f, 0, 0x22, 0x7D, 0x50);
-                        destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
+                        destroyNpcSlotByIndex(((struct NpcContext *)self)->slot);
                         return 1;
                     }
                     obj->timer = (s16)((s16)rand() % 3) * 0.033333335f;
@@ -2237,7 +2246,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *draw = arg;
             u8 *m;
             f32 (*n)[3];
-            buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), obj->frame.m, obj->scale);
+            buildMat34FromFrame(((struct MeshInstance *)obj->mesh)->meshdef0[0].mtx, obj->frame.m, obj->scale);
             switch (obj->type) {
             default:
                 WD_TURRET_JOINT_HEAD(0)
@@ -2295,7 +2304,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                     clearPendingChildNpc(obj->obj);
                     setObjectFlagBit4((struct NpcContext *)self);
                     tmp.msg.type = 0xF;
-                    tmp.msg.id = *(u16 *)(self + 0x16);
+                    tmp.msg.id = ((struct NpcContext *)self)->slot;
                     tmp.msg.zero = 0;
                     slotDispatcherIter(obj->link, 9, &tmp.msg);
                 }
@@ -2318,17 +2327,17 @@ struct WdVortexNode {
 };
 
 struct WdVortexMeshDef {
-    u8 pad00[0x34];
+    u8 pad00[offsetof(struct object_entry, afloat)];
     f32 scale;
-    u8 pad38[0x44 - 0x38];
+    u8 pad38[offsetof(struct object_entry, afloat_list[2]) - offsetof(struct object_entry, afloat) - sizeof(f32)];
     f32 radius;
 };
 
 struct WdVortexMesh {
     struct WdVortexMeshDef *def;
-    u8 pad04[0xC - 0x4];
+    u8 pad04[offsetof(struct MeshInstance, meshdef0) - sizeof(struct WdVortexMeshDef *)];
     struct WdVortexNode node;
-    u8 pad14[0x28 - 0x14];
+    u8 pad14[offsetof(struct MeshInstance, meshdef0[0].mtx) - offsetof(struct MeshInstance, meshdef0) - sizeof(struct WdVortexNode)];
     f32 rootMtx[4][3];
 };
 
@@ -2354,8 +2363,8 @@ struct WdNpcSelf {
     void *unk00;
     struct WdVortexCtx *ctx;
     void *frame;
-    void *mesh;
-    u8 pad10[4];
+    u32 mesh;
+    u32 object;
     u16 flags;
     u16 index;
 };
@@ -2371,7 +2380,7 @@ struct WdNotifyMsg {
 struct WdVortexHitMsg {
     u16 projectile;
     u8 pad02[6];
-    s32 hit;
+    f32 *hit;
 };
 
 struct WdParentFrame {
@@ -2440,7 +2449,7 @@ s32 npcShieldGeneratorUpdate(struct WdNpcSelf *self, u16 action, void *arg) {
             s->scale = 1.0f / s->mesh->def->scale * sp->scale;
             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
             self->frame = s;
-            self->mesh = s->mesh;
+            self->mesh = (u32)(uintptr_t)s->mesh;
             s->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
             s->slotCat6 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             s->radius = s->mesh->def->radius * s->scale;
@@ -2557,7 +2566,7 @@ s32 npcVortexUpdate(struct WdNpcSelf *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             v = arg;
-            s = rs_malloc(0xA0, 0);
+            s = rs_malloc(sizeof(*s), 0);
             self->ctx = s;
             self->flags |= 0x100;
             s->mesh = (struct WdVortexMesh *)instantiateHobObjectByName("vortex");
@@ -2571,7 +2580,7 @@ s32 npcVortexUpdate(struct WdNpcSelf *self, u16 msg, void *arg) {
             s->scaleXyz[2] = f * v->scale[2];
             buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scaleXyz);
             self->frame = s;
-            self->mesh = s->mesh;
+            self->mesh = (u32)(uintptr_t)s->mesh;
             s->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
             s->slotCat6 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             s->radius = s->mesh->def->radius * f * v->scale[1] * 100.0f;
@@ -2661,7 +2670,7 @@ s32 npcVortexUpdate(struct WdNpcSelf *self, u16 msg, void *arg) {
             }
             break;
         case 5:
-            if (((struct WdVortexHitMsg *)arg)->hit != 0) {
+            if (((struct WdVortexHitMsg *)arg)->hit != NULL) {
                 spawnRandomScaleColoredEffectAltVariant(((struct WdVortexHitMsg *)arg)->hit, 0.4f);
             }
             sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);

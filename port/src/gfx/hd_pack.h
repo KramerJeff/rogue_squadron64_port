@@ -28,6 +28,7 @@ typedef struct {
     u16 gpu_height;
     u16 n64_width;
     u16 n64_height;
+    const char *key;
 } Rs64HdPackMeta;
 
 int rs64_ktx2_parse(const u8 *data, size_t size, Rs64Ktx2Info *info);
@@ -42,8 +43,14 @@ int rs64_hd_pack_mount_dir(const char *dir_path);
 void rs64_hd_pack_close(void);
 int rs64_hd_pack_is_open(void);
 u32 rs64_hd_pack_entry_count(void);
-int rs64_hd_pack_lookup(const char *key, Rs64HdPackMeta *out);
+u32 rs64_hd_pack_generation(void);
+u32 rs64_hd_pack_find(const char *key);
+int rs64_hd_pack_meta(u32 id, Rs64HdPackMeta *out);
+int rs64_hd_pack_load_id(u32 id, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h);
 int rs64_hd_pack_load(const char *key, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h);
+u32 rs64_hd_pack_file_reads(void);
+
+u32 rs64_gfx_tmem_tag_id(u16 tmem_word, u16 *out_w, u16 *out_h);
 
 int rs64_hd_find(const char *cli, const char *env, const char *save_dir, char *out, size_t n);
 

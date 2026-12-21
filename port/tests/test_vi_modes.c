@@ -5,16 +5,9 @@
 
 #include "../src/os/os_internal.h"
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-static void every_entry_has_its_own_type(void) {
+TEST(every_entry_has_its_own_type) {
     int i;
     int ok = 1;
     for (i = 0; i < OS_VI_FPAL_LPN1; i++) {
@@ -23,7 +16,7 @@ static void every_entry_has_its_own_type(void) {
     check(ok, "every_entry_has_its_own_type");
 }
 
-static void ntsc_lpn1(void) {
+TEST(ntsc_lpn1) {
     const OSViMode *m = &osViModeTable[OS_VI_NTSC_LPN1];
     check(m->comRegs.width == 320, "ntsc_lpn1: width 320");
     check(m->comRegs.xScale == 0x200, "ntsc_lpn1: xScale 0.5");
@@ -36,13 +29,13 @@ static void ntsc_lpn1(void) {
           "ntsc_lpn1: vStart 37..511");
 }
 
-static void ntsc_lpf1(void) {
+TEST(ntsc_lpf1) {
     const OSViMode *m = &osViModeTable[OS_VI_NTSC_LPF1];
     check(m->fldRegs[0].yScale == 0x01000400 && m->fldRegs[1].yScale == 0x03000400, "ntsc_lpf1: yScale offsets");
     check(m->fldRegs[0].vStart == ((35u << 16) | 509), "ntsc_lpf1: field 0 vStart 35..509");
 }
 
-static void ntsc_hpn1(void) {
+TEST(ntsc_hpn1) {
     const OSViMode *m = &osViModeTable[OS_VI_NTSC_HPN1];
     check(m->comRegs.width == 1280, "ntsc_hpn1: width 1280");
     check(m->comRegs.xScale == 0x400, "ntsc_hpn1: xScale 1.0");
@@ -52,12 +45,12 @@ static void ntsc_hpn1(void) {
           "ntsc_hpn1: vStart 35..509 and 37..511");
 }
 
-static void ntsc_han1(void) {
+TEST(ntsc_han1) {
     const OSViMode *m = &osViModeTable[OS_VI_NTSC_HAN1];
     check(m->comRegs.width == 1280 && m->fldRegs[0].vStart == ((35u << 16) | 509), "ntsc_han1: like hpn1");
 }
 
-static void set_mode_keeps_a_copy(void) {
+TEST(set_mode_keeps_a_copy) {
     OSViMode m = osViModeTable[OS_VI_NTSC_HPN1];
     OSViMode got;
     u32 features = 0;
@@ -78,14 +71,4 @@ static void set_mode_keeps_a_copy(void) {
     osViSetMode(&m);
     rs64_vi_mode(&got, &features);
     check(features == 0, "set_mode_keeps_a_copy: a new mode clears the features");
-}
-
-int main(void) {
-    every_entry_has_its_own_type();
-    ntsc_lpn1();
-    ntsc_lpf1();
-    ntsc_hpn1();
-    ntsc_han1();
-    set_mode_keeps_a_copy();
-    return failures != 0;
 }

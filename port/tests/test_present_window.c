@@ -7,7 +7,8 @@
 
 #undef errno
 
-static int failures;
+#include "rs64_test.h"
+
 static int requests;
 static int last_request;
 static int hushes;
@@ -35,13 +36,6 @@ void rs64_input_state(RS64InputState *s) {
     memset(s, 0, sizeof(*s));
 }
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
 static void expect(int event, int pause, const char *what) {
     int before = requests;
     rs64_present_window_event(event);
@@ -49,7 +43,7 @@ static void expect(int event, int pause, const char *what) {
     check(rs64_present_surface_ok() == !pause, what);
 }
 
-static void app_events(void) {
+TEST(app_events) {
     int before = requests;
 
     hushes = 0;
@@ -68,9 +62,31 @@ static void app_events(void) {
     check(requests == before && hushes == 1, "other app events do nothing");
 }
 
-int main(void) {
+TEST(choreographer_idle_wakes_while_a_pause_needs_the_panel) {
+    check(rs64_present_idle_kind(1, 0, 0, 1) == RS64_IDLE_TICK,
+          "a pause asked for with the panel not yet drawn wakes the present thread every frame");
+    check(rs64_present_idle_kind(1, 0, 1, 0) == RS64_IDLE_TICK, "an open panel wakes the present thread every frame");
+    check(rs64_present_idle_kind(1, 0, 1, 1) == RS64_IDLE_TICK, "a paused game with the panel open keeps drawing it");
+    check(rs64_present_idle_kind(1, 0, 0, 0) == RS64_IDLE_SLEEP, "play with the Choreographer waits for work");
+    check(rs64_present_idle_kind(1, 1, 0, 1) == RS64_IDLE_SWAP, "swap pacing keeps its idle swaps while paused");
+    check(rs64_present_idle_kind(0, 0, 0, 1) == RS64_IDLE_POLL, "the timer path keeps its 16 ms poll");
+}
+
+TEST(every_idle_wait_is_bounded) {
+    long long frame = 1000000000LL / 60;
+    long long sleep = rs64_present_idle_wait_ns(RS64_IDLE_SLEEP, 0);
+
+    check(sleep > 0 && sleep <= 100000000LL, "a missed wake while waiting for work is recovered within 100 ms");
+    check(rs64_present_idle_wait_ns(RS64_IDLE_TICK, 0) == frame, "an open panel or a pause wakes every frame");
+    check(rs64_present_idle_wait_ns(RS64_IDLE_POLL, 0) == 16000000LL, "the timer path keeps its 16 ms poll");
+    check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, -5) == 0, "a past idle swap is due now");
+    check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, 4000000LL) == 4000000LL, "an idle swap waits until it is due");
+    check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, 400000000LL) == frame, "a far idle swap still polls every frame");
+}
+
+TEST(window_events_pause_and_resume) {
     int before;
-    app_events();
+
     expect(SDL_WINDOWEVENT_MINIMIZED, 1, "minimised pauses");
     expect(SDL_WINDOWEVENT_RESTORED, 0, "restored resumes");
     expect(SDL_WINDOWEVENT_HIDDEN, 1, "hidden pauses");
@@ -81,8 +97,4 @@ int main(void) {
     rs64_present_window_event(SDL_WINDOWEVENT_MOVED);
     rs64_present_window_event(SDL_WINDOWEVENT_FOCUS_LOST);
     check(requests == before, "other window events request nothing");
-    if (failures == 0) {
-        printf("test_present_window: ok\n");
-    }
-    return failures != 0;
 }

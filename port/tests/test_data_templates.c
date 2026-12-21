@@ -11,16 +11,9 @@ extern struct texture_entry gFontGlyphTextureTemplate;
 extern struct material_entry gBlankGlyphMaterialTemplate;
 extern struct texture_entry gBlankGlyphTextureTemplate;
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-int main(void) {
+TEST(glyph_templates) {
     check(gFontGlyphMaterialTemplate.material_type == 1 && gFontGlyphMaterialTemplate.texture_index == 0, "font material type");
     check(gFontGlyphMaterialTemplate.misc_float == 1.0f && gFontGlyphMaterialTemplate.one == 1.0f, "font material floats");
     check(strcmp(gFontGlyphMaterialTemplate.material_name, "___") == 0, "font material name");
@@ -34,5 +27,4 @@ int main(void) {
     check(gBlankGlyphTextureTemplate.flags_type == 5, "blank texture flags");
     strBlankGlyphTexName[0] = 'Q';
     check(gBlankGlyphTextureTemplate.texture_name_offset[0] == 'Q', "blank texture name writable");
-    return failures != 0;
 }

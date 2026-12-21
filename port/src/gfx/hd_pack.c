@@ -1,13 +1,17 @@
 #define _FILE_OFFSET_BITS 64
 #include <ctype.h>
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "hd_pack.h"
+#include "../hash.h"
 
 #define KTX2_HEADER_SIZE 80u
 #define KTX2_LEVEL_SIZE 24u
@@ -16,7 +20,11 @@
 #define ZIP_EOCD_SIG 0x06054B50u
 #define ZIP_CD_SIG 0x02014B50u
 #define ZIP_LFH_SIG 0x04034B50u
-
+#define ZIP_TAIL_MAX 65558u
+#define ZIP_CD_MAX (64u << 20)
+#define INDEX_MAX (64u << 20)
+#define INDEX_HEADER_SIZE 16u
+#define INDEX_ENTRY_SIZE 32u
 static const u8 ktx2_magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
 
 static u16 rd16(const u8 *p) {
@@ -120,37 +128,35 @@ int rs64_ktx2_level(const u8 *data, size_t size, const Rs64Ktx2Info *info, u32 l
 }
 
 typedef struct {
-    char *name;
-    u64 local_header_off;
+    u64 off;
     u32 size;
-} ZipFileEntry;
-
-typedef struct {
-    char *key;
-    char *ktx2_path;
     u32 vk_format;
-    u16 gpu_w;
-    u16 gpu_h;
-    u16 n64_w;
-    u16 n64_h;
-    u8 meta_state;
-    int zip_index;
-} PackEntry;
+    u16 gpu_w, gpu_h, n64_w, n64_h;
+    int fd;
+    const char *key;
+} Entry;
 
-typedef struct {
-    FILE *fp;
-    u64 file_len;
-    ZipFileEntry *zip_files;
-    u32 zip_count;
-    PackEntry *entries;
-    u32 entry_count;
-    int *hash_slots;
-    u32 hash_cap;
-} Rs64HdPack;
+typedef struct Snapshot {
+    u32 gen;
+    u32 count;
+    Entry *entries;
+    u32 *slots;
+    u32 mask;
+    struct Snapshot *older;
+} Snapshot;
 
-static pthread_mutex_t g_pack_lock = PTHREAD_MUTEX_INITIALIZER;
-static Rs64HdPack *g_packs;
-static u32 g_pack_count;
+typedef struct PackFile {
+    int fd;
+    u8 *index;
+    struct PackFile *next;
+} PackFile;
+
+static const u8 index_magic[8] = {'R', 'S', '6', '4', 'H', 'D', 'I', '1'};
+static pthread_mutex_t mount_lock = PTHREAD_MUTEX_INITIALIZER;
+static Snapshot *current;
+static PackFile *files;
+static u32 last_gen;
+static u32 file_reads;
 static volatile int g_astc_supported = 1;
 
 void rs64_hd_pack_set_astc_supported(int supported) {
@@ -167,681 +173,256 @@ int rs64_hd_pack_format_supported(u32 vk_format) {
     return 0;
 }
 
-static int seek_abs(FILE *fp, u64 off) {
-#ifdef _WIN32
-    return _fseeki64(fp, (__int64)off, SEEK_SET) == 0;
-#else
-    return fseeko(fp, (off_t)off, SEEK_SET) == 0;
-#endif
+static Snapshot *snapshot(void) {
+    return __atomic_load_n(&current, __ATOMIC_ACQUIRE);
 }
 
-static u32 hash_key_str(const char *s) {
-    u32 h = 2166136261u;
-    while (*s != '\0') {
-        h ^= (u8)*s++;
-        h *= 16777619u;
-    }
-    return h;
-}
-
-static void free_pack(Rs64HdPack *pk) {
-    u32 i;
-    if (pk == NULL) {
-        return;
-    }
-    if (pk->fp != NULL) {
-        fclose(pk->fp);
-    }
-    for (i = 0; i < pk->zip_count; i++) {
-        free(pk->zip_files[i].name);
-    }
-    free(pk->zip_files);
-    for (i = 0; i < pk->entry_count; i++) {
-        free(pk->entries[i].key);
-        free(pk->entries[i].ktx2_path);
-    }
-    free(pk->entries);
-    free(pk->hash_slots);
-    memset(pk, 0, sizeof(*pk));
-}
-
-static int build_zip_hash(const Rs64HdPack *pk, int **out_slots, u32 *out_cap) {
-    u32 cap = 16;
-    int *slots;
-    u32 i;
-    while (cap < pk->zip_count * 2u + 8u) {
-        cap *= 2u;
-    }
-    slots = malloc(cap * sizeof(*slots));
-    if (slots == NULL) {
-        return 0;
-    }
-    for (i = 0; i < cap; i++) {
-        slots[i] = -1;
-    }
-    for (i = 0; i < pk->zip_count; i++) {
-        u32 mask = cap - 1u;
-        u32 slot = hash_key_str(pk->zip_files[i].name) & mask;
-        while (slots[slot] >= 0) {
-            slot = (slot + 1u) & mask;
+static int read_at(int fd, u64 off, void *buf, size_t n) {
+    u8 *p = buf;
+    __atomic_add_fetch(&file_reads, 1, __ATOMIC_RELAXED);
+    while (n > 0) {
+        ssize_t got = pread(fd, p, n, (off_t)off);
+        if (got < 0 && errno == EINTR) {
+            continue;
         }
-        slots[slot] = (int)i;
+        if (got <= 0) {
+            return 0;
+        }
+        p += got;
+        off += (u64)got;
+        n -= (size_t)got;
     }
-    *out_slots = slots;
-    *out_cap = cap;
     return 1;
 }
 
-static int find_zip_file_hashed(const Rs64HdPack *pk, const int *zslots, u32 zcap, const char *name) {
-    u32 mask;
-    u32 slot;
-    if (zslots == NULL || zcap == 0) {
+static int find_index(int fd, u64 len, u64 *out_off, u32 *out_size, int *has_manifest) {
+    size_t tail_len = (size_t)(len > ZIP_TAIL_MAX ? ZIP_TAIL_MAX : len);
+    u8 *tail = malloc(tail_len);
+    u8 *cd = NULL;
+    u8 lfh[30];
+    u32 cd_size;
+    u32 cd_off;
+    u32 count;
+    u32 pos = 0;
+    u32 i;
+    long eocd = -1;
+    u32 at;
+    int found = 0;
+
+    if (tail == NULL || !read_at(fd, len - tail_len, tail, tail_len)) {
+        free(tail);
         return -1;
     }
-    mask = zcap - 1u;
-    slot = hash_key_str(name) & mask;
-    while (zslots[slot] >= 0) {
-        int idx = zslots[slot];
-        if (strcmp(pk->zip_files[idx].name, name) == 0) {
-            return idx;
+    for (at = (u32)(tail_len - 22); ; at--) {
+        if (rd32(tail + at) == ZIP_EOCD_SIG && (size_t)at + 22u + rd16(tail + at + 20) == tail_len) {
+            eocd = (long)at;
+            break;
         }
-        slot = (slot + 1u) & mask;
+        if (at == 0) {
+            break;
+        }
     }
-    return -1;
-}
-
-static int resolve_zip_entry_data(Rs64HdPack *pk, int zip_idx, u64 *out_data_off, u32 *out_size) {
-    const ZipFileEntry *ze;
-    u8 lfh[30];
-    u16 method;
-    u16 name_len;
-    u16 extra_len;
-    u64 data_off;
-
-    if (pk == NULL || zip_idx < 0 || (u32)zip_idx >= pk->zip_count || pk->fp == NULL) {
-        return 0;
+    if (eocd < 0) {
+        free(tail);
+        return -1;
     }
-    ze = &pk->zip_files[zip_idx];
-    if (ze->local_header_off > pk->file_len || pk->file_len - ze->local_header_off < 30ull) {
-        return 0;
+    count = rd16(tail + eocd + 10);
+    cd_size = rd32(tail + eocd + 12);
+    cd_off = rd32(tail + eocd + 16);
+    free(tail);
+    if (cd_size > ZIP_CD_MAX || (u64)cd_off + cd_size > len || (cd = malloc((size_t)cd_size + 1u)) == NULL ||
+        (cd_size > 0 && !read_at(fd, cd_off, cd, cd_size))) {
+        free(cd);
+        return -1;
     }
-    if (!seek_abs(pk->fp, ze->local_header_off) || fread(lfh, 1, 30, pk->fp) != 30) {
-        return 0;
-    }
-    if (rd32(lfh) != ZIP_LFH_SIG) {
-        return 0;
-    }
-    method = rd16(lfh + 8);
-    if (method != 0) {
-        return 0;
-    }
-    name_len = rd16(lfh + 26);
-    extra_len = rd16(lfh + 28);
-    data_off = ze->local_header_off + 30ull + (u64)name_len + (u64)extra_len;
-    if (data_off > pk->file_len || (u64)ze->size > pk->file_len - data_off) {
-        return 0;
-    }
-    *out_data_off = data_off;
-    *out_size = ze->size;
-    return 1;
-}
-
-static int read_zip_entry_bytes(Rs64HdPack *pk, int zip_idx, u8 **out_buf, u32 *out_size) {
-    u64 data_off = 0;
-    u32 size = 0;
-    u8 *buf;
-
-    if (!resolve_zip_entry_data(pk, zip_idx, &data_off, &size)) {
-        return 0;
-    }
-    buf = malloc(size > 0 ? size : 1u);
-    if (buf == NULL) {
-        return 0;
-    }
-    if (size > 0 && (!seek_abs(pk->fp, data_off) || fread(buf, 1, size, pk->fp) != size)) {
-        free(buf);
-        return 0;
-    }
-    *out_buf = buf;
-    *out_size = size;
-    return 1;
-}
-
-static int ensure_entry_meta(Rs64HdPack *pk, PackEntry *pe) {
-    u64 data_off = 0;
-    u32 size = 0;
-    u8 hdr[KTX2_HEADER_SIZE];
-    Rs64Ktx2Info info;
-
-    if (pe->meta_state == 1) {
-        return 1;
-    }
-    if (pe->meta_state == 2) {
-        return 0;
-    }
-    if (pe->gpu_w > 0 && pe->gpu_h > 0 &&
-        (pe->vk_format == RS64_VK_FORMAT_R8G8B8A8_UNORM ||
-         pe->vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK)) {
-        pe->meta_state = 1;
-        return 1;
-    }
-    if (!resolve_zip_entry_data(pk, pe->zip_index, &data_off, &size) || size < KTX2_HEADER_SIZE) {
-        pe->meta_state = 2;
-        return 0;
-    }
-    if (!seek_abs(pk->fp, data_off) || fread(hdr, 1, KTX2_HEADER_SIZE, pk->fp) != KTX2_HEADER_SIZE ||
-        !parse_ktx2_header_bytes(hdr, KTX2_HEADER_SIZE, &info) ||
-        size < KTX2_HEADER_SIZE + (u64)info.level_count * KTX2_LEVEL_SIZE) {
-        pe->meta_state = 2;
-        return 0;
-    }
-    pe->vk_format = info.vk_format;
-    pe->gpu_w = (u16)info.width;
-    pe->gpu_h = (u16)info.height;
-    pe->meta_state = 1;
-    return 1;
-}
-
-static const char *skip_ws(const char *p, const char *end) {
-    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) {
-        p++;
-    }
-    return p;
-}
-
-static int hex_val(char c) {
-    if (c >= '0' && c <= '9') {
-        return c - '0';
-    }
-    if (c >= 'a' && c <= 'f') {
-        return 10 + (c - 'a');
-    }
-    if (c >= 'A' && c <= 'F') {
-        return 10 + (c - 'A');
-    }
-    return -1;
-}
-
-static const char *parse_json_string(const char *p, const char *end, char **out) {
-    const char *scan;
-    size_t max_len;
-    char *s;
-    size_t w = 0;
-
-    p = skip_ws(p, end);
-    if (p >= end || *p != '"') {
-        return NULL;
-    }
-    p++;
-    scan = p;
-    while (scan < end && *scan != '"') {
-        if (*scan == '\\') {
-            scan++;
-            if (scan >= end) {
-                return NULL;
+    for (i = 0; i < count && pos + 46u <= cd_size; i++) {
+        const u8 *e = cd + pos;
+        u16 nlen = rd16(e + 28);
+        u32 next = pos + 46u + nlen + rd16(e + 30) + rd16(e + 32);
+        if (rd32(e) != ZIP_CD_SIG || next > cd_size) {
+            break;
+        }
+        if ((nlen == 13 && memcmp(e + 46, "manifest.json", 13) == 0) ||
+            (nlen == 9 && memcmp(e + 46, "pack.json", 9) == 0)) {
+            *has_manifest = 1;
+        }
+        if (nlen == 9 && memcmp(e + 46, "index.bin", 9) == 0) {
+            u64 lh = rd32(e + 42);
+            u32 size = rd32(e + 24);
+            u64 off;
+            if (found || rd16(e + 10) != 0 || size > INDEX_MAX || lh + 30u > len || !read_at(fd, lh, lfh, 30) ||
+                rd32(lfh) != ZIP_LFH_SIG || rd16(lfh + 8) != 0) {
+                free(cd);
+                return -1;
             }
+            off = lh + 30u + rd16(lfh + 26) + rd16(lfh + 28);
+            if (off > len || size > len - off) {
+                free(cd);
+                return -1;
+            }
+            *out_off = off;
+            *out_size = size;
+            found = 1;
         }
-        scan++;
+        pos = next;
     }
-    if (scan >= end) {
-        return NULL;
+    free(cd);
+    return found;
+}
+
+static int valid_index(const u8 *b, u32 size, u64 file_len) {
+    u32 count;
+    u32 strings;
+    const u8 *names;
+    u32 i;
+
+    if (size < INDEX_HEADER_SIZE || memcmp(b, index_magic, sizeof(index_magic)) != 0) {
+        return 0;
     }
-    max_len = (size_t)(scan - p);
-    s = malloc(max_len + 1);
+    count = rd32(b + 8);
+    strings = rd32(b + 12);
+    if (count > (size - INDEX_HEADER_SIZE) / INDEX_ENTRY_SIZE ||
+        size != INDEX_HEADER_SIZE + count * INDEX_ENTRY_SIZE + strings) {
+        return 0;
+    }
+    names = b + INDEX_HEADER_SIZE + count * INDEX_ENTRY_SIZE;
+    for (i = 0; i < count; i++) {
+        const u8 *e = b + INDEX_HEADER_SIZE + i * INDEX_ENTRY_SIZE;
+        u64 off = rd64(e);
+        u32 key_off = rd32(e + 12);
+        u32 key_len = rd32(e + 16);
+        u32 vk = rd32(e + 20);
+        if (off > file_len || rd32(e + 8) > file_len - off || key_len == 0 || key_off >= strings ||
+            key_len >= strings - key_off || names[key_off + key_len] != '\0' ||
+            (vk != RS64_VK_FORMAT_R8G8B8A8_UNORM && vk != RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK) ||
+            rd16(e + 24) == 0 || rd16(e + 24) > KTX2_MAX_DIMENSION || rd16(e + 26) == 0 ||
+            rd16(e + 26) > KTX2_MAX_DIMENSION) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static u32 slot_of(const Snapshot *s, const char *key) {
+    return (u32)rs64_hash_str(0, key) & s->mask;
+}
+
+static Snapshot *grow_snapshot(const Snapshot *old, const u8 *index, int fd) {
+    u32 added = rd32(index + 8);
+    const u8 *names = index + INDEX_HEADER_SIZE + added * INDEX_ENTRY_SIZE;
+    u32 base = old != NULL ? old->count : 0;
+    Snapshot *s = calloc(1, sizeof(*s));
+    u32 cap = 16;
+    u32 i;
+
     if (s == NULL) {
         return NULL;
     }
-    while (p < scan) {
-        char c = *p++;
-        if (c == '\\') {
-            char esc = *p++;
-            switch (esc) {
-                case '"':  s[w++] = '"'; break;
-                case '\\': s[w++] = '\\'; break;
-                case '/':  s[w++] = '/'; break;
-                case 'b':  s[w++] = '\b'; break;
-                case 'f':  s[w++] = '\f'; break;
-                case 'n':  s[w++] = '\n'; break;
-                case 'r':  s[w++] = '\r'; break;
-                case 't':  s[w++] = '\t'; break;
-                case 'u': {
-                    int h0, h1, h2, h3;
-                    unsigned int cp;
-                    if (p + 4 > scan) {
-                        free(s);
-                        return NULL;
-                    }
-                    h0 = hex_val(p[0]);
-                    h1 = hex_val(p[1]);
-                    h2 = hex_val(p[2]);
-                    h3 = hex_val(p[3]);
-                    if (h0 < 0 || h1 < 0 || h2 < 0 || h3 < 0) {
-                        free(s);
-                        return NULL;
-                    }
-                    cp = ((unsigned int)h0 << 12) | ((unsigned int)h1 << 8) |
-                         ((unsigned int)h2 << 4) | (unsigned int)h3;
-                    p += 4;
-                    if (cp <= 0x7Fu) {
-                        s[w++] = (char)cp;
-                    } else if (cp <= 0x7FFu) {
-                        s[w++] = (char)(0xC0u | (cp >> 6));
-                        s[w++] = (char)(0x80u | (cp & 0x3Fu));
-                    } else {
-                        s[w++] = (char)(0xE0u | (cp >> 12));
-                        s[w++] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
-                        s[w++] = (char)(0x80u | (cp & 0x3Fu));
-                    }
-                    break;
-                }
-                default:
-                    s[w++] = esc;
-                    break;
-            }
-        } else {
-            s[w++] = c;
-        }
-    }
-    s[w] = '\0';
-    *out = s;
-    return scan + 1;
-}
-
-static const char *skip_json_value(const char *p, const char *end) {
-    int depth = 0;
-    int in_str = 0;
-    p = skip_ws(p, end);
-    if (p >= end) {
-        return NULL;
-    }
-    if (*p != '{' && *p != '[' && *p != '"') {
-        while (p < end && *p != ',' && *p != '}' && *p != ']' && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t') {
-            p++;
-        }
-        return p;
-    }
-    while (p < end) {
-        char c = *p++;
-        if (in_str) {
-            if (c == '\\' && p < end) {
-                p++;
-            } else if (c == '"') {
-                in_str = 0;
-                if (depth == 0) {
-                    return p;
-                }
-            }
-        } else if (c == '"') {
-            in_str = 1;
-        } else if (c == '{' || c == '[') {
-            depth++;
-        } else if (c == '}' || c == ']') {
-            depth--;
-            if (depth <= 0) {
-                return p;
-            }
-        }
-    }
-    return NULL;
-}
-
-static const char *parse_json_u32(const char *p, const char *end, u32 *out) {
-    u64 v = 0;
-    p = skip_ws(p, end);
-    if (p >= end || *p < '0' || *p > '9') {
-        return NULL;
-    }
-    while (p < end && *p >= '0' && *p <= '9') {
-        v = v * 10ull + (u64)(*p - '0');
-        if (v > 0xFFFFFFFFull) {
-            return NULL;
-        }
-        p++;
-    }
-    *out = (u32)v;
-    return p;
-}
-
-static const char *parse_json_u16(const char *p, const char *end, u16 *out) {
-    u32 v = 0;
-    p = parse_json_u32(p, end, &v);
-    if (p == NULL || v > 0xFFFFu) {
-        return NULL;
-    }
-    *out = (u16)v;
-    return p;
-}
-
-static int parse_pack_json(Rs64HdPack *pk, const int *zslots, u32 zcap, const u8 *json, u32 size) {
-    const char *p = (const char *)json;
-    const char *end = p + size;
-    u32 cap = 0;
-    u32 pack_vk_format = 0;
-    u32 i;
-
-    p = skip_ws(p, end);
-    if (p >= end || *p != '{') {
-        return 0;
-    }
-    p++;
-    while (p < end) {
-        char *top_key = NULL;
-        p = skip_ws(p, end);
-        if (p < end && *p == '}') {
-            break;
-        }
-        p = parse_json_string(p, end, &top_key);
-        if (p == NULL) {
-            return 0;
-        }
-        p = skip_ws(p, end);
-        if (p >= end || *p != ':') {
-            free(top_key);
-            return 0;
-        }
-        p++;
-        if (strcmp(top_key, "vk_format") == 0) {
-            free(top_key);
-            p = parse_json_u32(p, end, &pack_vk_format);
-            if (p == NULL) {
-                return 0;
-            }
-        } else if (strcmp(top_key, "entries") == 0) {
-            free(top_key);
-            p = skip_ws(p, end);
-            if (p >= end || *p != '{') {
-                return 0;
-            }
-            p++;
-            while (p < end) {
-                char *ekey = NULL;
-                PackEntry pe;
-                memset(&pe, 0, sizeof(pe));
-                p = skip_ws(p, end);
-                if (p < end && *p == '}') {
-                    p++;
-                    break;
-                }
-                p = parse_json_string(p, end, &ekey);
-                if (p == NULL) {
-                    return 0;
-                }
-                pe.key = ekey;
-                p = skip_ws(p, end);
-                if (p >= end || *p != ':') {
-                    free(pe.key);
-                    return 0;
-                }
-                p = skip_ws(p + 1, end);
-                if (p >= end || *p != '{') {
-                    free(pe.key);
-                    return 0;
-                }
-                p++;
-                while (p < end) {
-                    char *fk = NULL;
-                    p = skip_ws(p, end);
-                    if (p < end && *p == '}') {
-                        p++;
-                        break;
-                    }
-                    p = parse_json_string(p, end, &fk);
-                    if (p == NULL) {
-                        free(pe.key);
-                        free(pe.ktx2_path);
-                        return 0;
-                    }
-                    p = skip_ws(p, end);
-                    if (p >= end || *p != ':') {
-                        free(fk);
-                        free(pe.key);
-                        free(pe.ktx2_path);
-                        return 0;
-                    }
-                    p++;
-                    if (strcmp(fk, "ktx2") == 0) {
-                        free(pe.ktx2_path);
-                        pe.ktx2_path = NULL;
-                        p = parse_json_string(p, end, &pe.ktx2_path);
-                    } else if (strcmp(fk, "n64_width") == 0) {
-                        p = parse_json_u16(p, end, &pe.n64_w);
-                    } else if (strcmp(fk, "n64_height") == 0) {
-                        p = parse_json_u16(p, end, &pe.n64_h);
-                    } else if (strcmp(fk, "gpu_width") == 0) {
-                        p = parse_json_u16(p, end, &pe.gpu_w);
-                    } else if (strcmp(fk, "gpu_height") == 0) {
-                        p = parse_json_u16(p, end, &pe.gpu_h);
-                    } else if (strcmp(fk, "vk_format") == 0) {
-                        p = parse_json_u32(p, end, &pe.vk_format);
-                    } else {
-                        p = skip_json_value(p, end);
-                    }
-                    free(fk);
-                    if (p == NULL) {
-                        free(pe.key);
-                        free(pe.ktx2_path);
-                        return 0;
-                    }
-                    p = skip_ws(p, end);
-                    if (p < end && *p == ',') {
-                        p++;
-                    }
-                }
-                if (pe.gpu_w > KTX2_MAX_DIMENSION || pe.gpu_h > KTX2_MAX_DIMENSION) {
-                    pe.gpu_w = 0;
-                    pe.gpu_h = 0;
-                }
-                if (pe.ktx2_path != NULL) {
-                    pe.zip_index = find_zip_file_hashed(pk, zslots, zcap, pe.ktx2_path);
-                    if (pe.zip_index >= 0) {
-                        if (pk->entry_count == cap) {
-                            u32 ncap = cap ? cap * 2u : 256u;
-                            PackEntry *grown = realloc(pk->entries, ncap * sizeof(*grown));
-                            if (grown == NULL) {
-                                free(pe.key);
-                                free(pe.ktx2_path);
-                                return 0;
-                            }
-                            pk->entries = grown;
-                            cap = ncap;
-                        }
-                        pk->entries[pk->entry_count++] = pe;
-                    } else {
-                        free(pe.key);
-                        free(pe.ktx2_path);
-                    }
-                } else {
-                    free(pe.key);
-                }
-                p = skip_ws(p, end);
-                if (p < end && *p == ',') {
-                    p++;
-                }
-            }
-        } else {
-            free(top_key);
-            p = skip_json_value(p, end);
-            if (p == NULL) {
-                return 0;
-            }
-        }
-        p = skip_ws(p, end);
-        if (p < end && *p == ',') {
-            p++;
-        }
-    }
-    if (pack_vk_format != 0) {
-        for (i = 0; i < pk->entry_count; i++) {
-            if (pk->entries[i].vk_format == 0) {
-                pk->entries[i].vk_format = pack_vk_format;
-            }
-        }
-    }
-    return 1;
-}
-
-static int build_hash_index(Rs64HdPack *pk) {
-    u32 cap = 16;
-    u32 i;
-    while (cap < pk->entry_count * 2u + 8u) {
+    s->count = base + added;
+    while (cap < s->count * 2u + 8u) {
         cap *= 2u;
     }
-    pk->hash_slots = malloc(cap * sizeof(*pk->hash_slots));
-    if (pk->hash_slots == NULL) {
-        return 0;
+    s->mask = cap - 1u;
+    s->entries = malloc((s->count > 0 ? s->count : 1u) * sizeof(*s->entries));
+    s->slots = calloc(cap, sizeof(*s->slots));
+    if (s->entries == NULL || s->slots == NULL) {
+        free(s->entries);
+        free(s->slots);
+        free(s);
+        return NULL;
     }
-    pk->hash_cap = cap;
-    for (i = 0; i < cap; i++) {
-        pk->hash_slots[i] = -1;
+    if (base > 0) {
+        memcpy(s->entries, old->entries, base * sizeof(*s->entries));
     }
-    for (i = 0; i < pk->entry_count; i++) {
-        u32 mask = cap - 1u;
-        u32 slot = hash_key_str(pk->entries[i].key) & mask;
-        while (pk->hash_slots[slot] >= 0) {
-            slot = (slot + 1u) & mask;
+    for (i = 0; i < added; i++) {
+        const u8 *e = index + INDEX_HEADER_SIZE + i * INDEX_ENTRY_SIZE;
+        Entry *d = &s->entries[base + i];
+        d->off = rd64(e);
+        d->size = rd32(e + 8);
+        d->key = (const char *)names + rd32(e + 12);
+        d->vk_format = rd32(e + 20);
+        d->gpu_w = rd16(e + 24);
+        d->gpu_h = rd16(e + 26);
+        d->n64_w = rd16(e + 28);
+        d->n64_h = rd16(e + 30);
+        d->fd = fd;
+    }
+    for (i = 0; i < s->count; i++) {
+        u32 at = slot_of(s, s->entries[i].key);
+        while (s->slots[at] != 0 && strcmp(s->entries[s->slots[at] - 1u].key, s->entries[i].key) != 0) {
+            at = (at + 1u) & s->mask;
         }
-        pk->hash_slots[slot] = (int)i;
+        s->slots[at] = i + 1u;
     }
-    return 1;
+    return s;
 }
 
-static int open_pack_into(Rs64HdPack *pk, const char *zip_path) {
-    struct stat st;
-    size_t tail_len;
-    u8 *tail;
-    long eocd_off = -1;
-    u16 cd_count;
-    u32 cd_size;
-    u32 cd_off;
-    u8 *cd;
-    u32 pos;
-    u32 i;
-    int *zslots = NULL;
-    u32 zcap = 0;
-    int json_idx;
-    u8 *json_buf = NULL;
-    u32 json_size = 0;
-
-    memset(pk, 0, sizeof(*pk));
-    if (zip_path == NULL) {
-        return 0;
+static void free_snapshots(Snapshot *s) {
+    while (s != NULL) {
+        Snapshot *older = s->older;
+        free(s->entries);
+        free(s->slots);
+        free(s);
+        s = older;
     }
-    if (stat(zip_path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 22) {
-        return 0;
-    }
-    pk->file_len = (u64)st.st_size;
-    pk->fp = fopen(zip_path, "rb");
-    if (pk->fp == NULL) {
-        return 0;
-    }
-    tail_len = (size_t)(pk->file_len > 65558ull ? 65558u : (size_t)pk->file_len);
-    tail = malloc(tail_len);
-    if (tail == NULL || !seek_abs(pk->fp, pk->file_len - (u64)tail_len) ||
-        fread(tail, 1, tail_len, pk->fp) != tail_len) {
-        free(tail);
-        free_pack(pk);
-        return 0;
-    }
-    for (pos = (u32)(tail_len - 22); ; pos--) {
-        if (rd32(tail + pos) == ZIP_EOCD_SIG) {
-            u16 comment_len = rd16(tail + pos + 20);
-            if ((size_t)pos + 22u + (size_t)comment_len == tail_len) {
-                eocd_off = (long)pos;
-                break;
-            }
-        }
-        if (pos == 0) {
-            break;
-        }
-    }
-    if (eocd_off < 0) {
-        free(tail);
-        free_pack(pk);
-        return 0;
-    }
-    cd_count = rd16(tail + eocd_off + 10);
-    cd_size = rd32(tail + eocd_off + 12);
-    cd_off = rd32(tail + eocd_off + 16);
-    free(tail);
-    if ((u64)cd_off + (u64)cd_size > pk->file_len) {
-        free_pack(pk);
-        return 0;
-    }
-    cd = malloc(cd_size > 0 ? cd_size : 1u);
-    if (cd == NULL || (cd_size > 0 && (!seek_abs(pk->fp, (u64)cd_off) || fread(cd, 1, cd_size, pk->fp) != cd_size))) {
-        free(cd);
-        free_pack(pk);
-        return 0;
-    }
-    pk->zip_files = calloc(cd_count > 0 ? cd_count : 1u, sizeof(*pk->zip_files));
-    if (pk->zip_files == NULL) {
-        free(cd);
-        free_pack(pk);
-        return 0;
-    }
-    pos = 0;
-    for (i = 0; i < cd_count && pos + 46u <= cd_size; i++) {
-        u16 method = rd16(cd + pos + 10);
-        u32 usize = rd32(cd + pos + 24);
-        u16 nlen = rd16(cd + pos + 28);
-        u16 xlen = rd16(cd + pos + 30);
-        u16 clen = rd16(cd + pos + 32);
-        u32 lhoff = rd32(cd + pos + 42);
-        if (rd32(cd + pos) != ZIP_CD_SIG || pos + 46u + nlen + xlen + clen > cd_size) {
-            break;
-        }
-        if (method == 0 && (u64)lhoff + 30ull + (u64)usize <= pk->file_len) {
-            char *nm = malloc(nlen + 1u);
-            if (nm == NULL) {
-                break;
-            }
-            memcpy(nm, cd + pos + 46, nlen);
-            nm[nlen] = '\0';
-            pk->zip_files[pk->zip_count].name = nm;
-            pk->zip_files[pk->zip_count].local_header_off = lhoff;
-            pk->zip_files[pk->zip_count].size = usize;
-            pk->zip_count++;
-        }
-        pos += 46u + nlen + xlen + clen;
-    }
-    free(cd);
-
-    if (!build_zip_hash(pk, &zslots, &zcap)) {
-        free_pack(pk);
-        return 0;
-    }
-    json_idx = find_zip_file_hashed(pk, zslots, zcap, "manifest.json");
-    if (json_idx < 0) {
-        json_idx = find_zip_file_hashed(pk, zslots, zcap, "pack.json");
-    }
-    if (json_idx < 0 || !read_zip_entry_bytes(pk, json_idx, &json_buf, &json_size) ||
-        !parse_pack_json(pk, zslots, zcap, json_buf, json_size) || !build_hash_index(pk)) {
-        free(zslots);
-        free(json_buf);
-        free_pack(pk);
-        return 0;
-    }
-    free(zslots);
-    free(json_buf);
-    return 1;
 }
 
 int rs64_hd_pack_mount(const char *zip_path) {
-    Rs64HdPack pk;
-    Rs64HdPack *grown;
-    if (!open_pack_into(&pk, zip_path)) {
+    struct stat st;
+    PackFile *pf;
+    Snapshot *s;
+    u8 *index;
+    u64 index_off = 0;
+    u32 index_size = 0;
+    int has_manifest = 0;
+    int fd;
+    int found;
+
+    if (zip_path == NULL || (fd = open(zip_path, O_RDONLY | O_CLOEXEC)) < 0) {
         return 0;
     }
-    pthread_mutex_lock(&g_pack_lock);
-    grown = realloc(g_packs, (g_pack_count + 1u) * sizeof(*grown));
-    if (grown == NULL) {
-        pthread_mutex_unlock(&g_pack_lock);
-        free_pack(&pk);
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 22) {
+        close(fd);
         return 0;
     }
-    g_packs = grown;
-    g_packs[g_pack_count++] = pk;
-    pthread_mutex_unlock(&g_pack_lock);
+    found = find_index(fd, (u64)st.st_size, &index_off, &index_size, &has_manifest);
+    if (found <= 0) {
+        if (found == 0 && has_manifest) {
+            fprintf(stderr,
+                    "hd_pack: %s has no index.bin (it was built before the binary index); add one with: "
+                    "python3 tools/build_hd_pack.py --add-index %s\n",
+                    zip_path, zip_path);
+        }
+        close(fd);
+        return 0;
+    }
+    index = malloc(index_size > 0 ? index_size : 1u);
+    pf = calloc(1, sizeof(*pf));
+    if (index == NULL || pf == NULL || !read_at(fd, index_off, index, index_size) ||
+        !valid_index(index, index_size, (u64)st.st_size)) {
+        fprintf(stderr, "hd_pack: %s has a damaged index.bin; rebuild it with tools/build_hd_pack.py\n", zip_path);
+        free(index);
+        free(pf);
+        close(fd);
+        return 0;
+    }
+    pthread_mutex_lock(&mount_lock);
+    s = grow_snapshot(current, index, fd);
+    if (s == NULL) {
+        pthread_mutex_unlock(&mount_lock);
+        free(index);
+        free(pf);
+        close(fd);
+        return 0;
+    }
+    pf->fd = fd;
+    pf->index = index;
+    pf->next = files;
+    files = pf;
+    s->older = current;
+    s->gen = ++last_gen;
+    __atomic_store_n(&current, s, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&mount_lock);
     return 1;
 }
 
@@ -927,100 +508,101 @@ int rs64_hd_pack_mount_dir(const char *dir_path) {
 }
 
 void rs64_hd_pack_close(void) {
-    u32 i;
-    pthread_mutex_lock(&g_pack_lock);
-    for (i = 0; i < g_pack_count; i++) {
-        free_pack(&g_packs[i]);
+    Snapshot *s;
+    PackFile *pf;
+
+    pthread_mutex_lock(&mount_lock);
+    s = current;
+    pf = files;
+    __atomic_store_n(&current, NULL, __ATOMIC_RELEASE);
+    files = NULL;
+    pthread_mutex_unlock(&mount_lock);
+    free_snapshots(s);
+    while (pf != NULL) {
+        PackFile *next = pf->next;
+        close(pf->fd);
+        free(pf->index);
+        free(pf);
+        pf = next;
     }
-    free(g_packs);
-    g_packs = NULL;
-    g_pack_count = 0;
-    pthread_mutex_unlock(&g_pack_lock);
 }
 
 int rs64_hd_pack_is_open(void) {
-    int open;
-    pthread_mutex_lock(&g_pack_lock);
-    open = g_pack_count > 0;
-    pthread_mutex_unlock(&g_pack_lock);
-    return open;
+    return snapshot() != NULL;
 }
 
 u32 rs64_hd_pack_entry_count(void) {
-    u32 i;
-    u32 total = 0;
-    pthread_mutex_lock(&g_pack_lock);
-    for (i = 0; i < g_pack_count; i++) {
-        total += g_packs[i].entry_count;
-    }
-    pthread_mutex_unlock(&g_pack_lock);
-    return total;
+    Snapshot *s = snapshot();
+    return s != NULL ? s->count : 0;
 }
 
-static int find_pack_entry_locked(const char *key, Rs64HdPack **out_pk, PackEntry **out_pe) {
-    u32 p;
-    u32 h = hash_key_str(key);
-    for (p = g_pack_count; p > 0; p--) {
-        Rs64HdPack *pk = &g_packs[p - 1u];
-        u32 mask;
-        u32 slot;
-        if (pk->hash_cap == 0 || pk->hash_slots == NULL) {
-            continue;
-        }
-        mask = pk->hash_cap - 1u;
-        slot = h & mask;
-        while (pk->hash_slots[slot] >= 0) {
-            int idx = pk->hash_slots[slot];
-            if (strcmp(pk->entries[idx].key, key) == 0) {
-                *out_pk = pk;
-                *out_pe = &pk->entries[idx];
-                return 1;
-            }
-            slot = (slot + 1u) & mask;
+u32 rs64_hd_pack_generation(void) {
+    Snapshot *s = snapshot();
+    return s != NULL ? s->gen : 0;
+}
+
+u32 rs64_hd_pack_file_reads(void) {
+    return __atomic_load_n(&file_reads, __ATOMIC_RELAXED);
+}
+
+u32 rs64_hd_pack_find(const char *key) {
+    Snapshot *s = snapshot();
+    u32 at;
+
+    if (s == NULL || key == NULL) {
+        return 0;
+    }
+    for (at = slot_of(s, key); s->slots[at] != 0; at = (at + 1u) & s->mask) {
+        if (strcmp(s->entries[s->slots[at] - 1u].key, key) == 0) {
+            return s->slots[at];
         }
     }
     return 0;
 }
 
-int rs64_hd_pack_lookup(const char *key, Rs64HdPackMeta *out) {
-    Rs64HdPack *pk = NULL;
-    PackEntry *pe = NULL;
-    int ok = 0;
+static const Entry *entry_of(u32 id) {
+    Snapshot *s = snapshot();
+    return s != NULL && id != 0 && id <= s->count ? &s->entries[id - 1u] : NULL;
+}
 
-    if (key == NULL || out == NULL) {
+int rs64_hd_pack_meta(u32 id, Rs64HdPackMeta *out) {
+    const Entry *e = entry_of(id);
+
+    if (e == NULL || out == NULL) {
         return 0;
     }
-    pthread_mutex_lock(&g_pack_lock);
-    if (find_pack_entry_locked(key, &pk, &pe) && ensure_entry_meta(pk, pe)) {
-        out->vk_format = pe->vk_format;
-        out->gpu_width = pe->gpu_w;
-        out->gpu_height = pe->gpu_h;
-        out->n64_width = pe->n64_w;
-        out->n64_height = pe->n64_h;
-        ok = 1;
+    out->vk_format = e->vk_format;
+    out->gpu_width = e->gpu_w;
+    out->gpu_height = e->gpu_h;
+    out->n64_width = e->n64_w;
+    out->n64_height = e->n64_h;
+    out->key = e->key;
+    return 1;
+}
+
+int rs64_hd_pack_load_id(u32 id, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h) {
+    const Entry *e = entry_of(id);
+    u8 *buf;
+
+    if (e == NULL || out_ktx2 == NULL || out_size == NULL) {
+        return 0;
     }
-    pthread_mutex_unlock(&g_pack_lock);
-    return ok;
+    buf = malloc(e->size > 0 ? e->size : 1u);
+    if (buf == NULL || !read_at(e->fd, e->off, buf, e->size)) {
+        free(buf);
+        return 0;
+    }
+    *out_ktx2 = buf;
+    *out_size = e->size;
+    if (out_n64_w != NULL) {
+        *out_n64_w = e->n64_w;
+    }
+    if (out_n64_h != NULL) {
+        *out_n64_h = e->n64_h;
+    }
+    return 1;
 }
 
 int rs64_hd_pack_load(const char *key, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h) {
-    Rs64HdPack *pk = NULL;
-    PackEntry *pe = NULL;
-    int ok = 0;
-
-    if (key == NULL || out_ktx2 == NULL || out_size == NULL) {
-        return 0;
-    }
-    pthread_mutex_lock(&g_pack_lock);
-    if (find_pack_entry_locked(key, &pk, &pe) && read_zip_entry_bytes(pk, pe->zip_index, out_ktx2, out_size)) {
-        if (out_n64_w != NULL) {
-            *out_n64_w = pe->n64_w;
-        }
-        if (out_n64_h != NULL) {
-            *out_n64_h = pe->n64_h;
-        }
-        ok = 1;
-    }
-    pthread_mutex_unlock(&g_pack_lock);
-    return ok;
+    return rs64_hd_pack_load_id(rs64_hd_pack_find(key), out_ktx2, out_size, out_n64_w, out_n64_h);
 }

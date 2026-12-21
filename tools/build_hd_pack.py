@@ -13,15 +13,22 @@ import tempfile
 import threading
 import zipfile
 
-import numpy as np
-from PIL import Image
+try:
+    import numpy as np
+    from PIL import Image
+except ImportError:
+    np = None
+    Image = None
 
 DESCRIPTION = """Package upscaled HD PNGs (hd_src/) into a mipmapped KTX2 (ASTC 4x4) ZIP_STORED pack.
 
 Reads hd_src/ (and hd_src/manifest.json), generates full mipmap chains with alpha-border color
 bleeding, compresses each level to ASTC 4x4 via astcenc (or uncompressed RGBA8 with --format rgba8),
 wraps each texture in a KTX 2.0 container, and writes an uncompressed ZIP_STORED archive containing
-manifest.json + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
+manifest.json, index.bin + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
+
+index.bin is the binary index rs64 reads. Packs made before it existed have only manifest.json;
+add the index to one with --add-index PACK.zip (the pack is rewritten through a temporary copy).
 """
 
 KTX2_MAGIC = b"\xabKTX 20\xbb\r\n\x1a\n"
@@ -32,6 +39,12 @@ VK_FORMAT_R8G8B8A8_UNORM = 37
 VK_FORMAT_ASTC_4x4_UNORM_BLOCK = 157
 GL_RGBA8 = 0x8058
 GL_COMPRESSED_RGBA_ASTC_4x4_KHR = 0x93B0
+
+INDEX_NAME = "index.bin"
+INDEX_MAGIC = b"RS64HDI1"
+INDEX_HEADER_STRUCT = struct.Struct("<8sII")
+INDEX_ENTRY_STRUCT = struct.Struct("<QIIIIHHHH")
+KTX2_MAX_DIMENSION = 16384
 
 ASTC_FILE_MAGIC = b"\x13\xab\xa1\x5c"
 ASTC_FILE_HEADER_SIZE = 16
@@ -362,12 +375,110 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
                 "entries": entries,
             }
             zf.writestr("manifest.json", json.dumps(pack_meta, indent=0, sort_keys=True) + "\n")
+        add_index(tmp_zip, in_place=True)
         os.replace(tmp_zip, out_zip)
     except BaseException:
         if os.path.exists(tmp_zip):
             os.remove(tmp_zip)
         raise
     return pack_meta
+
+
+def manifest_name(names):
+    if "manifest.json" in names:
+        return "manifest.json"
+    return "pack.json" if "pack.json" in names else None
+
+
+def member_data_offset(f, info):
+    f.seek(info.header_offset)
+    lfh = f.read(30)
+    if len(lfh) != 30 or lfh[:4] != b"PK\x03\x04":
+        raise PackBuildError(f"{info.filename}: bad local header")
+    name_len, extra_len = struct.unpack_from("<HH", lfh, 26)
+    return info.header_offset + 30 + name_len + extra_len
+
+
+def ktx2_header_info(data):
+    if len(data) < KTX2_HEADER_STRUCT.size:
+        return None
+    fields = KTX2_HEADER_STRUCT.unpack_from(data, 0)
+    magic, vk_format, _ts, w, h, depth, layers, faces, n_levels, supercomp = fields[:10]
+    if magic != KTX2_MAGIC or vk_format not in (VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_ASTC_4x4_UNORM_BLOCK):
+        return None
+    if not (0 < w <= KTX2_MAX_DIMENSION and 0 < h <= KTX2_MAX_DIMENSION):
+        return None
+    if depth != 0 or layers != 0 or faces != 1 or supercomp != 0 or not 0 < n_levels <= 16:
+        return None
+    return vk_format, w, h
+
+
+def build_index(pack_zip):
+    rows = []
+    skipped = []
+    with zipfile.ZipFile(pack_zip, "r") as zf, open(pack_zip, "rb") as f:
+        infos = {i.filename: i for i in zf.infolist()}
+        mname = manifest_name(infos)
+        if mname is None:
+            raise PackBuildError(f"{pack_zip}: missing manifest.json")
+        meta = json.loads(zf.read(mname).decode("utf-8"))
+        for key in sorted(meta.get("entries", {})):
+            entry = meta["entries"][key]
+            info = infos.get(entry.get("ktx2"))
+            if info is None or info.compress_type != zipfile.ZIP_STORED:
+                skipped.append(f"{key}: no stored ktx2 member")
+                continue
+            head = zf.read(info)[:KTX2_HEADER_STRUCT.size]
+            ktx = ktx2_header_info(head)
+            if ktx is None:
+                skipped.append(f"{key}: unsupported KTX2 header")
+                continue
+            n64_w = min(int(entry.get("n64_width", 0)), 0xFFFF)
+            n64_h = min(int(entry.get("n64_height", 0)), 0xFFFF)
+            rows.append((key, member_data_offset(f, info), info.file_size, ktx[0], ktx[1], ktx[2], n64_w, n64_h))
+    strings = bytearray()
+    body = bytearray()
+    for key, off, size, vk, w, h, n64_w, n64_h in rows:
+        kb = key.encode("utf-8")
+        body += INDEX_ENTRY_STRUCT.pack(off, size, len(strings), len(kb), vk, w, h, n64_w, n64_h)
+        strings += kb + b"\0"
+    blob = INDEX_HEADER_STRUCT.pack(INDEX_MAGIC, len(rows), len(strings)) + bytes(body) + bytes(strings)
+    return blob, len(rows), skipped
+
+
+def read_index(pack_zip):
+    with zipfile.ZipFile(pack_zip, "r") as zf:
+        blob = zf.read(INDEX_NAME)
+    magic, count, strings_len = INDEX_HEADER_STRUCT.unpack_from(blob, 0)
+    if magic != INDEX_MAGIC:
+        raise PackBuildError("bad index.bin magic")
+    strings = blob[INDEX_HEADER_STRUCT.size + count * INDEX_ENTRY_STRUCT.size:]
+    rows = {}
+    for i in range(count):
+        off, size, koff, klen, vk, w, h, n64_w, n64_h = INDEX_ENTRY_STRUCT.unpack_from(
+            blob, INDEX_HEADER_STRUCT.size + i * INDEX_ENTRY_STRUCT.size)
+        rows[strings[koff:koff + klen].decode("utf-8")] = (off, size, vk, w, h, n64_w, n64_h)
+    return rows
+
+
+def add_index(pack_zip, in_place=False):
+    with zipfile.ZipFile(pack_zip, "r") as zf:
+        if INDEX_NAME in zf.namelist():
+            return None, []
+    blob, count, skipped = build_index(pack_zip)
+    target = pack_zip if in_place else pack_zip + ".tmp"
+    if not in_place:
+        shutil.copyfile(pack_zip, target)
+    try:
+        with zipfile.ZipFile(target, "a", compression=zipfile.ZIP_STORED) as zf:
+            zf.writestr(INDEX_NAME, blob)
+        if not in_place:
+            os.replace(target, pack_zip)
+    except BaseException:
+        if not in_place and os.path.exists(target):
+            os.remove(target)
+        raise
+    return count, skipped
 
 
 def verify_pack(pack_zip):
@@ -377,10 +488,12 @@ def verify_pack(pack_zip):
             if info.compress_type != zipfile.ZIP_STORED:
                 problems.append(f"{info.filename}: compressed (expected ZIP_STORED)")
         names = set(zf.namelist())
-        manifest_name = "manifest.json" if "manifest.json" in names else ("pack.json" if "pack.json" in names else None)
-        if manifest_name is None:
+        mname = manifest_name(names)
+        if mname is None:
             return ["missing manifest.json"]
-        meta = json.loads(zf.read(manifest_name).decode("utf-8"))
+        if INDEX_NAME not in names:
+            problems.append(f"missing {INDEX_NAME} (add it with --add-index)")
+        meta = json.loads(zf.read(mname).decode("utf-8"))
         expected_vk = meta.get("vk_format")
         for key, entry in meta.get("entries", {}).items():
             kpath = entry["ktx2"]
@@ -410,9 +523,19 @@ def main(argv):
     ap.add_argument("--workers", type=int, help="parallel compression workers")
     ap.add_argument("--only", action="append", help="only pack files matching substring (repeatable)")
     ap.add_argument("--verify", action="store_true", help="verify an existing --out pack archive and exit")
+    ap.add_argument("--add-index", metavar="PACK", help="add index.bin to a pack built before it existed and exit")
     args = ap.parse_args(argv[1:])
 
     try:
+        if args.add_index:
+            count, skipped = add_index(args.add_index)
+            for s in skipped[:25]:
+                print(f"skipped {s}", file=sys.stderr)
+            if count is None:
+                print(f"{args.add_index} already has {INDEX_NAME}")
+            else:
+                print(f"added {INDEX_NAME} with {count} entries to {args.add_index}")
+            return 0
         if args.verify:
             problems = verify_pack(args.out)
             for p in problems[:25]:

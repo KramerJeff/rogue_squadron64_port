@@ -4,6 +4,7 @@
 // craft (0xFFFFFF while still choosing). updateHangarBayScene is the camera/selection state machine
 // (hangarCameraState 0-8), updateHangarBays and updateHangarShadows animate the models and shadows.
 // Also: the secondary-weapon text, the craft voice lines and gracefulMenuShutdown.
+#include "hob.h"
 #include "common.h"
 #include "main/main_heap.h"
 #include "common_variables.h"
@@ -56,11 +57,11 @@ struct HangarModelLink {
 };
 
 struct HangarModel {
-    u8 *objectEntry;
+    struct object_entry *objectEntry;
     void *lodDistances;
-    u8 pad08[4];
+    u8 pad08[offsetof(struct MeshInstance, meshdef0) - 2 * sizeof(void *)];
     struct HangarModelLink link; // 0x0C
-    u8 pad14[0x14];
+    u8 pad14[offsetof(struct meshdef0_inner, mtx) - sizeof(struct HangarModelLink)];
     u8 mtx[1]; // 0x28 model matrix
 };
 
@@ -70,7 +71,7 @@ struct UnkByteListEntry {
 };
 
 struct UnkByteList {
-    u8 pad00[8];
+    u8 pad00[2 * sizeof(void *)];
     struct UnkByteListEntry *entries;
     u32 count;
 };
@@ -81,12 +82,60 @@ struct HangarVec3 {
 
 struct HangarNode {
     struct HangarModelLink link;
-    u8 pad08[0x14];
+    u8 pad08[offsetof(struct meshdef0_inner, mtx) - sizeof(struct HangarModelLink)];
     Mat4x3 mtx; // 0x1C
 }; // size 0x4C
 
+struct ShadowFace {
+    s32 flags;
+    s32 stuffedData;
+    s32 materialWord;
+    u16 vtx[4];
+    s16 texS0;
+    s16 pad16;
+    s16 texS1;
+    s16 pad1A;
+    s16 texS2;
+    s16 pad1E;
+    s16 texS3;
+    s16 pad22;
+    u8 col[4];
+}; // size 0x28
+
+struct ShadowHob {
+    intptr_t nextMeshdef0;
+    intptr_t prevMeshdef0;
+    intptr_t parent;
+    intptr_t firstChild;
+    void *meshdef1Ptr;
+    s32 twoFloat0;
+    u8 pad18[0x34];
+    intptr_t meshdef1Next; // meshdef1
+    intptr_t meshdef1Prev;
+    intptr_t sourceMesh;
+    s32 meshdef1Flags;
+    intptr_t meshdef1Unk10;
+    s32 vertexCount0;
+    s32 vertexCount1;
+    s32 someFloat;
+    void *facegroupPtr;
+    Vec3f *vertexPtr0;
+    intptr_t vertexPtr1;
+    u32 pad78;
+    s32 pad7C;
+    void *pad80[10];
+    intptr_t facegroupNext; // facegroup
+    intptr_t facegroupPrev;
+    struct ShadowFace *faceList;
+    s32 faceCount;
+    Vec3f verts[9];
+    struct ShadowFace faces[4];
+};
+_Static_assert(offsetof(struct ShadowHob, meshdef1Next) == sizeof(struct meshdef0_inner), "ShadowHob mesh");
+_Static_assert(offsetof(struct ShadowHob, facegroupNext) == sizeof(struct meshdef0_inner) + sizeof(struct meshdef1), "ShadowHob facegroup");
+
 struct HangarBayDescriptor {
-    s32 name;                  // 0x00 bay name ("+xwing", "-roof"...), stored as an int
+    char *name;                // 0x00 bay name ("+xwing", "-roof"...)
     struct HangarModel *model;
     u8 *datItem;               // 0x08 struct HangarDatItem from frontend/hangar.dat
     struct HangarVec3 pos; // 0x0C
@@ -95,22 +144,29 @@ struct HangarBayDescriptor {
     struct HangarVec3 prevPos; // 0x30
     f32 scale;                 // 0x3C
     union {
-        u16 h;
+        struct {
+            u16 hLow;
+            u16 h;
+        };
         u32 w;
     } flags; // 0x40
     u8 pad44[4];
     struct HangarNode node; // 0x48
-    u8 pad94[0x5C];
+    u8 pad94[offsetof(struct ShadowHob, facegroupNext) - sizeof(struct HangarNode)];
     struct UnkByteList entries; // 0xF0
-    u8 pad100[0x10C];
+    u8 pad100[sizeof(struct ShadowHob) - offsetof(struct ShadowHob, facegroupNext) - sizeof(struct UnkByteList)];
     s32 modelInstance; // 0x20C allocAndSetupModelInstance result
     u8 anchor[0xC]; // 0x210
     f32 timer;      // 0x21C
     f32 period;     // 0x220
     f32 rollGain;
-    u8 audio[8];    // 0x228
-    s32 hasEmitter;
-    u8 pad234[0x38];
+    union {
+        struct SndEmitter emitter;
+        struct {
+            u8 audio[2 * sizeof(void *)];
+            s32 hasEmitter;
+        };
+    };
     u16 soundId;    // 0x26C
     u16 direction;  // 0x26E
     u8 isCopy;      // 0x270 name ends in 2-9: a copy of the "*1"/"#1" entry
@@ -125,9 +181,9 @@ struct HangarBayDescriptor {
 // fade all take the whole view.
 struct HangarView {
     struct HangarModelLink *head; // 0x00 the hangar model draw list
-    s32 lights;
+    void *lights;
     void *late;
-    s32 early;
+    void *early;
     s32 width;     // 0x10
     s32 height;
     s32 centerX;
@@ -169,7 +225,8 @@ struct HangarLight {
 
 
 struct SndListener {
-    u8 bytes[0x88];
+    void *link[2];
+    u8 bytes[0x80];
 };
 
 struct HangarSongCmd {
@@ -243,17 +300,11 @@ char *hangarLevelPlanetNames[19] = {
 };
 u8 hangarLevelPlanetSide[20] = { 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x00 };
 f32 hangarLevelPlanetScales[19] = { 10.0f, 5.8f, 7.0f, 5.0f, 6.0f, 12.0f, 7.0f, 5.0f, 4.0f, 4.0f, 10.0f, 6.2f, 5.5f, 7.5f, 7.0f, 14.0f, 1.0f, 4.0f, 1.0f };
-u8 hangarShipShadowFaces[160] = {
-    0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03,
-    0x00, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x10, 0x00, 0x08, 0x00,
-    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x04, 0x00, 0x05, 0x00, 0x02, 0x10, 0x00, 0x00, 0x00,
-    0x10, 0x00, 0x08, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x06,
-    0x00, 0x07, 0x00, 0x04, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x10, 0x00, 0x10, 0x00, 0x10, 0x00,
-    0x10, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x07, 0x00, 0x08, 0x00, 0x05, 0x10, 0x00, 0x08, 0x00,
-    0x10, 0x00, 0x10, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00
+struct ShadowFace hangarShipShadowFaces[4] = {
+    { 0x8E, 0x0A0C9005, 0x0, { 0, 3, 4, 1 }, 0x0, 0x0, 0x0, 0x800, 0x1000, 0x800, 0x1000, 0x0, { 0x00, 0x00, 0x00, 0x00 } },
+    { 0x8E, 0x0A0C9005, 0x0, { 1, 4, 5, 2 }, 0x1000, 0x0, 0x1000, 0x800, 0x0, 0x800, 0x0, 0x0, { 0x00, 0x00, 0x00, 0x00 } },
+    { 0x8E, 0x0A0C9005, 0x0, { 3, 6, 7, 4 }, 0x0, 0x800, 0x0, 0x1000, 0x1000, 0x1000, 0x1000, 0x800, { 0x00, 0x00, 0x00, 0x00 } },
+    { 0x8E, 0x0A0C9005, 0x0, { 4, 7, 8, 5 }, 0x1000, 0x800, 0x1000, 0x1000, 0x0, 0x1000, 0x0, 0x800, { 0x00, 0x00, 0x00, 0x00 } }
 };
 struct {
     u8 index;
@@ -346,8 +397,8 @@ u8 gHangarWeaponTextCraft;
 void addHangarBayToDrawList(u16 index) {
 
     if ((gHangarBayDescriptorArrayPtr[index].flags.h & 8) ||
-        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, (f32 *)(gHangarBayDescriptorArrayPtr[index].model->objectEntry + 0x5C),
-                                   (f32 *)(gHangarBayDescriptorArrayPtr[index].model->objectEntry + 0x68), (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
+        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, gHangarBayDescriptorArrayPtr[index].model->objectEntry->bfloat_list,
+                                   &gHangarBayDescriptorArrayPtr[index].model->objectEntry->bfloat_list[3], (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, 0)) {
         // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
         struct HangarModelLink **head = &gHangarView.head;
 
@@ -395,7 +446,7 @@ static inline char *hangarExtractName(char *s) {
 }
 
 static inline u16 hangarAddBay(u16 flags, char *name) {
-    gHangarBayDescriptorArrayPtr[gHangarBayAddCursor].name = (s32)name;
+    gHangarBayDescriptorArrayPtr[gHangarBayAddCursor].name = name;
     gHangarBayDescriptorArrayPtr[gHangarBayAddCursor].flags.h = flags;
     return ++gHangarBayAddCursor;
 }
@@ -546,7 +597,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     n = gHangarBayAddCursor;
     gHangarBayDescriptorArrayPtr[n].flags.h = 0x822;
     gHangarBayAddCursor = n + 1;
-    gHangarBayDescriptorArrayPtr[n].name = (s32)planet;
+    gHangarBayDescriptorArrayPtr[n].name = planet;
     allocAnimationPhasePool(0x10);
     load_full_header_image("frontend/ref_TM");
     hangarLoadShadows();
@@ -578,7 +629,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     for (i = 0; i < gHangarBayCount; i++) {
         u8 c;
         {
-            struct HangarBayDescriptor *d = (struct HangarBayDescriptor *)(i * 0x278 + (u32)gHangarBayDescriptorArrayPtr); // needed to match: integer sum (stride 0x278) keeps the offset-first addu
+            struct HangarBayDescriptor *d = &gHangarBayDescriptorArrayPtr[i];
             c = ((char *)d->name)[strlen((char *)d->name) - 1];
         }
         if (c >= '2' && c <= '9') {
@@ -762,6 +813,16 @@ void updateHangarBayScene(u8);
 void updateHangarShadows(void);
 void updateHangarBays(void);
 
+static void rs64HangarMilestones(void) {
+    static u8 shown;
+    u8 ready = hangarCameraState == 3;
+
+    if (ready && !shown) {
+        rs64_milestone("hangar");
+    }
+    shown = ready;
+}
+
 s32 runHangarSelectionFrame(u8 level) {
     s32 i;
 
@@ -810,6 +871,7 @@ s32 runHangarSelectionFrame(u8 level) {
     setupCameraMatrices((struct CameraSetup *)&gHangarView);
     drawFrameProfilerBars();
     submitGfxFrame();
+    rs64HangarMilestones();
     if ((getControllerNewButtonsPressed(gHangarControllerIndex) & 0x4000) && !isScreenFadeActive()) {
         sndVolume(0, 0x190, 0xFD);
         sndVolume(0, 0x190, 0xFE);
@@ -827,7 +889,6 @@ s32 runHangarSelectionFrame(u8 level) {
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void updateHangarShadows(void) {
     struct HangarVec3 pos;
@@ -836,7 +897,7 @@ void updateHangarShadows(void) {
     struct HangarNode *node;
     f32 sx;
     f32 sz;
-    u8 *bounds;
+    f32 *bounds;
     u8 bay;
     u8 i;
 
@@ -878,9 +939,9 @@ void updateHangarShadows(void) {
             pos = gHangarBayDescriptorArrayPtr[i].pos;
             // needed to match: integer sum keeps the offset-first addu
             desc = (struct HangarBayDescriptor *)(i * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);
-            bounds = desc->model->objectEntry;
-            sx = fabsfAsm(*(f32 *)(bounds + 0x68) - *(f32 *)(bounds + 0x5C));
-            sz = fabsfAsm(*(f32 *)(bounds + 0x70) - *(f32 *)(bounds + 0x64));
+            bounds = desc->model->objectEntry->bfloat_list;
+            sx = fabsfAsm(bounds[3] - bounds[0]);
+            sz = fabsfAsm(bounds[5] - bounds[2]);
             node = &desc->node;
             if (desc->flags.h & 0x100) {
                 sx *= 2.5f;
@@ -896,7 +957,7 @@ void updateHangarShadows(void) {
             rotateMat34Z(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.v[2]);
             translateMat34(desc->node.mtx, pos.v[0], 29.35f, pos.v[2]);
             // needed to match: model->objectEntry written twice, not through the bounds local (target loads it into a3)
-            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, (f32 *)(gHangarBayDescriptorArrayPtr[i].model->objectEntry + 0x5C), (f32 *)(gHangarBayDescriptorArrayPtr[i].model->objectEntry + 0x68), 0, 0)) {
+            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->objectEntry->bfloat_list, &gHangarBayDescriptorArrayPtr[i].model->objectEntry->bfloat_list[3], 0, 0)) {
                 // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
                 struct HangarModelLink **head = &gHangarView.head;
 
@@ -912,11 +973,11 @@ void updateHangarShadows(void) {
 }
 
 struct HangarMaterialLink {
-    u8 pad00[8];
+    void *pad00[2];
     struct meshdef1 *meshdef1;
 };
 struct HangarMaterial {
-    u8 pad00[0x10];
+    void *pad00[4];
     struct HangarMaterialLink *link;
 };
 void sndSeqVolume(u8, u16, s32, u8);
@@ -1564,49 +1625,6 @@ void updateHangarBays(void) {
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuShadowsTM);
 
-struct ShadowFace {
-    s32 flags;
-    s32 stuffedData;
-    s32 materialWord;
-    u8 pad0C[8];
-    s16 texS0;
-    s16 pad16;
-    s16 texS1;
-    s16 pad1A;
-    s16 texS2;
-    s16 pad1E;
-    s16 texS3;
-    s16 pad22;
-    u8 col[4];
-}; // size 0x28
-
-struct ShadowHob {
-    s32 nextMeshdef0;
-    s32 prevMeshdef0;
-    s32 parent;
-    s32 firstChild;
-    void *meshdef1Ptr;
-    s32 twoFloat0;
-    u8 pad18[0x34];
-    s32 meshdef1Next; // meshdef1
-    s32 meshdef1Prev;
-    s32 sourceMesh;
-    s32 meshdef1Flags;
-    s32 meshdef1Unk10;
-    s32 vertexCount0;
-    s32 vertexCount1;
-    s32 someFloat;
-    void *facegroupPtr;
-    Vec3f *vertexPtr0;
-    s32 vertexPtr1;
-    u8 pad78[0x30];
-    s32 facegroupNext; // facegroup
-    s32 facegroupPrev;
-    struct ShadowFace *faceList;
-    s32 faceCount;
-    Vec3f verts[9];
-    struct ShadowFace faces[4];
-};
 
 void zmemcpy(void *, void *, u32);
 
@@ -1812,7 +1830,7 @@ char *extractTextBeforeFmtChar(char *s) {
 }
 
 struct HmtNodeTransform {
-    u8 pad00[0x4C];
+    u8 pad00[offsetof(struct meshdef0, flags)];
     u32 flags;   /* 0x4C */
     Vec3f pivot; /* 0x50 */
     Vec3f scale; /* 0x5C */
@@ -1830,7 +1848,7 @@ void composeInterpolatedNodeMatrices(u8 *nodeA, u8 *nodeB, s32 xformA, s32 xform
         return;
     }
     for (i = 0; i < 2; i++) {
-        mtx = (i == 0) ? (f32 (*)[3])(nodeA + 0x1C) : (f32 (*)[3])(nodeB + 0x1C);
+        mtx = (i == 0) ? ((struct meshdef0_inner *)nodeA)->mtx : ((struct meshdef0_inner *)nodeB)->mtx;
         node = (i != 0) ? (struct HmtNodeTransform *)xformB : (struct HmtNodeTransform *)xformA;
         setMat34Identity(mtx);
         if (node->flags & 1) {
@@ -1862,14 +1880,18 @@ void hangarLoadShadows(void) {
     s32 i;
     s32 j;
 
-    file = load_asset(strMenuShadowsTM);
+    {
+        extern s32 gDataManifestSlot;
+        s32 get_asset_size_extra(s32, char *);
+        u32 rs64_size = get_asset_size_extra(gDataManifestSlot, strMenuShadowsTM);
+        file = rs64_image_file_replace(load_asset(strMenuShadowsTM), rs64_size, &rs64_size);
+    }
     for (i = 0; i < 14; i++) {
         image = file;
         // I really, really do not like this loop. Its the wrong way to solve the problem
         for (j = 0; j < i; j++) {
-            image = (struct full_image_header*)(((u32)image + image->image_size + 7) & ~3);
+            image = (struct full_image_header*)(((uintptr_t)image + image->image_size + 7) & ~(uintptr_t)3);
         }
-        full_header_image_offset_convert(&image->ent, (u32)&image->ent);
         image->ent.flags_type |= 0x2000;
         material.material_type = 1;
         gCraftShadowTextureIds[i] = registerHmtTextureInTable(&material, &image->ent, 1U);

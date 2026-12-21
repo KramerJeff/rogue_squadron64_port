@@ -369,9 +369,9 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
         releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
-                submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
+                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->stateFlags.flags & 0x80)) {
-                    updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
+                    updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
             updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);

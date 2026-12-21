@@ -25,7 +25,7 @@ struct UnkAnimKey {
     s32 count;
     s32 flags;
     s16 *times;
-    u8 pad0C[0x10];
+    u8 pad0C[4 * sizeof(void *)];
 };
 
 struct UnkAnimTrack {
@@ -173,9 +173,10 @@ u32 allocateModelAnimSlot(u8 **nodeMatrices, struct UnkAnimHeader *hdr, u32 node
 
 struct UnkAnimHandleNode {
     struct UnkAnimHandleNode *nextSibling;
-    u8 pad04[8];
+    void *pad04[2];
     struct UnkAnimHandleNode *firstChild;
-    u8 pad10[0xC];
+    void *pad10;
+    f32 pad14[2];
     u8 mtx[4];
 };
 

@@ -11,8 +11,8 @@
 #include "mission_overlay/scripted_actor_effects.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/speech_playback.h"
+#include "mission_overlay/object_context_pool.h"
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];
@@ -71,10 +71,10 @@ void rampNamedDatItemPathSpeed(const char *name, f32 speed, s32 relative, f32 ra
 }
 
 struct UnkTowardActor {
-    u8 pad000[0x4C];
+    u8 pad000[16 + 0x44];
     f32 splineArg;
     f32 pathSpeed;
-    u8 pad054[0xBE];
+    u8 pad054[offsetof(struct ActorObject, moveType) - (16 + 0x4C)];
     u8 moveType;
 };
 

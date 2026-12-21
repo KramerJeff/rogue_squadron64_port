@@ -94,6 +94,14 @@ typedef struct JfifState {
     /* 0x7EE */ u16 rowsDecoded; // image rows decoded so far; bandRow is where the next MCU row lands in the planes
 } JfifState;
 
+unsigned short rs64_jfif_width(void *state) {
+    return ((JfifState *)state)->width;
+}
+
+unsigned short rs64_jfif_height(void *state) {
+    return ((JfifState *)state)->height;
+}
+
 void prepare_range_limit_table(JfifState *s);
 void build_ycc_rgb_table(JfifState *s);
 void jfifDecodeBlock(JfifState *s, u8 ci, s16 *block);
@@ -142,11 +150,11 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     u32 i;
     u8 marker;
 
-    s = rs_malloc(0x7F0, 0);
+    s = rs_malloc(sizeof(*s), 0);
     if (s == NULL) {
         goto nomem;
     }
-    rs_memset(s, 0, 0x7F0);
+    rs_memset(s, 0, sizeof(*s));
     r = resetJfifDecodeState(s, params);
     if (r != 0) {
         goto fail;
@@ -1308,6 +1316,11 @@ s32 jfifReadTile(JfifState *s, u8 *dst) {
             }
         }
     }
+#ifdef TARGET_NATIVE
+    if (mode == 2 && (s->flags & 0x18)) {
+        rs64_swap16(dst, x);
+    }
+#endif
     s->tileX += s->srcTileWidth;
     if (s->tileX == s->width) {
         s->tileX = 0;
@@ -1349,11 +1362,12 @@ struct UnkJfifCellOwner {
 };
 
 void jfifAllocMcuBlocks(struct UnkJfifCellOwner *owner) {
-    u8 *buf = rs_malloc(0x800, owner->allocFlags);
+    JfifState *s = (JfifState *)owner;
+    u8 *buf = rs_malloc(0x800, (u16)s->allocFlags);
     u8 i;
 
     for (i = 0; i < 16; i++) {
-        owner->blocks[i] = buf + i * 0x80;
+        s->blocks[i] = (s16 *)(buf + i * 0x80);
     }
 }
 

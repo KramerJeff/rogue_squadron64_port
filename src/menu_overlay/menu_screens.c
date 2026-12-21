@@ -60,17 +60,17 @@
 #include "echo_config.h"
 
 struct MenuSourceMesh {
-    u8 pad0[0xC];
+    u8 pad0[offsetof(struct meshdef1, flags)];
     u32 flags;
 };
 
 struct MenuMeshInstance {
-    u8 pad0[8];
+    u8 pad0[offsetof(struct meshdef1, sourceMesh)];
     struct MenuSourceMesh *sourceMesh;
 };
 
 struct MenuMeshNode {
-    u8 pad0[0x10];
+    u8 pad0[offsetof(struct meshdef0_inner, meshdef1_pointer)];
     struct MenuMeshInstance *mesh;
 };
 
@@ -137,7 +137,7 @@ struct MenuSaveSlot {
     s16 screenX;
     s16 screenY;
     f32 scale;
-    s32 account;
+    intptr_t account;
     char name[4]; // account name, 3 chars + NUL
     u8 rank;
     u8 isEmpty;
@@ -160,10 +160,10 @@ struct AccountNameBytes {
 };
 
 struct MenuCameraSetup {
-    s32 scene;
-    s32 lights;
-    s32 late;
-    s32 early;
+    intptr_t scene;
+    intptr_t lights;
+    intptr_t late;
+    intptr_t early;
     s32 width;
     s32 height;
     s32 centerX;
@@ -187,12 +187,12 @@ struct LetterWheelFace {
     s16 vert2;
     s16 vert3;
     u8 pad14[4];
-    s16 texS1;
     s16 texT1;
-    s16 texS2;
+    s16 texS1;
     s16 texT2;
-    s16 texS3;
+    s16 texS2;
     s16 texT3;
+    s16 texS3;
     struct rgba color0;
     struct rgba color1;
     struct rgba color2;
@@ -207,34 +207,34 @@ struct LetterWheelLink {
 };
 
 struct LetterWheelFaceGroup {
-    u8 pad00[8];
+    u8 pad00[offsetof(struct facegroup, face_offset)];
     struct LetterWheelFace *entries; /* 0x08 */
     s32 count;                     /* 0x0C */
 }; // size 0x10
 
 struct LetterWheelMesh {
-    u8 pad00[0xC];
+    u8 pad00[offsetof(struct meshdef1, flags)];
     s32 flags;                     /* 0x0C */
-    u8 pad10[4];
+    u8 pad10[offsetof(struct meshdef1, vertex_counts) - offsetof(struct meshdef1, flags) - sizeof(u32)];
     s32 numVerts;                  /* 0x14 */
     s32 numNormals;                /* 0x18 */
-    u8 pad1C[4];
+    u8 pad1C[offsetof(struct meshdef1, facegroup_pointer) - offsetof(struct meshdef1, vertex_counts) - 2 * sizeof(u32)];
     struct LetterWheelFaceGroup *group;   /* 0x20 */
     Vec3f *verts;                  /* 0x24 */
     Vec3f *normals;                /* 0x28 */
-    u8 pad2C[0x30];
+    u8 pad2C[sizeof(struct meshdef1) - offsetof(struct meshdef1, unk2C)];
 }; // size 0x5C
 
 struct LetterWheel {
     struct LetterWheelLink link;         /* 0x0000 */
-    u8 pad0008[8];
+    u8 pad0008[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
     struct LetterWheelMesh *mesh0;        /* 0x0010 */
-    u8 pad0014[8];
+    u8 pad0014[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
     Mat4x3 mat0;                       /* 0x001C */
     struct LetterWheelLink link2;        /* 0x004C */
-    u8 pad0054[8];
+    u8 pad0054[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
     struct LetterWheelMesh *mesh1;        /* 0x005C */
-    u8 pad0060[8];
+    u8 pad0060[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
     Mat4x3 mat1;                       /* 0x0068 */
     struct LetterWheelMesh meshA;         /* 0x0098 */
     struct LetterWheelMesh meshB;         /* 0x00F4 */
@@ -253,9 +253,37 @@ struct LetterWheel {
     u8 pad1501[3];
 }; // size 0x1504
 
+struct ScreenWipeQuad {
+    s32 flags;
+    s32 layout;
+    s32 material;
+    s16 vert0, vert1, vert2, vert3, texT0, texS0, texT1, texS1, texT2, texS2, texT3, texS3;
+    struct rgba color0, color1, color2, color3;
+};
+
+struct ScreenWipeVec3 {
+    f32 x;
+    f32 y;
+    f32 z;
+};
+
+struct ScreenWipeMeshBlob {
+    s16 count;
+    struct meshdef0_inner node;
+    struct meshdef1 mesh;
+    struct facegroup group;
+    struct ScreenWipeQuad quads[0x30];
+    struct ScreenWipeVec3 verts[0xC0];
+};
+
 struct ScreenWipeHandle {
-    u8 pad00[0x14];
-    s32 mesh;
+    f32 progress;
+    void *oldImage;
+    void *newImage;
+    u8 direction;
+    u8 padD[3];
+    s32 lastColumn;
+    struct ScreenWipeMeshBlob *mesh;
 };
 
 struct ScreenWipe;
@@ -285,8 +313,8 @@ struct EliteRoguesState {
 struct MenuListNode {
     struct MenuListNode *next; /* 0x00 */
     struct MenuListNode *prev; /* 0x04 */
-    s32 parent;                /* 0x08 */
-    s32 child;                 /* 0x0C */
+    intptr_t parent;           /* 0x08 */
+    intptr_t child;            /* 0x0C */
     struct meshdef1 *mesh;     /* 0x10 */
     s32 unk14;                 /* 0x14 */
     s32 unk18;                 /* 0x18 */
@@ -295,7 +323,7 @@ struct MenuListNode {
 
 struct MenuDispatchCtx {
     struct MenuRenderLink **sceneHead; /* 0x00 */
-    s32 *renderLists[4];              /* 0x04 */
+    intptr_t *renderLists[4];         /* 0x04 */
     void *clearRects;                 /* 0x14 */
     Mat4x3 cameraFrame;               /* 0x18 */
     struct meshdef1 *rootMesh;        /* 0x48 */
@@ -319,7 +347,8 @@ struct ControllerButtonLabelSlot {
 struct LetterWheelLight {
     void *next;
     void *prev;
-    u32 flags;
+    u8 type;
+    u8 pad09[3];
     Vec3f pos;  /* 0x0C */
     Vec3f dir;
     f32 colorR;
@@ -332,7 +361,8 @@ struct LetterWheelLight {
 struct MenuLight {
     struct MenuLight *next;
     struct MenuLight *prev;
-    u32 flags;
+    u8 type;
+    u8 pad09[3];
     u8 pad0C[0xC];
     Vec3f dir;
     Vec3f color;
@@ -441,7 +471,7 @@ u8 gConcertHallPlayingIndex;
 struct MenuDispatchCtx gConcertHallGlowCamera;
 struct meshdef1 gConcertHallGlowMesh;
 struct MenuListNode gConcertHallGlowNode;
-s32 gConcertHallGlowListHeads[4];
+intptr_t gConcertHallGlowListHeads[4];
 
 struct rgba mainMenuBlackColor = { 0x00, 0x00, 0x00, 0xFF };
 struct rgba mainMenuGreyColor = { 0xEB, 0xE1, 0xD7, 0xFF };
@@ -519,7 +549,7 @@ struct ControllerLabelLayout controllerLabelLayout[14] = {
 u8 *letterWheelChars = (u8 *)"ABCDEFGHIJKLMNOPQRSTUVWXYZ!?&";
 
 struct LetterWheelLight gLetterWheelLight = {
-    NULL, NULL, 0x02000000, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, 1.0f, 0.95f, 0.9f, 0.0f,
+    NULL, NULL, 2, { 0 }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, 1.0f, 0.95f, 0.9f, 0.0f,
 };
 
 f32 gAccountTransitionTimer = 0.0f;
@@ -531,8 +561,8 @@ s8 gErasedSlotStep = 0;
 
 struct MenuLightPair gRogueLogoLight = {
     {
-        { &gRogueLogoLight.light[1], NULL, 0x01000000, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f } },
-        { NULL, &gRogueLogoLight.light[0], 0x01000000, { 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f } },
+        { &gRogueLogoLight.light[1], NULL, 1, { 0 }, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f } },
+        { NULL, &gRogueLogoLight.light[0], 1, { 0 }, { 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f } },
     },
 };
 
@@ -540,8 +570,8 @@ u16 gVolumeSampleVoiceClips[4] = { 0x2D, 0x25D, 0x42, 0x9B };
 
 struct MenuLightPair gMedalLight = {
     {
-        { &gMedalLight.light[1], NULL, 0x01000000, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.5f, 0.5f } },
-        { NULL, &gMedalLight.light[0], 0x01000000, { 0 }, { -0.5f, 0.5f, 4.0f }, { 2.0f, 1.5f, 1.0f } },
+        { &gMedalLight.light[1], NULL, 1, { 0 }, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.5f, 0.5f } },
+        { NULL, &gMedalLight.light[0], 1, { 0 }, { 0 }, { -0.5f, 0.5f, 4.0f }, { 2.0f, 1.5f, 1.0f } },
     },
 };
 
@@ -769,7 +799,7 @@ void updateVolumeSlider(struct UiLookupTable *, f32, f32, s32);
 void refreshSettingToggleTexts(struct MenuView *, u8);
 void setPendingMenuTitle(struct MenuTitleView *, s32);
 void resetMenuElementInputState(struct MenuViewRowCounts *);
-void resetEliteRoguesState(void);
+struct EliteRoguesState *resetEliteRoguesState(void);
 void resetLetterWheel(struct LetterWheel *, f32, f32);
 u16 runEraseAccountConfirm(u8, s32, f32, struct MenuView *, f32, u8);
 void buildControllerButtonLabels(u8 *, u8);
@@ -781,7 +811,7 @@ void drawSaveSlotLogos(void *, f32);
 void loadControllerModel(struct MenuCameraSetup *);
 s32 stepScreenWipe(struct ScreenWipe *, f32);
 void initMainMenuGraphics(void);
-void startScreenWipe(struct ScreenWipeState *, s32, s32, s32);
+void startScreenWipe(struct ScreenWipeState *, s32, intptr_t, intptr_t);
 void *allocControllerLabelLines(void);
 void eliteRoguesMenuHandler(struct EliteRogueData *, struct EliteRoguesState *, u8, f32, f32);
 void drawControllerLabelLines(void **, u8 *, f32);
@@ -797,6 +827,34 @@ void applySaveSlotToMissionState(u8);
 void initIdleDemoTimersAndSave(void);
 struct VoiceLineSequence *mallocVoiceLineStruct(u16 *, f32, u8);
 u8 tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
+
+static void rs64MenuMilestones(s32 state, f32 fade) {
+    static const char *shown;
+    const char *name = NULL;
+    u8 ready = 0;
+
+    switch (state) {
+    case 6:
+        name = "account_select";
+        ready = fade >= 1.0f;
+        break;
+    case 7:
+        name = "name_entry";
+        ready = gAccountTransitionTimer <= 0.0f;
+        break;
+    case 8:
+        name = "name_confirm";
+        ready = gAccountTransitionTimer >= 1.0f;
+        break;
+    }
+    if (name != NULL && !ready) {
+        return;
+    }
+    if (name != NULL && name != shown) {
+        rs64_milestone(name);
+    }
+    shown = name;
+}
 
 void runMainMenu(u8 port, u8 flags) {
     char buf[64];
@@ -951,8 +1009,7 @@ void runMainMenu(u8 port, u8 flags) {
     gLetterWheelFadeIn = fade;
     if (flags & 4) {
         state = 0xF;
-        // original game bug, kept to match: resetEliteRoguesState returns nothing, its v0 is read as the state
-        elite = ((struct EliteRoguesState * (*)(void))resetEliteRoguesState)();
+        elite = resetEliteRoguesState();
         gEliteRoguesFadeDir = 1.0f;
         gEliteRoguesFade = ctrlT;
         resetMenuElementInputState((struct MenuViewRowCounts *)view);
@@ -994,7 +1051,7 @@ void runMainMenu(u8 port, u8 flags) {
         gMenuCameraSetup.late = 0;
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.early = (s32)getTextureContextUiElement(gMenuBackgroundImage);
+        gMenuCameraSetup.early = (intptr_t)getTextureContextUiElement(gMenuBackgroundImage);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
         gMenuCameraSetup.early = 0;
@@ -1005,6 +1062,7 @@ void runMainMenu(u8 port, u8 flags) {
                 if (idle < 0.0f) {
                     flags |= 2;
                     gGameSettings.unlockAndSettingsFlags[1] |= 0x20;
+                    rs64_milestone("demo_start");
                     goto startTransition;
                 }
             }
@@ -1294,7 +1352,7 @@ void runMainMenu(u8 port, u8 flags) {
                 break;
             }
             if ((u8)pollBackdropDecodeReply(&msg0) || gMenuKeepBackground != 0) {
-                startScreenWipe((struct ScreenWipeState *)preview, rand() & 3, (s32)gMenuBackgroundImage, (s32)gMenuImageLoader);
+                startScreenWipe((struct ScreenWipeState *)preview, rand() & 3, (intptr_t)gMenuBackgroundImage, (intptr_t)gMenuImageLoader);
                 if (flags & 2) {
                     sndSeqVolume(0, 0x1F4, gMenuSongHandle, 1);
                 }
@@ -1338,8 +1396,7 @@ void runMainMenu(u8 port, u8 flags) {
                         break;
                     case 4:
                         state = 0xF;
-                        // original game bug, kept to match: resetEliteRoguesState returns nothing
-                        elite = ((struct EliteRoguesState * (*)(void))resetEliteRoguesState)();
+                        elite = resetEliteRoguesState();
                         gEliteRoguesFade = 0.0f;
                         gEliteRoguesFadeDir = 1.0f;
                         break;
@@ -1750,6 +1807,7 @@ void runMainMenu(u8 port, u8 flags) {
             gEliteRoguesFade += gEliteRoguesFadeDir * dt;
             if (gEliteRoguesFade > 1.0f) {
                 gEliteRoguesFade = 1.0f;
+                rs64_milestone("elite_rogues");
             }
             if (gEliteRoguesFade < 0.0f) {
                 gEliteRoguesFade = 0.0f;
@@ -1819,7 +1877,7 @@ void runMainMenu(u8 port, u8 flags) {
                 setFontTextAlpha(5, 0xA, 0x55);
                 setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 1.0f) {
-                    zmemcpy(view, saved, 0xF8);
+                    zmemcpy(view, saved, sizeof(struct MenuView));
                     colorT = 0.0f;
                     layoutMenuRowTexts(view, view->activeRows, 0);
                     optStep = 4;
@@ -1942,15 +2000,15 @@ void runMainMenu(u8 port, u8 flags) {
             gMenuVoiceLine = NULL;
         }
         if (state == 2) {
-            buildScaleMat34((f32 (*)[3])((u8 *)preview->mesh + 0x20), 0.35664f, 0.14275f, 1.0f);
-            translateMat34((f32 (*)[3])((u8 *)preview->mesh + 0x20), -0.00168f, -0.00081f, 2.41421f);
+            buildScaleMat34(preview->mesh->node.mtx, 0.35664f, 0.14275f, 1.0f);
+            translateMat34(preview->mesh->node.mtx, -0.00168f, -0.00081f, 2.41421f);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
-                if ((*(s32 *)((u8 *)preview->mesh + 4) = gMenuCameraSetup.scene) != 0) {
-                    *(s32 *)(*(u8 **)((u8 *)preview->mesh + 4) + 4) = preview->mesh + 4;
+                if ((preview->mesh->node.next_meshdef0_pointer = (struct meshdef0 *)gMenuCameraSetup.scene) != NULL) {
+                    preview->mesh->node.next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)&preview->mesh->node;
                 }
-                *(s32 *)((u8 *)preview->mesh + 8) = 0;
-                gMenuCameraSetup.scene = preview->mesh + 4;
+                preview->mesh->node.prev_meshdef0_pointer = NULL;
+                gMenuCameraSetup.scene = (intptr_t)&preview->mesh->node;
             } while (0);
         }
         if (!(flags & 2) || idle < 0.0f) {
@@ -1983,21 +2041,22 @@ void runMainMenu(u8 port, u8 flags) {
             drawControllerModel((void **)&gMenuCameraSetup, thruster, gMenuAnimTime, ctrlT);
             drawControllerLabelLines((void **)&gMenuCameraSetup, ctrl, thruster * (1.0f - 2.0f * t));
         }
+        rs64MenuMilestones(state, fade);
         if (done == 1) {
             break;
         }
-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
-        gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         if (gSaveSlotLogoRenderList != NULL) {
             initRenderStateArrays();
             gMenuCameraSetup.late = 0;
             gMenuCameraSetup.early = 0;
-            gMenuCameraSetup.scene = (s32)gSaveSlotLogoRenderList;
+            gMenuCameraSetup.scene = (intptr_t)gSaveSlotLogoRenderList;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         }
         initRenderStateArrays();
-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
+        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
         gMenuCameraSetup.early = 0;
         gMenuCameraSetup.scene = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -2080,9 +2139,17 @@ void drawTitleTrademarks(struct MenuView *view, f32 fade) {
     struct ui_element_mk2 *a;
     struct ui_element_mk2 *b;
     f32 scale;
+    static int rs64_title_seen;
 
     pal = isViModeTypePal();
+    if (view->menuId != 0) {
+        rs64_title_seen = 0;
+    }
     if (view->menuId == 0) {
+        if (!rs64_title_seen && fade >= 1.0f) {
+            rs64_title_seen = 1;
+            rs64_milestone("title_screen");
+        }
         setFontText(8, pal ? strMenuTrademarkGlyph : strMenuRegisteredGlyph, 1, pal ? -0x41 : -0x4B, pal ? -0xBE : -0xC1);
         setFontText(8, strMenuTrademarkGlyph, 2, -0x46, -0x93);
         a = getFontTextElement(8, 1);
@@ -2198,7 +2265,7 @@ void readAccountForSelectionScreen(void) {
     do {
         if ((mask >> i) & 1) {
             acct = (u8 *)getAccountDataPtr(i);
-            gMenuSaveSlots[i].account = (s32)acct;
+            gMenuSaveSlots[i].account = (intptr_t)acct;
             lvl = acct[5];
             if (lvl > 0xF) {
                 lvl = 0xF;
@@ -2291,7 +2358,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
             }
             if (slot->imageFade <= 0.0f) {
                 slot->imageFade = 0.0f;
-                slot->imageRequest = requestBackdropDecode(slot->image, (char *)gMenuSaveSlots + 0x21 + (u8)i * 0x48);
+                slot->imageRequest = requestBackdropDecode(slot->image, gMenuSaveSlots[(u8)i].pendingImage);
                 slot->imageReady = 0;
                 slot->imageState = 0;
             }
@@ -2321,7 +2388,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
         found:
             slot->imageReady = 1;
             slot->imageState = 2;
-            slot->isEmpty = rs_strcmp((char *)gMenuSaveSlots + 0x21 + (u8)m * 0x48, "empty") == 0;
+            slot->isEmpty = rs_strcmp(gMenuSaveSlots[(u8)m].pendingImage, "empty") == 0;
             break;
         case 2:
             fading = &gMenuSaveSlots[(u8)i];
@@ -2398,7 +2465,7 @@ s32 cycleAccountLabelText(struct MenuView *view) {
     u8 medals[0x18];
     s8 front;
     struct MenuSaveSlot *slot;
-    s32 account;
+    intptr_t account;
     u8 *medalPtr;
 
     front = (3 - gSaveCarouselIndex) % 3;
@@ -2590,13 +2657,13 @@ void drawHelmetModel(void **list, f32 fade) {
             sprintf(buf, strMenuLayerFmt, 1 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
             do {
-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
                 prev = *list;
-                *((u8 **)m) = prev;
+                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
                 if (prev != 0) {
-                    *((u8 **)(prev + 4)) = m;
+                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
                 }
-                *((s32 *)(m + 4)) = 0;
+                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
                 *list = m;
             } while (0);
             i += 1;
@@ -2609,13 +2676,13 @@ void drawHelmetModel(void **list, f32 fade) {
             sprintf(buf, strMenuLayerFmt, 3 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
             do {
-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
                 prev = *list;
-                *((u8 **)m) = prev;
+                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
                 if (prev != 0) {
-                    *((u8 **)(prev + 4)) = m;
+                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
                 }
-                *((s32 *)(m + 4)) = 0;
+                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
                 *list = m;
             } while (0);
             i += 1;
@@ -2651,13 +2718,13 @@ void drawControllerModel(void **list, f32 fade, f32 animTime, f32 turn) {
             sprintf(buf, strMenuLayerFmt, 4 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gControllerModel, buf, NULL);
             do {
-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
                 prev = *list;
-                *((u8 **)m) = prev;
+                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
                 if (prev != 0) {
-                    *((u8 **)(prev + 4)) = m;
+                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
                 }
-                *((s32 *)(m + 4)) = 0;
+                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
                 *list = m;
             } while (0);
             i += 1;
@@ -2671,9 +2738,9 @@ struct MenuRenderLink {
 };
 
 struct MenuModelObject {
-    u8 pad0[0xC];
+    u8 pad0[offsetof(struct MeshInstance, meshdef0)];
     struct MenuRenderLink link;
-    u8 pad14[0x14];
+    u8 pad14[offsetof(struct meshdef0_inner, mtx) - sizeof(struct MenuRenderLink)];
     Mat4x3 mat; /* 0x28: the model transform */
 };
 
@@ -2727,7 +2794,6 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
     }
 }
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
     obj->link.next = gSaveSlotLogoRenderList;
@@ -2760,7 +2826,7 @@ void drawSaveSlotLogos(void *list UNUSED, f32 fade) {
                     fx = ((f32)slot->screenX + 128.0f) * 0.0352f;
                     fy = ((f32)slot->screenY + 160.0f) * 0.02842f - 2.3f;
                     obj = gRogueLogoModels[i];
-                    mat = (u8 *)obj + 0x28;
+                    mat = (u8 *)obj->mat;
                     buildScaleMat34((f32 (*)[3])mat, scale, scale, scale);
                     rotateMat34X((f32 (*)[3])mat, 180.0f);
                     slot->logoSpin = slot->logoSpin + (slot->scale * 0.5f + 2.0f);
@@ -3032,11 +3098,13 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.kind[n] = 0x19;
         n++;
         break;
-    case 7:
+    case 7: {
+        static char passcodeText[] = "12345678";
+
         gCurrentMenuData.backMenu = 2;
         gCurrentMenuData.title = getGameOrFrontText(0xAD);
         gCurrentMenuData.baseY = -0x19;
-        gCurrentMenuData.text[n] = "12345678";
+        gCurrentMenuData.text[n] = passcodeText;
         gCurrentMenuData.kind[n] = 0x14;
         n++;
         *(struct MenuDashString *)gCurrentMenuData.text[0] = *(struct MenuDashString *)"--------";
@@ -3053,6 +3121,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.pos[3].y = 0xA5;
         gCurrentMenuData.scale[0] = 1.4f;
         break;
+    }
     case 9:
         gCurrentMenuData.backMenu = 3;
         gCurrentMenuData.title = getGameOrFrontText(0xB2);
@@ -3295,14 +3364,14 @@ void updateMenuPerFrame(struct MenuView *view, f32 dt, f32 fade, u8 setAlpha, u8
         }
         e = getFontTextElement(5, 10);
         src = getFontTextElement(5, 9);
-        zmemcpy(e, src, 0x30);
+        zmemcpy(e, src, sizeof(*e));
         wave = fade * 5.0f;
         e->xpos = src->xpos + wave;
         e->ypos = src->ypos + wave;
         e->rgba = mainMenuBlackColor;
         e = getFontTextElement(5, 8);
         src = getFontTextElement(5, view->cursor);
-        zmemcpy(e, src, 0x30);
+        zmemcpy(e, src, sizeof(*e));
         e->xpos = src->xpos + view->shadowOffset;
         e->ypos = src->ypos + view->shadowOffset;
         e->rgba = mainMenuBlackColor;
@@ -3391,7 +3460,7 @@ struct MenuView *saveMenuAndShowConfirmPrompt(struct MenuView *view) {
     s32 mask;
     struct ui_element_mk2 *elem;
 
-    zmemcpy(&gSavedMenuData, view, 0xF8);
+    zmemcpy(&gSavedMenuData, view, sizeof(gSavedMenuData));
     view->text[0] = getGameOrFrontText(0xBA);
     view->text[1] = getGameOrFrontText(0xBC);
     view->text[2] = getGameOrFrontText(0xBD);
@@ -3495,16 +3564,16 @@ void refreshSettingToggleTexts(struct MenuView *view, u8 port) {
 }
 
 struct ScreenWipeGrid {
-    u8 pad0[8];
+    u8 pad0[offsetof(struct ui_element, texture_count)];
     u16 tileCols;
     u16 tileRows;
     u16 *tileTextureIds;
 };
 
 struct ScreenWipeImage {
-    u8 pad0[0xC];
+    u8 pad0[offsetof(struct TextureContext, uiElement)];
     struct ScreenWipeGrid *uiElement;
-    u8 pad10[4];
+    u8 pad10[offsetof(struct TextureContext, tileTextureIds) - offsetof(struct TextureContext, uiElement) - sizeof(void *)];
     u16 *tileTextureIds;
 };
 
@@ -3570,31 +3639,23 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
     return finished;
 }
 
-struct ScreenWipeQuad {
-    s32 flags;
-    s32 layout;
-    s32 material;
-    s16 vert0, vert1, vert2, vert3, texS0, texT0, texS1, texT1, texS2, texT2, texS3, texT3;
-    struct rgba color0, color1, color2, color3;
-};
-
-s32 allocScreenWipeMesh(void) {
-    u8 *obj;
+struct ScreenWipeMeshBlob *allocScreenWipeMesh(void) {
+    struct ScreenWipeMeshBlob *obj;
     struct ScreenWipeQuad *quad;
     u32 i;
 
-    obj = rs_malloc(0x137C, 0);
-    rs_memset(obj, 0, 0x137C);
-    setMat34Identity((f32 (*)[3])(obj + 0x20));
-    *(u8 **)(obj + 0x14) = obj + 0x50;
-    *(u8 **)(obj + 0x70) = obj + 0xAC;
-    *(u8 **)(obj + 0x74) = obj + 0xA7C;
-    *(s32 *)(obj + 0x64) = 0xC0;
-    *(u8 **)(obj + 0xB4) = obj + 0xBC;
-    *(s32 *)(obj + 0x5C) = 0x08260001;
-    *(s32 *)(obj + 0xB8) = 0x30;
+    obj = rs_malloc(sizeof(*obj), 0);
+    rs_memset(obj, 0, sizeof(*obj));
+    setMat34Identity(obj->node.mtx);
+    obj->node.meshdef1_pointer = &obj->mesh;
+    obj->mesh.facegroup_pointer = &obj->group;
+    obj->mesh.vertex_pointers[0] = (struct vertex *)obj->verts;
+    obj->mesh.vertex_counts[0] = 0xC0;
+    obj->group.face_offset = (struct face *)obj->quads;
+    obj->mesh.flags = 0x08260001;
+    obj->group.face_count = 0x30;
     for (i = 0; i < 0x30; i++) {
-        quad = (struct ScreenWipeQuad *)(obj + 0xBC) + i;
+        quad = &obj->quads[i];
         quad->vert1 = i * 4 + 1;
         quad->vert2 = i * 4 + 3;
         quad->vert3 = i * 4 + 2;
@@ -3608,30 +3669,19 @@ s32 allocScreenWipeMesh(void) {
         quad->texT3 = 0x1000;
         quad->color0 = quad->color1 = quad->color2 = quad->color3 = mainMenuWhiteColor;
     }
-    return (s32)obj;
+    return obj;
 }
 
-struct ScreenWipeVec3 {
-    f32 x;
-    f32 y;
-    f32 z;
-};
-
-struct ScreenWipeMesh {
-    u8 pad[0xA7C];
-    struct ScreenWipeVec3 verts[1];
-};
-
 void updateScreenWipeMesh(struct ScreenWipeState *state) {
-    u8 *obj = (u8 *)state;
+    struct ScreenWipeHandle *obj = (struct ScreenWipeHandle *)state;
     u32 start;
     u32 count;
     f32 rowY;
     f32 colX;
     s32 step;
-    struct ScreenWipeMesh *mesh;
-    u8 *grid;
-    u8 *src;
+    struct ScreenWipeMeshBlob *mesh;
+    struct ui_element *grid;
+    struct ui_element *src;
     u32 n;
     s32 vi;
     s32 mode;
@@ -3640,40 +3690,40 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
     rowY = 0.0f;
     step = 0;
     count = 0;
-    mesh = *(struct ScreenWipeMesh **)(obj + 0x14);
-    grid = *(u8 **)(*(u8 **)(obj + 4) + 0xC);
+    mesh = obj->mesh;
+    grid = ((struct TextureContext *)obj->oldImage)->uiElement;
     colX = rowY;
-    src = *(u8 **)(*(u8 **)(obj + 8) + 0xC);
-    mode = obj[0xC];
+    src = ((struct TextureContext *)obj->newImage)->uiElement;
+    mode = obj->direction;
     if (mode != 1) {
         if (mode < 2) {
             if (mode == 0) {
-                u16 h = *(u16 *)(grid + 0xA);
+                u16 h = grid->tileRows;
                 rowY = -(f32)h * 0.5f;
                 step = 1;
                 count = h * 3;
-                start = (s32)*(f32 *)obj;
+                start = (s32)obj->progress;
                 start -= 1;
-                colX = ((-(f32) * (u16 *)(grid + 8) * 0.5f) + *(f32 *)obj) - 1.0f;
+                colX = ((-(f32)grid->texture_count * 0.5f) + obj->progress) - 1.0f;
             }
         }
     } else {
-        u16 h = *(u16 *)(grid + 0xA);
-        u16 w = *(u16 *)(grid + 8);
+        u16 h = grid->tileRows;
+        u16 w = grid->texture_count;
         rowY = -(f32)h * 0.5f;
         step = -1;
-        colX = ((f32)w * 0.5f) - *(f32 *)obj;
+        colX = ((f32)w * 0.5f) - obj->progress;
         count = h * 3;
-        start = (s32)*(f32 *)obj;
+        start = (s32)obj->progress;
         start = w - start;
     }
     vi = 0;
     n = vi;
-    *(s16 *)mesh = count;
-    *(s32 *)((u8 *)mesh + 0x64) = count * 4;
-    *(s32 *)((u8 *)mesh + 0xB8) = count;
+    mesh->count = count;
+    mesh->mesh.vertex_counts[0] = count * 4;
+    mesh->group.face_count = count;
     if (count != 0) {
-        u8 *rec;
+        struct ScreenWipeQuad *rec;
         do {
             u32 idx = start;
             u32 q = n / 3;
@@ -3684,16 +3734,16 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
             s16 x;
             u8 y;
 
-            rec = (u8 *)mesh + (n * 0x34 + 0xBC);
+            rec = &mesh->quads[n];
             if (n % 3 == 1) {
                 idx += step;
             }
-            w = *(u16 *)(grid + 8);
+            w = grid->texture_count;
             if (idx >= w) {
                 idx = w - 1;
             }
             idx += q * w;
-            *(s32 *)(rec + 8) = (*(u16 *)(*(u8 **)(src + 0xC) + idx * 2)) << 16;
+            rec->material = src->texture_id_pointer[idx] << 16;
             for (i = 0; i < 2; i++) {
                 for (k = 0; k < 2; k++) {
                     mesh->verts[vi + k + i * 2].y = rowY + (f32)i;
@@ -3707,7 +3757,7 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                 k = (s32)(colX + 1.0f);
             }
             fr = (colX - (f32)k) + 1.0f;
-            switch (((u8 *)state)[0xC]) {
+            switch (obj->direction) {
             case 0:
                 x = (u32)(fr * 4096.0f);
                 y = (u32)(fr * 255.0f);
@@ -3717,38 +3767,38 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                     mesh->verts[vi + 2].x = (f32)(k - 1);
                     mesh->verts[vi + 1].x -= 1.0f;
                     mesh->verts[vi + 3].x -= 1.0f;
-                    *(s16 *)(rec + 0x14) = 0;
-                    *(s16 *)(rec + 0x18) = x;
-                    *(s16 *)(rec + 0x1C) = x;
-                    *(s16 *)(rec + 0x20) = 0;
-                    rec[0x33] = 0xFF;
-                    rec[0x2F] = 0xFF;
-                    rec[0x2B] = 0xFF;
-                    rec[0x27] = 0xFF;
+                    rec->texS0 = 0;
+                    rec->texS1 = x;
+                    rec->texS2 = x;
+                    rec->texS3 = 0;
+                    rec->color3.a = 0xFF;
+                    rec->color2.a = 0xFF;
+                    rec->color1.a = 0xFF;
+                    rec->color0.a = 0xFF;
                     break;
                 case 0:
                     mesh->verts[vi + 1].x = (f32)k;
                     mesh->verts[vi + 3].x = (f32)k;
-                    *(s16 *)(rec + 0x14) = x;
-                    *(s16 *)(rec + 0x18) = 0x1000;
-                    *(s16 *)(rec + 0x1C) = 0x1000;
-                    *(s16 *)(rec + 0x20) = x;
-                    rec[0x27] = 0xFF;
-                    rec[0x2B] = y;
-                    rec[0x2F] = y;
-                    rec[0x33] = 0xFF;
+                    rec->texS0 = x;
+                    rec->texS1 = 0x1000;
+                    rec->texS2 = 0x1000;
+                    rec->texS3 = x;
+                    rec->color0.a = 0xFF;
+                    rec->color1.a = y;
+                    rec->color2.a = y;
+                    rec->color3.a = 0xFF;
                     break;
                 case 1:
                     mesh->verts[vi].x = (f32)k;
                     mesh->verts[vi + 2].x = (f32)k;
-                    *(s16 *)(rec + 0x14) = 0;
-                    *(s16 *)(rec + 0x18) = x;
-                    *(s16 *)(rec + 0x1C) = x;
-                    *(s16 *)(rec + 0x20) = 0;
-                    rec[0x27] = y;
-                    rec[0x2B] = 0;
-                    rec[0x2F] = 0;
-                    rec[0x33] = y;
+                    rec->texS0 = 0;
+                    rec->texS1 = x;
+                    rec->texS2 = x;
+                    rec->texS3 = 0;
+                    rec->color0.a = y;
+                    rec->color1.a = 0;
+                    rec->color2.a = 0;
+                    rec->color3.a = y;
                     break;
                 }
                 break;
@@ -3761,38 +3811,38 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                     mesh->verts[vi + 3].x = (f32)(k + 1);
                     mesh->verts[vi].x += 1.0f;
                     mesh->verts[vi + 2].x += 1.0f;
-                    *(s16 *)(rec + 0x14) = 0x1000 - x;
-                    *(s16 *)(rec + 0x18) = 0x1000;
-                    *(s16 *)(rec + 0x1C) = 0x1000;
-                    *(s16 *)(rec + 0x20) = 0x1000 - x;
-                    rec[0x33] = 0xFF;
-                    rec[0x2F] = 0xFF;
-                    rec[0x2B] = 0xFF;
-                    rec[0x27] = 0xFF;
+                    rec->texS0 = 0x1000 - x;
+                    rec->texS1 = 0x1000;
+                    rec->texS2 = 0x1000;
+                    rec->texS3 = 0x1000 - x;
+                    rec->color3.a = 0xFF;
+                    rec->color2.a = 0xFF;
+                    rec->color1.a = 0xFF;
+                    rec->color0.a = 0xFF;
                     break;
                 case 0:
                     mesh->verts[vi].x = (f32)k;
                     mesh->verts[vi + 2].x = (f32)k;
-                    *(s16 *)(rec + 0x14) = 0;
-                    *(s16 *)(rec + 0x18) = 0x1000 - x;
-                    *(s16 *)(rec + 0x1C) = 0x1000 - x;
-                    *(s16 *)(rec + 0x20) = 0;
-                    rec[0x27] = y;
-                    rec[0x2B] = 0xFF;
-                    rec[0x2F] = 0xFF;
-                    rec[0x33] = y;
+                    rec->texS0 = 0;
+                    rec->texS1 = 0x1000 - x;
+                    rec->texS2 = 0x1000 - x;
+                    rec->texS3 = 0;
+                    rec->color0.a = y;
+                    rec->color1.a = 0xFF;
+                    rec->color2.a = 0xFF;
+                    rec->color3.a = y;
                     break;
                 case 1:
                     mesh->verts[vi + 1].x = (f32)k;
                     mesh->verts[vi + 3].x = (f32)k;
-                    *(s16 *)(rec + 0x14) = 0x1000 - x;
-                    *(s16 *)(rec + 0x18) = 0x1000;
-                    *(s16 *)(rec + 0x1C) = 0x1000;
-                    *(s16 *)(rec + 0x20) = 0x1000 - x;
-                    rec[0x27] = 0;
-                    rec[0x2B] = y;
-                    rec[0x2F] = y;
-                    rec[0x33] = 0;
+                    rec->texS0 = 0x1000 - x;
+                    rec->texS1 = 0x1000;
+                    rec->texS2 = 0x1000;
+                    rec->texS3 = 0x1000 - x;
+                    rec->color0.a = 0;
+                    rec->color1.a = y;
+                    rec->color2.a = y;
+                    rec->color3.a = 0;
                     break;
                 }
                 break;
@@ -4108,8 +4158,8 @@ struct LetterWheel *allocLetterWheel(void) {
     s32 i;
     s32 key;
 
-    ctx = rs_malloc(0x1504, 0);
-    rs_memset(ctx, 0, 0x1504);
+    ctx = rs_malloc(sizeof(*ctx), 0);
+    rs_memset(ctx, 0, sizeof(*ctx));
     setMat34Identity(ctx->mat0);
     setMat34Identity(ctx->mat1);
     ctx->mesh0 = &ctx->meshA;
@@ -4175,6 +4225,7 @@ struct LetterWheel *allocLetterWheel(void) {
 }
 
 void placeLetterWheelGlyph(u8 *wheel, u8 glyph, f32 scale) {
+    struct LetterWheel *w = (struct LetterWheel *)wheel;
     f32 radial[3];
     f32 up[3];
     f32 side[3];
@@ -4212,28 +4263,28 @@ void placeLetterWheelGlyph(u8 *wheel, u8 glyph, f32 scale) {
                 value = -value;
             }
             value = ringX + (value * scale);
-            *((f32 *)((wheel + (vert * 0xC)) + 0xE20)) = value;
+            w->verts[vert][0] = value;
             value = row;
             value = ((value + (-0.5f)) * 0.5f) * scale;
-            *((f32 *)((wheel + (vert * 0xC)) + 0xE24)) = value;
+            w->verts[vert][1] = value;
             value = side[2];
             if (col == 0) {
                 value = -value;
             }
             value = ringZ + (value * scale);
             do {
-                *((f32 *)((wheel + (vert * 0xC)) + 0xE28)) = value;
+                w->verts[vert][2] = value;
                 vert++;
             } while (0);
         }
     }
 
-    normal = wheel + ((glyph) * 0xC);
-    *((f32 *)(normal + 0x1390)) = -ringX;
-    *((f32 *)(normal + 0x1394)) = 0;
-    *((f32 *)(normal + 0x1398)) = -ringZ;
-    normalize_vector((f32 *)(&wheel[((glyph) * 0xC) + 0x1390]));
-    *((s32 *)(wheel + 0xA4)) |= 0x40;
+    normal = (u8 *)w->normals[glyph];
+    w->normals[glyph][0] = -ringX;
+    w->normals[glyph][1] = 0;
+    w->normals[glyph][2] = -ringZ;
+    normalize_vector((f32 *)normal);
+    w->meshA.flags |= 0x40;
 }
 
 u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32 dt, u8 inputOn, u16 craft,
@@ -4814,6 +4865,7 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
                 gMissionResultBanner->rgba.a = fadeIn * 255.0f;
                 if (fadeIn == 1.0f) {
                     state = 1;
+                    rs64_milestone("results_screen");
                 }
             }
             break;
@@ -4904,11 +4956,11 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
             s32 saved = gMenuCameraSetup.scene;
 
             gMenuCameraSetup.scene = 0;
-            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
             gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
             gMenuCameraSetup.early = 0;
             gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -4942,7 +4994,7 @@ void loadMedalModel(void **list UNUSED) {
     loadRogueLogoModels(0, 1);
 }
 
-#define MEDAL_MAT ((f32 (*)[3])((u8 *)gMedalModel + 0x28))
+#define MEDAL_MAT (((struct MeshInstance *)gMedalModel)->meshdef0[0].mtx)
 struct EnvMapMesh;
 void computeScaledEnvMapUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 
@@ -4991,13 +5043,13 @@ void drawMedalModel(void **list, f32 fade, f32 animTime, f32 turn) {
             sprintf(buf, strMenuLayerFmt, 2 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gMedalModel, buf, NULL);
             do {
-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
                 prev = *list;
-                *((u8 **)m) = prev;
+                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
                 if (prev != 0) {
-                    *((u8 **)(prev + 4)) = m;
+                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
                 }
-                *((s32 *)(m + 4)) = 0;
+                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
                 *list = m;
             } while (0);
             i += 1;
@@ -5389,10 +5441,10 @@ void runCreditsScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -5797,13 +5849,13 @@ u8 scrollCreditsPage(struct CreditsState *credits, f32 dt) {
 }
 
 struct EnvMapGroupList {
-    u8 pad00[0x8];
+    u8 pad00[offsetof(struct facegroup, face_offset)];
     u8 *groups; /* 0x08 */
     s32 count;  /* 0x0C */
 };
 
 struct EnvMapMesh {
-    u8 pad00[0x20];
+    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
     struct EnvMapGroupList *list; /* 0x20 */
     s16 *verts;                   /* 0x24 */
     s16 *normals;                 /* 0x28 */
@@ -5865,8 +5917,8 @@ void computeScaledEnvMapUvs(struct EnvMapMesh *mesh, Mat4x3 mtx, Vec3f eye, f32 
                 dir[1] -= d * nrm[1];
                 dir[2] -= d * nrm[2];
                 verts++;
-                uvs[0] = scale * (1.0f - dir[0]) * 4096.0f;
-                uvs[1] = scale * (1.0f - dir[2]) * 4096.0f;
+                *(u32 *)uvs = ((u32)(u16)(s32)(scale * (1.0f - dir[0]) * 4096.0f) << 16) |
+                              (u16)(s32)(scale * (1.0f - dir[2]) * 4096.0f);
                 uvs += 2;
             }
         }
@@ -5981,7 +6033,7 @@ void runLegalScreen(s32 unused UNUSED) {
                             head->prev = node;
                         }
                         obj->link.prev = NULL;
-                        gMenuCameraSetup.scene = (s32)node;
+                        gMenuCameraSetup.scene = (intptr_t)node;
                     } while (0);
                 }
             }
@@ -5991,7 +6043,7 @@ void runLegalScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
         gMenuCameraSetup.early = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
@@ -6056,7 +6108,7 @@ void setLegalScreenText(void) {
 }
 
 struct SongLoadRequest {
-    u8 pad00[0x14];
+    u8 pad00[offsetof(struct ServiceMessage, senderId)];
     s32 bank;
     s32 song;
     OSId replyTo;
@@ -6335,7 +6387,7 @@ void runConcertHallScreen(u8 port) {
                 }
                 freeLoadedSongFile(-1);
                 sndPopGroup();
-                req = rs_malloc(0x20, 0);
+                req = rs_malloc(sizeof(*req), 0);
                 rs_memset(req, 0, 0x20);
                 req->bank = bank;
                 req->song = song;
@@ -6398,7 +6450,7 @@ void runConcertHallScreen(u8 port) {
                     gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
                 }
                 gConcertHallGlowNode.prev = NULL;
-                gMenuCameraSetup.scene = (s32)&gConcertHallGlowNode;
+                gMenuCameraSetup.scene = (intptr_t)&gConcertHallGlowNode;
             } while (0);
         }
         if (done == 1) {
@@ -6410,11 +6462,11 @@ void runConcertHallScreen(u8 port) {
             s32 saved = gMenuCameraSetup.scene;
 
             gMenuCameraSetup.scene = 0;
-            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
             gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
             gMenuCameraSetup.early = 0;
             gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -6755,10 +6807,10 @@ void layoutMenuRowTexts(struct MenuView *view, u32 mask, u8 mode) {
     }
 }
 
-s32 allocScreenWipeMesh(void);
+struct ScreenWipeMeshBlob *allocScreenWipeMesh(void);
 
 struct ScreenWipeHandle *allocScreenWipe(void) {
-    struct ScreenWipeHandle *obj = rs_malloc(0x18, 0);
+    struct ScreenWipeHandle *obj = rs_malloc(sizeof(*obj), 0);
 
     obj->mesh = allocScreenWipeMesh();
     return obj;
@@ -6766,8 +6818,8 @@ struct ScreenWipeHandle *allocScreenWipe(void) {
 
 struct ScreenWipeState {
     s32 progress;
-    s32 oldImage;
-    s32 newImage;
+    intptr_t oldImage;
+    intptr_t newImage;
     u8 direction;
     u8 pad0D[3];
     s32 lastColumn;
@@ -6775,7 +6827,7 @@ struct ScreenWipeState {
 
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
-void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, s32 oldImage, s32 newImage) {
+void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, intptr_t oldImage, intptr_t newImage) {
     wipe->direction = rand() & 1;
     wipe->progress = 0;
     wipe->oldImage = oldImage;
@@ -6821,28 +6873,45 @@ s16 getBiographyLineIndent(s16 y) {
     return indent;
 }
 
-void resetEliteRoguesState(void) {
+struct EliteRoguesState *resetEliteRoguesState(void) {
     gEliteRoguesState.state = 0;
     gEliteRoguesState.start = 0;
     gEliteRoguesState.timer = 0;
+    return &gEliteRoguesState;
 }
 
 u8 *createUiSpriteAt(struct TextureContext *, s32, s32);
 
+struct VolumeSliderShadow {
+    struct ui_element *bottom;
+    struct ui_element *right;
+    struct ui_element *owner;
+    f32 size;
+    u16 ownerWidth;
+    u16 ownerHeight;
+};
+
+struct VolumeSlider {
+    struct ui_element bar;
+    struct ui_element back;
+    struct VolumeSliderShadow shadow;
+    u8 hidden;
+};
+
 void createVolumeSlider(struct UiLookupTable *table, u8 priority) {
     gVolumeSlider = createUiSpriteAt(allocBlankTextureContext(0x80, 0x10), -0x40, 0x50);
     insertLookupEntry(table, gVolumeSlider, priority - 1);
-    insertLookupEntry(table, (gVolumeSlider + 0x30), priority);
-    createDropShadowSprites(table, (struct DropShadow *)(gVolumeSlider + 0x60), (struct ui_element *)(gVolumeSlider + 0x30), 0x80, 0x10, 5.0f, priority);
-    gVolumeSlider[0x74] = 0;
+    insertLookupEntry(table, (gVolumeSlider + offsetof(struct VolumeSlider, back)), priority);
+    createDropShadowSprites(table, (struct DropShadow *)(gVolumeSlider + offsetof(struct VolumeSlider, shadow)), (struct ui_element *)(gVolumeSlider + offsetof(struct VolumeSlider, back)), 0x80, 0x10, 5.0f, priority);
+    gVolumeSlider[offsetof(struct VolumeSlider, hidden)] = 0;
 }
 
 u8 *createUiSpriteAt(struct TextureContext *tex, s32 x, s32 y) {
-    struct ui_element *bar = rs_malloc(0x78, 0);
+    struct ui_element *bar = rs_malloc(sizeof(struct VolumeSlider), 0);
     struct ui_element *back;
     struct ui_element *src;
 
-    rs_memset(bar, 0, 0x78);
+    rs_memset(bar, 0, sizeof(struct VolumeSlider));
     src = getTextureContextUiElement(tex);
     back = &bar[1];
     bar->xpos = back->xpos = (s16)x;
@@ -6891,7 +6960,7 @@ void updateVolumeSlider(struct UiLookupTable *table, f32 fade, f32 y, s32 volume
         show = 0;
     }
     setLookupEntryActive(table, back, show);
-    layoutDropShadowSprites(table, table, (void *)(gVolumeSlider + 0x60), 0.0f);
+    layoutDropShadowSprites(table, table, (void *)(gVolumeSlider + offsetof(struct VolumeSlider, shadow)), 0.0f);
 }
 
 void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame step too; it is unused
@@ -7023,10 +7092,10 @@ void queueSaveSlotImage(u8 slot, char *name) {
 void initWaterSprayEffectAndSfx(void);
 
 struct BackdropCraftState *initMenuBackdropAndPickRandom(void) {
-    struct BackdropCraftState *s = rs_malloc(0x50, 0);
+    struct BackdropCraftState *s = rs_malloc(sizeof(*s), 0);
     u8 i;
 
-    rs_memset(s, 0, 0x50);
+    rs_memset(s, 0, sizeof(*s));
     for (i = 0; i < 18; i++) {
         load_hmt_and_hob(concertHallBackdropCrafts[i].path, NULL, 0, 0);
     }
@@ -7052,7 +7121,7 @@ void shutdownSongAssetLoadWorker(void) {
 
 void tickSongAssetLoadWorker(OSId *self) {
     struct SongLoadRequest *req;
-    u8 reply[0x18];
+    u8 reply[offsetof(struct ServiceMessage, senderId) + 4];
 
     while (1) {
         req = recvServiceMessage(*self);

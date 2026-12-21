@@ -10,11 +10,13 @@
 #include <unistd.h>
 
 #include "os_internal.h"
+#include "../perf.h"
 
 #define MAX_THREADS 64
 #define WATCHDOG_NS (5LL * 1000 * 1000 * 1000)
 #define WATCHDOG_ALONE_NS (10LL * 1000 * 1000 * 1000)
 #define WATCHDOG_TICK_NS (200LL * 1000 * 1000)
+#define PRI_BUCKETS 256
 
 
 enum { ST_FREE, ST_STOPPED, ST_READY, ST_RUNNING, ST_WAITING, ST_IDLE, ST_DEAD };
@@ -22,6 +24,7 @@ enum { ST_FREE, ST_STOPPED, ST_READY, ST_RUNNING, ST_WAITING, ST_IDLE, ST_DEAD }
 struct HostThread {
     Rs64Thread *slot;
     int killed;
+    pthread_cond_t cv;
     char alt_stack[64 * 1024];
 };
 
@@ -43,10 +46,18 @@ struct Rs64Thread {
     pid_t tid;
     OSMesgQueue *wait_q;
     int wait_sending;
+    unsigned wakeups;
+    Rs64Thread *ready_prev;
+    Rs64Thread *ready_next;
+    int ready_bucket;
 };
 
 static pthread_mutex_t big = PTHREAD_MUTEX_INITIALIZER;
 static Rs64Thread table[MAX_THREADS];
+static Rs64Thread *active[MAX_THREADS];
+static int active_count;
+static Rs64Thread *ready_head[PRI_BUCKETS];
+static unsigned long long ready_bits[PRI_BUCKETS / 64];
 static Rs64Thread *current;
 static __thread Rs64Thread *self_thread;
 static long long back_seq;
@@ -73,8 +84,58 @@ static const char *state_name(int s) {
     return names[s];
 }
 
+static int ready_before(const Rs64Thread *a, const Rs64Thread *b) {
+    return a->os->priority > b->os->priority || (a->os->priority == b->os->priority && a->seq < b->seq);
+}
+
+static void ready_unlink(Rs64Thread *t) {
+    int b = t->ready_bucket;
+    if (t->ready_prev != NULL) {
+        t->ready_prev->ready_next = t->ready_next;
+    } else {
+        ready_head[b] = t->ready_next;
+    }
+    if (t->ready_next != NULL) {
+        t->ready_next->ready_prev = t->ready_prev;
+    }
+    if (ready_head[b] == NULL) {
+        ready_bits[b / 64] &= ~(1ULL << (b % 64));
+    }
+    t->ready_prev = NULL;
+    t->ready_next = NULL;
+}
+
+static void ready_link(Rs64Thread *t) {
+    OSPri pri = t->os->priority;
+    int b = pri < 0 ? 0 : pri >= PRI_BUCKETS ? PRI_BUCKETS - 1 : (int)pri;
+    Rs64Thread *prev = NULL;
+    Rs64Thread *next = ready_head[b];
+    while (next != NULL && ready_before(next, t)) {
+        prev = next;
+        next = next->ready_next;
+    }
+    t->ready_bucket = b;
+    t->ready_prev = prev;
+    t->ready_next = next;
+    if (prev != NULL) {
+        prev->ready_next = t;
+    } else {
+        ready_head[b] = t;
+    }
+    if (next != NULL) {
+        next->ready_prev = t;
+    }
+    ready_bits[b / 64] |= 1ULL << (b % 64);
+}
+
 static void set_os_state(Rs64Thread *t, int s) {
+    if (t->state == ST_READY) {
+        ready_unlink(t);
+    }
     t->state = s;
+    if (s == ST_READY) {
+        ready_link(t);
+    }
     switch (s) {
         case ST_STOPPED:
             t->os->state = OS_STATE_STOPPED;
@@ -96,12 +157,33 @@ static void set_os_state(Rs64Thread *t, int s) {
 
 static Rs64Thread *find(OSThread *os) {
     int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        if (table[i].state != ST_FREE && table[i].os == os) {
-            return &table[i];
+    for (i = 0; i < active_count; i++) {
+        if (active[i]->os == os) {
+            return active[i];
         }
     }
     return NULL;
+}
+
+static void activate(Rs64Thread *t) {
+    int i = active_count++;
+    while (i > 0 && active[i - 1] > t) {
+        active[i] = active[i - 1];
+        i--;
+    }
+    active[i] = t;
+}
+
+static void deactivate(Rs64Thread *t) {
+    int i = 0;
+    while (i < active_count && active[i] != t) {
+        i++;
+    }
+    if (i == active_count) {
+        return;
+    }
+    active_count--;
+    memmove(&active[i], &active[i + 1], (size_t)(active_count - i) * sizeof(active[0]));
 }
 
 static Rs64Thread *find_or_add(OSThread *os) {
@@ -118,6 +200,7 @@ static Rs64Thread *find_or_add(OSThread *os) {
                 pthread_cond_init(&table[i].cv, NULL);
                 table[i].cv_ready = 1;
             }
+            activate(&table[i]);
             return &table[i];
         }
     }
@@ -135,19 +218,13 @@ static Rs64Thread *target_of(OSThread *os) {
 }
 
 static Rs64Thread *pick_ready(void) {
-    Rs64Thread *best = NULL;
-    int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *t = &table[i];
-        if (t->state != ST_READY) {
-            continue;
-        }
-        if (best == NULL || t->os->priority > best->os->priority ||
-            (t->os->priority == best->os->priority && t->seq < best->seq)) {
-            best = t;
+    int w;
+    for (w = PRI_BUCKETS / 64 - 1; w >= 0; w--) {
+        if (ready_bits[w] != 0) {
+            return ready_head[w * 64 + 63 - __builtin_clzll(ready_bits[w])];
         }
     }
-    return best;
+    return NULL;
 }
 
 static void make_ready_back(Rs64Thread *t) {
@@ -173,13 +250,16 @@ static void run(Rs64Thread *t) {
     if (trace && t != current) {
         fprintf(stderr, "switch: %s\n", t != NULL ? entry_name(t) : "(none)");
     }
+    if (t != current && t != NULL) {
+        rs64_perf_count(RS64_PERF_THREAD_SWITCHES, 1);
+    }
     current = t;
     if (t == NULL) {
         pthread_cond_broadcast(&gate_changed);
     } else {
         t->run_stamp = ++stamp;
         set_os_state(t, ST_RUNNING);
-        pthread_cond_broadcast(&t->cv);
+        pthread_cond_signal(t->host != NULL ? &t->host->cv : &t->cv);
     }
 }
 
@@ -192,26 +272,33 @@ static void free_host(struct HostThread *host) {
     off.ss_size = 0;
     off.ss_flags = SS_DISABLE;
     sigaltstack(&off, NULL);
+    pthread_cond_destroy(&host->cv);
     free(host);
 }
 
 static void wait_turn(Rs64Thread *self) {
     struct HostThread *host = self->host;
+    pthread_cond_t *cv = host != NULL ? &host->cv : &self->cv;
+    rs64_perf_end(RS64_PERF_GAME);
     while (current != self || (host != NULL && host->killed)) {
         if (host != NULL && host->killed) {
             free_host(host);
             pthread_mutex_unlock(&big);
             pthread_exit(NULL);
         }
-        pthread_cond_wait(&self->cv, &big);
+        pthread_cond_wait(cv, &big);
+        if (host == NULL || !host->killed) {
+            self->wakeups++;
+        }
     }
+    rs64_perf_begin(RS64_PERF_GAME);
 }
 
 static void retire(Rs64Thread *t) {
     if (t->host != NULL) {
         t->host->killed = 1;
+        pthread_cond_signal(&t->host->cv);
         t->host = NULL;
-        pthread_cond_broadcast(&t->cv);
     }
     t->has_pthread = 0;
     t->tid = 0;
@@ -220,6 +307,10 @@ static void retire(Rs64Thread *t) {
 
 static void free_slot(Rs64Thread *t) {
     retire(t);
+    if (t->state == ST_READY) {
+        ready_unlink(t);
+    }
+    deactivate(t);
     t->state = ST_FREE;
     t->os = NULL;
     t->main_entry = NULL;
@@ -315,8 +406,8 @@ void rs64_sched_block_on(OSMesgQueue *mq, int sending) {
 void rs64_sched_wake_one(OSMesgQueue *mq, int sending) {
     Rs64Thread *best = NULL;
     int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *t = &table[i];
+    for (i = 0; i < active_count; i++) {
+        Rs64Thread *t = active[i];
         if (t->state != ST_WAITING || t->wait_q != mq || t->wait_sending != sending) {
             continue;
         }
@@ -336,8 +427,8 @@ void rs64_sched_wake_one(OSMesgQueue *mq, int sending) {
 
 static int starved_since(Rs64Thread *t, Rs64Thread *waiter) {
     int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *s = &table[i];
+    for (i = 0; i < active_count; i++) {
+        Rs64Thread *s = active[i];
         if (s != t && s->state != ST_FREE && s->os->priority >= t->os->priority &&
             s->os->priority < waiter->os->priority && s->run_stamp > waiter->wait_stamp) {
             return 1;
@@ -349,8 +440,8 @@ static int starved_since(Rs64Thread *t, Rs64Thread *waiter) {
 int rs64_sched_retrace_due(OSMesgQueue *mq) {
     Rs64Thread *waiter = NULL;
     int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *t = &table[i];
+    for (i = 0; i < active_count; i++) {
+        Rs64Thread *t = active[i];
         if (t->state == ST_WAITING && t->wait_q == mq && !t->wait_sending &&
             (waiter == NULL || t->os->priority > waiter->os->priority)) {
             waiter = t;
@@ -359,8 +450,8 @@ int rs64_sched_retrace_due(OSMesgQueue *mq) {
     if (waiter == NULL) {
         return 0;
     }
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *t = &table[i];
+    for (i = 0; i < active_count; i++) {
+        Rs64Thread *t = active[i];
         if (t->state == ST_READY && t->ready_stamp < waiter->wait_stamp &&
             t->os->priority < waiter->os->priority && !starved_since(t, waiter)) {
             return 0;
@@ -440,6 +531,7 @@ void osStartThread(OSThread *os) {
             t->has_pthread = 1;
             t->host = calloc(1, sizeof(*t->host));
             t->host->slot = t;
+            pthread_cond_init(&t->host->cv, NULL);
             pthread_attr_init(&attr);
             pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
             if (pthread_create(&t->pt, &attr, thread_main, t->host) != 0) {
@@ -498,6 +590,10 @@ void osSetThreadPri(OSThread *os, OSPri pri) {
     rs64_sched_enter();
     t = target_of(os);
     t->os->priority = pri;
+    if (t->state == ST_READY) {
+        ready_unlink(t);
+        ready_link(t);
+    }
     rs64_sched_preempt_check();
     pthread_mutex_unlock(&big);
 }
@@ -508,6 +604,14 @@ OSPri osGetThreadPri(OSThread *os) {
     pri = target_of(os)->os->priority;
     pthread_mutex_unlock(&big);
     return pri;
+}
+
+unsigned rs64_sched_wakeups(OSThread *os) {
+    unsigned n;
+    pthread_mutex_lock(&big);
+    n = target_of(os)->wakeups;
+    pthread_mutex_unlock(&big);
+    return n;
 }
 
 OSId osGetThreadId(OSThread *os) {
@@ -546,8 +650,8 @@ static const char *entry_name(Rs64Thread *t) {
 
 void rs64_os_dump(void) {
     int i;
-    for (i = 0; i < MAX_THREADS; i++) {
-        Rs64Thread *t = &table[i];
+    for (i = 0; i < active_count; i++) {
+        Rs64Thread *t = active[i];
         if (t->state == ST_FREE) {
             continue;
         }

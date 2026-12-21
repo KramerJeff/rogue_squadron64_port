@@ -4,12 +4,12 @@
 #include <PR/ultratypes.h>
 
 #include "../gfx/gfx.h"
+#include "../perf.h"
+
+#define RS64_GLES_DRAW_BLOCK 0
 
 typedef struct {
     unsigned int program;
-    int prim, env, fog, blend, lod;
-    int screen, vp_scale, vp_trans, fb, xoff, ymap;
-    int tc[2];
     int tex[2];
 } Rs64GlesProgram;
 
@@ -24,6 +24,7 @@ int rs64_gles_offscreen_init(int width, int height);
 int rs64_gles_target_init(int width, int height);
 int rs64_gles_window_bind(void);
 void rs64_gles_draw_frame(const Rs64GfxFrame *f);
+void rs64_gles_draw_frame_over(const Rs64GfxFrame *f, int out_w, int out_h);
 void rs64_gles_read_rgba(u8 *out);
 void rs64_gles_size(int *width, int *height);
 unsigned int rs64_gles_framebuffer(void);
@@ -38,8 +39,11 @@ void rs64_gles_context_lost(void);
 void rs64_gles_draw_forget(void);
 void rs64_gles_shader_forget(void);
 unsigned int rs64_gles_generation(void);
+void rs64_gles_gpu_timer_begin(void);
+void rs64_gles_gpu_timer_end(void);
 float rs64_gles_decal_factor(int out_h);
-void rs64_gles_span(float a, float b, float scale, int *start, int *length);
+void rs64_gles_span(double a, double b, double scale, double offset, int *start, int *length);
+void rs64_gles_columns(float fb_w, int out_w, int out_h, int wide, double *scale, double *offset);
 void rs64_gles_set_widescreen(int on);
 float rs64_gles_virtual_width(float fb_w, int out_w, int out_h, int wide);
 

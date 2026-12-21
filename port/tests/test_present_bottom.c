@@ -12,18 +12,13 @@
 #include "../src/png.h"
 #include "../src/present.h"
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static pthread_mutex_t fake_lock = PTHREAD_MUTEX_INITIALIZER;
 static Rs64BottomState fake;
 static int builds;
 static Rs64GfxFrame top_frame;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static int fake_latest(Rs64BottomState *out) {
     pthread_mutex_lock(&fake_lock);
@@ -103,7 +98,9 @@ static int show_frame(void) {
     return 0;
 }
 
-static void one_screen_keeps_placement_unavailable(void) {
+static char path[512];
+
+TEST(one_screen_keeps_placement_unavailable) {
     int i;
 
     rs64_present_bottom_enable(0);
@@ -121,7 +118,7 @@ static void one_screen_keeps_placement_unavailable(void) {
     rs64_present_bottom_enable(0);
 }
 
-static void bottom_draws_only_when_the_snapshot_changes(const char *path) {
+TEST(bottom_draws_only_when_the_snapshot_changes) {
     set_state(0, 0);
     check(rs64_present_bottom_screenshot_at_exit(path) == 0,
           "bottom_draws_only_when_the_snapshot_changes: the bottom screenshot is armed");
@@ -151,7 +148,7 @@ static void bottom_draws_only_when_the_snapshot_changes(const char *path) {
     check(built() == 3, "bottom_draws_only_when_the_snapshot_changes: the missed sequence builds after restore");
 }
 
-static void screenshot_bottom_writes_a_1240x1080_png(const char *path) {
+TEST(screenshot_bottom_writes_a_1240x1080_png) {
     u8 *rgba = NULL;
     int w = 0;
     int h = 0;
@@ -179,9 +176,9 @@ static void screenshot_bottom_writes_a_1240x1080_png(const char *path) {
 }
 
 int main(void) {
-    char path[512];
     int fd;
     int mode;
+    int result;
 
     rs64_present_bottom_source(fake_latest, fake_build);
     snprintf(path, sizeof(path), "%s/rs64_bottom_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
@@ -199,9 +196,7 @@ int main(void) {
         fprintf(stderr, "no EGL display; skipping\n");
         return failures != 0 ? 1 : 77;
     }
-    one_screen_keeps_placement_unavailable();
-    bottom_draws_only_when_the_snapshot_changes(path);
-    screenshot_bottom_writes_a_1240x1080_png(path);
+    result = rs64_test_run();
     unlink(path);
-    return failures != 0;
+    return result;
 }

@@ -2,8 +2,8 @@
 
 #include <stddef.h>
 
-void rs64t_camera_subtitle_view(size_t *o) {
-    o[0] = offsetof(struct subtitle_owner, head);
-    o[1] = offsetof(struct subtitle_owner, viewWidth);
-    o[2] = offsetof(struct subtitle_owner, viewHeight);
-}
+#include "main/scene_slot_types.h"
+
+_Static_assert(offsetof(struct subtitle_owner, head) == offsetof(struct SceneViewCamera, lateList), "subtitle owner list is the camera late list");
+_Static_assert(offsetof(struct subtitle_owner, viewWidth) == offsetof(struct SceneViewCamera, width), "subtitle owner width");
+_Static_assert(offsetof(struct subtitle_owner, viewHeight) == offsetof(struct SceneViewCamera, height), "subtitle owner height");

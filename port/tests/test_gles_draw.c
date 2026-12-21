@@ -11,19 +11,14 @@
 
 #define SIZE 64
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static Rs64GfxVertex vertices[64];
 static Rs64GfxDraw draws[8];
 static Rs64GfxTexture textures[2];
 static Rs64GfxFrame frame;
 static u8 pixels[SIZE * SIZE * 4];
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static void begin(void) {
     memset(&frame, 0, sizeof(frame));
@@ -115,7 +110,7 @@ static void render(void) {
     rs64_gles_read_rgba(pixels);
 }
 
-static void clear_and_shade(void) {
+TEST(clear_and_shade) {
     begin();
     draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
     screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
@@ -123,7 +118,7 @@ static void clear_and_shade(void) {
     check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "clear_and_shade: green at the centre");
 }
 
-static void texture_modulate(void) {
+TEST(texture_modulate) {
     static u8 checker[2 * 2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255};
     Rs64GfxDraw *d;
 
@@ -147,7 +142,7 @@ static void texture_modulate(void) {
     check(near_rgb(pixel(48, 48), 255, 255, 255, 0), "texture_modulate: bottom-right texel white");
 }
 
-static void triangle_st_scaled(void) {
+TEST(triangle_st_scaled) {
     static u8 checker[2 * 2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255};
     Rs64GfxDraw *d;
 
@@ -175,7 +170,7 @@ static void triangle_st_scaled(void) {
     check(near_rgb(pixel(48, 16), 0, 0, 0, 0), "triangle_st_scaled: raw s times scale over 32 gives texels");
 }
 
-static void prim_combine(void) {
+TEST(prim_combine) {
     Rs64GfxDraw *d;
 
     begin();
@@ -186,7 +181,7 @@ static void prim_combine(void) {
     check(near_rgb(pixel(32, 32), 0, 0, 255, 0), "prim_combine: blue");
 }
 
-static void alpha_blend(void) {
+TEST(alpha_blend) {
     begin();
     draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
     screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
@@ -196,7 +191,7 @@ static void alpha_blend(void) {
     check(near_rgb(pixel(32, 32), 128, 128, 0, 3), "alpha_blend: half red over green");
 }
 
-static void depth_test(void) {
+TEST(depth_test) {
     Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
 
     begin();
@@ -218,7 +213,7 @@ static void depth_test(void) {
     check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: farther quad drawn second loses");
 }
 
-static void clip_y_grows_down(void) {
+TEST(clip_y_grows_down) {
     Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
 
     begin();
@@ -236,7 +231,7 @@ static void clip_y_grows_down(void) {
     check(near_rgb(pixel(32, 16), 0, 0, 255, 0), "clip_y_grows_down: the upper half is untouched");
 }
 
-static void framebuffer_stays_opaque(void) {
+TEST(framebuffer_stays_opaque) {
     begin();
     draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
     screen_quad(0, 0, SIZE, SIZE, 0, 0, 10, 20, 30, 0);
@@ -248,7 +243,7 @@ static void framebuffer_stays_opaque(void) {
     check(near_rgb(pixel(48, 32), 10, 20, 30, 0), "framebuffer_stays_opaque: colour still written");
 }
 
-static void unknown_combine_falls_back(void) {
+TEST(unknown_combine_falls_back) {
     Rs64GfxDraw *d;
 
     begin();
@@ -261,7 +256,7 @@ static void unknown_combine_falls_back(void) {
     check(near_rgb(pixel(32, 32), 255, 0, 255, 0), "unknown_combine_falls_back: drawn in vertex colour");
 }
 
-static void fog_by_shade_alpha(void) {
+TEST(fog_by_shade_alpha) {
     Rs64GfxDraw *d;
 
     begin();
@@ -273,7 +268,7 @@ static void fog_by_shade_alpha(void) {
     check(near_rgb(pixel(32, 32), 191, 0, 64, 2), "fog_by_shade_alpha: a quarter of the way to the fog colour");
 }
 
-static void fog_by_fog_alpha(void) {
+TEST(fog_by_fog_alpha) {
     Rs64GfxDraw *d;
 
     begin();
@@ -285,7 +280,7 @@ static void fog_by_fog_alpha(void) {
     check(near_rgb(pixel(32, 32), 191, 0, 64, 2), "fog_by_fog_alpha: the fog colour's own alpha picks the mix");
 }
 
-static void bilerp_texel_centres_on_integers(void) {
+TEST(bilerp_texel_centres_on_integers) {
     static u8 stripe[2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255};
     Rs64GfxDraw *d;
 
@@ -319,7 +314,7 @@ static const u8 *big_pixel(int x, int y) {
     return &big[(y * 256 + x) * 4];
 }
 
-static void fill_scales_to_target(void) {
+TEST(fill_scales_to_target) {
     begin();
     draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
     screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 0, 0, 255);
@@ -368,7 +363,7 @@ static void render_wide(void) {
     rs64_gles_target_init(SIZE, SIZE);
 }
 
-static void sharp_texrect_even(void) {
+TEST(sharp_texrect_even) {
     int pair;
 
     begin();
@@ -390,7 +385,7 @@ static void sharp_texrect_even(void) {
     check(near_rgb(wide_pixel(2, 10), 255, 0, 0, 0), "sharp_texrect_even: a texel's middle is pure");
 }
 
-static void sharp_skips_3d(void) {
+TEST(sharp_skips_3d) {
     int x;
     int mixed = 0;
 
@@ -410,7 +405,7 @@ static void sharp_skips_3d(void) {
     check(mixed == 0, "sharp_skips_3d: point-sampled 3D keeps hard texel edges");
 }
 
-static void sharp_skips_bilinear(void) {
+TEST(sharp_skips_bilinear) {
     begin();
     red_blue_draw(G_CYC_1CYCLE, G_TF_BILERP, (Gfx)gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA));
     screen_quad(0, 0, 8, 8, 2, 1, 255, 255, 255, 255);
@@ -418,7 +413,7 @@ static void sharp_skips_bilinear(void) {
     check(wide_pixel(18, 10)[0] > 64 && wide_pixel(18, 10)[0] < 192, "sharp_skips_bilinear: bilinear 2D still blends between texels");
 }
 
-static void sharp_constant_t_on_a_row_edge(void) {
+TEST(sharp_constant_t_on_a_row_edge) {
     static u8 rows[2 * 2 * 4] = {255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255};
     Rs64GfxDraw *d;
 
@@ -457,7 +452,7 @@ static void wr64(u8 *p, u64 v) {
     wr32(p + 4, (u32)(v >> 32));
 }
 
-static void hd_ktx2_uv_scaling(void) {
+TEST(hd_ktx2_uv_scaling) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 24 + 4;
     u32 body_len = 8 * 8 * 4;
@@ -518,7 +513,7 @@ static void hd_ktx2_uv_scaling(void) {
     check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
 }
 
-static void hd_ktx2_corrupt_mip_falls_back_cleanly(void) {
+TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 2 * 24 + 4;
     u32 lvl0_len = 4 * 4 * 4;
@@ -567,6 +562,128 @@ static void hd_ktx2_corrupt_mip_falls_back_cleanly(void) {
     check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
 }
 
+#define MANY 100
+
+static Rs64GfxVertex many_vertices[MANY * 3];
+static Rs64GfxDraw many_draws[MANY];
+static u8 white_texel[4] = {255, 255, 255, 255};
+static u8 grey_texel[4] = {128, 128, 128, 255};
+
+enum Change { SAME, BLEND, PRIM, PROGRAM, TEXTURE, SCISSOR, DEPTH };
+
+static void many_frame(enum Change change, int three_d) {
+    Gfx cc = gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA);
+    Gfx other = gsDPSetCombineMode(G_CC_MODULATERGB, G_CC_MODULATERGB);
+    int i;
+
+    memset(&frame, 0, sizeof(frame));
+    memset(many_draws, 0, sizeof(many_draws));
+    memset(textures, 0, sizeof(textures));
+    frame.vertices = many_vertices;
+    frame.draws = many_draws;
+    frame.textures = textures;
+    frame.width = SIZE;
+    frame.height = SIZE;
+    textures[0].width = textures[0].height = 1;
+    textures[0].rgba = (u32 *)white_texel;
+    textures[0].key = 0xA11;
+    textures[1].width = textures[1].height = 1;
+    textures[1].rgba = (u32 *)grey_texel;
+    textures[1].key = 0xA12;
+    frame.texture_count = 2;
+    for (i = 0; i < MANY; i++) {
+        Rs64GfxDraw *d = &many_draws[frame.draw_count++];
+        int second = i >= MANY / 2 && change != SAME;
+        int v;
+        d->othermode_h = G_CYC_1CYCLE | G_TF_POINT;
+        d->othermode_l = second && change == BLEND ? G_RM_XLU_SURF | G_RM_XLU_SURF2
+                         : second && change == DEPTH ? G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2
+                                                     : G_RM_OPA_SURF | G_RM_OPA_SURF2;
+        combine(d, second && change == PROGRAM ? other : cc);
+        d->prim_color = second && change == PRIM ? 0xFF0000FF : 0xFFFFFFFF;
+        d->texture_count = 1;
+        d->texture[0] = second && change == TEXTURE ? 1 : 0;
+        d->texture[1] = -1;
+        d->st_in_texels = 1;
+        d->screen_space = !three_d;
+        d->cimg = 0x200;
+        d->zimg = 0x100;
+        d->viewport_scale[0] = d->viewport_scale[1] = SIZE / 2;
+        d->viewport_trans[0] = d->viewport_trans[1] = SIZE / 2;
+        if (second && change == SCISSOR) {
+            d->scissor[2] = SIZE * 2;
+            d->scissor[3] = SIZE * 2;
+        }
+        d->first_vertex = frame.vertex_count;
+        for (v = 0; v < 3; v++) {
+            Rs64GfxVertex *p = &many_vertices[frame.vertex_count++];
+            memset(p, 0, sizeof(*p));
+            p->x = (float)((i % 8) * 8 + (v == 1 ? 8 : 0));
+            p->y = (float)((i / 8 % 8) * 8 + (v == 2 ? 8 : 0));
+            p->w = 1;
+            p->r = (u8)(i * 2);
+            p->g = (u8)(255 - i * 2);
+            p->b = 40;
+            p->a = 255;
+            d->vertex_count++;
+        }
+    }
+}
+
+static unsigned long long frame_counter(enum Rs64PerfCounter c, unsigned long long *programs) {
+    unsigned long long n;
+
+    rs64_perf_enable(1);
+    rs64_gles_draw_frame(&frame);
+    rs64_perf_frame_end();
+    rs64_gles_draw_frame(&frame);
+    rs64_perf_frame_end();
+    n = rs64_perf_last()->counter[c];
+    if (programs != NULL) {
+        *programs = rs64_perf_last()->counter[RS64_PERF_PROGRAM_CHANGES];
+    }
+    rs64_perf_enable(0);
+    return n;
+}
+
+TEST(hundred_draws_one_state_few_gl_calls) {
+    unsigned long long programs = 0;
+    unsigned long long calls;
+
+    many_frame(SAME, 0);
+    calls = frame_counter(RS64_PERF_GL_CALLS, &programs);
+    checkf(calls < 20, "100 draws in one state make %llu GL calls, want under 20", calls);
+    checkf(programs == 1, "100 draws in one state change program %llu times, want 1", programs);
+}
+
+TEST(one_state_change_costs_under_six_calls) {
+    static const char *names[] = {"same", "blend", "prim colour", "program", "texture", "scissor", "depth"};
+    int change;
+
+    for (change = BLEND; change <= DEPTH; change++) {
+        int three_d = change == DEPTH;
+        unsigned long long base;
+        unsigned long long calls;
+        many_frame(SAME, three_d);
+        base = frame_counter(RS64_PERF_GL_CALLS, NULL);
+        many_frame((enum Change)change, three_d);
+        calls = frame_counter(RS64_PERF_GL_CALLS, NULL);
+        checkf(calls < base + 6, "a %s change costs %llu GL calls, want under 6", names[change], calls - base);
+    }
+}
+
+TEST(merged_draws_keep_every_triangle) {
+    int i;
+
+    many_frame(SAME, 0);
+    render();
+    for (i = 0; i < 64; i++) {
+        const u8 *p = pixel((i % 8) * 8 + 1, (i / 8) * 8 + 1);
+        int at = i + 64 < MANY ? i + 64 : i;
+        checkf(near_rgb(p, at * 2, 255 - at * 2, 40, 1), "merged draws: triangle %d drawn in order", at);
+    }
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -578,24 +695,5 @@ int main(void) {
         fprintf(stderr, "FAIL offscreen init returned %d\n", r);
         return 1;
     }
-    clear_and_shade();
-    texture_modulate();
-    triangle_st_scaled();
-    prim_combine();
-    alpha_blend();
-    depth_test();
-    clip_y_grows_down();
-    framebuffer_stays_opaque();
-    unknown_combine_falls_back();
-    fog_by_shade_alpha();
-    fog_by_fog_alpha();
-    bilerp_texel_centres_on_integers();
-    fill_scales_to_target();
-    sharp_texrect_even();
-    sharp_skips_3d();
-    sharp_skips_bilinear();
-    sharp_constant_t_on_a_row_edge();
-    hd_ktx2_uv_scaling();
-    hd_ktx2_corrupt_mip_falls_back_cleanly();
-    return failures != 0;
+    return rs64_test_run();
 }

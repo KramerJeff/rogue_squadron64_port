@@ -51,6 +51,8 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
     handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
     teardownAssetDma(gMainLoopWorkerId, (void *)handle);
+    file = rs64_image_file_replace(file, size, (u32 *)&size);
+    hdr = file;
     while (off < (u32)(size - 0x10)) {
         count++;
         off += (hdr->image_size + 7) & ~3;
@@ -71,18 +73,6 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
     if (count > 0) {
         do {
             tex = &hdr->ent;
-            base = (u32)tex;
-            for (j = 0; j < 8; j++) {
-                if (tex->pixel_offsets[j] != NULL) {
-                    tex->pixel_offsets[j] += base;
-                }
-            }
-            if (tex->plte_offset != NULL) {
-                tex->plte_offset += base;
-            }
-            if (tex->texture_name_offset != NULL) {
-                tex->texture_name_offset += base;
-            }
             if (every == 0 || (rem = i % every) == 0) {
                 hdr->ent.flags_type |= flags;
                 if (prefix != NULL) {
@@ -124,19 +114,8 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
     teardownAssetDma(gMainLoopWorkerId, (void *)handle);
+    file = rs64_image_single_replace(file);
     tex = &file->ent;
-    base = (u32)tex;
-    for (j = 0; j < 8; j++) {
-        if (tex->pixel_offsets[j] != NULL) {
-            tex->pixel_offsets[j] += base;
-        }
-    }
-    if (tex->plte_offset != NULL) {
-        tex->plte_offset += base;
-    }
-    if (tex->texture_name_offset != NULL) {
-        tex->texture_name_offset += base;
-    }
     n = (s16)file->ent.height / frameHeight;
     if (maxFrames < n) {
         n = maxFrames;
@@ -212,20 +191,8 @@ u16 loadAndRelocateAsset(char *assetName, char *textureName, u32 flags) {
     struct full_image_header *file;
     struct texture_entry *tex;
 
-    file = load_asset(assetName);
+    file = rs64_image_single_replace(load_asset(assetName));
     tex = &file->ent;
-    base_addr = (u32)tex->pixel_offsets;
-    for(i = 0; i < 8; i++) {
-        if (tex->pixel_offsets[i] != NULL) {
-            tex->pixel_offsets[i] += base_addr;
-        }
-    }
-    if (tex->plte_offset != NULL) {
-        tex->plte_offset += base_addr;
-    }
-    if (tex->texture_name_offset != NULL) {
-        tex->texture_name_offset += base_addr;
-    }
     mat.material_type = 1;
     mat.zero = 0;
     mat.alwaysa = 1;

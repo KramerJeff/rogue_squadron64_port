@@ -11,7 +11,8 @@
 
 #undef errno
 
-static int failures;
+#include "rs64_test.h"
+
 static int pause_calls;
 static int pause_last;
 static int pause_ones;
@@ -36,13 +37,6 @@ int rs64_game_paused(void) {
 
 int rs64_game_pause_requested(void) {
     return stub_requested;
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
 }
 
 static void feed_state(u32 buttons, u32 keys, s16 lx) {
@@ -118,7 +112,7 @@ static void open_controls(void) {
     tap(RS64_PAD_RB, 0);
 }
 
-static void select_opens_and_pauses(void) {
+TEST(select_opens_and_pauses) {
     start();
     feed(RS64_PAD_BACK, 0);
     feed(0, 0);
@@ -126,7 +120,7 @@ static void select_opens_and_pauses(void) {
     check(pause_calls == 1 && pause_last == 1, "opening asks for one pause");
 }
 
-static void select_again_closes_and_resumes(void) {
+TEST(select_again_closes_and_resumes) {
     start();
     open_panel();
     clear_calls();
@@ -135,7 +129,7 @@ static void select_again_closes_and_resumes(void) {
     check(pause_calls == 1 && pause_last == 0, "closing resumes the game");
 }
 
-static void b_closes(void) {
+TEST(b_closes) {
     start();
     open_panel();
     tap(RS64_PAD_B, 0);
@@ -149,7 +143,7 @@ static void b_closes(void) {
     check(rs64_panel_open() == 0, "F3 closes the panel");
 }
 
-static void panel_close_keeps_game_paused_if_it_was(void) {
+TEST(panel_close_keeps_game_paused_if_it_was) {
     start();
     stub_paused = 1;
     stub_requested = 1;
@@ -161,7 +155,7 @@ static void panel_close_keeps_game_paused_if_it_was(void) {
     check(pause_zeros == 0, "closing leaves an already paused game paused");
 }
 
-static void lagging_pause_still_resumes_on_close(void) {
+TEST(lagging_pause_still_resumes_on_close) {
     start();
     stub_paused = 1;
     open_panel();
@@ -172,7 +166,7 @@ static void lagging_pause_still_resumes_on_close(void) {
     check(pause_zeros == 1, "the panel resumes the pause it asked for even if the game had not resumed yet");
 }
 
-static void held_select_does_not_reopen(void) {
+TEST(held_select_does_not_reopen) {
     start();
     feed(RS64_PAD_BACK, 0);
     feed(0, 0);
@@ -184,7 +178,7 @@ static void held_select_does_not_reopen(void) {
     check(pause_ones == 1 && pause_zeros == 1, "one pause and one resume");
 }
 
-static void down_wraps(void) {
+TEST(down_wraps) {
     start();
     open_panel();
     go_to(RS64_SET_FRAME_TIMES);
@@ -197,7 +191,7 @@ static void down_wraps(void) {
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
 
-static void right_and_a_step_value_left_steps_back(void) {
+TEST(right_and_a_step_value_left_steps_back) {
     start();
     open_panel();
     go_to(RS64_SET_DRAW_DISTANCE);
@@ -215,7 +209,7 @@ static void right_and_a_step_value_left_steps_back(void) {
     check(rs64_settings_get(RS64_SET_DRAW_DISTANCE) == 2, "key left steps down");
 }
 
-static void input_swallowed_until_release_after_close(void) {
+TEST(input_swallowed_until_release_after_close) {
     start();
     check(rs64_panel_swallowing() == 0, "closed and released: nothing swallowed");
     feed(RS64_PAD_BACK, 0);
@@ -232,7 +226,7 @@ static void input_swallowed_until_release_after_close(void) {
     check(rs64_panel_swallowing() == 0, "released: input reaches the game again");
 }
 
-static void lines_show_values(void) {
+TEST(lines_show_values) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     size_t n;
     start();
@@ -249,7 +243,7 @@ static void lines_show_values(void) {
     check(strncmp(lines[1], "> ", 2) == 0 && strncmp(lines[2], "  ", 2) == 0, "the selected row has the marker");
 }
 
-static void restart_note_for_hd(void) {
+TEST(restart_note_for_hd) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     start();
     rs64_panel_lines(lines);
@@ -260,7 +254,7 @@ static void restart_note_for_hd(void) {
     check(strstr(lines[6], "RESTART") != NULL, "line 6 notes the restart");
 }
 
-static void close_saves_only_when_changed(void) {
+TEST(close_saves_only_when_changed) {
     char dir[512];
     char path[600];
     const char *base = getenv("TMPDIR");
@@ -310,7 +304,7 @@ static void place_case(int w, int h) {
     check(abs((x + pw / 2) - w / 2) <= 1 && abs((y + ph / 2) - h / 2) <= 1, "the box is centred");
 }
 
-static void panel_place_follows_size(void) {
+TEST(panel_place_follows_size) {
     int x;
     int y;
     int pw;
@@ -325,7 +319,7 @@ static void panel_place_follows_size(void) {
     check(big > pw, "a bigger surface gets a bigger box");
 }
 
-static void font_has_every_label_char(void) {
+TEST(font_has_every_label_char) {
     unsigned char rows[7];
     const char *extra = "LB [GRAPHICS] CONTROLS RB SELECT OR B TO CLOSE RESTART > 0123456789.:-%PRESS... TO CANCEL";
     int i;
@@ -347,7 +341,7 @@ static void font_has_every_label_char(void) {
     check(!rs64_font_glyph('a', rows), "lower case has no glyph");
 }
 
-static void hidden_option_is_skipped(void) {
+TEST(hidden_option_is_skipped) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     int x;
     int y;
@@ -370,7 +364,7 @@ static void hidden_option_is_skipped(void) {
     tap(RS64_PAD_B, 0);
 }
 
-static void pages_switch_with_lb_rb(void) {
+TEST(pages_switch_with_lb_rb) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     start();
     open_panel();
@@ -388,8 +382,7 @@ static void pages_switch_with_lb_rb(void) {
     check(rs64_panel_selected() == 4, "controls selection kept");
 }
 
-static void controls_rows_render(void) {
-    static unsigned char rgba[RS64_PANEL_W * RS64_PANEL_H * 4];
+TEST(controls_rows_render) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     unsigned char rows[7];
     size_t n;
@@ -415,10 +408,9 @@ static void controls_rows_render(void) {
         }
     }
     check(rs64_panel_height() > 0, "the controls box has a height");
-    rs64_panel_render(rgba);
 }
 
-static void capture_binds_fresh_press(void) {
+TEST(capture_binds_fresh_press) {
     start();
     open_controls();
     go_ctl(RS64_N64_Z);
@@ -430,7 +422,7 @@ static void capture_binds_fresh_press(void) {
     check(rs64_controls_bound_to(RS64_SRC_LT) == RS64_N64_COUNT, "LT is freed");
 }
 
-static void capture_ignores_the_press_that_started_it(void) {
+TEST(capture_ignores_the_press_that_started_it) {
     int i;
     start();
     open_controls();
@@ -443,7 +435,7 @@ static void capture_ignores_the_press_that_started_it(void) {
     check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_A, "A stays on A");
 }
 
-static void capture_two_at_once_picks_lowest(void) {
+TEST(capture_two_at_once_picks_lowest) {
     start();
     open_controls();
     go_ctl(RS64_N64_Z);
@@ -453,7 +445,7 @@ static void capture_two_at_once_picks_lowest(void) {
     check(rs64_panel_capturing() == 0, "the capture ends");
 }
 
-static void capture_cancel_select(void) {
+TEST(capture_cancel_select) {
     start();
     open_controls();
     go_ctl(RS64_N64_Z);
@@ -469,7 +461,7 @@ static void capture_cancel_select(void) {
     check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT, "binding still unchanged");
 }
 
-static void capture_timeout(void) {
+TEST(capture_timeout) {
     start();
     open_controls();
     go_ctl(RS64_N64_Z);
@@ -483,7 +475,7 @@ static void capture_timeout(void) {
     check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT, "binding unchanged");
 }
 
-static void capture_shows_prompt(void) {
+TEST(capture_shows_prompt) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     start();
     open_controls();
@@ -496,7 +488,7 @@ static void capture_shows_prompt(void) {
     check(rs64_panel_open() == 1, "B is a source during capture, not close");
 }
 
-static void reset_row(void) {
+TEST(reset_row) {
     char dir[512];
     char path[600];
     const char *base = getenv("TMPDIR");
@@ -528,7 +520,7 @@ static void reset_row(void) {
     rs64_settings_set_path(NULL);
 }
 
-static void navigation_survives_any_layout(void) {
+TEST(navigation_survives_any_layout) {
     start();
     rs64_controls_bind(RS64_N64_START, RS64_SRC_Y);
     rs64_controls_bind(RS64_N64_B, RS64_SRC_X);
@@ -540,7 +532,7 @@ static void navigation_survives_any_layout(void) {
     check(rs64_panel_open() == 1, "Select still opens");
 }
 
-static void value_rows_step(void) {
+TEST(value_rows_step) {
     start();
     open_controls();
     go_ctl(RS64_N64_COUNT + 1);
@@ -554,39 +546,4 @@ static void value_rows_step(void) {
     go_ctl(RS64_N64_COUNT + 2);
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_controls_invert_y() == 1, "right turns invert on");
-}
-
-int main(void) {
-    select_opens_and_pauses();
-    select_again_closes_and_resumes();
-    b_closes();
-    panel_close_keeps_game_paused_if_it_was();
-    lagging_pause_still_resumes_on_close();
-    held_select_does_not_reopen();
-    down_wraps();
-    right_and_a_step_value_left_steps_back();
-    input_swallowed_until_release_after_close();
-    lines_show_values();
-    restart_note_for_hd();
-    close_saves_only_when_changed();
-    panel_place_follows_size();
-    font_has_every_label_char();
-    hidden_option_is_skipped();
-    pages_switch_with_lb_rb();
-    controls_rows_render();
-    capture_binds_fresh_press();
-    capture_ignores_the_press_that_started_it();
-    capture_two_at_once_picks_lowest();
-    capture_cancel_select();
-    capture_timeout();
-    capture_shows_prompt();
-    reset_row();
-    navigation_survives_any_layout();
-    value_rows_step();
-    if (failures) {
-        fprintf(stderr, "%d failure(s)\n", failures);
-        return 1;
-    }
-    printf("test_panel: ok\n");
-    return 0;
 }

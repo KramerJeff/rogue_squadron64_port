@@ -51,7 +51,10 @@ struct inner_player_struct {
     u32 unk17C;                       /* 0x17C */
     union PlayerFlagWord {            /* 0x180 */
         u32 word;
-        u16 flags;                    /* upper half of word */
+        struct {
+            u16 flagsLow;
+            u16 flags;
+        };
     } stateFlags;
     f32 stateTimer;                   /* 0x184: timer */
     u32 unk188;                       /* 0x188 */

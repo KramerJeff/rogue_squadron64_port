@@ -21,10 +21,10 @@ struct EliteRogueData {
     /* 0x4 */ union {
         u16 as_short;
         struct {
-            u16 pad     : 1;
-            u16 golds   : 5;
-            u16 silvers : 5;
             u16 bronzes : 5;
+            u16 silvers : 5;
+            u16 golds   : 5;
+            u16 pad     : 1;
         } as_bit_field;
     } medals;
     /* 0x6 */ u8 accountNumber; // I think?

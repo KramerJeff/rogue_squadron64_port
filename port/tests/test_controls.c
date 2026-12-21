@@ -4,14 +4,7 @@
 
 #include "../src/controls.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static int old_scale(int v) {
     int mag = v < 0 ? -v : v;
@@ -26,7 +19,21 @@ static int old_scale(int v) {
     return v < 0 ? -out : out;
 }
 
-static void defaults_match_today(void) {
+TEST(startup_state_is_default) {
+    static const Rs64Source expected[RS64_N64_COUNT] = {
+        RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
+        RS64_SRC_START, RS64_SRC_RS_UP, RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
+    };
+    int i;
+    for (i = 0; i < RS64_N64_COUNT; i++) {
+        check(rs64_controls_binding((Rs64N64Button)i) == expected[i], "startup binding");
+    }
+    check(rs64_controls_dead_zone_step() == 3, "startup dead zone step");
+    check(rs64_controls_response() == RS64_RESPONSE_LINEAR, "startup response");
+    check(rs64_controls_invert_y() == 0, "startup invert");
+}
+
+TEST(defaults_match_today) {
     rs64_controls_reset();
     check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_A, "default A");
     check(rs64_controls_binding(RS64_N64_B) == RS64_SRC_B, "default B");
@@ -47,35 +54,21 @@ static void defaults_match_today(void) {
     check(rs64_controls_invert_y() == 0, "default invert");
 }
 
-static void startup_state_is_default(void) {
-    static const Rs64Source expected[RS64_N64_COUNT] = {
-        RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
-        RS64_SRC_START, RS64_SRC_RS_UP, RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
-    };
-    int i;
-    for (i = 0; i < RS64_N64_COUNT; i++) {
-        check(rs64_controls_binding((Rs64N64Button)i) == expected[i], "startup binding");
-    }
-    check(rs64_controls_dead_zone_step() == 3, "startup dead zone step");
-    check(rs64_controls_response() == RS64_RESPONSE_LINEAR, "startup response");
-    check(rs64_controls_invert_y() == 0, "startup invert");
-}
-
-static void bind_swaps(void) {
+TEST(bind_swaps) {
     rs64_controls_reset();
     rs64_controls_bind(RS64_N64_A, RS64_SRC_B);
     check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_B, "swap: A has B");
     check(rs64_controls_binding(RS64_N64_B) == RS64_SRC_A, "swap: B has A");
 }
 
-static void bind_from_unbound_unbinds_old(void) {
+TEST(bind_from_unbound_unbinds_old) {
     rs64_controls_reset();
     rs64_controls_bind(RS64_N64_A, RS64_SRC_X);
     check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_X, "unbound: A has X");
     check(rs64_controls_bound_to(RS64_SRC_A) == RS64_N64_COUNT, "unbound: old source free");
 }
 
-static void every_button_bound_after_random_binds(void) {
+TEST(every_button_bound_after_random_binds) {
     unsigned seed = 12345;
     int i;
     int b;
@@ -102,7 +95,7 @@ static void every_button_bound_after_random_binds(void) {
     }
 }
 
-static void stick_linear_matches_today(void) {
+TEST(stick_linear_matches_today) {
     int v;
     int bad = 0;
     rs64_controls_reset();
@@ -114,7 +107,7 @@ static void stick_linear_matches_today(void) {
     check(bad == 0, "linear stick equals old scale_axis everywhere");
 }
 
-static void stick_smooth_keeps_ends(void) {
+TEST(stick_smooth_keeps_ends) {
     int linear16;
     int linear24;
     rs64_controls_reset();
@@ -129,7 +122,7 @@ static void stick_smooth_keeps_ends(void) {
     rs64_controls_reset();
 }
 
-static void dead_zone_steps(void) {
+TEST(dead_zone_steps) {
     static const int expect[RS64_DEAD_ZONE_STEPS] = {1638, 3277, 4915, 8000, 11469};
     int i;
     rs64_controls_reset();
@@ -149,7 +142,7 @@ static void dead_zone_steps(void) {
     rs64_controls_reset();
 }
 
-static void first_new_and_held(void) {
+TEST(first_new_and_held) {
     RS64InputState now;
     RS64InputState before;
     memset(&now, 0, sizeof(now));
@@ -173,7 +166,7 @@ static void first_new_and_held(void) {
     check(rs64_controls_first_new(&now, &before) == RS64_SRC_X, "lowest new wins");
 }
 
-static void names(void) {
+TEST(names) {
     check(strcmp(rs64_controls_button_name(RS64_N64_CU), "C-UP") == 0, "button name");
     check(strcmp(rs64_controls_source_name(RS64_SRC_NONE), "--") == 0, "none name");
     check(strcmp(rs64_controls_source_name(RS64_SRC_DPAD_DOWN), "D-DOWN") == 0, "source name");
@@ -181,18 +174,4 @@ static void names(void) {
     check(strcmp(rs64_controls_source_key(RS64_SRC_RS_RIGHT), "rs_right") == 0, "source key");
     check(rs64_controls_n64_bit(RS64_N64_A) == A_BUTTON, "A bit");
     check(rs64_controls_n64_bit(RS64_N64_CR) == R_CBUTTONS, "C-RIGHT bit");
-}
-
-int main(void) {
-    startup_state_is_default();
-    defaults_match_today();
-    bind_swaps();
-    bind_from_unbound_unbinds_old();
-    every_button_bound_after_random_binds();
-    stick_linear_matches_today();
-    stick_smooth_keeps_ends();
-    dead_zone_steps();
-    first_new_and_held();
-    names();
-    return failures ? 1 : 0;
 }

@@ -20,16 +20,10 @@ u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 
 static struct CameraObject camera;
-static int failures;
 
-void renderRadarMinimap(struct Radar *radar) {
-    (void)radar;
-}
+#include "rs64_test.h"
 
-u8 hasCockpitRadarPanel(struct Radar *radar) {
-    (void)radar;
-    return 0;
-}
+RS64_ZERO_STUB(renderRadarMinimap);
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     (void)playerId;
@@ -47,13 +41,6 @@ u16 getScreenWidth(void) {
 char *getGameOrFrontText(s32 textId) {
     (void)textId;
     return "OBJECTIVE";
-}
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
 }
 
 static struct HudState hud;
@@ -104,7 +91,7 @@ static void set_all(int place) {
     }
 }
 
-static void radar_and_status_skip_when_on_bottom(void) {
+TEST(radar_and_status_skip_when_on_bottom) {
     unsigned mask;
     set_all(RS64_PLACE_BOTTOM);
     rs64_placement_bottom_available(1);
@@ -114,7 +101,7 @@ static void radar_and_status_skip_when_on_bottom(void) {
     check(meshes == NULL, "bottom: mesh list untouched");
 }
 
-static void one_screen_links_them_as_on_the_n64(void) {
+TEST(one_screen_links_them_as_on_the_n64) {
     unsigned mask;
     set_all(RS64_PLACE_BOTTOM);
     rs64_placement_bottom_available(0);
@@ -123,7 +110,7 @@ static void one_screen_links_them_as_on_the_n64(void) {
     check(mask == 0x1FE, "one screen: elements 1 to 8 linked");
 }
 
-static void each_item_skips_only_its_own_elements(void) {
+TEST(each_item_skips_only_its_own_elements) {
     static const struct {
         int item;
         unsigned elems;
@@ -146,15 +133,4 @@ static void each_item_skips_only_its_own_elements(void) {
     set_all(RS64_PLACE_BOTH);
     check(linked_after_draw() == 0x1FE && overlay == &radarMesh, "both: every element still on top");
     rs64_placement_bottom_available(0);
-}
-
-int main(void) {
-    radar_and_status_skip_when_on_bottom();
-    one_screen_links_them_as_on_the_n64();
-    each_item_skips_only_its_own_elements();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_hud_top: ok\n");
-    return 0;
 }

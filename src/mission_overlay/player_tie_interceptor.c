@@ -307,7 +307,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
     switch (msg) {
     case 1:
         spawnArgs = msgData; /* the target keeps a second copy of msgData for the playerTieInterceptorInit call */
-        state = rs_malloc(0x18, 0);
+        state = rs_malloc(sizeof(TieFire) > sizeof(TieState) ? sizeof(TieFire) : sizeof(TieState), 0);
         self->ctx = state;
         p = &gPlayers[(s32)msgData[0]].inner;
         p->object = instantiateHobObjectByName("tie_inter");

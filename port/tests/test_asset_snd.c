@@ -5,14 +5,7 @@
 
 #include "rs64_native.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void be32(uint8_t *p, uint32_t v) {
     p[0] = (uint8_t)(v >> 24);
@@ -38,7 +31,7 @@ static uint16_t h16(const uint8_t *p) {
     return v;
 }
 
-static void proj_groups(void) {
+TEST(proj_groups) {
     static uint8_t f[0x200];
     uint8_t *g0 = f;
     uint8_t *g1 = f + 0x80;
@@ -99,7 +92,7 @@ static void proj_groups(void) {
     check(f[0x1FF] == 0xEE, "proj leaves the rest alone");
 }
 
-static void proj_past_end(void) {
+TEST(proj_past_end) {
     static uint8_t f[0x80];
     memset(f, 0, sizeof(f));
     be32(f, 0x40);
@@ -110,7 +103,7 @@ static void proj_past_end(void) {
     check(f[0x60] == 0 && f[0x61] == 0, "proj past the buffer writes nothing beyond it");
 }
 
-static void pool_sections(void) {
+TEST(pool_sections) {
     static uint8_t f[0x200];
     uint8_t *m = f + 0x10;
     uint8_t *c = f + 0x40;
@@ -161,7 +154,7 @@ static void pool_sections(void) {
     check(h32(l + 0x18) == 0xFFFFFFFF, "pool section end");
 }
 
-static void pool_chunk_past_end(void) {
+TEST(pool_chunk_past_end) {
     static uint8_t f[0x40];
     memset(f, 0, sizeof(f));
     be32(f + 0, 0x10);
@@ -174,7 +167,7 @@ static void pool_chunk_past_end(void) {
     check(f[0x20] == 0 && f[0x3F] == 0, "pool chunk past the buffer writes nothing beyond it");
 }
 
-static void sdir_entries(void) {
+TEST(sdir_entries) {
     static uint8_t f[0x60];
     memset(f, 0xAA, sizeof(f));
     be16(f + 0, 0x0007);
@@ -190,7 +183,7 @@ static void sdir_entries(void) {
     check(h16(f + 0x18) == 0xFFFF && f[0x1A] == 0xAA, "sdir stops at the end id");
 }
 
-static void sdir_no_end(void) {
+TEST(sdir_no_end) {
     static uint8_t f[0x40];
     memset(f, 0, sizeof(f));
     be16(f + 0x18, 0x0001);
@@ -198,7 +191,7 @@ static void sdir_no_end(void) {
     check(f[0x30] == 0, "sdir without an end id writes nothing beyond the buffer");
 }
 
-static void sng_song(void) {
+TEST(sng_song) {
     static uint8_t f[0x400];
     uint8_t *tt = f + 0x20;
     uint8_t *tr = f + 0x200;
@@ -252,7 +245,7 @@ static void sng_song(void) {
     check(f[0x3F0] == 0x81 && f[0x3F1] == 0x23, "sng pitch bend bytes untouched");
 }
 
-static void sng_track_past_end(void) {
+TEST(sng_track_past_end) {
     static uint8_t f[0x200];
     memset(f, 0, sizeof(f));
     be32(f + 0, 0x20);
@@ -263,16 +256,4 @@ static void sng_track_past_end(void) {
     be32(f + 0x20, 0x7FFFFF00);
     check(rs64_snd_convert_sng(f, 0x120) != 0, "sng track past the buffer fails");
     check(f[0x120] == 0 && f[0x1FF] == 0, "sng past the buffer writes nothing beyond it");
-}
-
-int main(void) {
-    proj_groups();
-    proj_past_end();
-    pool_sections();
-    pool_chunk_past_end();
-    sdir_entries();
-    sdir_no_end();
-    sng_song();
-    sng_track_past_end();
-    return failures != 0;
 }

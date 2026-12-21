@@ -23,9 +23,8 @@ int rs64_panel_swallowing(void);
 int rs64_panel_selected(void);
 void rs64_panel_lines(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1]);
 int rs64_panel_height(void);
-void rs64_panel_render(unsigned char *rgba);
+int rs64_panel_text(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line);
 void rs64_panel_place(int w, int h, int *x, int *y, int *pw, int *ph);
-void rs64_panel_draw(int w, int h);
 void rs64_panel_set_hidden(Rs64Setting s, int hidden);
 
 #endif

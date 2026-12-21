@@ -1,8 +1,9 @@
 # Thor port: boot fixes
 
 What the native build needed, beyond milestone 1's patches, to boot headless from the user's ROM through the main
-loop, the first 32 frames and the save-data load (milestone 2a). Every game-code fix is a patch in `port/patches/`;
-`src/` and `include/` are unchanged. Line numbers are in `src/` as of this milestone.
+loop, the first 32 frames and the save-data load (milestone 2a). Until the simplify plan's Task A1 (2026-12-20) every
+game-code fix was a patch in `port/patches/`; A1 baked the patches into `src/` and `include/`, where game code is now
+edited in place. Line numbers are in the unpatched `src/` as of each milestone.
 
 The 8 MiB RDRAM arena sits at the fixed address `0x10000000` (`port/src/rdram.c`), so RDRAM addresses fit in 31 bits
 and survive the game's `s32`/`u32` storage unchanged. Everything else in the low 4 GiB is reserved with no access, so a

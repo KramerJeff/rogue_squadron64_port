@@ -5,14 +5,7 @@
 
 #include "../src/audio/wav.h"
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static unsigned le32(const unsigned char *p) {
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
@@ -22,7 +15,7 @@ static unsigned le16(const unsigned char *p) {
     return p[0] | (p[1] << 8);
 }
 
-int main(void) {
+TEST(wav_writes_header_and_samples) {
     char path[512];
     unsigned char n64[8] = {0x12, 0x34, 0xFF, 0xFE, 0x00, 0x01, 0x80, 0x00};
     unsigned char back[64];
@@ -33,15 +26,14 @@ int main(void) {
 
     snprintf(path, sizeof(path), "%s/rs64_wav_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
     fd = mkstemp(path);
-    if (fd < 0) {
-        return 1;
+    if (!check(fd >= 0, "temp file")) {
+        return;
     }
     close(fd);
 
     w = rs64_wav_open(path, 22050);
-    check(w != NULL, "open");
-    if (w == NULL) {
-        return 1;
+    if (!check(w != NULL, "open")) {
+        return;
     }
     rs64_wav_append_n64(w, n64, sizeof(n64));
     rs64_wav_append_n64(w, n64, sizeof(n64));
@@ -63,5 +55,4 @@ int main(void) {
     check(memcmp(back + 36, "data", 4) == 0 && le32(back + 40) == 16, "data size");
     check(back[44] == 0x34 && back[45] == 0x12 && back[46] == 0xFE && back[47] == 0xFF, "samples swapped to little endian");
     check(back[50] == 0x00 && back[51] == 0x80, "negative sample");
-    return failures != 0;
 }

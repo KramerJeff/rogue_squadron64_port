@@ -16,14 +16,7 @@ void rs_free(void *p) {
     free(p);
 }
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void put32(u8 *p, u32 v) {
     p[0] = v >> 24;
@@ -70,7 +63,7 @@ static void build(u8 *f) {
     put16(f + 0x6E, (u16)-4096);
 }
 
-static void test_tracks(void) {
+TEST(test_tracks) {
     u8 f[FILE_SIZE];
     struct Rs64AnimHeader *h;
     build(f);
@@ -84,7 +77,7 @@ static void test_tracks(void) {
     check(h->tracks[0].vec[0] == 1 && h->tracks[0].vec[1] == -2 && h->tracks[0].vec[2] == 3, "track vector");
 }
 
-static void test_keys(void) {
+TEST(test_keys) {
     u8 f[FILE_SIZE];
     struct Rs64AnimHeader *h;
     struct Rs64AnimKey *k;
@@ -102,7 +95,7 @@ static void test_keys(void) {
     check(k[1].rot[0] == 4096 && k[1].rot[3] == -4096, "key 1 rotation");
 }
 
-static void test_bad_offset(void) {
+TEST(test_bad_offset) {
     u8 f[FILE_SIZE];
     build(f);
     put32(f + 4, FILE_SIZE);
@@ -115,19 +108,11 @@ static void test_bad_offset(void) {
     check(rs64_anim_load(f, FILE_SIZE, 0) == NULL, "data past the end");
 }
 
-static void test_replace(void) {
+TEST(test_replace) {
     u8 *f = malloc(FILE_SIZE);
     struct Rs64AnimHeader *h;
     build(f);
     frees = 0;
     h = rs64_anim_replace(f, FILE_SIZE, 0);
     check(h != (void *)f && frees == 1 && h->tracks[0].nodeCount == 2, "replace frees the file");
-}
-
-int main(void) {
-    test_tracks();
-    test_keys();
-    test_bad_offset();
-    test_replace();
-    return failures != 0;
 }

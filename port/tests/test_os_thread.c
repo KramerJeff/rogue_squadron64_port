@@ -22,6 +22,8 @@ static OSMesgQueue queue;
 static OSMesg queue_buf[2];
 static volatile int spin_forever;
 
+#define SCRIPTED_ORDER "mnC0c<CC1c<CD2d<DD3d<DA4a<AA5a<AB6b<BB7b<BE8eE9e<E<E"
+
 static void mark(char c) {
     order[order_len++] = c;
     order[order_len] = '\0';
@@ -486,6 +488,127 @@ static void case_timeout_runs_hook(void) {
     case_timeout_dumps_and_exits_4();
 }
 
+static OSThread order_threads[5];
+static OSMesgQueue order_q;
+static OSMesg order_buf[1];
+static OSMesgQueue reply_q;
+static OSMesg reply_buf[16];
+
+static void order_worker(void *arg) {
+    char c = (char)(long)arg;
+    OSMesg m;
+    int i;
+    for (i = 0; i < 2; i++) {
+        osRecvMesg(&order_q, &m, OS_MESG_BLOCK);
+        mark(c);
+        mark((char)(long)m);
+        if (c == 'B' && i == 0) {
+            osSetThreadPri(NULL, 35);
+        }
+        if (c == 'C' || c == 'E') {
+            osYieldThread();
+        }
+        mark((char)(c + ('a' - 'A')));
+        if (c == 'D') {
+            osJamMesg(&reply_q, (OSMesg)(long)c, OS_MESG_BLOCK);
+        } else {
+            osSendMesg(&reply_q, (OSMesg)(long)c, OS_MESG_BLOCK);
+        }
+    }
+}
+
+static void drain_replies(void) {
+    OSMesg m;
+    while (osRecvMesg(&reply_q, &m, OS_MESG_NOBLOCK) == 0) {
+        mark('<');
+        mark((char)(long)m);
+    }
+}
+
+static void case_scripted_run_order(void) {
+    static const char names[] = "ABCDE";
+    static const int pris[] = {10, 20, 20, 30, 20};
+    OSMesg m;
+    int i;
+    osSetThreadPri(NULL, 50);
+    osCreateMesgQueue(&order_q, order_buf, 1);
+    osCreateMesgQueue(&reply_q, reply_buf, 16);
+    for (i = 0; i < 5; i++) {
+        osCreateThread(&order_threads[i], i + 1, order_worker, (void *)(long)names[i], NULL, pris[i]);
+        osStartThread(&order_threads[i]);
+    }
+    mark('m');
+    osSetThreadPri(NULL, 15);
+    mark('n');
+    osSetThreadPri(&order_threads[2], 40);
+    osSetThreadPri(&order_threads[4], 12);
+    for (i = 0; i < 8; i++) {
+        osSendMesg(&order_q, (OSMesg)(long)('0' + i), OS_MESG_BLOCK);
+        if (i == 2) {
+            osSetThreadPri(NULL, 25);
+        }
+        if (i == 4) {
+            osYieldThread();
+            osSetThreadPri(&order_threads[0], 26);
+        }
+        if (i == 5) {
+            osSetThreadPri(NULL, 5);
+        }
+        drain_replies();
+    }
+    osSetThreadPri(NULL, 1);
+    osSendMesg(&order_q, (OSMesg)'8', OS_MESG_BLOCK);
+    osSendMesg(&order_q, (OSMesg)'9', OS_MESG_BLOCK);
+    for (i = 0; i < 2; i++) {
+        osRecvMesg(&reply_q, &m, OS_MESG_BLOCK);
+        mark('<');
+        mark((char)(long)m);
+    }
+    drain_replies();
+    finish(SCRIPTED_ORDER);
+}
+
+static OSThread hop_threads[4];
+static OSMesgQueue hop_q[4];
+static OSMesg hop_buf[4][1];
+
+static void hop_waiter(void *arg) {
+    int i = (int)(long)arg;
+    for (;;) {
+        osRecvMesg(&hop_q[i], NULL, OS_MESG_BLOCK);
+        mark((char)('0' + i));
+    }
+}
+
+static void case_message_hop_wakes_one_thread(void) {
+    unsigned before[5];
+    unsigned after[5];
+    int i;
+    osSetThreadPri(NULL, 10);
+    for (i = 0; i < 4; i++) {
+        osCreateMesgQueue(&hop_q[i], hop_buf[i], 1);
+        osCreateThread(&hop_threads[i], i + 1, hop_waiter, (void *)(long)i, NULL, 20 + i);
+        osStartThread(&hop_threads[i]);
+    }
+    for (i = 0; i < 4; i++) {
+        before[i] = rs64_sched_wakeups(&hop_threads[i]);
+    }
+    before[4] = rs64_sched_wakeups(NULL);
+    osSendMesg(&hop_q[1], NULL, OS_MESG_NOBLOCK);
+    for (i = 0; i < 4; i++) {
+        after[i] = rs64_sched_wakeups(&hop_threads[i]);
+    }
+    after[4] = rs64_sched_wakeups(NULL);
+    for (i = 0; i < 5; i++) {
+        unsigned want = i == 1 || i == 4 ? 1 : 0;
+        if (after[i] - before[i] != want) {
+            fprintf(stderr, "thread %d woke %u times, expected %u\n", i, after[i] - before[i], want);
+            exit(1);
+        }
+    }
+    finish("1");
+}
+
 #ifdef RS64_TEST_UNNAMED
 #define WAITER_NAME "+0x"
 #else
@@ -528,6 +651,8 @@ static const struct test_case cases[] = {
     {"slow_save_is_not_a_spin", case_slow_save_is_not_a_spin, 0, 0, NULL, 20, 1},
     {"blocked_host_call_is_not_a_spin", case_blocked_host_call_is_not_a_spin, 0, 0, NULL, 20, 1},
     {"process_stall_is_not_a_spin", case_process_stall_is_not_a_spin, 0, 0, NULL, 25, 1, 7},
+    {"scripted_run_order", case_scripted_run_order, 0},
+    {"message_hop_wakes_one_thread", case_message_hop_wakes_one_thread, 0},
 };
 
 static int run_case(const struct test_case *c) {

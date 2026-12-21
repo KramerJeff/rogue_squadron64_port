@@ -19,6 +19,7 @@
 typedef struct {
     const Gfx *start;
     const Gfx *pc;
+    const u8 *end;
 } ListPos;
 
 static Rs64GfxState state;
@@ -40,6 +41,22 @@ static void report(Rs64GfxFrame *f, const char *what, u32 op, const ListPos *pos
 
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr) {
     report(f, what, op, current, addr);
+}
+
+int rs64_gfx_inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op) {
+    const u8 *end = current != NULL && current->pc == cmd ? current->end : rs64_gfx_region_end(cmd);
+
+    if (end == NULL || (uintptr_t)(cmd + slots) > (uintptr_t)end) {
+        rs64_gfx_error(f, "command data runs past the end of memory", op, (u32)(uintptr_t)cmd);
+        return 0;
+    }
+    return 1;
+}
+
+static void enter(ListPos *pos, const Gfx *start) {
+    pos->start = start;
+    pos->pc = start + 1;
+    pos->end = rs64_gfx_region_end(start);
 }
 
 static u32 bits(u32 w, int shift, int width) {
@@ -75,6 +92,8 @@ static void widescreen_mark(Rs64GfxDraw *d, u32 w0, u32 w1) {
 
 static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
     Rs64GfxDraw *d = &state.draw;
+
+    state.draw_clean = 0;
     switch (op) {
         case OP(G_SPNOOP):
             widescreen_mark(d, w0, w1);
@@ -167,24 +186,25 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     int depth = 0;
     u32 count = 0;
     int used;
+    const Gfx *target;
 
     state.draw.wide = 0;
     state.draw.x_shift = 0.0f;
-    pos.start = rs64_gfx_resolve(list);
-    pos.pc = NULL;
-    if (pos.start == NULL) {
+    state.draw_clean = 0;
+    target = rs64_gfx_resolve(list);
+    if (target == NULL) {
+        pos.start = NULL;
+        pos.pc = NULL;
         report(f, "display list outside memory", 0, &pos, list);
         return;
     }
-    pos.pc = pos.start + 1;
+    enter(&pos, target);
     for (;;) {
         u32 w0;
         u32 w1;
         u32 op;
-        const Gfx *target;
 
-        if (rs64_gfx_resolve((u32)(uintptr_t)pos.pc) != pos.pc ||
-            rs64_gfx_resolve((u32)(uintptr_t)(pos.pc + 1) - 1) != (const u8 *)(pos.pc + 1) - 1) {
+        if ((uintptr_t)(pos.pc + 1) > (uintptr_t)pos.end) {
             report(f, "display list runs past the end of memory", 0, &pos, (u32)(uintptr_t)pos.pc);
             break;
         }
@@ -216,8 +236,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
                 pos = stack[--depth];
                 continue;
             }
-            pos.start = target + CHUNK_HEADER_SLOT;
-            pos.pc = pos.start + 1;
+            enter(&pos, target + CHUNK_HEADER_SLOT);
             continue;
         }
         if (op == OP(G_DL) || op == OP_LINK) {
@@ -237,8 +256,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
                 stack[depth].pc++;
                 depth++;
             }
-            pos.start = target;
-            pos.pc = target + 1;
+            enter(&pos, target);
             continue;
         }
         current = &pos;

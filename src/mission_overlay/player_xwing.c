@@ -137,8 +137,8 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     state->speedScale = 1.0f;
     state->wingNodeA = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_a", 0);
     state->wingNodeB = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_b", 0);
-    buildRotationMatrixFromEulerAngles((void *)(state->wingNodeA + 0x1C), 0.0f, 0.0f, -10.0f);
-    buildRotationMatrixFromEulerAngles((void *)(state->wingNodeB + 0x1C), 0.0f, 0.0f, 10.0f);
+    buildRotationMatrixFromEulerAngles((void *)((struct meshdef0_inner *)state->wingNodeA)->mtx, 0.0f, 0.0f, -10.0f);
+    buildRotationMatrixFromEulerAngles((void *)((struct meshdef0_inner *)state->wingNodeB)->mtx, 0.0f, 0.0f, 10.0f);
     state->missileSide = 0;
     state->lockTarget = 0xFFFF;
     state->foilWarningGiven = 0;
@@ -277,8 +277,8 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
         k = state->sFoilProgress;
         k = thr - k;
         k *= 10.0f;
-        buildRotationMatrixFromEulerAngles((void *)(state->wingNodeA + 0x1C), 0.0f, 0.0f, -k);
-        buildRotationMatrixFromEulerAngles((void *)(state->wingNodeB + 0x1C), 0.0f, 0.0f, k);
+        buildRotationMatrixFromEulerAngles((void *)((struct meshdef0_inner *)state->wingNodeA)->mtx, 0.0f, 0.0f, -k);
+        buildRotationMatrixFromEulerAngles((void *)((struct meshdef0_inner *)state->wingNodeB)->mtx, 0.0f, 0.0f, k);
     }
     k = 0.28125f;
     updatePlayerCraftPhysics(p, dt);
@@ -438,7 +438,7 @@ s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
     switch (msg) {
     case 1:
         spawnArgs = arg; /* the target keeps a second copy of arg for the playerXwingInit call */
-        state = rs_malloc(0x28, 0);
+        state = rs_malloc(sizeof(*state), 0);
         self->ctx = (void *)state;
         p = &gPlayers[(s32)arg[0]].inner;
         p->object = instantiateHobObjectByName("xwing");

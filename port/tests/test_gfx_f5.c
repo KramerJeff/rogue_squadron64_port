@@ -9,15 +9,9 @@
 #include "rs64_native.h"
 #include "../src/gfx/gfx.h"
 
-static int failures;
-static Rs64GfxFrame frame;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+static Rs64GfxFrame frame;
 
 static u32 addr32(const void *p) {
     return (u32)(uintptr_t)p;
@@ -44,7 +38,7 @@ static void run(Gfx *list) {
     rs64_gfx_interpret(addr32(list - 1), &frame);
 }
 
-static void op_stats_count_and_flag_unknown(void) {
+TEST(op_stats_count_and_flag_unknown) {
     Gfx *list = begin(0);
     Gfx *p = list;
     u32 before_sync = rs64_gfx_op_count(0xE7);
@@ -61,7 +55,7 @@ static void op_stats_count_and_flag_unknown(void) {
     check(!rs64_gfx_op_handled(0x0D), "op stats: an unknown opcode is not handled");
 }
 
-static void texture_size_sets_texture_scale(void) {
+TEST(texture_size_sets_texture_scale) {
     Gfx *list = begin(1);
     Gfx *p = list;
     u32 w = 32;
@@ -85,7 +79,7 @@ static void texture_size_sets_texture_scale(void) {
     check(st->draw.prim_color == 0x11223344, "texture size: the next command runs");
 }
 
-static void large_texture_size_keeps_high_half(void) {
+TEST(large_texture_size_keeps_high_half) {
     Gfx *list = begin(2);
     Gfx *p = list;
     u32 s = (256u - 1) << 9;
@@ -100,7 +94,7 @@ static void large_texture_size_keeps_high_half(void) {
           "texture size: sizes over 128 keep the high half");
 }
 
-static void othermode_h_masked(void) {
+TEST(othermode_h_masked) {
     Gfx *list = begin(3);
     Gfx *p = list;
 
@@ -124,7 +118,7 @@ static void fill_screen(Gfx **p) {
     cmd(p, 0xF64FC3BC, 0x00000000);
 }
 
-static void widescreen_marks_reach_the_draw(void) {
+TEST(widescreen_marks_reach_the_draw) {
     Gfx *list = begin(2);
     Gfx *p = list;
 
@@ -139,7 +133,7 @@ static void widescreen_marks_reach_the_draw(void) {
     check(frame.vertex_count == 6 && frame.vertices[0].x < -1000.0f, "widescreen: a full-width fill reaches past the sides");
 }
 
-static void widescreen_fill_reaches_only_the_edge_it_touches(void) {
+TEST(widescreen_fill_reaches_only_the_edge_it_touches) {
     Gfx *list = begin(4);
     Gfx *p = list;
 
@@ -153,7 +147,7 @@ static void widescreen_fill_reaches_only_the_edge_it_touches(void) {
     check(frame.vertex_count == 6 && frame.vertices[1].x == 101.0f, "widescreen: its right side stays");
 }
 
-static void widescreen_marks_end_with_the_list(void) {
+TEST(widescreen_marks_end_with_the_list) {
     Gfx *list = begin(3);
     Gfx *p = list;
 
@@ -163,15 +157,4 @@ static void widescreen_marks_end_with_the_list(void) {
     check(frame.draw_count == 1 && frame.draws[0].wide == 0 && frame.draws[0].x_shift == 0.0f,
           "widescreen: a new list starts without marks");
     check(frame.vertex_count == 6 && frame.vertices[0].x == 0.0f, "widescreen: an unmarked fill keeps its corners");
-}
-
-int main(void) {
-    op_stats_count_and_flag_unknown();
-    texture_size_sets_texture_scale();
-    large_texture_size_keeps_high_half();
-    othermode_h_masked();
-    widescreen_marks_reach_the_draw();
-    widescreen_fill_reaches_only_the_edge_it_touches();
-    widescreen_marks_end_with_the_list();
-    return failures != 0;
 }

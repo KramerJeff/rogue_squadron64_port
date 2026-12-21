@@ -12,14 +12,7 @@ u8 gMeshInstanceIdFreeList[0x80];
 f32 *transformObjectColliderCenter(struct MeshInstance *inst, f32 *sphere);
 f32 *intersectSegmentWithObjectSphere(struct MeshInstance *inst, f32 *sphere, f32 *start, f32 *dir);
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static void setup(struct MeshInstance *inst) {
     memset(inst, 0, sizeof(*inst));
@@ -33,7 +26,7 @@ static void setup(struct MeshInstance *inst) {
     gMeshInstanceIdFreeTop = 1;
 }
 
-int main(void) {
+TEST(collider_centers_and_segments) {
     static struct MeshInstance inst;
     f32 sphere[4] = {1.5f, 1.0f, 2.0f, 3.0f};
     f32 *e;
@@ -67,5 +60,4 @@ int main(void) {
     check(intersectSegmentWithObjectSphere(&inst, sphere, start, hit) == (f32 *)(D_main_bss_80139C90 + 2 * 16), "segment hits");
     check(intersectSegmentWithObjectSphere(&inst, sphere, start, shortDir) == NULL, "segment too short misses");
     check(intersectSegmentWithObjectSphere(&inst, sphere, start, away) == NULL, "segment pointing away misses");
-    return failures != 0;
 }

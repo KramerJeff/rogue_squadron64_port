@@ -7,17 +7,11 @@
 extern char __executable_start[];
 extern char _end[];
 
-static int failures;
+#include "rs64_test.h"
+
 static int marker = 1;
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
-
-static void test_bounds_contain_own_code(void) {
+TEST(test_bounds_contain_own_code) {
     uintptr_t first = 0;
     uintptr_t last = 0;
 
@@ -28,20 +22,11 @@ static void test_bounds_contain_own_code(void) {
     check((uintptr_t)&marker >= first && (uintptr_t)&marker <= last, "the bounds hold a static variable");
 }
 
-static void test_bounds_on_desktop_match_executable(void) {
+TEST(test_bounds_on_desktop_match_executable) {
     uintptr_t first = 0;
     uintptr_t last = 0;
 
     rs64_image_bounds(&first, &last);
     check(first == (uintptr_t)__executable_start, "the first byte is __executable_start");
     check(last == (uintptr_t)_end - 1, "the last byte is _end - 1");
-}
-
-int main(void) {
-    test_bounds_contain_own_code();
-    test_bounds_on_desktop_match_executable();
-    if (failures == 0) {
-        printf("ok\n");
-    }
-    return failures != 0;
 }

@@ -287,6 +287,7 @@ s32 copyPolledControllerPads(void) {
                 }
 
         }
+        rs64_cont_consumed();
         osSendMesg(&gSiMutexQueue, NULL, 0);
     }
     return 1;

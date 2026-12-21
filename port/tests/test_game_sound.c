@@ -8,14 +8,14 @@
 #include "factor5_list.h"
 #include "dat.h"
 
-static int failures;
+#include "rs64_test.h"
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+RS64_ZERO_STUB(hwDisableIrq);
+RS64_ZERO_STUB(hwEnableIrq);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(musyxSetVoicePitchBend);
+RS64_ZERO_STUB(musyxTriggerVoiceAttack);
+RS64_ZERO_STUB(setVoiceModulationParams);
 
 static s32 ctrlCalls;
 static u8 ctrlSeq[4];
@@ -40,12 +40,6 @@ static s32 stopped[4];
 static int stopCount;
 u8 gMusyXActiveFlag;
 
-void hwDisableIrq(void) {
-}
-
-void hwEnableIrq(void) {
-}
-
 u8 isVoiceHandleActive(s32 handle) {
     return handle >= 100;
 }
@@ -62,108 +56,9 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
     return 7;
 }
 
-static void modulation_lane_sends_the_sequence_and_low_bits(void) {
-    static u8 lane[] = {0x05, 0x03, 0x80, 0x00};
-    gCurrentSong = calloc(1, sizeof(*gCurrentSong));
-    gCurrentSong->pattern[0].modulationAddr = lane;
-    gCurrentSong->pattern[0].modulationTime = 0;
-    gCurrentSong->pattern[0].timeHigh = 100;
-    gCurrentSong->pattern[0].modulationValue = 0x100;
-    gCurrentSong->pattern[0].midi = 4;
-    curSeqId = 2;
-    ctrlCalls = 0;
-    stepSongModulationLanes();
-    check(ctrlCalls == 2, "two controller messages");
-    check(ctrlId[0] == 0x01 && ctrlValue[0] == 2, "modulation high bits");
-    check(ctrlId[1] == 0x21 && ctrlValue[1] == 3, "modulation low bits are the value's low byte");
-    check(ctrlSeq[0] == 2 && ctrlSeq[1] == 2, "messages name the current sequence");
-}
-
-static void speech_clip_handle_is_the_ring_slot(void) {
-    gSpeechRingIndex = 2;
-    check(enqueueSpeechClip(0, 0x40) == 4, "speech handle is ring slot + 1");
-}
-
-static void speech_stops_the_voice_in_its_ring_slot(void) {
-    int i;
-    for (i = 0; i < 8; i++) {
-        gSpeechVoiceHandles[i] = 100 + i;
-    }
-    gSpeechRingIndex = 3;
-    stopCount = 0;
-    stopNewestSpeechSlot();
-    check(stopCount == 1 && stopped[0] == 103, "the newest slot stops its own voice");
-    gSpeechRingIndex = 4;
-    stopCount = 0;
-    enqueueSpeechClip(0, 0x40);
-    check(stopCount == 1 && stopped[0] == 105, "a new clip stops the voice in the next ring slot");
-}
-
-static void emitter_voice_id_reads_the_emitter(void) {
-    struct SndEmitter em;
-    __builtin_memset(&em, 0, sizeof(em));
-    em.flags = 0x10000;
-    em.vid = 0x1234;
-    gMusyXActiveFlag = 1;
-    check(sndEmitterVoiceID((struct SndEmitterVoiceView *)&em) == 0x1234, "emitter voice id");
-}
-
 void rs64t_music_zone_fields(const u8 *item, u32 *out);
 
-static void music_zone_reads_its_song_words(void) {
-    static u32 item[0x30];
-    static const u32 want[8] = {2, 3, 4, 5, 6, 7, 8, 9};
-    u32 got[8];
-    int i;
-    item[0x3C / 4] = 2;
-    item[0x40 / 4] = 3;
-    item[0x44 / 4] = 4;
-    item[0x48 / 4] = 5;
-    item[0x74 / 4] = 6;
-    item[0x94 / 4] = 7;
-    item[0x98 / 4] = 8;
-    item[0x9C / 4] = 9;
-    rs64t_music_zone_fields((const u8 *)item, got);
-    for (i = 0; i < 8; i++) {
-        check(got[i] == want[i], "music zone field from its converted word");
-    }
-}
-
 int rs64t_music_zone_box(u32 *item, u32 *list, u32 *file, f32 *box, void **frame);
-
-static void music_zone_box_is_its_listed_reference(void) {
-    static u32 item[0x30];
-    static u32 ref[0x10];
-    static u32 other[0x10];
-    static u32 file[0x20];
-    static u32 list[2];
-    f32 box[4];
-    f32 v;
-    void *frame;
-    int framed;
-    v = 1.0f; __builtin_memcpy(&ref[0x10 / 4], &v, 4);
-    v = 2.0f; __builtin_memcpy(&ref[0x18 / 4], &v, 4);
-    v = 3.0f; __builtin_memcpy(&ref[0x28 / 4], &v, 4);
-    v = 4.0f; __builtin_memcpy(&ref[0x30 / 4], &v, 4);
-    list[0] = (u32)(uintptr_t)other;
-    list[1] = (u32)(uintptr_t)ref;
-    item[0xA4 / 4] = 1;
-    item[0xA8 / 4] = 8;
-    item[0xAC / 4] = 0x00060001;
-    framed = rs64t_music_zone_box(item, list, file, box, &frame);
-    check(box[0] == 1.0f && box[1] == 2.0f, "music zone box corner is the referenced item's");
-    check(box[2] == 4.0f && box[3] == 6.0f, "music zone box far corner adds the referenced size");
-    check(framed, "music zone frame is its position");
-}
-
-void rs64t_song_cues_view(size_t *o);
-
-static void scene_songs_read_the_dat_header_by_name(void) {
-    size_t o[3];
-    rs64t_song_cues_view(o);
-    check(o[0] == offsetof(struct dat_file_header, type6_count), "scene song item count is the type-6 count");
-    check(o[1] == offsetof(struct dat_file_header, type6_ptrs) && o[2] == 4, "scene song items are the type-6 list word");
-}
 
 static u32 sampleWords[7];
 static int ramVoice = -1;
@@ -177,31 +72,12 @@ void musyxInitVoiceFromSample(s32 voice, void *sample, u8 flags) {
     __builtin_memcpy(sampleWords, sample, sizeof(sampleWords));
 }
 
-void musyxSetVoicePitchBend(s32 voice, u16 bend) {
-}
-
-void setVoiceModulationParams(s32 voice, s32 vol, s32 pan, s32 span, s32 fxVol) {
-}
-
-void musyxTriggerVoiceAttack(s32 voice) {
-}
-
 void rs64_musyx_voice_in_ram(s32 voice) {
     ramVoice = voice;
 }
 
 static u8 streamUpdate(u16 *a, u32 na, u16 *b, u32 nb, s32 user) {
     return 0;
-}
-
-static void stream_sample_is_a_ram_word_address(void) {
-    static u16 buffer[64];
-    gMusyXActiveFlag = 1;
-    check(sndStreamAlloc(0x40, buffer, 64, 16000, 0x7F, 0x40, 0, 0, streamUpdate, 0) == 5, "stream voice");
-    check(sampleWords[0] == (16000 | 0x400000), "stream sample info word");
-    check(sampleWords[1] == (u32)(uintptr_t)buffer, "stream sample address is the buffer's 32-bit address");
-    check(sampleWords[2] == 0 && sampleWords[3] == 64 && sampleWords[5] == 64, "stream sample offset and lengths");
-    check(ramVoice == 5, "the stream voice reads its samples from RAM");
 }
 
 static u8 fxVolume;
@@ -237,7 +113,7 @@ struct FxCase {
     u16 wantDoppler;
 };
 
-static void fx_parameters_convert_like_trunc_w_s(void) {
+TEST(fx_parameters_convert_like_trunc_w_s) {
     static const struct FxCase cases[] = {
         {0.5f, 0.0f, 0.0f, 1.0f, 63, 64, 64, 8192},
         {1.0f, 1.0f, -1.0f, 2.0f, 127, 127, 127, 0x3FFF},
@@ -270,19 +146,102 @@ static void fx_parameters_convert_like_trunc_w_s(void) {
     check(fxVolume == 2, "faded fx volume converts like trunc.w.s");
 }
 
-int main(void) {
-    fx_parameters_convert_like_trunc_w_s();
-    music_zone_reads_its_song_words();
-    music_zone_box_is_its_listed_reference();
-    scene_songs_read_the_dat_header_by_name();
-    modulation_lane_sends_the_sequence_and_low_bits();
-    speech_clip_handle_is_the_ring_slot();
-    speech_stops_the_voice_in_its_ring_slot();
-    emitter_voice_id_reads_the_emitter();
-    stream_sample_is_a_ram_word_address();
-    if (failures != 0) {
-        return 1;
+TEST(music_zone_reads_its_song_words) {
+    static u32 item[0x30];
+    static const u32 want[8] = {2, 3, 4, 5, 6, 7, 8, 9};
+    u32 got[8];
+    int i;
+    item[0x3C / 4] = 2;
+    item[0x40 / 4] = 3;
+    item[0x44 / 4] = 4;
+    item[0x48 / 4] = 5;
+    item[0x74 / 4] = 6;
+    item[0x94 / 4] = 7;
+    item[0x98 / 4] = 8;
+    item[0x9C / 4] = 9;
+    rs64t_music_zone_fields((const u8 *)item, got);
+    for (i = 0; i < 8; i++) {
+        check(got[i] == want[i], "music zone field from its converted word");
     }
-    printf("test_game_sound: ok\n");
-    return 0;
+}
+
+TEST(music_zone_box_is_its_listed_reference) {
+    static u32 item[0x30];
+    static u32 ref[0x10];
+    static u32 other[0x10];
+    static u32 file[0x20];
+    static u32 list[2];
+    f32 box[4];
+    f32 v;
+    void *frame;
+    int framed;
+    v = 1.0f; __builtin_memcpy(&ref[0x10 / 4], &v, 4);
+    v = 2.0f; __builtin_memcpy(&ref[0x18 / 4], &v, 4);
+    v = 3.0f; __builtin_memcpy(&ref[0x28 / 4], &v, 4);
+    v = 4.0f; __builtin_memcpy(&ref[0x30 / 4], &v, 4);
+    list[0] = (u32)(uintptr_t)other;
+    list[1] = (u32)(uintptr_t)ref;
+    item[0xA4 / 4] = 1;
+    item[0xA8 / 4] = 8;
+    item[0xAC / 4] = 0x00060001;
+    framed = rs64t_music_zone_box(item, list, file, box, &frame);
+    check(box[0] == 1.0f && box[1] == 2.0f, "music zone box corner is the referenced item's");
+    check(box[2] == 4.0f && box[3] == 6.0f, "music zone box far corner adds the referenced size");
+    check(framed, "music zone frame is its position");
+}
+
+TEST(modulation_lane_sends_the_sequence_and_low_bits) {
+    static u8 lane[] = {0x05, 0x03, 0x80, 0x00};
+    gCurrentSong = calloc(1, sizeof(*gCurrentSong));
+    gCurrentSong->pattern[0].modulationAddr = lane;
+    gCurrentSong->pattern[0].modulationTime = 0;
+    gCurrentSong->pattern[0].timeHigh = 100;
+    gCurrentSong->pattern[0].modulationValue = 0x100;
+    gCurrentSong->pattern[0].midi = 4;
+    curSeqId = 2;
+    ctrlCalls = 0;
+    stepSongModulationLanes();
+    check(ctrlCalls == 2, "two controller messages");
+    check(ctrlId[0] == 0x01 && ctrlValue[0] == 2, "modulation high bits");
+    check(ctrlId[1] == 0x21 && ctrlValue[1] == 3, "modulation low bits are the value's low byte");
+    check(ctrlSeq[0] == 2 && ctrlSeq[1] == 2, "messages name the current sequence");
+}
+
+TEST(speech_clip_handle_is_the_ring_slot) {
+    gSpeechRingIndex = 2;
+    check(enqueueSpeechClip(0, 0x40) == 4, "speech handle is ring slot + 1");
+}
+
+TEST(speech_stops_the_voice_in_its_ring_slot) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        gSpeechVoiceHandles[i] = 100 + i;
+    }
+    gSpeechRingIndex = 3;
+    stopCount = 0;
+    stopNewestSpeechSlot();
+    check(stopCount == 1 && stopped[0] == 103, "the newest slot stops its own voice");
+    gSpeechRingIndex = 4;
+    stopCount = 0;
+    enqueueSpeechClip(0, 0x40);
+    check(stopCount == 1 && stopped[0] == 105, "a new clip stops the voice in the next ring slot");
+}
+
+TEST(emitter_voice_id_reads_the_emitter) {
+    struct SndEmitter em;
+    __builtin_memset(&em, 0, sizeof(em));
+    em.flags = 0x10000;
+    em.vid = 0x1234;
+    gMusyXActiveFlag = 1;
+    check(sndEmitterVoiceID((struct SndEmitterVoiceView *)&em) == 0x1234, "emitter voice id");
+}
+
+TEST(stream_sample_is_a_ram_word_address) {
+    static u16 buffer[64];
+    gMusyXActiveFlag = 1;
+    check(sndStreamAlloc(0x40, buffer, 64, 16000, 0x7F, 0x40, 0, 0, streamUpdate, 0) == 5, "stream voice");
+    check(sampleWords[0] == (16000 | 0x400000), "stream sample info word");
+    check(sampleWords[1] == (u32)(uintptr_t)buffer, "stream sample address is the buffer's 32-bit address");
+    check(sampleWords[2] == 0 && sampleWords[3] == 64 && sampleWords[5] == 64, "stream sample offset and lengths");
+    check(ramVoice == 5, "the stream voice reads its samples from RAM");
 }

@@ -8,6 +8,7 @@
 #include "PR/ultratypes.h"
 #include "PR/os_libc.h"
 #include "main/voice_decode.h"
+#include "PR/os.h"
 
 typedef struct {
     s16 v0, v1, v2, v3, v4, v5, v6, v7;
@@ -19,13 +20,13 @@ typedef struct {
     s16 j;
 } GsmShortTermState;
 
-void synthesizeGsmShortTermPhases(s32, s32, s32);
+void synthesizeGsmShortTermPhases(intptr_t, intptr_t, intptr_t);
 void decodeGsmRpe(s16, s16, u8 *, void *);
-void filterGsmLongTermSynthesis(s32, s16, s16, void *);
+void filterGsmLongTermSynthesis(intptr_t, s16, s16, void *);
 
-void filterGsmShortTermSynthesis(s32 S, s16 *LARcr, s32 drp, s32 s);
+void filterGsmShortTermSynthesis(intptr_t S, s16 *LARcr, intptr_t drp, intptr_t s);
 
-void filterGsmShortTermSynthesis(s32 S, s16 *LARcr, s32 drp, s32 s) {
+void filterGsmShortTermSynthesis(intptr_t S, s16 *LARcr, intptr_t drp, intptr_t s) {
     GsmShortTermState *st = (GsmShortTermState *)S;
     const GsmLarBlock *LARc = (const GsmLarBlock *)LARcr;
     GsmLarBlock *LARppJ;
@@ -43,7 +44,7 @@ void filterGsmShortTermSynthesis(s32 S, s16 *LARcr, s32 drp, s32 s) {
     st->j ^= 1;
 }
 
-inline void decodeGsmFrame(s32 S, s16 *LARcr, s16 *Ncr, s16 *bcr, s16 *Mcr, s16 *xmaxcr, u8 *xMcr, s32 s) {
+inline void decodeGsmFrame(intptr_t S, s16 *LARcr, s16 *Ncr, s16 *bcr, s16 *Mcr, s16 *xmaxcr, u8 *xMcr, intptr_t s) {
     u8 erp[0x50];
     s32 i;
 
@@ -54,7 +55,7 @@ inline void decodeGsmFrame(s32 S, s16 *LARcr, s16 *Ncr, s16 *bcr, s16 *Mcr, s16 
     filterGsmShortTermSynthesis(S, LARcr, S, s);
 }
 
-s32 unpackAndDecodeGsmFrame(s32 S, u8 *c, s32 s) {
+s32 unpackAndDecodeGsmFrame(intptr_t S, u8 *c, intptr_t s) {
     s16 LARc[8], Nc[4], Mc[4], bc[4], xmaxc[4], xmc[13 * 4];
     u8 *p;
     s32 j;
@@ -96,8 +97,10 @@ typedef struct VoiceDecodeState {
     s16 silenceLeft; /* 0x18C: silent frames left */
     u8 pad18E[0x12];
     u32 buf[0x400]; /* 0x1A0: ring buffer of packed bits */
-    u8 pad11A0[0x28];
-    s32 pos; /* 0x11C8: bit position in buf */
+    u8 pad11A0[0x10];
+    OSMesgQueue dmaQueue;
+    OSMesg dmaMsg[1];
+    s32 pos; /* bit position in buf */
 } VoiceDecodeState;
 
 #define GET_BITS(dst, n)                                       \
@@ -173,7 +176,7 @@ s32 decodeAndFillVoiceBlock(VoiceDecodeState *S, u8 *out) {
             GET_BITS(xmc[j * 13 + 12], 3);
         }
         S->runLeft--;
-        decodeGsmFrame((s32)S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, (s32)out);
+        decodeGsmFrame((intptr_t)S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, (intptr_t)out);
     }
     {
         s32 end = (pos & ~0x1F) + 32;

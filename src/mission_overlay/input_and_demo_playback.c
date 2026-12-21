@@ -162,9 +162,11 @@ void initControllerBindings(void) {
 
 // The funny placement of this is likely an indicator that either the wrong compiler is being used
 // or that string interning order is sensitive to things like function names
+void rs64_demo_swap(void *inputs, u32 count);
+s32 get_asset_size_extra(s32, char *);
+
 const char demo_format[] = "demo/%s_DEM";
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 // https://decomp.me/scratch/6pt2m
 void updateControllerInputs(f32 dt) {
@@ -297,6 +299,7 @@ void loadDemoPlayback(s32 demoId) {
 
     sprintf(path, demo_format, demoFileNames[demoId]);
     demoInputs = load_asset(path);
+    rs64_demo_swap(demoInputs, (u32)get_asset_size_extra(gDataManifestSlot, path) / 8);
     applyDemoPlaybackSettings();
     gGameSettings.unlockAndSettingsFlags[1] |= 0x20;
 }

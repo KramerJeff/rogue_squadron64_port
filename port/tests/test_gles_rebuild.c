@@ -10,24 +10,25 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gles/gles.h"
+#include "../src/font.h"
 #include "../src/overlay.h"
+#include "../src/window_text.h"
 
 #define W 320
 #define H 240
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static Rs64GfxVertex vertices[6];
 static Rs64GfxDraw draws[1];
 static Rs64GfxTexture textures[1];
 static Rs64GfxFrame frame;
+static Rs64GfxFrame text;
 static u8 pixels[W * H * 4];
 static u8 texels[2 * 2 * 4] = {200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255};
 
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
+void rs64_gfx_texture_epoch_bump(void) {
 }
 
 static void corner(float x, float y, float s, float t) {
@@ -79,19 +80,22 @@ static void textured_frame(void) {
 }
 
 static int panel_pixel_lit(int *sx, int *sy) {
-    static u8 panel[RS64_OVERLAY_W * RS64_OVERLAY_H * 4];
     Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
-    int x, y, pw, ph, px, py, scale;
+    char lines[RS64_OVERLAY_LINES][16];
+    unsigned char rows[RS64_FONT_H];
+    int x, y, pw, ph, r, b, scale;
 
     rs64_overlay_place(W, H, W, H, &x, &y, &pw, &ph);
     scale = pw / RS64_OVERLAY_W;
-    rs64_overlay_render(&s, panel);
-    for (py = 0; py < RS64_OVERLAY_H; py++) {
-        for (px = 0; px < RS64_OVERLAY_W; px++) {
-            const u8 *p = panel + (py * RS64_OVERLAY_W + px) * 4;
-            if (p[0] != 0 || p[1] != 0 || p[2] != 0) {
-                *sx = x + px * scale + scale / 2;
-                *sy = y + py * scale + scale / 2;
+    rs64_overlay_lines(&s, lines);
+    if (!rs64_font_glyph(lines[0][0], rows)) {
+        return 0;
+    }
+    for (r = 0; r < RS64_FONT_H; r++) {
+        for (b = 0; b < RS64_FONT_W; b++) {
+            if (rows[r] & (0x10 >> b)) {
+                *sx = x + (RS64_OVERLAY_MARGIN + b) * scale + scale / 2;
+                *sy = y + (RS64_OVERLAY_MARGIN + r) * scale + scale / 2;
                 return 1;
             }
         }
@@ -109,7 +113,8 @@ static void draw_and_read(const char *when) {
     textured_frame();
     rs64_gles_draw_frame(&frame);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, rs64_gles_framebuffer());
-    rs64_overlay_draw(&s, 0, W, H, W, H);
+    rs64_window_text_build(&text, &s, W, H, W, H);
+    rs64_gles_draw_frame_over(&text, W, H);
     rs64_gles_read_rgba(pixels);
     p = &pixels[(H / 2 * W + W / 4) * 4];
     snprintf(what, sizeof(what), "%s: the textured triangle shows the texture (got %d,%d,%d)", when, p[0], p[1], p[2]);
@@ -143,13 +148,9 @@ static int new_context(void) {
     return c != EGL_NO_CONTEXT && eglMakeCurrent(d, s, s, c);
 }
 
-int main(void) {
+TEST(context_loss_rebuilds_the_picture) {
     unsigned int before;
 
-    if (rs64_gles_offscreen_init(W, H) != 0) {
-        printf("SKIP: no EGL\n");
-        return 77;
-    }
     draw_and_read("first context");
     before = rs64_gles_generation();
     rs64_gles_context_lost();
@@ -159,9 +160,12 @@ int main(void) {
     check(rs64_gles_target_init(W, H) == 0, "the picture's target is rebuilt in the new context");
     draw_and_read("second context");
     check(glGetError() == GL_NO_ERROR, "no GL error in the new context");
-    if (failures != 0) {
-        return 1;
+}
+
+int main(void) {
+    if (rs64_gles_offscreen_init(W, H) != 0) {
+        printf("SKIP: no EGL\n");
+        return 77;
     }
-    printf("test_gles_rebuild: ok\n");
-    return 0;
+    return rs64_test_run();
 }

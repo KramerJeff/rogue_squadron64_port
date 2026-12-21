@@ -10,9 +10,12 @@
 #include "../src/bottom/placement.h"
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
+#include "../src/perf.h"
 #include "../src/present.h"
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static int forbidden;
 static int violations;
 static int readies;
@@ -32,13 +35,6 @@ static int target_dummy;
 static int win_a;
 static int win_b;
 static int win_c;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static long long now_ms(void) {
     struct timespec t;
@@ -134,10 +130,6 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
     return 7;
 }
 
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th) {
-    gl_used();
-}
-
 void rs64_game_request_pause(int pause) {
 }
 
@@ -152,7 +144,28 @@ static int fake_latest(Rs64BottomState *out) {
     return (int)out->sequence;
 }
 
+static Rs64BottomState built;
+static int builds;
+static Rs64BottomState game;
+static int hud_dummy;
+
 static void fake_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
+    built = *s;
+    builds++;
+}
+
+void rs64_bottom_read_game(void *hud, void *radar, Rs64BottomState *out) {
+    *out = game;
+}
+
+void rs64_bottom_art_prepare_on_game_thread(const u16 *texture_ids, int count) {
+}
+
+void rs64_bottom_art_reset(void) {
+}
+
+u32 rs64_bottom_art_version(void) {
+    return 0;
 }
 
 static void next_snapshot(void) {
@@ -232,7 +245,7 @@ static int on_top(void) {
            rs64_hud_on_top(RS64_HUD_WEAPON);
 }
 
-static void no_surface_keeps_the_items_on_top(void) {
+TEST(no_surface_keeps_the_items_on_top) {
     int i;
 
     for (i = 0; i < 3; i++) {
@@ -245,7 +258,7 @@ static void no_surface_keeps_the_items_on_top(void) {
     check(on_top(), "no surface: the items stay on top");
 }
 
-static void lost_bottom_falls_back_to_top_the_same_frame(void) {
+TEST(lost_bottom_falls_back_to_top_the_same_frame) {
     int before;
 
     rs64_present_bottom_surface_window(&win_a);
@@ -265,7 +278,7 @@ static void lost_bottom_falls_back_to_top_the_same_frame(void) {
     check(on_top(), "lost_bottom: the items stay on top");
 }
 
-static void restored_bottom_takes_the_items_back(void) {
+TEST(restored_bottom_takes_the_items_back) {
     int round;
 
     for (round = 0; round < 3; round++) {
@@ -295,7 +308,7 @@ static void *lose_bottom(void *unused) {
     return NULL;
 }
 
-static void lost_during_draw_waits_for_the_draw(void) {
+TEST(lost_during_draw_waits_for_the_draw) {
     pthread_t t;
     int s = load(&shows);
     int c = load(&closes);
@@ -320,7 +333,7 @@ static void lost_during_draw_waits_for_the_draw(void) {
     check(on_top(), "lost_during_draw: the items are back on top");
 }
 
-static void top_lost_and_bottom_lost_both_stop_drawing(void) {
+TEST(top_lost_and_bottom_lost_both_stop_drawing) {
     int o;
     int i;
 
@@ -354,6 +367,59 @@ static void top_lost_and_bottom_lost_both_stop_drawing(void) {
     check(on_top(), "both_lost: and back on top when it goes");
 }
 
+static unsigned long long rebuilds_after_frame(void) {
+    show_frame();
+    return rs64_perf_last()->counter[RS64_PERF_BOTTOM_REBUILDS];
+}
+
+static unsigned long long run_frames(int n) {
+    unsigned long long total = 0;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        rs64_bottom_capture(&hud_dummy, NULL);
+        total += rebuilds_after_frame();
+    }
+    return total + rebuilds_after_frame();
+}
+
+TEST(identical_frames_rebuild_the_bottom_once) {
+    unsigned long long rebuilt;
+    int o = load(&opens);
+    int b;
+
+    rs64_present_bottom_surface_window(&win_a);
+    check(wait_for(&opens, o + 1, 1000) && on_bottom(), "identical_frames: the bottom is open");
+    rs64_present_bottom_source(rs64_bottom_latest, fake_build);
+    rs64_perf_enable(1);
+    rebuilds_after_frame();
+    rebuilds_after_frame();
+    memset(&game, 0, sizeof(game));
+    game.in_mission = 1;
+    game.shield_upper = RS64_RGBA(0x4F, 0xD9, 0x26, 0xB9);
+    game.has_weapon = 1;
+    game.weapon_id = 0;
+    game.lives = 3;
+    rebuilt = run_frames(60);
+    checkf(rebuilt == 1, "identical_frames: 60 identical frames rebuild once, got %llu", rebuilt);
+    b = builds;
+    rebuilt = run_frames(60);
+    checkf(rebuilt == 0, "identical_frames: 60 more identical frames rebuild nothing, got %llu", rebuilt);
+    check(builds == b, "identical_frames: nothing built");
+    game.shield_upper = RS64_RGBA(0xEA, 0x00, 0x00, 0x40);
+    rebuilt = run_frames(30);
+    checkf(rebuilt == 1, "identical_frames: a shield change rebuilds once, got %llu", rebuilt);
+    check(built.shield_upper == RS64_RGBA(0xEA, 0x00, 0x00, 0x40), "identical_frames: the rebuild shows the new shields");
+    game.weapon_id = 2;
+    rebuilt = run_frames(30);
+    checkf(rebuilt == 1, "identical_frames: a weapon switch rebuilds once, got %llu", rebuilt);
+    check(built.weapon_id == 2, "identical_frames: the rebuild shows the new weapon");
+    rs64_perf_enable(0);
+    rs64_present_bottom_source(fake_latest, fake_build);
+    rs64_present_bottom_surface_window(NULL);
+    check(on_top(), "identical_frames: back on top when the bottom goes");
+}
+
 int main(void) {
     memset(&frame, 0, sizeof(frame));
     rs64_present_bottom_source(fake_latest, fake_build);
@@ -363,16 +429,5 @@ int main(void) {
         fprintf(stderr, "FAIL the stub present thread starts\n");
         return 1;
     }
-    no_surface_keeps_the_items_on_top();
-    lost_bottom_falls_back_to_top_the_same_frame();
-    restored_bottom_takes_the_items_back();
-    lost_during_draw_waits_for_the_draw();
-    top_lost_and_bottom_lost_both_stop_drawing();
-    if (failures != 0) {
-        fflush(stderr);
-        _exit(1);
-    }
-    printf("test_bottom_surface: ok\n");
-    fflush(stdout);
-    _exit(0);
+    _exit(rs64_test_run());
 }

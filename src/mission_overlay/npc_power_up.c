@@ -109,7 +109,7 @@ s32 npcPowerUpUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
             npc->radius = npc->mesh->object_entry->afloat_list[2] * maxScale;
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
-            npc->rotMat = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
+            npc->rotMat = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (npc->rotNode = 0, (s32 *)&npc->rotNode));
         }
         break;
     case 2:

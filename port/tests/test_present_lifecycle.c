@@ -10,7 +10,9 @@
 #include "../src/overlay.h"
 #include "../src/present.h"
 
-static int failures;
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
 static int forbidden;
 static int violations;
 static int draws;
@@ -19,13 +21,6 @@ static int hold_ms;
 static int hold_forever;
 static int release_hold;
 static int draw_done;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 static long long now_ms(void) {
     struct timespec t;
@@ -129,10 +124,6 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
     return 0;
 }
 
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th) {
-    gl_used();
-}
-
 void rs64_game_request_pause(int pause) {
 }
 
@@ -163,7 +154,24 @@ static int wait_presented_above(u32 n, int ms) {
     return rs64_present_presented() > n;
 }
 
-static void handshake_waits_for_draw(void) {
+static pthread_t ran_on;
+static int runs;
+
+static int note_thread(void *arg) {
+    ran_on = pthread_self();
+    __atomic_add_fetch(&runs, 1, __ATOMIC_SEQ_CST);
+    return *(int *)arg;
+}
+
+TEST(run_happens_on_the_present_thread) {
+    int answer = 42;
+
+    check(rs64_present_run(note_thread, &answer) == 42, "run: the result comes back to the caller");
+    check(load(&runs) == 1, "run: the function runs once");
+    check(!pthread_equal(ran_on, pthread_self()), "run: the function runs on the present thread");
+}
+
+TEST(handshake_waits_for_draw) {
     store(&hold_ms, 150);
     submit_and_show();
     check(wait_for(&drawing, 1, 1000), "handshake: the draw starts");
@@ -172,7 +180,7 @@ static void handshake_waits_for_draw(void) {
     store(&hold_ms, 0);
 }
 
-static void nothing_drawn_while_lost(void) {
+TEST(nothing_drawn_while_lost) {
     u32 shown = rs64_present_presented();
     int before = load(&draws);
     int i;
@@ -182,6 +190,7 @@ static void nothing_drawn_while_lost(void) {
         submit_and_show();
     }
     check(rs64_present_write_screenshot("/nonexistent/x.png") != 0, "swap skip: no screenshot while lost");
+    check(rs64_present_run(note_thread, &before) == -1 && load(&runs) == 1, "swap skip: nothing runs while lost");
     sleep_ms(50);
     check(load(&violations) == 0, "swap skip: no GL call after the surface is lost");
     check(load(&draws) == before, "swap skip: no frame drawn while lost");
@@ -189,7 +198,7 @@ static void nothing_drawn_while_lost(void) {
     store(&forbidden, 0);
 }
 
-static void drawn_again_after_restore(void) {
+TEST(drawn_again_after_restore) {
     u32 shown = rs64_present_presented();
 
     rs64_present_surface_restored();
@@ -208,7 +217,7 @@ static void *game_frames(void *unused) {
     return NULL;
 }
 
-static void held_present_thread(void) {
+TEST(held_present_thread) {
     pthread_t game;
     long long start;
     u32 shown;
@@ -238,15 +247,5 @@ int main(void) {
         fprintf(stderr, "FAIL the stub present thread starts\n");
         return 1;
     }
-    handshake_waits_for_draw();
-    nothing_drawn_while_lost();
-    drawn_again_after_restore();
-    held_present_thread();
-    if (failures != 0) {
-        fflush(stderr);
-        _exit(1);
-    }
-    printf("test_present_lifecycle: ok\n");
-    fflush(stdout);
-    _exit(0);
+    _exit(rs64_test_run());
 }

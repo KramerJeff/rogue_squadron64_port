@@ -4,7 +4,16 @@
 #include <stdint.h>
 #include <stdio.h>
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(buildScaleMat34);
+RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
+RS64_ZERO_STUB(initActorRenderDescriptorIfUninit);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+RS64_ZERO_STUB(setFrameFromEulerAngles);
+
 static struct MeshInstance mesh;
 static struct object_entry entry;
 static struct meshdef0_inner nodes[2];
@@ -13,13 +22,6 @@ static void *meshSeen;
 static void *objSeen;
 static void *moveDst;
 static void *released;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 u16 gNpcCategoryHeads[0x20];
 s32 gMissionDifficulty;
@@ -43,21 +45,6 @@ u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
     return 1;
 }
 
-void setFrameFromEulerAngles(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
-}
-
 void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     moveDst = m;
 }
@@ -72,31 +59,20 @@ u8 checkGunLineOfFire(struct ActorObject *o, f32 *v, s32 i, f32 *p) {
     return 0;
 }
 
-void resolveNpcAttachmentPos(struct ActorObject *o, Mat4x3 m, f32 a, f32 b) {
-}
-
-s32 initActorRenderDescriptorIfUninit(struct ActorObject *o, u8 a, struct UnkActorRenderDesc *d, u8 b, struct ObjectiveCallArgs *c) {
-    return 0;
-}
-
 s32 getNpcCurrentHealth(struct ActorObject *o) {
     return 1;
-}
-
-s32 clearPendingAndDestroyChildNpc(void **p) {
-    return 0;
 }
 
 void releaseMeshInstance(struct MeshInstance *m) {
     released = m;
 }
 
-static void tank_droid_views_name_the_mesh(void) {
+TEST(tank_droid_views_name_the_mesh) {
     check(offsetof(TankDroidBone, flags) == offsetof(struct meshdef0, flags), "tank droid bone flags");
     check(offsetof(TankDroidBone, pivotX) == offsetof(struct meshdef0, somevector0), "tank droid bone pivot");
 }
 
-static void tank_droid_spawns_fires_and_frees_through_its_context(void) {
+TEST(tank_droid_spawns_fires_and_frees_through_its_context) {
     static u64 block[0x60];
     static struct NpcContext owner;
     static u32 rec[0x40];
@@ -117,14 +93,4 @@ static void tank_droid_spawns_fires_and_frees_through_its_context(void) {
     released = NULL;
     npcTankDroidUpdate((u8 *)&owner, 2, NULL);
     check(released == &mesh, "free releases the droid mesh");
-}
-
-int main(void) {
-    tank_droid_views_name_the_mesh();
-    tank_droid_spawns_fires_and_frees_through_its_context();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_tank_droid: ok\n");
-    return 0;
 }

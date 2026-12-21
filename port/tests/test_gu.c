@@ -4,14 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 
-static int failures;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
+#include "rs64_test.h"
 
 static float elem(Mtx *m, int i, int j) {
     u32 *w = (u32 *)m;
@@ -25,7 +18,7 @@ static int near_eq(float a, float b) {
     return fabsf(a - b) < 0.001f;
 }
 
-int main(void) {
+TEST(scale_concat_and_perspective) {
     Mtx a, b, c;
     u16 norm = 0;
     int i, j;
@@ -60,5 +53,4 @@ int main(void) {
             }
         }
     }
-    return failures != 0;
 }

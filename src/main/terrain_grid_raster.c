@@ -731,6 +731,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     ray[0] *= gTerrainFrustumEdgeLength;
     ray[1] *= gTerrainFrustumEdgeLength;
     ray[2] *= gTerrainFrustumEdgeLength;
+    ray[0] *= rs64_widescreen_wide_scale();
     camMtx = *camMtxPtr;
     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
@@ -750,8 +751,8 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     if (farthest == NULL) {
         return 0;
     }
-    buildGridCellMeshForFace(farthest, (struct GridFace **) nearListOut);
-    return *(s32 *) ((u8 *) farthest + 0x14) + 0x20;
+    buildGridCellMeshForFace(farthest, (struct GridFace **) (uintptr_t) (u32) nearListOut);
+    return (s32) (uintptr_t) &((struct GridNode *) farthest)->mesh->face;
 }
 
 void markLowLodCellsInGrid(f32 minX, f32 maxX, f32 minZ, f32 maxZ) {
@@ -857,12 +858,14 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
 
     sprintf(path, "%s/hmp", levelDir);
     size = get_asset_size_extra(gDataManifestSlot, path);
-    hmpFile = rs_malloc(size, 0);
-    i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
-    setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, hmpFile);
-    teardownAssetDma(gMainLoopWorkerId, (void *) i);
-    hmpFile->tiles = (struct hmp_tile *) ((u8 *) hmpFile->tiles + (s32) hmpFile);
-    hmpFile->light_data = (struct lighting_data *) ((u8 *) hmpFile->light_data + (s32) hmpFile);
+    {
+        u8 *rs64_raw = rs_malloc(size, 0);
+        i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+        setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, rs64_raw);
+        teardownAssetDma(gMainLoopWorkerId, (void *) i);
+        hmpFile = rs64_hmp_load(rs64_raw, size);
+        rs_free(rs64_raw);
+    }
     gLevelTerrain.tile_indices = hmpFile->tile_indices;
     gLevelTerrain.tiles = hmpFile->tiles;
 
@@ -932,6 +935,7 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
     i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, gLevelTerrain.tex_pointer);
     teardownAssetDma(gMainLoopWorkerId, (void *) i);
+    rs64_hmp_tex_swap(gLevelTerrain.tex_pointer, size);
     for (i = 0; i < hmpFile->texture_count; i++) {
         ((u16 *) gLevelTerrain.tex_pointer)[(i << 1) | 1] = 0xFFFF;
     }
@@ -1030,40 +1034,50 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
 struct TerrainRenderNode {
     struct TerrainRenderNode *next; /* 0x00 */
     struct TerrainRenderNode *prev; /* 0x04 */
-    s32 unk08;                  /* 0x08 */
-    s32 unk0C;                  /* 0x0C */
+    intptr_t unk08;             /* 0x08 */
+    intptr_t unk0C;             /* 0x0C */
     void *unk10;                /* 0x10 */
     s32 unk14;                  /* 0x14 */
     s32 unk18;                  /* 0x18 */
     Mat4x3 mtx;                 /* 0x1C */
     void *unk4C;                /* 0x4C */
-    s32 unk50;
-    s32 unk54;
+    intptr_t unk50;
+    intptr_t unk54;
     s32 meshFlags;
-    s32 unk5C;
+    intptr_t unk5C;
     s32 unk60;
     s32 unk64;
     s32 unk68;
     void *faceList;
-    s32 unk70;
-    s32 unk74;
-    u8 pad78[0x30];
-    s32 unkA8; /* 0xA8 */
+    intptr_t unk70;
+    intptr_t unk74;
+    u32 pad78;
+    s32 pad7C;
+    void *pad80[10];
+    void *unkA8; /* 0xA8 */
     void *unkAC;
-    s32 unkB0;
+    intptr_t unkB0;
     s32 nearMeshFlags;
-    s32 unkB8;
+    intptr_t unkB8;
     s32 unkBC;
     s32 unkC0;
     s32 unkC4;
-    s32 nearFaceList;
-    s32 unkCC;
-    s32 unkD0;
-    u8 padD4[0x30];
+    void *nearFaceList;
+    intptr_t unkCC;
+    intptr_t unkD0;
+    u32 padD4;
+    s32 padD8;
+    void *padDC[10];
     u16 childNpc;               /* 0x104: the spline walker NPC spawned with it */
     s32 frameCount;             /* 0x108 */
     Vec3f prevViewDir;          /* 0x10C: last frame's camera forward axis */
 }; // size 0x118
+_Static_assert(offsetof(struct TerrainRenderNode, unk10) == offsetof(struct meshdef0_inner, meshdef1_pointer), "TerrainRenderNode mesh");
+_Static_assert(offsetof(struct TerrainRenderNode, mtx) == offsetof(struct meshdef0_inner, mtx), "TerrainRenderNode mtx");
+_Static_assert(offsetof(struct TerrainRenderNode, unk4C) == sizeof(struct meshdef0_inner), "TerrainRenderNode far mesh");
+_Static_assert(offsetof(struct TerrainRenderNode, faceList) - offsetof(struct TerrainRenderNode, unk4C) == offsetof(struct meshdef1, facegroup_pointer), "TerrainRenderNode far faces");
+_Static_assert(offsetof(struct TerrainRenderNode, unkA8) == sizeof(struct meshdef0_inner) + sizeof(struct meshdef1), "TerrainRenderNode near mesh");
+_Static_assert(offsetof(struct TerrainRenderNode, nearFaceList) - offsetof(struct TerrainRenderNode, unkA8) == offsetof(struct meshdef1, facegroup_pointer), "TerrainRenderNode near faces");
 
 struct TerrainRenderArg {
     u8 *camera;
@@ -1142,10 +1156,10 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
                 farthest = NULL;
                 gTerrainViewDistance = 22.0f;
             } else {
-                farthest = (void *) buildVisibleTerrainGridAroundCamera(origin, (s32) &terrain->nearFaceList, *(f32 *) (drawArg->camera + 0x20));
+                farthest = (void *) (uintptr_t) (u32) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, ((struct SceneViewCamera *) drawArg->camera)->fov);
             }
             updateTerrainViewDistance(drawArg->camera);
-            far = *(f32 *) (drawArg->camera + 0x28);
+            far = ((struct SceneViewCamera *) drawArg->camera)->farPlane;
             near = far * gFogStartFraction;
             setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
             setFogEnabled(1);
@@ -1181,7 +1195,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             terrain->prevViewDir[2] = gSceneViewSlots[0].camera->mtx.m[2][2];
             normalize_vector(terrain->prevViewDir);
             if (farthest != NULL) {
-                *(void **) ((u8 *) terrain + 0x6C) = farthest; // needed to match: a non-struct store keeps it ahead of the gLevelTerrain.heightScale load
+                terrain->faceList = farthest;
                 mtx = terrain->mtx;
                 buildScaleMat34(mtx, 1.0f, gLevelTerrain.heightScale * 0.0625f, 1.0f);
                 translateMat34(mtx, origin[0], origin[1], origin[2]);
@@ -1366,7 +1380,7 @@ void loadLevelAssets(s32 maxCells) {
     hmpFile = NULL;
     if (gCurrentLevel != 10) {
         allocAndInitGridCellArray(maxCells);
-        gTerrainGridNodePool = rs_malloc(maxCells * 0x18, 0);
+        gTerrainGridNodePool = rs_malloc(maxCells * sizeof(struct GridNode), 0);
     }
     ((s32 (*)(s32, char *, char *)) load_level_hmp)(0, gLevelDirPath, gLevelDirPath);
     loadDatFile(gLevelDirPath);
@@ -1425,7 +1439,7 @@ void updateTerrainViewDistance(u8 *camera) {
         gTerrainNearListDistSq = fogDist;
         gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
     }
-    *(f32 *) (camera + 0x28) = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
+    ((struct SceneViewCamera *) camera)->farPlane = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
 }
 
 void rs_free(void *);

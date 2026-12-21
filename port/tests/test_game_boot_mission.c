@@ -7,17 +7,23 @@ enum PlayerCraft dDefaultCraftForLevel[NUM_LEVELS];
 s32 gDataManifestSlot;
 u8 gMissionFirstAttempt;
 
-static int failures;
+#include "rs64_test.h"
+
+RS64_ZERO_STUB(applyLevelScreenAndCameraSettings);
+RS64_ZERO_STUB(applyVideoConfig);
+RS64_ZERO_STUB(endMissionCleanup);
+RS64_ZERO_STUB(freeManifestSegmentAssets);
+RS64_ZERO_STUB(initMission);
+RS64_ZERO_STUB(initializeNumLives);
+RS64_ZERO_STUB(loadOverlay);
+RS64_ZERO_STUB(rs64_milestone);
+RS64_ZERO_STUB(rs64_mission_note);
+RS64_ZERO_STUB(rs64_mission_result_note);
+RS64_ZERO_STUB(rs64_naboo_key_note);
+
 static u32 flagsAtDemoCheck;
 static u32 cheatsAtDemoCheck;
 static int demoChecks;
-
-static void check(int ok, const char *what) {
-    if (!ok) {
-        fprintf(stderr, "FAIL %s\n", what);
-        failures++;
-    }
-}
 
 void *rs_malloc(u32 size, u16 flags) {
     (void)flags;
@@ -37,43 +43,8 @@ s32 loadDataBlockManifest(char *name) {
     return 1;
 }
 
-s32 freeManifestSegmentAssets(s32 slot) {
-    (void)slot;
-    return 0;
-}
-
-void rs64_naboo_key_note(unsigned int key) {
-    (void)key;
-}
-
-void rs64_mission_note(int level, int craft) {
-    (void)level;
-    (void)craft;
-}
-
-void rs64_mission_result_note(int result) {
-    (void)result;
-}
-
-void rs64_milestone(const char *name) {
-    (void)name;
-}
-
 void rs64_exit(int code) {
     _exit(code);
-}
-
-void initializeNumLives(void) {
-}
-
-void loadOverlay(s32 n) {
-    (void)n;
-}
-
-void cinematicLoopBody(u16 level, u8 type, u8 arg) {
-    (void)level;
-    (void)type;
-    (void)arg;
 }
 
 void saveSettingsForDemoMission(void) {
@@ -82,24 +53,8 @@ void saveSettingsForDemoMission(void) {
     demoChecks++;
 }
 
-void applyLevelScreenAndCameraSettings(void) {
-}
-
-s32 applyVideoConfig(struct game_config_0x10 *a, struct game_config_0x2C *b, struct game_config_0x1C *c) {
-    (void)a;
-    (void)b;
-    (void)c;
-    return 0;
-}
-
-void initMission(void) {
-}
-
 void runMissionLoop(void) {
     gMissionState.missionResult = 3;
-}
-
-void endMissionCleanup(void) {
 }
 
 static void read_stderr_of_cheats(char *out, size_t size) {
@@ -119,7 +74,7 @@ static void read_stderr_of_cheats(char *out, size_t size) {
     fclose(tmp);
 }
 
-static void unknown_cheats_are_reported(void) {
+TEST(unknown_cheats_are_reported) {
     char out[512];
 
     rs64_cheat_add("ABCDEFGH");
@@ -133,7 +88,7 @@ static void unknown_cheats_are_reported(void) {
     check(demoChecks == 0, "cheats alone run no mission");
 }
 
-static void mission_clears_the_pass_flags(void) {
+TEST(mission_clears_the_pass_flags) {
     char out[512];
 
     gGameSettings.unlockAndSettingsFlags[1] = 0x620 | 0x1;
@@ -155,14 +110,4 @@ static void mission_clears_the_pass_flags(void) {
           "the main menu's zeroing is applied");
     check(gMissionState.missionResult == 0 && gMissionState.pilotLoaded == 0 && gGameSettings.currentLevel == 0,
           "the run leaves no mission result, no pilot and level 0");
-}
-
-int main(void) {
-    unknown_cheats_are_reported();
-    mission_clears_the_pass_flags();
-    if (failures != 0) {
-        return 1;
-    }
-    printf("test_game_boot_mission: ok\n");
-    return 0;
 }

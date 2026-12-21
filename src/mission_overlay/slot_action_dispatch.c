@@ -12,7 +12,7 @@ struct UnkSlotAction5Event {
     u8 pad2[2];
     s16 damageKind;
     u16 amount;
-    s32 hit;
+    void *hit;
     u8 padC[4];
 };
 

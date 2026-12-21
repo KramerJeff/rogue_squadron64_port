@@ -53,6 +53,8 @@ s32 loadTxtFile(char *name, u8 isVoice) {
 
     handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, name, 1);
     setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, sizeof(struct text_header), &txtFileHeader);
+    rs64_swap16(&txtFileHeader, 2);
+    rs64_swap32(txtFileHeader.language_offsets, 6);
     languageStringcount = txtFileHeader.string_count;
     if (gGameSettings.languageSelect >= txtFileHeader.language_count) {
         gGameSettings.languageSelect = 0;
@@ -61,6 +63,7 @@ s32 loadTxtFile(char *name, u8 isVoice) {
         size = txtFileHeader.language_offsets[gGameSettings.languageSelect + 1] - txtFileHeader.language_offsets[gGameSettings.languageSelect];
         setupAssetDma(gMainLoopWorkerId, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, *(void **)&languageData.offsets = rs_malloc(size, 0));
         teardownAssetDma(gMainLoopWorkerId, handle);
+        rs64_swap16(languageData.offsets, languageStringcount);
         key = 0xF5;
         size -= languageStringcount * 2;
         p = (u8 *)languageData.offsets + languageStringcount * 2;
@@ -75,6 +78,7 @@ s32 loadTxtFile(char *name, u8 isVoice) {
         gVoiceTxtFileHandle = (s32) handle;
         size = txtFileHeader.string_count * 2;
         setupAssetDma(gMainLoopWorkerId, NULL, handle, txtFileHeader.language_offsets[gGameSettings.languageSelect], size, languageStringOffsets = rs_malloc(size, 0));
+        rs64_swap16(languageStringOffsets, txtFileHeader.string_count);
         voiceTxtLanguageOffset = txtFileHeader.language_offsets[gGameSettings.languageSelect];
     }
     return 1;

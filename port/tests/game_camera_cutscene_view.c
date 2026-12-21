@@ -3,22 +3,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void rs64t_camera_cutscene_view(size_t *o) {
-    o[0] = offsetof(struct CinematicViewSetup, width);
-    o[1] = offsetof(struct CinematicViewSetup, height);
-    o[2] = offsetof(struct CinematicViewSetup, centerX);
-    o[3] = offsetof(struct CinematicViewSetup, centerY);
-    o[4] = offsetof(struct CinematicViewSetup, fov);
-    o[5] = offsetof(struct CinematicViewSetup, nearZ);
-    o[6] = offsetof(struct CinematicViewSetup, farZ);
-    o[7] = offsetof(struct CinematicViewSetup, mtx);
-    o[8] = sizeof(struct CinematicLoopCtx);
-    o[9] = offsetof(struct CinematicViewport, width);
-    o[10] = offsetof(struct CinematicViewport, height);
-    o[11] = offsetof(struct CinematicRenderCtx, nearZ);
-    o[12] = offsetof(struct CinematicRenderCtx, farZ);
-    o[13] = offsetof(struct CinematicDispatchCtx, clearRects);
-}
+#include "main/scene_slot_types.h"
+
+#define CAM(f) offsetof(struct SceneViewCamera, f)
+
+_Static_assert(offsetof(struct CinematicViewSetup, width) == CAM(width), "cutscene view width");
+_Static_assert(offsetof(struct CinematicViewSetup, height) == CAM(height), "cutscene view height");
+_Static_assert(offsetof(struct CinematicViewSetup, centerX) == CAM(centerX), "cutscene view centre x");
+_Static_assert(offsetof(struct CinematicViewSetup, centerY) == CAM(centerY), "cutscene view centre y");
+_Static_assert(offsetof(struct CinematicViewSetup, fov) == CAM(fov), "cutscene view fov");
+_Static_assert(offsetof(struct CinematicViewSetup, nearZ) == CAM(nearPlane), "cutscene view near plane");
+_Static_assert(offsetof(struct CinematicViewSetup, farZ) == CAM(farPlane), "cutscene view far plane");
+_Static_assert(offsetof(struct CinematicViewSetup, mtx) == CAM(mtx), "cutscene view matrix");
+_Static_assert(sizeof(struct CinematicLoopCtx) >= sizeof(struct SceneViewCamera), "cutscene loop context holds a whole camera");
+_Static_assert(offsetof(struct CinematicViewport, width) == CAM(width), "cutscene fade viewport width");
+_Static_assert(offsetof(struct CinematicViewport, height) == CAM(height), "cutscene fade viewport height");
+_Static_assert(offsetof(struct CinematicRenderCtx, nearZ) == CAM(nearPlane), "cutscene render near plane");
+_Static_assert(offsetof(struct CinematicRenderCtx, farZ) == CAM(farPlane), "cutscene render far plane");
+_Static_assert(offsetof(struct CinematicDispatchCtx, clearRects) == 5 * sizeof(void *), "cutscene clear rects are the render message's sixth pointer");
+_Static_assert(offsetof(struct YwingMesh, nodeNext) == offsetof(struct MeshInstance, meshdef0[0].next_meshdef0_pointer), "cutscene cockpit draw list next node");
+_Static_assert(offsetof(struct YwingMesh, nodePrev) == offsetof(struct MeshInstance, meshdef0[0].prev_meshdef0_pointer), "cutscene cockpit draw list previous node");
 
 int rs64t_cutscene_wing_fold(void) {
     static struct meshdef0_inner nodes[2];
@@ -33,11 +37,6 @@ int rs64t_cutscene_wing_fold(void) {
     rotateWingNodes((u8 *)&nodes[0], (u8 *)&nodes[1], (s32)(intptr_t)&defs[0], (s32)(intptr_t)&defs[1], 0.0f);
     return nodes[0].mtx[0][0] == 1.0f && nodes[1].mtx[2][2] == 1.0f && nodes[0].meshdef1_pointer == canary &&
            nodes[1].meshdef1_pointer == canary;
-}
-
-int rs64t_cutscene_cockpit_list(void) {
-    return offsetof(struct YwingMesh, nodeNext) == offsetof(struct MeshInstance, meshdef0[0].next_meshdef0_pointer) &&
-           offsetof(struct YwingMesh, nodePrev) == offsetof(struct MeshInstance, meshdef0[0].prev_meshdef0_pointer);
 }
 
 int rs64t_cutscene_cockpit_pose(void) {
