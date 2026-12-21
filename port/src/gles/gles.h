@@ -41,7 +41,8 @@ unsigned int rs64_gles_generation(void);
 void rs64_gles_gpu_timer_begin(void);
 void rs64_gles_gpu_timer_end(void);
 float rs64_gles_decal_factor(int out_h);
-void rs64_gles_span(float a, float b, float scale, int *start, int *length);
+void rs64_gles_span(double a, double b, double scale, double offset, int *start, int *length);
+void rs64_gles_columns(float fb_w, int out_w, int out_h, int wide, double *scale, double *offset);
 void rs64_gles_set_widescreen(int on);
 float rs64_gles_virtual_width(float fb_w, int out_w, int out_h, int wide);
 

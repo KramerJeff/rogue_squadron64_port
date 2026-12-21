@@ -77,6 +77,8 @@ target_compile_definitions(test_gfx_texture_cache PRIVATE F3DEX_GBI)
 set_tests_properties(test_gfx_texture_cache PROPERTIES SKIP_RETURN_CODE 77)
 rs64_add_test(test_gfx_rect test_gfx_rect.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/hd_pack.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_rect PRIVATE F3DEX_GBI)
+rs64_add_test(test_gfx_fast test_gfx_fast.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/hd_pack.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
+target_compile_definitions(test_gfx_fast PRIVATE F3DEX_GBI)
 add_test(NAME mission_cmake_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
     -DREPEAT_SCRIPT=${RS64_ROOT}/port/tests/mission_repeat.cmake

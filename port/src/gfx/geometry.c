@@ -12,7 +12,6 @@
 
 typedef struct {
     float x, y, z, w;
-    int loaded;
 } Slot;
 
 static float projection[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
@@ -22,6 +21,7 @@ static int modelview_depth;
 static float combined[4][4];
 static int combined_dirty = 1;
 static Slot slots[MAX_SLOTS];
+static u32 slot_count;
 static const u8 *colour_base;
 static u32 colour_length;
 
@@ -139,18 +139,14 @@ static void vertices(Rs64GfxFrame *f, u32 w0, u32 w1) {
         rs64_gfx_error(f, "vertices outside memory", 0x04, w1);
         count = 0;
     }
-    for (i = 0; i < MAX_SLOTS; i++) {
+    slot_count = count;
+    for (i = 0; i < count; i++) {
         float out[4];
-        if (i >= count) {
-            slots[i].loaded = 0;
-            continue;
-        }
         transform(src[i * 4 + 0], src[i * 4 + 1], src[i * 4 + 2], out);
         slots[i].x = out[0];
         slots[i].y = out[1];
         slots[i].z = out[2];
         slots[i].w = out[3];
-        slots[i].loaded = 1;
     }
 }
 
@@ -173,8 +169,30 @@ Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
     return d;
 }
 
+Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 st_in_texels) {
+    Rs64GfxDraw *d;
+
+    if (s->draw_clean && f->open_state == s && f->open_texels == st_in_texels) {
+        d = &f->draws[f->draw_count - 1];
+        if (d->first_vertex + d->vertex_count == f->vertex_count) {
+            return d;
+        }
+    }
+    if (s->draw.st_in_texels == st_in_texels) {
+        d = rs64_gfx_open_draw(f, &s->draw);
+    } else {
+        Rs64GfxDraw proto = s->draw;
+        proto.st_in_texels = st_in_texels;
+        d = rs64_gfx_open_draw(f, &proto);
+    }
+    s->draw_clean = 1;
+    f->open_state = s;
+    f->open_texels = st_in_texels;
+    return d;
+}
+
 int rs64_gfx_slot_clip(int slot, float out[4]) {
-    if (slot < 0 || slot >= MAX_SLOTS || !slots[slot].loaded) {
+    if (slot < 0 || (u32)slot >= slot_count) {
         return 0;
     }
     out[0] = slots[slot].x;
@@ -191,7 +209,7 @@ void rs64_gfx_projection_scale(float *sx, float *sy) {
 
 static int slot_of(u32 ref) {
     u32 slot = (ref & 0xFF) / 5;
-    if ((ref & 0xFF) % 5 != 0 || slot >= MAX_SLOTS || !slots[slot].loaded) {
+    if ((ref & 0xFF) % 5 != 0 || slot >= slot_count) {
         return -1;
     }
     return (int)slot;
@@ -218,7 +236,7 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
     int i;
 
     rs64_gfx_bind_textures(f, s);
-    d = rs64_gfx_open_draw(f, &s->draw);
+    d = rs64_gfx_open_state_draw(f, s, s->draw.st_in_texels);
     v = rs64_gfx_frame_add_vertices(f, 3);
 
     for (i = 0; i < 3; i++) {
@@ -405,7 +423,6 @@ static float vertex_height(const Grid *g, u32 x, u32 z) {
 static void grid_triangle(Rs64GfxFrame *f, Rs64GfxState *s, const GridVertex *a, const GridVertex *b,
                           const GridVertex *c) {
     const GridVertex *in[3] = {a, b, c};
-    Rs64GfxDraw proto;
     Rs64GfxDraw *d;
     Rs64GfxVertex *v;
     int i;
@@ -414,9 +431,7 @@ static void grid_triangle(Rs64GfxFrame *f, Rs64GfxState *s, const GridVertex *a,
         return;
     }
     rs64_gfx_bind_textures(f, s);
-    proto = s->draw;
-    proto.st_in_texels = 1;
-    d = rs64_gfx_open_draw(f, &proto);
+    d = rs64_gfx_open_state_draw(f, s, 1);
     v = rs64_gfx_frame_add_vertices(f, 3);
     for (i = 0; i < 3; i++) {
         v[i].x = in[i]->clip[0];
@@ -549,15 +564,6 @@ static int trigen(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     return TRIGEN_SLOTS;
 }
 
-static int inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op) {
-    u32 addr = (u32)(uintptr_t)cmd;
-    if (rs64_gfx_resolve_range(addr, slots * sizeof(Gfx)) != cmd) {
-        rs64_gfx_error(f, "command data runs past the end of memory", op, addr);
-        return 0;
-    }
-    return 1;
-}
-
 static void texture_size(Rs64GfxState *s, const Gfx *cmd) {
     u32 hi = cmd[1].words.w0;
     u32 lo = cmd[2].words.w0;
@@ -582,17 +588,19 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             return 1;
         case 0x03:
             if (w0 == 0x03800000 && w1 == 0) {
-                if (!inline_fits(f, cmd, 3, op)) {
+                if (!rs64_gfx_inline_fits(f, cmd, 3, op)) {
                     return 1;
                 }
                 viewport(s, cmd);
+                s->draw_clean = 0;
                 return 3;
             }
             if (w0 == 0x03820000 && w1 == 0) {
-                if (!inline_fits(f, cmd, 3, op)) {
+                if (!rs64_gfx_inline_fits(f, cmd, 3, op)) {
                     return 1;
                 }
                 texture_size(s, cmd);
+                s->draw_clean = 0;
                 return 3;
             }
             return 0;
@@ -600,19 +608,20 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             vertices(f, w0, w1);
             return 1;
         case OP_TRIGEN:
-            if (!inline_fits(f, cmd, TRIGEN_SLOTS, op)) {
+            if (!rs64_gfx_inline_fits(f, cmd, TRIGEN_SLOTS, op)) {
                 return 1;
             }
             return trigen(f, s, cmd);
         case 0xBE:
-            if (!inline_fits(f, cmd, 2, op)) {
+            if (!rs64_gfx_inline_fits(f, cmd, 2, op)) {
                 return 1;
             }
             s->draw.othermode_h = (s->draw.othermode_h & cmd[1].words.w0) | w1;
+            s->draw_clean = 0;
             return 2;
         case 0xBF:
         case 0xB4:
-            if (!inline_fits(f, cmd, (w0 & 2) ? 4 : 2, op)) {
+            if (!rs64_gfx_inline_fits(f, cmd, (w0 & 2) ? 4 : 2, op)) {
                 return 1;
             }
             return triangles(f, s, cmd, op);

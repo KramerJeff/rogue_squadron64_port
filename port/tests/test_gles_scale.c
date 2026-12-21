@@ -8,7 +8,7 @@ static void span(float a, float b, float scale, int start, int length) {
     int s = -1;
     int l = -1;
 
-    rs64_gles_span(a, b, scale, &s, &l);
+    rs64_gles_span(a, b, scale, 0, &s, &l);
     checkf(s == start && l == length, "span(%g, %g, %g) gives %d+%d, want %d+%d", a, b, scale, s, l, start, length);
 }
 
@@ -26,4 +26,38 @@ TEST(decal_factor_spans_and_virtual_width) {
           "16:9 shows 426.67 columns");
     check(rs64_gles_virtual_width(320, 2400, 1080, 1) > 533.33f && rs64_gles_virtual_width(320, 2400, 1080, 1) < 533.34f,
           "Thor fill shows 533.33 columns");
+}
+
+static void picture(int out_w, int out_h, int wide, int start, int length) {
+    double scale = 0;
+    double offset = 0;
+    int s = -1;
+    int l = -1;
+
+    rs64_gles_columns(320, out_w, out_h, wide, &scale, &offset);
+    rs64_gles_span(0, 320, scale, offset, &s, &l);
+    checkf(s == start && l == length, "%dx%d wide %d: the picture covers %d+%d, want %d+%d", out_w, out_h, wide, s, l,
+           start, length);
+}
+
+TEST(the_picture_fills_whole_columns) {
+    double scale = 0;
+    double offset = 0;
+    int s = -1;
+    int l = -1;
+
+    picture(1920, 1080, 1, 240, 1440);
+    picture(1280, 720, 1, 160, 960);
+    picture(3840, 2160, 1, 480, 2880);
+    picture(2400, 1080, 1, 480, 1440);
+    picture(1440, 1080, 1, 0, 1440);
+    picture(320, 240, 1, 0, 320);
+    picture(1920, 1080, 0, 0, 1920);
+    picture(1280, 720, 0, 0, 1280);
+    picture(1600, 1200, 1, 0, 1600);
+    rs64_gles_columns(320, 1920, 1080, 1, &scale, &offset);
+    rs64_gles_span(-offset / scale, 320 + offset / scale, scale, offset, &s, &l);
+    checkf(s == 0 && l == 1920, "1920x1080 wide: a full-width scissor covers %d+%d, want 0+1920", s, l);
+    rs64_gles_span(160, 320, scale, offset, &s, &l);
+    checkf(s == 960 && l == 720, "1920x1080 wide: the right half covers %d+%d, want 960+720", s, l);
 }

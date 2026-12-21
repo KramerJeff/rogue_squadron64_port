@@ -491,6 +491,7 @@ typedef struct {
     float out_w;
     int wide;
     float out_h;
+    double px_scale, px_offset;
     Rs64ViOutput y;
 } Placement;
 
@@ -551,7 +552,7 @@ static void clip_rows(const Placement *pl, float x0, float x1, float top, float 
     if (b < t) {
         b = t;
     }
-    rs64_gles_span(x0 + pl->ox, x1 + pl->ox, pl->sx, &x, &w);
+    rs64_gles_span(x0, x1, pl->px_scale, pl->px_offset, &x, &w);
     out[0] = x;
     out[1] = (GLint)pl->out_h - b;
     out[2] = w;
@@ -587,7 +588,7 @@ static void black_sides(const Placement *pl, float fb_w) {
     if (!pl->wide) {
         return;
     }
-    rs64_gles_span(pl->ox, fb_w + pl->ox, pl->sx, &x, &w);
+    rs64_gles_span(0, fb_w, pl->px_scale, pl->px_offset, &x, &w);
     if (x > 0) {
         GLint r[4] = {0, 0, x, h};
         clear_black(r);
@@ -794,16 +795,19 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 used;
     Placement pl;
     float view_w;
+    int wide;
     u32 i;
 
     setup(c);
     stride = ((u32)sizeof(DrawConstants) + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
     base = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
     c->frame_number++;
-    view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, top_target ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0);
+    wide = top_target ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
+    view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, wide);
     pl.wide = view_w > fb_w;
     pl.ox = (view_w - fb_w) / 2.0f;
     pl.sx = out_w / view_w;
+    rs64_gles_columns(fb_w, out_w, out_h, wide, &pl.px_scale, &pl.px_offset);
     pl.out_w = (float)out_w;
     pl.out_h = (float)out_h;
     if (f->vi.valid) {
