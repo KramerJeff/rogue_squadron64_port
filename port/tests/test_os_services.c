@@ -225,13 +225,13 @@ static void case_audio_task_runs_hook_then_signals(void) {
     task.t.type = M_AUDTASK;
     osSpTaskLoad(&task);
     osSpTaskStartGo(&task);
-    if (audio_calls != 1 || audio_saw_signal != 0 || sp.validCount != 1 || hook_calls != 0) {
+    osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
+    if (audio_calls != 1 || audio_saw_signal != 0 || sp.validCount != 0 || hook_calls != 0) {
         fail("audio hook runs once before the SP event");
     }
     task.t.type = M_GFXTASK;
     osSpTaskLoad(&task);
     osSpTaskStartGo(&task);
-    osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
     osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
     if (audio_calls != 1 || hook_calls != 1) {
         fail("graphics task after an audio task");
