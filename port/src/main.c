@@ -442,6 +442,10 @@ int rs64_main(int argc, char **argv) {
     rs64_audio_sink_open(audio || mode == RS64_PRESENT_WINDOW ? RS64_SINK_SDL : RS64_SINK_NULL, audio_dump);
     rs64_vi_swap_hook = swapped;
     rs64_gfx_task_hook = rs64_gfx_run_task;
+    if (mode == RS64_PRESENT_WINDOW && !rs64_fixed_step()) {
+        rs64_vi_display_pacing(1);
+        rs64_present_pace(rs64_choreographer_start() ? NULL : rs64_vi_display_frame);
+    }
     if (mode == RS64_PRESENT_WINDOW) {
         rs64_input_start();
     }

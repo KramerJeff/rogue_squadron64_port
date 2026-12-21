@@ -44,6 +44,9 @@ long long rs64_clock_paused_ns(void);
 long long rs64_clock_now_ns(void);
 void rs64_vi_pause(int paused);
 unsigned long rs64_vi_ticks(void);
+void rs64_vi_display_pacing(int on);
+int rs64_vi_display_frame(long long frame_ns);
+int rs64_choreographer_start(void);
 void rs64_os_gate_close(void);
 void rs64_os_gate_open(void);
 

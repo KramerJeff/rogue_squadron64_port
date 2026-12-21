@@ -7,6 +7,7 @@
 #include "present_events.h"
 
 enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
+enum { RS64_IDLE_POLL, RS64_IDLE_TICK, RS64_IDLE_SLEEP, RS64_IDLE_SWAP };
 
 typedef int (*Rs64BottomLatest)(Rs64BottomState *out);
 typedef void (*Rs64BottomBuild)(const Rs64BottomState *s, Rs64GfxFrame *f);
@@ -19,6 +20,9 @@ void rs64_present_bottom_surface_restored(void);
 
 int rs64_present_start(int mode, int width, int height);
 void rs64_present_set_render_size(int width, int height);
+void rs64_present_pace(void (*display_frame)(long long ns));
+int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int pausing);
+long long rs64_present_idle_wait_ns(int kind, long long to_next_idle_ns);
 void rs64_present_submit(Rs64GfxFrame *f);
 void rs64_present_show(u32 colour_image);
 void rs64_present_screenshot_at_exit(const char *path);
