@@ -38,12 +38,19 @@
 #define PROBE_NS 500000000LL
 #define SLEEP_BOUND_NS 100000000LL
 
-enum { ITEM_DRAW, ITEM_SHOW, ITEM_SCREENSHOT, ITEM_BOTTOM_SCREENSHOT };
+enum { ITEM_DRAW, ITEM_SHOW, ITEM_RUN };
+
+typedef struct {
+    int (*fn)(void *arg);
+    void *arg;
+    int result;
+    int done;
+} Run;
 
 typedef struct {
     int kind;
     int slot;
-    const char *path;
+    Run *run;
 } Item;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -63,8 +70,6 @@ static int queue_count;
 static u32 presented;
 static const char *exit_screenshot;
 static int exit_countdown = -1;
-static int screenshot_done;
-static int screenshot_result;
 static int surface_lost;
 static int surface_released;
 static long long last_show_ns;
@@ -126,6 +131,24 @@ static void bottom_placement_locked(void) {
     rs64_placement_bottom_available(bottom_available_locked());
 }
 
+static void bottom_request_locked(void) {
+    bottom_request++;
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+}
+
+static int work_waiting(unsigned int unused) {
+    return queue_count != 0 || surface_lost != surface_released || bottom_work_locked();
+}
+
+static int surface_let_go_done(unsigned int unused) {
+    return !surface_lost || surface_released;
+}
+
+static int bottom_handled_since(unsigned int request) {
+    return (int)(bottom_handled - request) >= 0;
+}
+
 static long long now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -160,6 +183,13 @@ static void follow_interval(void) {
     }
 }
 
+static int window_shown(int event) {
+    if (event == SDL_WINDOWEVENT_MINIMIZED || event == SDL_WINDOWEVENT_HIDDEN) {
+        return 0;
+    }
+    return event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN || event == SDL_WINDOWEVENT_MAXIMIZED ? 1 : -1;
+}
+
 static int window_open(void) {
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -186,6 +216,23 @@ static int window_open(void) {
     bottom_window_open();
 #endif
     return 1;
+}
+
+void rs64_present_bottom_blit(unsigned int framebuffer, int width, int height, int w, int h) {
+    int x;
+    int y;
+    int vw;
+    int vh;
+
+    rs64_viewport_fit(w, h, width, height, &x, &y, &vw, &vh);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBlitFramebuffer(0, 0, width, height, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
 }
 
 #ifndef __ANDROID__
@@ -224,10 +271,6 @@ static void bottom_window_open(void) {
 static void bottom_window_blit(void) {
     int w;
     int h;
-    int x;
-    int y;
-    int vw;
-    int vh;
 
     if (bottom_window == NULL || bottom_target == NULL || !bottom_blit) {
         return;
@@ -240,25 +283,16 @@ static void bottom_window_blit(void) {
         bottom_interval_generation = rs64_gles_generation();
     }
     SDL_GL_GetDrawableSize(bottom_window, &w, &h);
-    rs64_viewport_fit(w, h, RS64_BOTTOM_W, RS64_BOTTOM_H, &x, &y, &vw, &vh);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_target_framebuffer(bottom_target));
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glViewport(0, 0, w, h);
-    glDisable(GL_SCISSOR_TEST);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glBlitFramebuffer(0, 0, RS64_BOTTOM_W, RS64_BOTTOM_H, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    rs64_present_bottom_blit(rs64_gles_target_framebuffer(bottom_target), RS64_BOTTOM_W, RS64_BOTTOM_H, w, h);
     SDL_GL_SwapWindow(bottom_window);
     SDL_GL_MakeCurrent(window, window_context);
     bottom_blit = 0;
 }
 
 static void bottom_window_event(int event) {
-    if (event == SDL_WINDOWEVENT_MINIMIZED || event == SDL_WINDOWEVENT_HIDDEN) {
+    if (window_shown(event) == 0) {
         rs64_present_bottom_surface_lost();
-    } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
-               event == SDL_WINDOWEVENT_MAXIMIZED) {
+    } else if (window_shown(event) == 1) {
         rs64_present_bottom_surface_restored();
     } else if (event == SDL_WINDOWEVENT_EXPOSED || event == SDL_WINDOWEVENT_SIZE_CHANGED) {
         bottom_blit = 1;
@@ -332,11 +366,10 @@ static int window_present(int timed) {
 }
 
 void rs64_present_window_event(int event) {
-    if (event == SDL_WINDOWEVENT_MINIMIZED || event == SDL_WINDOWEVENT_HIDDEN) {
+    if (window_shown(event) == 0) {
         rs64_present_surface_lost();
         rs64_game_request_pause(1);
-    } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
-               event == SDL_WINDOWEVENT_MAXIMIZED) {
+    } else if (window_shown(event) == 1) {
         rs64_present_surface_restored();
         rs64_game_request_pause(rs64_panel_open());
     }
@@ -460,6 +493,26 @@ static void deadline_after(struct timespec *until, long long wait) {
     }
 }
 
+static int wait_locked(int (*done)(unsigned int arg), unsigned int arg, long long wait) {
+    struct timespec until;
+
+    deadline_after(&until, wait);
+    while (!done(arg)) {
+        if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
+            return done(arg);
+        }
+    }
+    return 1;
+}
+
+static void wait_let_go_locked(int (*done)(unsigned int arg), unsigned int arg, const char *what) {
+    pthread_cond_broadcast(&changed);
+    if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread) &&
+        !wait_locked(done, arg, LOST_WAIT_MS * 1000000LL)) {
+        fprintf(stderr, "rs64: the present thread did not let go of the %s within %d ms\n", what, LOST_WAIT_MS);
+    }
+}
+
 int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int pausing) {
     if (!paced_window) {
         return RS64_IDLE_POLL;
@@ -471,7 +524,9 @@ int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int paus
 }
 
 static int has_display(void) {
-#ifdef __ANDROID__
+#ifndef RS64_HAVE_SDL2
+    return 0;
+#elif defined(__ANDROID__)
     return 1;
 #else
     const char *x = getenv("DISPLAY");
@@ -560,22 +615,29 @@ static int open_context(int mode) {
     return rs64_gles_offscreen_init(w, h) == 0 ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_HEADLESS;
 }
 
-static int write_screenshot(const char *path) {
-    int w;
-    int h;
-    u8 *rgba;
+static int write_png(const char *path, Rs64GlesTarget *target, int w, int h) {
+    u8 *rgba = malloc((size_t)w * h * 4);
     int r;
-
-    rs64_gles_size(&w, &h);
-    rgba = malloc((size_t)w * h * 4);
 
     if (rgba == NULL) {
         return -1;
     }
-    rs64_gles_read_rgba(rgba);
+    if (target != NULL) {
+        rs64_gles_target_read_rgba(target, rgba);
+    } else {
+        rs64_gles_read_rgba(rgba);
+    }
     r = rs64_png_write(path, rgba, w, h);
     free(rgba);
     return r;
+}
+
+static int write_screenshot(void *path) {
+    int w;
+    int h;
+
+    rs64_gles_size(&w, &h);
+    return write_png(path, NULL, w, h);
 }
 
 static int bottom_refresh(void) {
@@ -643,21 +705,8 @@ static void bottom_present(void) {
     bottom_shows++;
 }
 
-static int write_bottom_screenshot(const char *path) {
-    u8 *rgba;
-    int r;
-
-    if (bottom_refresh() != 0) {
-        return -1;
-    }
-    rgba = malloc((size_t)RS64_BOTTOM_W * RS64_BOTTOM_H * 4);
-    if (rgba == NULL) {
-        return -1;
-    }
-    rs64_gles_target_read_rgba(bottom_target, rgba);
-    r = rs64_png_write(path, rgba, RS64_BOTTOM_W, RS64_BOTTOM_H);
-    free(rgba);
-    return r;
+static int write_bottom_screenshot(void *path) {
+    return bottom_refresh() != 0 ? -1 : write_png(path, bottom_target, RS64_BOTTOM_W, RS64_BOTTOM_H);
 }
 
 static void count_frame(void) {
@@ -686,6 +735,18 @@ static void count_frame(void) {
     bottom_shows = 0;
 }
 
+static void exit_shot(int (*write)(void *path), const char *path, const char *what) {
+    if (path == NULL) {
+        return;
+    }
+    if (write((void *)path) != 0) {
+        fprintf(stderr, "rs64: could not write %s\n", path);
+        rs64_exit(1);
+    }
+    printf("%s: %s\n", what, path);
+    fflush(stdout);
+}
+
 static void shown(void) {
     const char *path = NULL;
     const char *bottom_path = NULL;
@@ -708,22 +769,8 @@ static void shown(void) {
         done = 1;
     }
     pthread_mutex_unlock(&lock);
-    if (path != NULL) {
-        if (write_screenshot(path) != 0) {
-            fprintf(stderr, "rs64: could not write %s\n", path);
-            rs64_exit(1);
-        }
-        printf("screenshot: %s\n", path);
-        fflush(stdout);
-    }
-    if (bottom_path != NULL) {
-        if (write_bottom_screenshot(bottom_path) != 0) {
-            fprintf(stderr, "rs64: could not write %s\n", bottom_path);
-            rs64_exit(1);
-        }
-        printf("bottom screenshot: %s\n", bottom_path);
-        fflush(stdout);
-    }
+    exit_shot(write_screenshot, path, "screenshot");
+    exit_shot(write_bottom_screenshot, bottom_path, "bottom screenshot");
     if (done) {
         rs64_exit(0);
     }
@@ -810,13 +857,13 @@ static int follow_surface(void) {
     return 1;
 }
 
-static void dropped(const Item *item) {
+static void finish(const Item *item, int result) {
     pthread_mutex_lock(&lock);
     if (item->kind == ITEM_DRAW) {
         slot_busy[item->slot] = 0;
-    } else if (item->kind == ITEM_SCREENSHOT || item->kind == ITEM_BOTTOM_SCREENSHOT) {
-        screenshot_result = -1;
-        screenshot_done = 1;
+    } else if (item->kind == ITEM_RUN) {
+        item->run->result = result;
+        item->run->done = 1;
     }
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
@@ -842,10 +889,8 @@ static void *present_main(void *unused) {
     }
     for (;;) {
         Item item;
-        struct timespec until;
         int released;
         int idle = RS64_IDLE_POLL;
-        long long wait;
 #ifdef RS64_HAVE_SDL2
         int pausing = rs64_game_pause_requested() || rs64_game_paused();
 #endif
@@ -861,13 +906,7 @@ static void *present_main(void *unused) {
 #ifdef RS64_HAVE_SDL2
         idle = idle_kind(pausing);
 #endif
-        wait = rs64_present_idle_wait_ns(idle, next_idle_ns - now_ns());
-        deadline_after(&until, wait);
-        while (queue_count == 0 && surface_lost == surface_released && !bottom_work_locked()) {
-            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
-                break;
-            }
-        }
+        wait_locked(work_waiting, 0, rs64_present_idle_wait_ns(idle, next_idle_ns - now_ns()));
         if (queue_count == 0) {
             pthread_mutex_unlock(&lock);
 #ifdef RS64_HAVE_SDL2
@@ -888,26 +927,18 @@ static void *present_main(void *unused) {
         pthread_mutex_unlock(&lock);
 
         if (released) {
-            dropped(&item);
+            finish(&item, -1);
         } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
             follow_size();
             draw_start = now_ns();
             rs64_gles_draw_frame(&slots[item.slot]);
             render_ns += now_ns() - draw_start;
-            pthread_mutex_lock(&lock);
-            slot_busy[item.slot] = 0;
-            pthread_cond_broadcast(&changed);
-            pthread_mutex_unlock(&lock);
+            finish(&item, 0);
         } else if (item.kind == ITEM_SHOW) {
             shown();
         } else {
-            int r = item.kind == ITEM_BOTTOM_SCREENSHOT ? write_bottom_screenshot(item.path) : write_screenshot(item.path);
-            pthread_mutex_lock(&lock);
-            screenshot_result = r;
-            screenshot_done = 1;
-            pthread_cond_broadcast(&changed);
-            pthread_mutex_unlock(&lock);
+            finish(&item, item.run->fn(item.run->arg));
         }
 #ifdef RS64_HAVE_SDL2
         window_events();
@@ -920,16 +951,9 @@ int rs64_present_start(int mode, int width, int height) {
     if (running_mode != RS64_PRESENT_HEADLESS) {
         return running_mode;
     }
-    if (mode == RS64_PRESENT_WINDOW) {
-#ifdef RS64_HAVE_SDL2
-        if (!has_display()) {
-            fprintf(stderr, "rs64: no display, running headless\n");
-            return RS64_PRESENT_HEADLESS;
-        }
-#else
+    if (mode == RS64_PRESENT_WINDOW && !has_display()) {
         fprintf(stderr, "rs64: no display, running headless\n");
         return RS64_PRESENT_HEADLESS;
-#endif
     }
     if (mode == RS64_PRESENT_HEADLESS) {
         return RS64_PRESENT_HEADLESS;
@@ -985,8 +1009,7 @@ static int enqueue_locked(Item item) {
 
 void rs64_present_submit(Rs64GfxFrame *f) {
     Rs64GfxFrame swap;
-    Item item;
-    int slot;
+    Item item = {ITEM_DRAW, 0, NULL};
 
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return;
@@ -1004,14 +1027,11 @@ void rs64_present_submit(Rs64GfxFrame *f) {
         pthread_mutex_unlock(&lock);
         return;
     }
-    slot = slot_busy[0] ? 1 : 0;
-    slot_busy[slot] = 1;
-    swap = slots[slot];
-    slots[slot] = *f;
+    item.slot = slot_busy[0] ? 1 : 0;
+    slot_busy[item.slot] = 1;
+    swap = slots[item.slot];
+    slots[item.slot] = *f;
     *f = swap;
-    item.kind = ITEM_DRAW;
-    item.slot = slot;
-    item.path = NULL;
     enqueue_locked(item);
     pthread_mutex_unlock(&lock);
 }
@@ -1045,36 +1065,29 @@ int rs64_present_exit_after_frames(int frames) {
     return armed;
 }
 
-static int write_screenshot_item(int kind, const char *path) {
-    Item item = {ITEM_SCREENSHOT, 0, NULL};
-    int r;
-
-    item.kind = kind;
+int rs64_present_run(int (*fn)(void *arg), void *arg) {
+    Run run = {fn, arg, -1, 0};
+    Item item = {ITEM_RUN, 0, &run};
 
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return -1;
     }
-    item.path = path;
     pthread_mutex_lock(&lock);
-    screenshot_done = 0;
-    if (!enqueue_locked(item)) {
-        pthread_mutex_unlock(&lock);
-        return -1;
+    if (enqueue_locked(item)) {
+        while (!run.done) {
+            pthread_cond_wait(&changed, &lock);
+        }
     }
-    while (!screenshot_done) {
-        pthread_cond_wait(&changed, &lock);
-    }
-    r = screenshot_result;
     pthread_mutex_unlock(&lock);
-    return r;
+    return run.result;
 }
 
 int rs64_present_write_screenshot(const char *path) {
-    return write_screenshot_item(ITEM_SCREENSHOT, path);
+    return rs64_present_run(write_screenshot, (void *)path);
 }
 
 int rs64_present_write_bottom_screenshot(const char *path) {
-    return write_screenshot_item(ITEM_BOTTOM_SCREENSHOT, path);
+    return rs64_present_run(write_bottom_screenshot, (void *)path);
 }
 
 void rs64_present_bottom_source(Rs64BottomLatest latest, Rs64BottomBuild build) {
@@ -1104,92 +1117,45 @@ int rs64_present_bottom_screenshot_at_exit(const char *path) {
 }
 
 void rs64_present_bottom_surface_lost(void) {
-    unsigned int request;
-
     pthread_mutex_lock(&lock);
     bottom_lost = 1;
-    request = ++bottom_request;
-    bottom_placement_locked();
-    pthread_cond_broadcast(&changed);
-    if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread)) {
-        struct timespec until;
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += LOST_WAIT_MS * 1000000L;
-        if (until.tv_nsec >= 1000000000L) {
-            until.tv_sec++;
-            until.tv_nsec -= 1000000000L;
-        }
-        while ((int)(bottom_handled - request) < 0) {
-            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
-                break;
-            }
-        }
-        if ((int)(bottom_handled - request) < 0) {
-            fprintf(stderr, "rs64: the present thread did not let go of the bottom surface within %d ms\n",
-                    LOST_WAIT_MS);
-        }
-    }
+    bottom_request_locked();
+    wait_let_go_locked(bottom_handled_since, bottom_request, "bottom surface");
     pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_bottom_surface_ops(const Rs64BottomSurfaceOps *ops) {
     pthread_mutex_lock(&lock);
     bottom_ops = ops;
-    bottom_request++;
-    pthread_cond_broadcast(&changed);
+    bottom_request_locked();
     pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_bottom_surface_window(void *window) {
     if (window == NULL) {
         rs64_present_bottom_surface_lost();
-        pthread_mutex_lock(&lock);
-        bottom_pending = NULL;
-        bottom_failed = NULL;
-        pthread_mutex_unlock(&lock);
-        return;
     }
     pthread_mutex_lock(&lock);
     bottom_pending = window;
     bottom_failed = NULL;
-    bottom_lost = 0;
-    bottom_request++;
-    bottom_placement_locked();
-    pthread_cond_broadcast(&changed);
+    if (window != NULL) {
+        bottom_lost = 0;
+        bottom_request_locked();
+    }
     pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_bottom_surface_restored(void) {
     pthread_mutex_lock(&lock);
     bottom_lost = 0;
-    bottom_request++;
-    bottom_placement_locked();
-    pthread_cond_broadcast(&changed);
+    bottom_request_locked();
     pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_surface_lost(void) {
     pthread_mutex_lock(&lock);
     __atomic_store_n(&surface_lost, 1, __ATOMIC_SEQ_CST);
-    pthread_cond_broadcast(&changed);
-    if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread)) {
-        struct timespec until;
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += LOST_WAIT_MS * 1000000L;
-        if (until.tv_nsec >= 1000000000L) {
-            until.tv_sec++;
-            until.tv_nsec -= 1000000000L;
-        }
-        while (surface_lost && !surface_released) {
-            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
-                break;
-            }
-        }
-        if (surface_lost && !surface_released) {
-            fprintf(stderr, "rs64: the present thread did not let go of the window surface within %d ms\n",
-                    LOST_WAIT_MS);
-        }
-    }
+    wait_let_go_locked(surface_let_go_done, 0, "window surface");
     pthread_mutex_unlock(&lock);
 }
 

@@ -158,6 +158,23 @@ static int wait_presented_above(u32 n, int ms) {
     return rs64_present_presented() > n;
 }
 
+static pthread_t ran_on;
+static int runs;
+
+static int note_thread(void *arg) {
+    ran_on = pthread_self();
+    __atomic_add_fetch(&runs, 1, __ATOMIC_SEQ_CST);
+    return *(int *)arg;
+}
+
+TEST(run_happens_on_the_present_thread) {
+    int answer = 42;
+
+    check(rs64_present_run(note_thread, &answer) == 42, "run: the result comes back to the caller");
+    check(load(&runs) == 1, "run: the function runs once");
+    check(!pthread_equal(ran_on, pthread_self()), "run: the function runs on the present thread");
+}
+
 TEST(handshake_waits_for_draw) {
     store(&hold_ms, 150);
     submit_and_show();
@@ -177,6 +194,7 @@ TEST(nothing_drawn_while_lost) {
         submit_and_show();
     }
     check(rs64_present_write_screenshot("/nonexistent/x.png") != 0, "swap skip: no screenshot while lost");
+    check(rs64_present_run(note_thread, &before) == -1 && load(&runs) == 1, "swap skip: nothing runs while lost");
     sleep_ms(50);
     check(load(&violations) == 0, "swap skip: no GL call after the surface is lost");
     check(load(&draws) == before, "swap skip: no frame drawn while lost");
