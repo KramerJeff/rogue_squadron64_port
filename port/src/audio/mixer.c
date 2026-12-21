@@ -4,6 +4,7 @@
 
 #include "mixer.h"
 #include "../os/os_internal.h"
+#include "../perf.h"
 #include "../rdram.h"
 
 #if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
@@ -867,7 +868,9 @@ void rs64_mixer_set_write_hook(void (*hook)(u32 addr, u32 size)) {
 }
 
 static void mixer_hook(OSTask *task) {
+    rs64_perf_begin(RS64_PERF_AUDIO);
     rs64_mixer_run(task);
+    rs64_perf_end(RS64_PERF_AUDIO);
     if (previous_hook != NULL) {
         previous_hook(task);
     }

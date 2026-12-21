@@ -1,0 +1,187 @@
+# Thor port: performance baseline
+
+Measured on 2026-12-20 by Task 0 of the simplify plan, at branch `claude/simplify-lane-0` (Task A1 landed, nothing
+sped up yet). Later tasks compare against these numbers.
+
+## How it was measured
+
+`RS64_PERF=1` turns on the per-stage timers in `port/src/perf.c`. Every 60 presented frames `rs64` prints one
+`perf:` line to stderr, and at exit one `perf-summary:` line for the whole run. Stage times are milliseconds per
+frame; counters are counts per frame. `tools/port/perf_report.py label=log ...` turns logs into the tables below.
+
+The four fixed points use the golden tests' flags (`tools/port/golden.py`), each from a fresh save directory:
+
+| Point | Flags |
+|---|---|
+| title | `--exit-at title_screen --screenshot` |
+| demo 0, mission frame 300 | `--demo 0 --exit-at mission_frame#5 --screenshot` |
+| level 0, mission frame 300 | `--input port/tests/scripts/to_mission.txt --fixed-step --exit-at mission_frame#5 --screenshot` |
+| results screen | `--input port/tests/scripts/to_results.txt --fixed-step --complete-mission 300 --exit-at results_screen+3 --screenshot` |
+| bottom screen (extra) | `--mission 0 --fixed-step --exit-at mission_frame#5 --headless --screenshot-bottom` |
+
+"At the point" is the last full 60-frame window before the run exited. "Whole run" averages every frame from boot.
+
+What each stage covers, and on which thread:
+
+| Stage | Covers | Thread |
+|---|---|---|
+| game | a game thread holding the scheduler's turn (`wait_turn` return to the next `wait_turn`); includes `audio` and any host wait made while holding the turn | game threads |
+| interpret | `rs64_gfx_interpret` for one display list; includes the decode half of `texture` | RCP |
+| texture | `rs64_gfx_texture_for_tile` (hash, lookup, decode) plus `upload_frame_textures` (GL upload) | RCP and present |
+| gl_submit | `rs64_gles_draw_frame` for the top screen; includes the upload half of `texture` | present |
+| audio | the C mixer for one audio task | game |
+| bottom | `bottom_present`: rebuild, draw and show the bottom screen | present |
+| present_wait | the RCP thread waiting in `rs64_present_submit` for a free frame slot | RCP |
+| swap | `SDL_GL_SwapWindow` for the top window | present |
+| gpu | GPU time of the top-screen draw, from `GL_EXT_disjoint_timer_query`; `-` without the extension | GPU |
+
+`gl_calls` counts every GL call made in `port/src/gles/` through the `RS64_GL` macro (not the calls in `present.c`,
+`overlay_gl.c`, `panel_gl.c` or the timer queries themselves). `program_changes` counts `glUseProgram` calls.
+`draws` and `vertices` count `glDrawArrays` calls for both screens.
+
+## Desktop
+
+WSL2 Ubuntu 24.04 on Windows 10, Mesa through EGL off screen (no window opened, so `swap` is 0), `-O2` build,
+default render size. Another worktree may have been building during part of the runs; the load average after them
+was 1.0 to 1.4 on 12 threads. Single runs, so read differences under about 20% as noise.
+
+At the point:
+
+| Stage (ms per frame) | title | demo0_f300 | level0_f300 | results | bottom_level0 |
+|---|---|---|---|---|---|
+| game | 0.712 | 2.167 | 2.124 | 1.754 | 2.265 |
+| interpret | 0.724 | 1.410 | 1.582 | 1.055 | 1.416 |
+| texture | 0.522 | 0.704 | 0.815 | 0.729 | 0.594 |
+| gl_submit | 1.917 | 3.913 | 3.727 | 3.288 | 4.205 |
+| audio | 0.265 | 1.137 | 1.168 | 1.049 | 1.248 |
+| bottom | 0.000 | 0.000 | 0.000 | 0.000 | 1.381 |
+| present_wait | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| swap | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| gpu | 0.360 | 0.603 | 0.579 | 0.753 | 14.135 |
+
+| Counter (per frame) | title | demo0_f300 | level0_f300 | results | bottom_level0 |
+|---|---|---|---|---|---|
+| draws | 150.9 | 365.0 | 368.4 | 295.7 | 393.3 |
+| vertices | 934.6 | 3812.7 | 3986.3 | 3538.2 | 9439.0 |
+| tex_decodes | 5.2 | 6.7 | 17.3 | 6.9 | 6.6 |
+| tex_uploads | 0.2 | 1.4 | 5.4 | 0.0 | 3.1 |
+| tmem_hashes | 155.8 | 513.7 | 493.6 | 484.7 | 476.9 |
+| gl_calls | 3678.3 | 9849.2 | 9859.3 | 7290.5 | 10315.0 |
+| program_changes | 150.9 | 365.0 | 368.4 | 295.7 | 393.3 |
+| thread_switches | 14.9 | 23.7 | 24.9 | 24.2 | 24.8 |
+| bottom_rebuilds | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 |
+
+Whole run:
+
+| Whole run (ms per frame) | title | demo0_f300 | level0_f300 | results | bottom_level0 |
+|---|---|---|---|---|---|
+| frames | 1500 | 3790 | 6514 | 6982 | 341 |
+| game | 1.766 | 1.711 | 2.539 | 2.514 | 2.534 |
+| interpret | 0.831 | 0.918 | 1.068 | 1.042 | 1.339 |
+| texture | 0.586 | 0.576 | 0.588 | 0.568 | 0.589 |
+| gl_submit | 2.365 | 2.680 | 2.767 | 2.698 | 4.100 |
+| audio | 0.645 | 0.626 | 1.503 | 1.462 | 0.905 |
+| bottom | 0.000 | 0.000 | 0.000 | 0.000 | 1.217 |
+| present_wait | 0.102 | 0.145 | 0.066 | 0.030 | 0.000 |
+| swap | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| gpu | 0.556 | 0.466 | 0.543 | 0.540 | 12.395 |
+
+Top three port stages at the point (game left out):
+
+- title: gl_submit 1.917, interpret 0.724, texture 0.522
+- demo0_f300: gl_submit 3.913, interpret 1.410, audio 1.137
+- level0_f300: gl_submit 3.727, interpret 1.582, audio 1.168
+- results: gl_submit 3.288, interpret 1.055, audio 1.049
+- bottom_level0: gl_submit 4.205, interpret 1.416, bottom 1.381
+
+The bottom run's 14 ms GPU time is suspect: that run is headless and draws the 1240x1080 bottom target every frame,
+and on Mesa the top screen's timer query seems to take in bottom-screen work queued before it (open guess 137).
+
+## Thor
+
+AYN Thor, Android 13, the arm64 `build/android/rs64` run from `/data/local/tmp/rs64` with `--render-size 320x240`
+(the CLAUDE.md command), off screen through EGL, so `swap` is 0. The Adreno driver has
+`GL_EXT_disjoint_timer_query`.
+
+Level 0 frame 300 and the results screen were **not measured on the Thor**: the Android `rs64` has no `--input`,
+`--mission`, `--fixed-step` or `--complete-mission` flags (desktop only in `main.c`), so neither point can be
+reached from the command line there. The bottom screen likewise needs `--mission`.
+
+At the point:
+
+| Stage (ms per frame) | title | demo0_f300 |
+|---|---|---|
+| game | 4.466 | 4.509 |
+| interpret | 1.306 | 4.639 |
+| texture | 1.387 | 2.612 |
+| gl_submit | 3.137 | 5.480 |
+| audio | 1.250 | 3.024 |
+| bottom | 0.000 | 0.000 |
+| present_wait | 0.000 | 0.000 |
+| swap | 0.000 | 0.000 |
+| gpu | 0.052 | 0.230 |
+
+| Counter (per frame) | title | demo0_f300 |
+|---|---|---|
+| draws | 84.7 | 378.4 |
+| vertices | 518.6 | 3948.7 |
+| tex_decodes | 4.7 | 6.7 |
+| tex_uploads | 2.6 | 1.5 |
+| tmem_hashes | 86.1 | 535.8 |
+| gl_calls | 2180.3 | 10620.3 |
+| program_changes | 84.7 | 378.4 |
+| thread_switches | 25.1 | 23.7 |
+| bottom_rebuilds | 0.0 | 0.0 |
+
+Whole run:
+
+| Whole run (ms per frame) | title | demo0_f300 |
+|---|---|---|
+| frames | 1407 | 3544 |
+| game | 3.008 | 2.871 |
+| interpret | 2.750 | 2.937 |
+| texture | 3.088 | 2.153 |
+| gl_submit | 4.174 | 3.744 |
+| audio | 1.794 | 1.747 |
+| bottom | 0.000 | 0.000 |
+| present_wait | 0.007 | 0.005 |
+| swap | 0.000 | 0.000 |
+| gpu | 0.088 | 0.118 |
+
+Top three port stages at the point (game left out):
+
+- title: gl_submit 3.137, texture 1.387, interpret 1.306
+- demo0_f300: gl_submit 5.480, interpret 4.639, audio 3.024
+
+The Thor's title window ended just before the `title_screen` milestone, the desktop's just after, so their title
+draw counts differ (85 against 151).
+
+## Pixels
+
+The timers change no pixel. At every point the screenshot from the build without them, the build with them and
+perf off, and the build with `RS64_PERF=1` were compared (`compare_png.py --max-bad 0`). Title, demo 0 and bottom
+match byte for byte. Level 0 frame 300 and the results screen each come out as one of two images from run to run,
+*with the build from before the timers too*: two runs of that build differ by 0.07% of pixels (level 0) and 30%
+(results), and every image from the new build matches one of the two. The results screen's run-to-run change would
+fail `golden_results` on some runs.
+
+The Thor's title matches the desktop's within the CLAUDE.md 2% threshold (0.00% bad pixels, mean 0.059).
+
+## Against the plan's table
+
+The plan ranked texture handling first, GL submission second and the interpreter third. Measured, in mission frames
+on both machines:
+
+1. **GL submission** is the largest port stage everywhere (3.3 to 4.2 ms desktop, 5.5 ms Thor), at about 27 GL
+   calls per draw (9,850 calls for 365 draws), as the plan guessed. The GPU itself is idle most of that time (0.2 to
+   0.6 ms).
+2. **Interpreter** is second (1.1 to 1.6 ms desktop, 4.6 ms Thor in demo 0). Its time includes the texture decode
+   half.
+3. **Audio** is third in mission frames (about 1.1 ms desktop, 3.0 ms Thor), ahead of texture handling.
+4. **Texture handling** is smaller than the plan thought in steady state: textures are not rebuilt every frame.
+   The decoded-texel cache and the GL texture cache already hold, so a mission frame decodes 7 to 17 textures and
+   uploads 1 to 5. What remains is about 500 TMEM hashes of 4 KB per frame (0.6 to 0.8 ms desktop, 2.6 ms Thor in
+   demo 0). Texture handling is the second stage on the Thor's title.
+5. **Bottom screen** costs 1.4 ms on the desktop when shown and is rebuilt every frame (`bottom_rebuilds` 1.0).
+6. **Thread switches** are about 24 per frame; their cost is not timed separately.
+7. **Present wait** and **swap** are zero off screen: these runs are not paced by a display.

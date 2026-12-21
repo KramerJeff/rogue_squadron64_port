@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "../hash.h"
+#include "../perf.h"
 
 #define TMEM_SIZE 4096
 #define TMEM_HALF 2048
@@ -26,6 +28,43 @@ static u32 timg_addr;
 static u8 timg_fmt, timg_siz;
 static u16 timg_width;
 static u32 epoch = 1;
+
+#define RANGE_BYTES 64
+#define RANGES (TMEM_SIZE / RANGE_BYTES)
+#define SHADOW_SLOTS 8192u
+#define SHADOW_LIMIT 4096u
+#define SHADOW_AGE 8192u
+
+typedef struct {
+    u64 key;
+    u16 first;
+} WordId;
+
+typedef struct {
+    u64 params;
+    u8 *copy;
+    u32 size;
+    u32 used;
+    u64 content;
+} Shadow;
+
+static WordId word_ids[TMEM_WORDS];
+static u8 written[TMEM_WORDS];
+static u32 written_lo = TMEM_WORDS;
+static u32 written_hi;
+static u32 range_gen[RANGES];
+static u32 load_gen;
+static Shadow *shadows;
+static u32 shadow_count;
+static u32 load_clock;
+static struct {
+    u64 params;
+    Shadow *shadow;
+    u32 at;
+    int same;
+    u8 *buf;
+    u32 cap;
+} source;
 
 #define TAG_SLOTS 4096u
 #define TAG_TOMBSTONE 0xFFFFFFFFu
@@ -54,15 +93,6 @@ void rs64_gfx_texture_tags_enable(int on) {
     tags_on = on != 0;
 }
 
-static u32 hash_addr(u32 a) {
-    a ^= a >> 16;
-    a *= 0x7FEB352Du;
-    a ^= a >> 15;
-    a *= 0x846CA68Bu;
-    a ^= a >> 16;
-    return a;
-}
-
 static int is_safe_name_char(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
            (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
@@ -75,7 +105,7 @@ static void rebuild_addr_tags(const AddrTag *live, u32 count) {
     addr_tag_used = 0;
     for (i = 0; i < count; i++) {
         u32 mask = TAG_SLOTS - 1u;
-        u32 slot = hash_addr(live[i].addr) & mask;
+        u32 slot = rs64_hash_u32(live[i].addr) & mask;
         while (addr_tags[slot].addr != 0) {
             slot = (slot + 1u) & mask;
         }
@@ -108,7 +138,7 @@ static void untag_texture_addr(u32 rdram_addr) {
     if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE) {
         return;
     }
-    slot = hash_addr(rdram_addr) & mask;
+    slot = rs64_hash_u32(rdram_addr) & mask;
     for (probes = 0; probes < TAG_SLOTS; probes++) {
         u32 cur = addr_tags[slot].addr;
         if (cur == 0) {
@@ -237,7 +267,7 @@ void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 
             return;
         }
     }
-    slot = hash_addr(rdram_addr) & mask;
+    slot = rs64_hash_u32(rdram_addr) & mask;
     for (probes = 0; probes < TAG_SLOTS; probes++) {
         u32 cur = addr_tags[slot].addr;
         if (cur == rdram_addr) {
@@ -279,7 +309,7 @@ static const AddrTag *lookup_addr_tag(u32 rdram_addr) {
     if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE || addr_tag_live == 0) {
         return NULL;
     }
-    slot = hash_addr(rdram_addr) & mask;
+    slot = rs64_hash_u32(rdram_addr) & mask;
     for (probes = 0; probes < TAG_SLOTS; probes++) {
         u32 cur = addr_tags[slot].addr;
         if (cur == 0) {
@@ -379,9 +409,236 @@ void rs64_gfx_texture_epoch_bump(void) {
     }
 }
 
+u32 rs64_gfx_tmem_load_gen(void) {
+    return load_gen;
+}
+
+u32 rs64_gfx_tmem_span_gen(u32 start, u32 len) {
+    u32 first = (start & (TMEM_SIZE - 1)) / RANGE_BYTES;
+    u32 n = len >= TMEM_SIZE ? RANGES : ((start % RANGE_BYTES) + len + RANGE_BYTES - 1) / RANGE_BYTES;
+    u32 newest = 0;
+    u32 i;
+
+    for (i = 0; i < n && i < RANGES; i++) {
+        u32 g = range_gen[(first + i) % RANGES];
+        newest = g > newest ? g : newest;
+    }
+    return newest;
+}
+
+u64 rs64_gfx_tmem_span_key(u64 h, u32 start, u32 len) {
+    u32 first = (start & (TMEM_SIZE - 1)) / 8;
+    u32 n = len >= TMEM_SIZE ? TMEM_WORDS : ((start % 8) + len + 7) / 8;
+    const WordId *run = NULL;
+    u32 i;
+
+    if (n > TMEM_WORDS) {
+        n = TMEM_WORDS;
+    }
+    for (i = 0; i < n; i++) {
+        const WordId *id = &word_ids[(first + i) % TMEM_WORDS];
+        if (run == NULL || id->key != run->key || id->first != run->first) {
+            h = rs64_hash_combine(h, id->key);
+            h = rs64_hash_combine(h, ((u64)((id->first - first) % TMEM_WORDS) << 32) | i);
+            run = id;
+        }
+    }
+    return rs64_hash_combine(h, n);
+}
+
+static u32 shadow_home(u64 params) {
+    return (u32)(params >> 32) & (SHADOW_SLOTS - 1);
+}
+
+static Shadow *shadow_find(u64 params) {
+    u32 at;
+
+    if (shadows == NULL) {
+        return NULL;
+    }
+    for (at = shadow_home(params); shadows[at].params != 0; at = (at + 1) & (SHADOW_SLOTS - 1)) {
+        if (shadows[at].params == params) {
+            return &shadows[at];
+        }
+    }
+    return NULL;
+}
+
+static void shadow_rebuild(u32 max_age) {
+    Shadow *old = shadows;
+    u32 i;
+
+    shadows = calloc(SHADOW_SLOTS, sizeof(*shadows));
+    if (shadows == NULL) {
+        fprintf(stderr, "rs64: out of memory for the texture load cache\n");
+        abort();
+    }
+    shadow_count = 0;
+    for (i = 0; old != NULL && i < SHADOW_SLOTS; i++) {
+        Shadow *s = &old[i];
+        u32 at;
+        if (s->params == 0) {
+            continue;
+        }
+        if (load_clock - s->used > max_age) {
+            free(s->copy);
+            continue;
+        }
+        for (at = shadow_home(s->params); shadows[at].params != 0; at = (at + 1) & (SHADOW_SLOTS - 1)) {
+        }
+        shadows[at] = *s;
+        shadow_count++;
+    }
+    free(old);
+}
+
+static Shadow *shadow_insert(u64 params) {
+    u32 at;
+
+    if (shadows == NULL) {
+        shadow_rebuild(0);
+    }
+    if (shadow_count >= SHADOW_LIMIT) {
+        shadow_rebuild(SHADOW_AGE);
+        if (shadow_count >= SHADOW_LIMIT * 3 / 4) {
+            shadow_rebuild(0);
+        }
+    }
+    for (at = shadow_home(params); shadows[at].params != 0; at = (at + 1) & (SHADOW_SLOTS - 1)) {
+    }
+    shadows[at].params = params;
+    shadow_count++;
+    return &shadows[at];
+}
+
+static void source_room(u32 need) {
+    if (need > source.cap) {
+        u32 cap = source.cap ? source.cap : 4096;
+        u8 *p;
+        while (cap < need) {
+            cap *= 2;
+        }
+        p = realloc(source.buf, cap);
+        if (p == NULL) {
+            fprintf(stderr, "rs64: out of memory for a texture load\n");
+            abort();
+        }
+        source.buf = p;
+        source.cap = cap;
+    }
+}
+
+static void source_begin(u32 op, u32 w0, u32 w1, const Rs64GfxTile *t) {
+    u64 p = rs64_hash_combine(op, ((u64)w0 << 32) | w1);
+    p = rs64_hash_combine(p, ((u64)timg_addr << 32) | ((u32)timg_width << 16) | ((u32)timg_fmt << 8) | timg_siz);
+    p = rs64_hash_combine(p, ((u64)t->tmem << 16) | t->line);
+    source.params = p | 1;
+    source.shadow = shadow_find(source.params);
+    source.at = 0;
+    source.same = source.shadow != NULL;
+    if (source.shadow != NULL) {
+        u32 i;
+        for (i = 0; i < source.shadow->size; i += 64) {
+            __builtin_prefetch(source.shadow->copy + i);
+        }
+    }
+}
+
+static void source_feed(const u8 *p, u32 n) {
+    Shadow *s = source.shadow;
+
+    if (source.same && source.at + n <= s->size && memcmp(s->copy + source.at, p, n) == 0) {
+        source.at += n;
+        return;
+    }
+    if (source.same) {
+        source_room(source.at);
+        memcpy(source.buf, s->copy, source.at);
+        source.same = 0;
+    }
+    source_room(source.at + n);
+    memcpy(source.buf + source.at, p, n);
+    source.at += n;
+}
+
+static u64 source_end(void) {
+    Shadow *s = source.shadow;
+    u64 content;
+
+    if (source.same && source.at == s->size) {
+        s->used = ++load_clock;
+        return rs64_hash_combine(source.params, s->content);
+    }
+    if (source.same) {
+        source_room(source.at);
+        memcpy(source.buf, s->copy, source.at);
+    }
+    content = rs64_hash_bytes(0, source.buf, source.at);
+    rs64_perf_count(RS64_PERF_TMEM_HASHES, 1);
+    if (s == NULL) {
+        s = shadow_insert(source.params);
+    }
+    if (s->size != source.at || s->copy == NULL) {
+        u8 *p = realloc(s->copy, source.at ? source.at : 1);
+        if (p == NULL) {
+            fprintf(stderr, "rs64: out of memory for a texture load copy\n");
+            abort();
+        }
+        s->copy = p;
+        s->size = source.at;
+    }
+    memcpy(s->copy, source.buf, source.at);
+    s->content = content;
+    s->used = ++load_clock;
+    return rs64_hash_combine(source.params, content);
+}
+
+static void load_end(u32 base) {
+    u64 key = source_end();
+    u32 first = (base % TMEM_SIZE) / 8;
+    u32 w;
+
+    load_gen++;
+    for (w = written_lo; w < written_hi; w++) {
+        u8 mask = written[w];
+        if (mask == 0) {
+            continue;
+        }
+        if (mask == 0xFF) {
+            word_ids[w].key = key;
+            word_ids[w].first = (u16)first;
+        } else {
+            u64 old = rs64_hash_combine(word_ids[w].key, (w - word_ids[w].first) % TMEM_WORDS);
+            u64 now = rs64_hash_combine(rs64_hash_combine(key, (w - first) % TMEM_WORDS), mask);
+            word_ids[w].key = rs64_hash_combine(now, old);
+            word_ids[w].first = (u16)w;
+        }
+        written[w] = 0;
+        range_gen[w * 8 / RANGE_BYTES] = load_gen;
+    }
+    written_lo = TMEM_WORDS;
+    written_hi = 0;
+}
+
+static void mark(u32 word, u8 bits) {
+    written[word] |= bits;
+    written_lo = word < written_lo ? word : written_lo;
+    written_hi = word + 1 > written_hi ? word + 1 : written_hi;
+}
+
+static void mark_words(u32 first, u32 n) {
+    if (n == 0) {
+        return;
+    }
+    memset(&written[first], 0xFF, n);
+    written_lo = first < written_lo ? first : written_lo;
+    written_hi = first + n > written_hi ? first + n : written_hi;
+}
+
 static void put(u32 offset, u8 value) {
     if (offset < TMEM_SIZE) {
         tmem.bytes[offset] = value;
+        mark(offset / 8, (u8)(1u << (offset % 8)));
     }
 }
 
@@ -434,6 +691,7 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
         rs64_gfx_error(f, "texture load outside memory", OP_LOADBLOCK, timg_addr + start);
         return;
     }
+    source_begin(OP_LOADBLOCK, w0, w1, t);
     base %= TMEM_SIZE;
     if (timg_siz == G_IM_SIZ_32b) {
         base &= TMEM_HALF - 1;
@@ -445,12 +703,15 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
             memcpy(&tmem.bytes[base + i + (odd ? 4 : 0)], src + i, 4);
             memcpy(&tmem.bytes[base + i + (odd ? 0 : 4)], src + i + 4, 4);
         }
+        mark_words(base / 8, i / 8);
     }
     for (; i < size; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
         u32 word = (timg_siz == G_IM_SIZ_32b ? i / 2 : i) / 8;
         int odd = dxt != 0 && ((word * dxt) >> 11) & 1;
         put_texel(base, i, timg_siz, src + i, odd);
     }
+    source_feed(src, size);
+    load_end(base);
     if (timg_siz == G_IM_SIZ_32b) {
         u32 half_words = ((size / 2u) + 7u) / 8u;
         clear_tmem_words(base / 8u, half_words);
@@ -484,6 +745,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
     if (timg_siz == G_IM_SIZ_32b) {
         base &= TMEM_HALF - 1;
     }
+    source_begin(OP_LOADTILE, w0, w1, t);
     for (r = 0; r < rows; r++) {
         u32 off = (ult + r) * timg_width * bpt + uls * bpt;
         u32 row_base = base + r * line;
@@ -494,8 +756,10 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
         src = rs64_gfx_resolve_range(timg_addr + off, row_bytes);
         if (src == NULL) {
             rs64_gfx_error(f, "texture load outside memory", OP_LOADTILE, timg_addr + off);
+            load_end(base);
             return;
         }
+        source_feed(src, row_bytes);
         for (i = 0; i < row_bytes; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
             put_texel(row_base, i, timg_siz, src + i, r & 1);
         }
@@ -507,6 +771,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
             clear_tmem_words(row_base / 8u, (row_bytes + 7u) / 8u);
         }
     }
+    load_end(base);
     at = (uls == 0 && ult == 0) ? lookup_addr_tag(timg_addr) : NULL;
     if (at != NULL && at->width != 0 && at->height != 0) {
         u32 loaded_texels_w = (timg_siz == G_IM_SIZ_4b) ? (lrs - uls + 1u) * 2u : (lrs - uls + 1u);
@@ -539,12 +804,17 @@ static void load_tlut(Rs64GfxFrame *f, u32 w0, u32 w1) {
         rs64_gfx_error(f, "palette load outside memory", OP_LOADTLUT, timg_addr + first * 2);
         return;
     }
+    source_begin(OP_LOADTLUT, w0, w1, t);
     for (i = 0; i < count; i++) {
+        u8 *word = &tmem.bytes[base + i * 8];
         for (k = 0; k < 4; k++) {
-            put(base + i * 8 + k * 2, src[i * 2]);
-            put(base + i * 8 + k * 2 + 1, src[i * 2 + 1]);
+            word[k * 2] = src[i * 2];
+            word[k * 2 + 1] = src[i * 2 + 1];
         }
     }
+    mark_words(base / 8, count);
+    source_feed(src, count * 2);
+    load_end(base);
     clear_tmem_words(base / 8u, count);
 }
 

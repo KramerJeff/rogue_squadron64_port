@@ -85,37 +85,37 @@ int rs64_gles_offscreen_init(int width, int height) {
 }
 
 int rs64_gles_target_init(int width, int height) {
-    const char *exts = (const char *)glGetString(GL_EXTENSIONS);
+    const char *exts = (const char *)RS64_GL(glGetString)(GL_EXTENSIONS);
     rs64_hd_pack_set_astc_supported(exts != NULL && strstr(exts, "GL_KHR_texture_compression_astc_ldr") != NULL);
     out_width = width;
     out_height = height;
     if (fbo == 0) {
-        glGenFramebuffers(1, &fbo);
-        glGenRenderbuffers(1, &colour_rb);
-        glGenRenderbuffers(1, &depth_rb);
+        RS64_GL(glGenFramebuffers)(1, &fbo);
+        RS64_GL(glGenRenderbuffers)(1, &colour_rb);
+        RS64_GL(glGenRenderbuffers)(1, &depth_rb);
     }
-    glBindRenderbuffer(GL_RENDERBUFFER, colour_rb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
-    glBindRenderbuffer(GL_RENDERBUFFER, depth_rb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colour_rb);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, colour_rb);
+    RS64_GL(glRenderbufferStorage)(GL_RENDERBUFFER, GL_RGBA8, width, height);
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, depth_rb);
+    RS64_GL(glRenderbufferStorage)(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colour_rb);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
+    if (RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         return -1;
     }
-    glViewport(0, 0, width, height);
-    glClearColor(0, 0, 0, 1);
-    glClearDepthf(1);
-    glDepthMask(GL_TRUE);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    RS64_GL(glViewport)(0, 0, width, height);
+    RS64_GL(glClearColor)(0, 0, 0, 1);
+    RS64_GL(glClearDepthf)(1);
+    RS64_GL(glDepthMask)(GL_TRUE);
+    RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     rs64_gles_msaa_resize(width, height);
     return 0;
 }
 
 int rs64_gles_window_bind(void) {
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glViewport(0, 0, out_width, out_height);
+    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, 0);
+    RS64_GL(glViewport)(0, 0, out_width, out_height);
     return 0;
 }
 
@@ -136,9 +136,9 @@ void rs64_gles_read_rgba(u8 *out) {
     if (flipped == NULL) {
         return;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, out_width, out_height, GL_RGBA, GL_UNSIGNED_BYTE, flipped);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    RS64_GL(glPixelStorei)(GL_PACK_ALIGNMENT, 1);
+    RS64_GL(glReadPixels)(0, 0, out_width, out_height, GL_RGBA, GL_UNSIGNED_BYTE, flipped);
     for (y = 0; y < out_height; y++) {
         memcpy(out + (size_t)y * row, flipped + (size_t)(out_height - 1 - y) * row, row);
     }

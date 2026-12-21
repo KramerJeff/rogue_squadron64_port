@@ -59,6 +59,7 @@ def parse_tsv(text):
 
 
 SYSTEM_LIBRARIES = ("libc.so.6", "libm.so.6", "libc.so", "libm.so")
+STATIC_SYSTEM_LIBRARIES = ("libc_nonshared.a",)
 
 
 def tool(env, fallbacks):
@@ -98,18 +99,25 @@ def nm_symbols(paths, defined):
     return names
 
 
+def system_library_path(lib):
+    path = subprocess.run([*compiler_command(), f"-print-file-name={lib}"], capture_output=True, text=True).stdout.strip()
+    if not path or path == lib or not pathlib.Path(path).exists():
+        return None
+    return path
+
+
 def system_symbols():
-    cc = compiler_command()
     nm = tool("RS64_NM", ["llvm-nm", "llvm-nm-18", "nm"])
     names = set()
-    for lib in SYSTEM_LIBRARIES:
-        path = subprocess.run([*cc, f"-print-file-name={lib}"], capture_output=True, text=True).stdout.strip()
-        if not path or path == lib or not pathlib.Path(path).exists():
+    libraries = [(lib, ["-D"]) for lib in SYSTEM_LIBRARIES] + [(lib, []) for lib in STATIC_SYSTEM_LIBRARIES]
+    for lib, flags in libraries:
+        path = system_library_path(lib)
+        if path is None:
             continue
-        out = subprocess.run([nm, "-D", "--defined-only", path], capture_output=True, text=True).stdout
+        out = subprocess.run([nm, *flags, "--defined-only", path], capture_output=True, text=True).stdout
         for line in out.splitlines():
             parts = line.split()
-            if parts:
+            if len(parts) >= 2:
                 names.add(parts[-1].split("@")[0])
     return names
 

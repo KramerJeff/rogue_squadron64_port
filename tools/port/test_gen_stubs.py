@@ -48,6 +48,15 @@ class ToolTest(unittest.TestCase):
         for name in ("libc.so.6", "libm.so.6", "libc.so", "libm.so"):
             self.assertIn(name, gen_stubs.SYSTEM_LIBRARIES)
 
+    def test_static_system_libraries_cover_glibc_nonshared(self):
+        self.assertIn("libc_nonshared.a", gen_stubs.STATIC_SYSTEM_LIBRARIES)
+
+    def test_system_symbols_include_atexit_from_libc_nonshared(self):
+        path = gen_stubs.system_library_path("libc_nonshared.a")
+        if path is None:
+            self.skipTest("no libc_nonshared.a")
+        self.assertIn("atexit", gen_stubs.system_symbols())
+
 
 class RenderTest(unittest.TestCase):
     def test_sorted_and_named(self):

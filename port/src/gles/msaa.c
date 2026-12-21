@@ -21,9 +21,9 @@ int rs64_msaa_samples(int setting, int gl_max_samples) {
 
 static void release(void) {
     if (msaa_fbo != 0) {
-        glDeleteFramebuffers(1, &msaa_fbo);
-        glDeleteRenderbuffers(1, &msaa_colour);
-        glDeleteRenderbuffers(1, &msaa_depth);
+        RS64_GL(glDeleteFramebuffers)(1, &msaa_fbo);
+        RS64_GL(glDeleteRenderbuffers)(1, &msaa_colour);
+        RS64_GL(glDeleteRenderbuffers)(1, &msaa_depth);
     }
     msaa_fbo = 0;
     msaa_colour = 0;
@@ -34,33 +34,33 @@ static void release(void) {
 
 static int build(int width, int height) {
     if (msaa_fbo == 0) {
-        glGenFramebuffers(1, &msaa_fbo);
-        glGenRenderbuffers(1, &msaa_colour);
-        glGenRenderbuffers(1, &msaa_depth);
+        RS64_GL(glGenFramebuffers)(1, &msaa_fbo);
+        RS64_GL(glGenRenderbuffers)(1, &msaa_colour);
+        RS64_GL(glGenRenderbuffers)(1, &msaa_depth);
     }
-    glBindRenderbuffer(GL_RENDERBUFFER, msaa_colour);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_samples, GL_RGBA8, width, height);
-    glBindRenderbuffer(GL_RENDERBUFFER, msaa_depth);
-    glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_samples, GL_DEPTH_COMPONENT24, width, height);
-    glBindFramebuffer(GL_FRAMEBUFFER, msaa_fbo);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaa_colour);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msaa_depth);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, msaa_colour);
+    RS64_GL(glRenderbufferStorageMultisample)(GL_RENDERBUFFER, msaa_samples, GL_RGBA8, width, height);
+    RS64_GL(glBindRenderbuffer)(GL_RENDERBUFFER, msaa_depth);
+    RS64_GL(glRenderbufferStorageMultisample)(GL_RENDERBUFFER, msaa_samples, GL_DEPTH_COMPONENT24, width, height);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, msaa_fbo);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaa_colour);
+    RS64_GL(glFramebufferRenderbuffer)(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msaa_depth);
+    if (RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         release();
         msaa_samples = 0;
-        glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
         return 0;
     }
     msaa_width = width;
     msaa_height = height;
-    glDisable(GL_SCISSOR_TEST);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glViewport(0, 0, width, height);
-    glClearColor(0, 0, 0, 1);
-    glClearDepthf(1);
-    glDepthMask(GL_TRUE);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
+    RS64_GL(glColorMask)(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    RS64_GL(glViewport)(0, 0, width, height);
+    RS64_GL(glClearColor)(0, 0, 0, 1);
+    RS64_GL(glClearDepthf)(1);
+    RS64_GL(glDepthMask)(GL_TRUE);
+    RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
     return 1;
 }
 
@@ -77,7 +77,7 @@ int rs64_gles_msaa_set(int setting) {
     int width;
     int height;
 
-    glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+    RS64_GL(glGetIntegerv)(GL_MAX_SAMPLES, &max_samples);
     samples = rs64_msaa_samples(setting, max_samples);
     if (samples == msaa_samples) {
         return msaa_samples;
@@ -100,9 +100,9 @@ void rs64_gles_msaa_resolve(void) {
     if (msaa_samples == 0) {
         return;
     }
-    glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, msaa_fbo);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, rs64_gles_framebuffer());
-    glBlitFramebuffer(0, 0, msaa_width, msaa_height, 0, 0, msaa_width, msaa_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
+    RS64_GL(glBindFramebuffer)(GL_READ_FRAMEBUFFER, msaa_fbo);
+    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glBlitFramebuffer)(0, 0, msaa_width, msaa_height, 0, 0, msaa_width, msaa_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
 }
