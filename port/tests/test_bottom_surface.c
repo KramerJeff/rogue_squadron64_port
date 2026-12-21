@@ -220,6 +220,7 @@ static int wait_for(int *p, int value, int ms) {
     while (load(p) < value && now_ms() < until) {
         show_frame();
     }
+    show_frame();
     return load(p) >= value;
 }
 
@@ -324,11 +325,11 @@ TEST(lost_during_draw_waits_for_the_draw) {
 }
 
 TEST(top_lost_and_bottom_lost_both_stop_drawing) {
-    int o;
+    int o = load(&opens);
     int i;
 
     rs64_present_bottom_surface_window(&win_a);
-    check(wait_for(&opens, load(&opens) + 1, 1000) && on_bottom(), "both_lost: the bottom is open first");
+    check(wait_for(&opens, o + 1, 1000) && on_bottom(), "both_lost: the bottom is open first");
     store(&top_lost, 1);
     rs64_present_surface_lost();
     rs64_present_bottom_surface_window(NULL);
