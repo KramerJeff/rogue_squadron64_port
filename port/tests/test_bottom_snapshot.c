@@ -276,6 +276,75 @@ TEST(unlimited_ammo_is_minus_one) {
     check(latest().weapon_ammo == 0, "0 ammo is 0");
 }
 
+TEST(identical_draws_publish_once) {
+    Rs64BottomState s;
+    u32 seq;
+    int i;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    for (i = 0; i < 59; i++) {
+        draw();
+    }
+    check(latest().sequence == seq, "59 identical draws publish nothing new");
+    hud.colors[2] = (struct rgba){ 0xEA, 0x00, 0x00, 0x40 };
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    s = latest();
+    check(s.sequence == seq + 1, "a shield change publishes once");
+    check(s.shield_upper == RS64_RGBA(0xEA, 0x00, 0x00, 0x40), "the published state has the new shields");
+    hud.secondaryWeaponType = 3;
+    gMissionState.secondaryWeapon = 3;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    s = latest();
+    check(s.sequence == seq + 2, "a weapon switch publishes once");
+    check(s.weapon_id == 3, "the published state has the new weapon");
+}
+
+static u8 craft_texels[4 * 2 * 2];
+static struct gMaterialSlots craft_materials[32];
+static struct TextureDataSlot craft_slots[1];
+
+TEST(new_art_publishes_once) {
+    u32 seq;
+    int i;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    __builtin_memset(craft_texels, 0xFF, sizeof(craft_texels));
+    craft_materials[21].material_type = 1;
+    craft_materials[21].textureSlot = 0;
+    craft_slots[0].format = 3;
+    craft_slots[0].levels = 1;
+    craft_slots[0].width = 4;
+    craft_slots[0].height = 2;
+    craft_slots[0].texture_data = craft_texels;
+    gMaterialSlots = craft_materials;
+    gTextureDataSlots = craft_slots;
+    gTextureSlotCount = 1;
+    gFrameRenderState.nMats = 32;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    check(latest().sequence == seq + 1, "the craft image arriving publishes once");
+    craft_texels[0] = 0x00;
+    for (i = 0; i < 10; i++) {
+        draw();
+    }
+    check(latest().sequence == seq + 2, "new craft texels publish once");
+    gMaterialSlots = NULL;
+    gTextureDataSlots = NULL;
+    gTextureSlotCount = 0;
+    gFrameRenderState.nMats = 0;
+    draw();
+    check(latest().sequence == seq + 3, "the craft image going publishes once");
+}
+
 TEST(pause_keeps_the_last_mission_frame) {
     Rs64BottomState s;
     u32 seq;

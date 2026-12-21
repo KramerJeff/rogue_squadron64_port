@@ -51,6 +51,7 @@ typedef struct {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static CachedImage images[MAX_IMAGES];
 static u32 image_next;
+static u32 art_version;
 static FontArt fonts[2];
 static const int game_font_ids[2] = {0, 4};
 
@@ -126,6 +127,7 @@ static void forget(u16 texture_id) {
     if (slot != NULL) {
         free(slot->rgba);
         slot->rgba = NULL;
+        art_version++;
     }
     pthread_mutex_unlock(&lock);
 }
@@ -193,6 +195,7 @@ static void prepare_one(u16 texture_id) {
     slot->height = img.height;
     slot->key = key;
     slot->rgba = rgba;
+    art_version++;
     pthread_mutex_unlock(&lock);
 }
 
@@ -235,7 +238,17 @@ void rs64_bottom_art_reset(void) {
         images[i].rgba = NULL;
     }
     image_next = 0;
+    art_version++;
     pthread_mutex_unlock(&lock);
+}
+
+u32 rs64_bottom_art_version(void) {
+    u32 v;
+
+    pthread_mutex_lock(&lock);
+    v = art_version;
+    pthread_mutex_unlock(&lock);
+    return v;
 }
 
 static int name_is(const u8 *entry, const char *name, size_t len) {
@@ -409,6 +422,7 @@ static void publish_font(int font, int state, const Glyph *glyphs) {
         __builtin_memcpy(fonts[font].glyph, glyphs, sizeof(fonts[font].glyph));
     }
     fonts[font].state = state;
+    art_version++;
     pthread_mutex_unlock(&lock);
 }
 

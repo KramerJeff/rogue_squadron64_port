@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,7 @@
 #define CONE_SEGMENTS 16
 #define MAX_LINE 160
 #define MAX_LINES 8
+#define TEXT_CACHE 64
 
 #define BEZEL RS64_RGBA(0xFF, 0x8F, 0x20, 0xFF)
 #define BEZEL_DARK RS64_RGBA(0x7A, 0x3E, 0x0A, 0xFF)
@@ -46,6 +48,24 @@ typedef struct {
     float opacity;
 } Builder;
 
+typedef struct {
+    int font;
+    int len;
+    char s[MAX_LINE];
+    u64 layout;
+    int w, h;
+    u64 key;
+    u32 *rgba;
+} CachedText;
+
+static CachedText text_cache[TEXT_CACHE];
+static u32 text_next;
+static unsigned text_composed;
+
+unsigned rs64_bottom_text_composed(void) {
+    return text_composed;
+}
+
 static void frame_clear(Rs64GfxFrame *f) {
     u32 i;
 
@@ -66,7 +86,7 @@ static void frame_clear(Rs64GfxFrame *f) {
     memset(&f->vi, 0, sizeof(f->vi));
 }
 
-static int add_texture(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap) {
+static int add_texture_keyed(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap, u64 key) {
     Rs64GfxTexture *t;
 
     if (f->texture_count == f->texture_cap) {
@@ -86,8 +106,16 @@ static int add_texture(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap) {
     t->clamp_s = t->clamp_t = (u8)!wrap;
     t->nearest = 1;
     t->rgba = rgba;
-    t->key = rs64_hash_bytes(((u64)w << 32) ^ (u64)h, rgba, (size_t)w * h * 4);
+    t->key = key;
     return (int)f->texture_count++;
+}
+
+static u64 texture_key(const u32 *rgba, int w, int h) {
+    return rs64_hash_bytes(((u64)w << 32) ^ (u64)h, rgba, (size_t)w * h * 4);
+}
+
+static int add_texture(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap) {
+    return add_texture_keyed(f, rgba, w, h, wrap, texture_key(rgba, w, h));
 }
 
 static Rs64GfxDraw *open_draw(Builder *b, int texture) {
@@ -217,6 +245,54 @@ static void vb_arc(Builder *b, float r, float stroke, float x0, float y0, float 
         vb_angle(x0, y0), vb_angle(x1, y1), 24, c);
 }
 
+static CachedText *find_text(int font, const char *s, int len, u64 layout, int w, int h) {
+    u32 i;
+
+    for (i = 0; i < TEXT_CACHE; i++) {
+        CachedText *t = &text_cache[i];
+        if (t->rgba != NULL && t->font == font && t->len == len && t->layout == layout && t->w == w && t->h == h &&
+            memcmp(t->s, s, (size_t)len) == 0) {
+            return t;
+        }
+    }
+    return NULL;
+}
+
+static CachedText *compose_text(int font, const char *s, int len, u64 layout, const Rs64BottomImage *glyphs,
+                                const int *at, int count, int w, int h) {
+    CachedText *t;
+    u32 *rgba = calloc((size_t)w * h, sizeof(u32));
+    int i;
+
+    if (rgba == NULL) {
+        return NULL;
+    }
+    text_composed++;
+    for (i = 0; i < count; i++) {
+        int gx, gy;
+        for (gy = 0; gy < glyphs[i].height; gy++) {
+            for (gx = 0; gx < glyphs[i].width; gx++) {
+                u32 p = glyphs[i].rgba[gy * glyphs[i].width + gx];
+                u32 *dst = &rgba[gy * w + at[i] + gx];
+                if ((p >> 24) > (*dst >> 24)) {
+                    *dst = p;
+                }
+            }
+        }
+    }
+    t = &text_cache[text_next++ % TEXT_CACHE];
+    free(t->rgba);
+    t->font = font;
+    t->len = len;
+    memcpy(t->s, s, (size_t)len);
+    t->layout = layout;
+    t->w = w;
+    t->h = h;
+    t->key = texture_key(rgba, w, h);
+    t->rgba = rgba;
+    return t;
+}
+
 static int text(Builder *b, int font, const char *s, int len, int scale, float x, float y, u32 c) {
     Rs64BottomImage glyphs[MAX_LINE];
     int at[MAX_LINE];
@@ -225,6 +301,8 @@ static int text(Builder *b, int font, const char *s, int len, int scale, float x
     int w = 0;
     int h = 0;
     int i;
+    u64 layout = (u64)font;
+    CachedText *t;
     u32 *rgba;
 
     if (len > MAX_LINE) {
@@ -239,29 +317,27 @@ static int text(Builder *b, int font, const char *s, int len, int scale, float x
             count++;
             w = pen + g.width > w ? pen + g.width : w;
             h = g.height > h ? g.height : h;
+            layout = rs64_hash_combine(layout, (u64)(uintptr_t)g.rgba);
+            layout = rs64_hash_combine(layout, ((u64)g.width << 48) ^ ((u64)g.height << 32) ^ (u32)pen);
         }
         pen += advance;
     }
     if (count == 0 || w <= 0 || h <= 0) {
         return 0;
     }
-    rgba = calloc((size_t)w * h, sizeof(u32));
+    t = find_text(font, s, len, layout, w, h);
+    if (t == NULL) {
+        t = compose_text(font, s, len, layout, glyphs, at, count, w, h);
+    }
+    if (t == NULL) {
+        return 0;
+    }
+    rgba = malloc((size_t)w * h * sizeof(u32));
     if (rgba == NULL) {
         return 0;
     }
-    for (i = 0; i < count; i++) {
-        int gx, gy;
-        for (gy = 0; gy < glyphs[i].height; gy++) {
-            for (gx = 0; gx < glyphs[i].width; gx++) {
-                u32 p = glyphs[i].rgba[gy * glyphs[i].width + gx];
-                u32 *dst = &rgba[gy * w + at[i] + gx];
-                if ((p >> 24) > (*dst >> 24)) {
-                    *dst = p;
-                }
-            }
-        }
-    }
-    image(b, add_texture(b->f, rgba, w, h, 0), x, y, x + (float)w * scale, y + (float)h * scale, c);
+    memcpy(rgba, t->rgba, (size_t)w * h * sizeof(u32));
+    image(b, add_texture_keyed(b->f, rgba, w, h, 0, t->key), x, y, x + (float)w * scale, y + (float)h * scale, c);
     return h * scale;
 }
 
