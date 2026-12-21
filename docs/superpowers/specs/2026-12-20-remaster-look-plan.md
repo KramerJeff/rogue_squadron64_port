@@ -17,6 +17,8 @@ renderer gives us today", the foundation, and the items whose claims about the c
   settings (see "Classic / remaster toggle"). A later enhancement lets the player toggle individual parts.
 - **Thor models:** budget for the Base, Pro and Max. The Lite (Snapdragon 865) is not a target for the remaster look;
   it keeps the N64 look and the polish roadmap's settings.
+- **The N64's highlight slip is left out of the remaster look (2026-12-21).** Highlights use the light's full colour
+  there. The N64 look keeps the slip (see item 5).
 
 ## Intent
 
@@ -192,8 +194,8 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
   N64's colour and only the space between changes. A strength setting can push the specular further for a more modern
   look. A light list per mesh splits batches: measure the draw count.
 - **The highlight slip:** the N64's own highlight only touches red (see "What the renderer gives us today"). Matching
-  the N64 at each vertex keeps that; a proper coloured highlight means leaving the slip out. The plan: leave it out in
-  the remaster look and keep it in the N64 look. The owner confirms this by eye in R2.
+  the N64 at each vertex keeps that; a proper coloured highlight means leaving the slip out. The remaster look leaves
+  it out and the N64 look keeps it (owner, 2026-12-21).
 - **Data:** normals and lights: all in `lit_faces.c` already, reached through the frame light record. Material specular
   and shininess come with each face.
 - **Game code changes:** none (`lit_faces.c` is port code). Note: the game caches lighting by normal and shininess, so
