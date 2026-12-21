@@ -383,7 +383,6 @@ TEST(pages_switch_with_lb_rb) {
 }
 
 TEST(controls_rows_render) {
-    static unsigned char rgba[RS64_PANEL_W * RS64_PANEL_H * 4];
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     unsigned char rows[7];
     size_t n;
@@ -409,7 +408,6 @@ TEST(controls_rows_render) {
         }
     }
     check(rs64_panel_height() > 0, "the controls box has a height");
-    rs64_panel_render(rgba);
 }
 
 TEST(capture_binds_fresh_press) {

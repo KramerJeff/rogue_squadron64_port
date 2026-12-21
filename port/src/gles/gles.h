@@ -24,6 +24,7 @@ int rs64_gles_offscreen_init(int width, int height);
 int rs64_gles_target_init(int width, int height);
 int rs64_gles_window_bind(void);
 void rs64_gles_draw_frame(const Rs64GfxFrame *f);
+void rs64_gles_draw_frame_over(const Rs64GfxFrame *f, int out_w, int out_h);
 void rs64_gles_read_rgba(u8 *out);
 void rs64_gles_size(int *width, int *height);
 unsigned int rs64_gles_framebuffer(void);

@@ -124,10 +124,6 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
     return 0;
 }
 
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th) {
-    gl_used();
-}
-
 void rs64_game_request_pause(int pause) {
 }
 
