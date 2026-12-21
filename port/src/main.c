@@ -35,6 +35,8 @@
 #include "bottom/snapshot.h"
 #include "settings.h"
 #include "panel.h"
+#include "controls.h"
+#include "controls_actions.h"
 
 void rs_main(void);
 
@@ -245,6 +247,7 @@ int rs64_main(int argc, char **argv) {
     const char *frame_stats = getenv("RS64_FRAME_STATS");
     uintptr_t image_first;
     uintptr_t image_last;
+    rs64_controls_action_fn = rs64_controls_game_action;
     if (app != NULL) {
         uintptr_t first;
         uintptr_t last;

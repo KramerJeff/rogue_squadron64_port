@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input.h"
+#include "../controls.h"
 #include "../panel.h"
 
 #ifndef __ANDROID__
@@ -15,23 +16,8 @@
 
 #undef errno
 
-#define DEAD_ZONE RS64_INPUT_DEAD_ZONE
-#define AXIS_MAX 32767
 #define STICK_MAX 80
 #define HALF 16384
-
-static s8 scale_axis(int v) {
-    int mag = v < 0 ? -v : v;
-    int out;
-    if (mag <= DEAD_ZONE) {
-        return 0;
-    }
-    if (mag > AXIS_MAX) {
-        mag = AXIS_MAX;
-    }
-    out = ((mag - DEAD_ZONE) * STICK_MAX + (AXIS_MAX - DEAD_ZONE) / 2) / (AXIS_MAX - DEAD_ZONE);
-    return (s8)(v < 0 ? -out : out);
-}
 
 static int key_axis(u32 keys, u32 minus, u32 plus) {
     int v = 0;
@@ -48,6 +34,7 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     u16 b = 0;
     u32 p = in->buttons;
     u32 k = in->keys;
+    int n;
 
     rs64_panel_input(in);
     if (rs64_panel_swallowing()) {
@@ -58,20 +45,15 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
         return;
     }
 
-    if (p & RS64_PAD_A) b |= A_BUTTON;
-    if (p & RS64_PAD_B) b |= B_BUTTON;
-    if (p & RS64_PAD_START) b |= START_BUTTON;
-    if (p & RS64_PAD_LB) b |= L_TRIG;
-    if (p & RS64_PAD_DPAD_UP) b |= U_JPAD;
-    if (p & RS64_PAD_DPAD_DOWN) b |= D_JPAD;
-    if (p & RS64_PAD_DPAD_LEFT) b |= L_JPAD;
-    if (p & RS64_PAD_DPAD_RIGHT) b |= R_JPAD;
-    if (in->lt >= HALF) b |= Z_TRIG;
-    if (in->rt >= HALF) b |= R_TRIG;
-    if (in->ry <= -HALF) b |= U_CBUTTONS;
-    if (in->ry >= HALF) b |= D_CBUTTONS;
-    if (in->rx <= -HALF) b |= L_CBUTTONS;
-    if (in->rx >= HALF) b |= R_CBUTTONS;
+    for (n = 0; n < RS64_N64_COUNT; n++) {
+        if (rs64_controls_source_held(in, rs64_controls_binding((Rs64N64Button)n))) {
+            b |= rs64_controls_n64_bit((Rs64N64Button)n);
+        }
+    }
+    if ((p & RS64_PAD_DPAD_UP) && rs64_controls_bound_to(RS64_SRC_DPAD_UP) == RS64_N64_COUNT) b |= U_JPAD;
+    if ((p & RS64_PAD_DPAD_DOWN) && rs64_controls_bound_to(RS64_SRC_DPAD_DOWN) == RS64_N64_COUNT) b |= D_JPAD;
+    if ((p & RS64_PAD_DPAD_LEFT) && rs64_controls_bound_to(RS64_SRC_DPAD_LEFT) == RS64_N64_COUNT) b |= L_JPAD;
+    if ((p & RS64_PAD_DPAD_RIGHT) && rs64_controls_bound_to(RS64_SRC_DPAD_RIGHT) == RS64_N64_COUNT) b |= R_JPAD;
     if (k & RS64_KEY_X) b |= A_BUTTON;
     if (k & RS64_KEY_C) b |= B_BUTTON;
     if (k & RS64_KEY_A) b |= Z_TRIG;
@@ -83,8 +65,11 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     if (k & RS64_KEY_ENTER) b |= START_BUTTON;
 
     out->button = b;
-    out->stick_x = scale_axis(in->lx);
-    out->stick_y = scale_axis(-(int)in->ly);
+    out->stick_x = rs64_controls_stick(in->lx);
+    out->stick_y = rs64_controls_stick(-(int)in->ly);
+    if (rs64_controls_invert_y()) {
+        out->stick_y = (s8)-out->stick_y;
+    }
     if (k & (RS64_KEY_LEFT | RS64_KEY_RIGHT)) {
         out->stick_x = (s8)key_axis(k, RS64_KEY_LEFT, RS64_KEY_RIGHT);
     }

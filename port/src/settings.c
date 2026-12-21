@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "controls.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -110,6 +111,7 @@ unsigned rs64_settings_generation(void) {
 }
 
 void rs64_settings_reset(void) {
+    rs64_controls_reset();
     int i;
     for (i = 0; i < RS64_SET_COUNT; i++) {
         store_value((Rs64Setting)i, 0);
@@ -157,6 +159,7 @@ static void parse_line(char *line) {
         }
         return;
     }
+    rs64_controls_parse(key, val);
 }
 
 int rs64_settings_load(const char *path) {
@@ -194,6 +197,9 @@ int rs64_settings_save(const char *path) {
         if (fprintf(f, "%s=%s\n", infos[i].key, infos[i].values[v]) < 0) {
             ok = 0;
         }
+    }
+    if (!rs64_controls_write(f)) {
+        ok = 0;
     }
     if (fclose(f) != 0) {
         ok = 0;

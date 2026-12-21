@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/controls.h"
 #include "../src/input/input.h"
 #include "../src/overlay.h"
 #include "../src/panel.h"
@@ -267,7 +268,85 @@ static void read_data_fills_port_0_from_the_hook(void) {
     check(pads[0].errno == 0 && pads[0].button == 0 && pads[0].stick_x == 0, "no hook: port 0 connected and neutral");
 }
 
+static void start_moved_to_y(void) {
+    RS64InputState in;
+    OSContPad out;
+    rs64_controls_reset();
+    rs64_controls_bind(RS64_N64_START, RS64_SRC_Y);
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_START;
+    out = map(&in);
+    check((out.button & START_BUTTON) == 0, "start moved: pad START does nothing");
+    in.buttons = RS64_PAD_Y;
+    out = map(&in);
+    check((out.button & START_BUTTON) != 0, "start moved: pad Y gives START");
+    in.buttons = 0;
+    map(&in);
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    check(rs64_panel_open() == 1, "start moved: Select still opens the panel");
+    in.buttons = 0;
+    map(&in);
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    check(rs64_panel_open() == 0, "start moved: Select closes the panel");
+    in.buttons = 0;
+    map(&in);
+    rs64_controls_reset();
+}
+
+static void unbound_x_does_nothing(void) {
+    rs64_controls_reset();
+    pad_button(RS64_PAD_X, 0, "X");
+    pad_button(RS64_PAD_Y, 0, "Y");
+    pad_button(RS64_PAD_RB, 0, "RB");
+}
+
+static void dpad_override(void) {
+    rs64_controls_reset();
+    rs64_controls_bind(RS64_N64_A, RS64_SRC_DPAD_UP);
+    pad_button(RS64_PAD_DPAD_UP, A_BUTTON, "dpad up bound to A");
+    pad_button(RS64_PAD_DPAD_DOWN, D_JPAD, "dpad down");
+    rs64_controls_reset();
+}
+
+static void invert_y(void) {
+    RS64InputState in;
+    OSContPad out;
+    rs64_controls_reset();
+    memset(&in, 0, sizeof(in));
+    in.ly = -32768;
+    rs64_controls_set_invert_y(1);
+    out = map(&in);
+    check(out.stick_y == -80, "invert on: stick up gives -80");
+    rs64_controls_set_invert_y(0);
+    out = map(&in);
+    check(out.stick_y == 80, "invert off: stick up gives 80");
+    rs64_controls_set_invert_y(1);
+    in.ly = 0;
+    in.keys = RS64_KEY_UP;
+    out = map(&in);
+    check(out.stick_y == 80, "invert on: the up arrow still gives 80");
+    rs64_controls_reset();
+}
+
+static void smooth_response_applies(void) {
+    RS64InputState in;
+    OSContPad out;
+    int linear;
+    rs64_controls_reset();
+    memset(&in, 0, sizeof(in));
+    in.lx = 16000;
+    linear = rs64_controls_stick(16000);
+    rs64_controls_set_response(RS64_RESPONSE_SMOOTH);
+    out = map(&in);
+    check(out.stick_x == rs64_controls_stick(16000), "smooth: stick_x follows the controls module");
+    check(out.stick_x < linear, "smooth: less than linear at 16000");
+    rs64_controls_reset();
+}
+
 int main(void) {
+    rs64_controls_reset();
     neutral_gives_nothing();
     pad_buttons();
     test_dpad_maps_to_n64_dpad();
@@ -282,6 +361,11 @@ int main(void) {
     keys_and_pad_combine();
     poll_without_device_is_connected_and_neutral();
     read_data_fills_port_0_from_the_hook();
+    start_moved_to_y();
+    unbound_x_does_nothing();
+    dpad_override();
+    invert_y();
+    smooth_response_applies();
     if (failures != 0) {
         return 1;
     }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/controls.h"
 #include "../src/settings.h"
 
 static int failures;
@@ -159,7 +160,78 @@ static void test_fill_label_and_file_value(void) {
     check(rs64_settings_get(RS64_SET_WIDESCREEN) == 2, "widescreen=fill loads as 2");
 }
 
+static void test_controls_round_trip(void) {
+    char dir[512], path[600];
+    make_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    rs64_settings_reset();
+    rs64_controls_bind(RS64_N64_Z, RS64_SRC_X);
+    rs64_controls_set_dead_zone_step(1);
+    rs64_controls_set_response(RS64_RESPONSE_SMOOTH);
+    rs64_controls_set_invert_y(1);
+    rs64_settings_set(RS64_SET_WIDESCREEN, 2);
+    check(rs64_settings_save(path) == 1, "save works with controls");
+    rs64_settings_reset();
+    check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT, "reset restores Z");
+    check(rs64_settings_load(path) == 1, "load works with controls");
+    check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_X, "Z binding survives the file");
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_A, "other bindings survive the file");
+    check(rs64_controls_dead_zone_step() == 1, "dead zone survives the file");
+    check(rs64_controls_response() == RS64_RESPONSE_SMOOTH, "response survives the file");
+    check(rs64_controls_invert_y() == 1, "invert survives the file");
+    check(rs64_settings_get(RS64_SET_WIDESCREEN) == 2, "graphics keys survive beside controls");
+    rs64_settings_reset();
+}
+
+static void test_controls_bad_values_keep_defaults(void) {
+    char dir[512], path[600];
+    make_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    write_file(path, "bind_z=banana\nstick_dead_zone=7\nstick_response=wobbly\ninvert_y=maybe\n");
+    check(rs64_settings_load(path) == 1, "a file with bad controls loads");
+    check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT, "bad bind keeps Z on LT");
+    check(rs64_controls_dead_zone_step() == 3, "bad dead zone keeps step 3");
+    check(rs64_controls_response() == RS64_RESPONSE_LINEAR, "bad response keeps linear");
+    check(rs64_controls_invert_y() == 0, "bad invert keeps off");
+}
+
+static void test_controls_duplicate_binds_stay_one_to_one(void) {
+    int b, c, seen;
+    char dir[512], path[600];
+    make_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    write_file(path, "bind_a=pad_x\nbind_b=pad_x\n");
+    check(rs64_settings_load(path) == 1, "a duplicate file loads");
+    check(rs64_controls_binding(RS64_N64_B) == RS64_SRC_X, "B ends on X");
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_B, "A takes B's old source");
+    for (b = 0; b < RS64_N64_COUNT; b++) {
+        seen = 0;
+        for (c = 0; c < RS64_N64_COUNT; c++) {
+            if (rs64_controls_binding((Rs64N64Button)c) == rs64_controls_binding((Rs64N64Button)b)) {
+                seen++;
+            }
+        }
+        check(seen == 1, "no source drives two buttons");
+    }
+    rs64_settings_reset();
+}
+
+static void test_controls_missing_file_resets(void) {
+    char dir[512], path[600];
+    make_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/none.ini", dir);
+    rs64_controls_bind(RS64_N64_A, RS64_SRC_Y);
+    rs64_controls_set_invert_y(1);
+    check(rs64_settings_load(path) == 0, "a missing file returns 0");
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_A, "a missing file restores A");
+    check(rs64_controls_invert_y() == 0, "a missing file restores invert");
+}
+
 int main(void) {
+    test_controls_round_trip();
+    test_controls_bad_values_keep_defaults();
+    test_controls_duplicate_binds_stay_one_to_one();
+    test_controls_missing_file_resets();
     test_defaults_are_zero();
     test_set_ignores_out_of_range();
     test_set_bumps_generation_only_on_change();

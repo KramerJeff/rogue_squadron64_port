@@ -4,12 +4,19 @@
 #include "input/input.h"
 #include "settings.h"
 
-#define RS64_PANEL_LINES (RS64_SET_COUNT + 3)
+#define RS64_PANEL_CONTROL_ROWS 14
+#define RS64_PANEL_LINES (RS64_PANEL_CONTROL_ROWS + 4)
 #define RS64_PANEL_COLUMNS 28
 #define RS64_PANEL_MARGIN 4
 #define RS64_PANEL_W (RS64_PANEL_COLUMNS * 6 - 1 + 2 * RS64_PANEL_MARGIN)
 #define RS64_PANEL_H (RS64_PANEL_LINES * 9 - 2 + 2 * RS64_PANEL_MARGIN)
 
+enum { RS64_PANEL_PAGE_GRAPHICS, RS64_PANEL_PAGE_CONTROLS };
+
+extern long long (*rs64_panel_now_ms)(void);
+
+int rs64_panel_page(void);
+int rs64_panel_capturing(void);
 void rs64_panel_input(const RS64InputState *in);
 int rs64_panel_open(void);
 int rs64_panel_swallowing(void);

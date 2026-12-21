@@ -389,3 +389,17 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 1. In the app, open the panel (Select), turn FRAME TIMES on and ANTI-ALIASING to 4X, close it and fly level 0.
 2. Edges of the craft and the hills should be smooth, and the readout's AVG should stay under 33 ms.
 3. Set 2X and OFF in turn; OFF should look exactly as before.
+
+## Controls
+
+The settings panel (Select) has a second page for the controls. RB opens it from the Graphics page and LB goes back.
+
+1. Press Select to open the panel, then RB to reach CONTROLS.
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
+4. If that input already drives another N64 button, the two swap, so every N64 button always has an input.
+5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
+6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, 24%, LINEAR, OFF.
+7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
+
+Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
