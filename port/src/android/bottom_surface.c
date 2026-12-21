@@ -1,5 +1,4 @@
 #include <EGL/egl.h>
-#include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <jni.h>
@@ -87,10 +86,6 @@ static void bottom_show(unsigned int framebuffer, int width, int height) {
     EGLSurface read = eglGetCurrentSurface(EGL_READ);
     EGLint w = 0;
     EGLint h = 0;
-    int x;
-    int y;
-    int vw;
-    int vh;
 
     if (surface == EGL_NO_SURFACE || c == EGL_NO_CONTEXT) {
         return;
@@ -104,15 +99,7 @@ static void bottom_show(unsigned int framebuffer, int width, int height) {
     }
     eglQuerySurface(display, surface, EGL_WIDTH, &w);
     eglQuerySurface(display, surface, EGL_HEIGHT, &h);
-    rs64_viewport_fit(w, h, width, height, &x, &y, &vw, &vh);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glViewport(0, 0, w, h);
-    glDisable(GL_SCISSOR_TEST);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glBlitFramebuffer(0, 0, width, height, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    rs64_present_bottom_blit(framebuffer, width, height, w, h);
     if (!eglSwapBuffers(display, surface)) {
         if (!show_failed) {
             egl_failed("eglSwapBuffers");

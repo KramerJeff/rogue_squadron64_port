@@ -28,6 +28,7 @@ void rs64_present_show(u32 colour_image);
 void rs64_present_screenshot_at_exit(const char *path);
 int rs64_present_exit_after_frames(int frames);
 int rs64_present_write_screenshot(const char *path);
+int rs64_present_run(int (*fn)(void *arg), void *arg);
 u32 rs64_present_presented(void);
 void rs64_present_surface_lost(void);
 void rs64_present_surface_restored(void);
