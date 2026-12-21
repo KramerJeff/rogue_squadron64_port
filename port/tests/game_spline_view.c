@@ -2,16 +2,15 @@
 
 #include <stddef.h>
 
-void rs64t_spline_view(size_t *o) {
-    o[0] = offsetof(struct UnkType1Src, unk1C);
-    o[1] = offsetof(struct UnkType1Src, unk20);
-    o[2] = offsetof(struct UnkType1Src, length);
-    o[3] = offsetof(struct UnkType1Src, eventCount);
-    o[4] = offsetof(struct UnkType1Src, events);
-    o[5] = offsetof(struct UnkType1Src, addCountIdx);
-    o[6] = offsetof(struct UnkType1Src, unk50);
-    o[7] = offsetof(struct UnkType1Src, cmdTableOffset);
-}
+_Static_assert(offsetof(struct UnkType1Src, unk1C) == 0x1C, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, unk20) == 0x20, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, length) == 0x24, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, eventCount) == 0x28, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, events) == 0x2C, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, addCountIdx) == 0x40, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, unk50) == 0x50, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkType1Src, cmdTableOffset) == 0xD8, "spline node field at its DAT offset");
+_Static_assert(offsetof(struct UnkScriptCursor, kind) == 0x18, "the type-4 name message kind is at 0x18 as the wingman reads it");
 
 int rs64t_type1_waits(void) {
     struct UnkType1Anim s;
@@ -25,8 +24,4 @@ int rs64t_type1_waits(void) {
     s.waitBooleanIdx = 1;
     ok = ok && TYPE1_WAITING(&s);
     return ok;
-}
-
-size_t rs64t_script_cursor_kind(void) {
-    return offsetof(struct UnkScriptCursor, kind);
 }

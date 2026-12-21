@@ -19,19 +19,8 @@ extern char *rs64t_found_name;
 extern void *rs64t_spawn_arg;
 extern u8 rs64t_spawn_priority;
 
-unsigned long rs64t_heavy_node_parent(void);
-unsigned long rs64t_heavy_node_mtx(void);
-unsigned long rs64t_heavy_chain_parent(void);
-unsigned long rs64t_heavy_chain_mtx(void);
 s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg);
 void setRandomPartLaunch(f32 *tmpl);
-
-TEST(heavy_mech_nodes_are_mesh_nodes) {
-    check(rs64t_heavy_node_parent() == offsetof(struct meshdef0_inner, parent), "heavy mech node parent");
-    check(rs64t_heavy_node_mtx() == offsetof(struct meshdef0_inner, mtx), "heavy mech node matrix");
-    check(rs64t_heavy_chain_parent() == offsetof(struct meshdef0_inner, parent), "chain node parent");
-    check(rs64t_heavy_chain_mtx() == offsetof(struct meshdef0_inner, mtx), "chain node matrix");
-}
 
 static struct meshdef0_inner gPartParent;
 static struct meshdef0_inner gPart;

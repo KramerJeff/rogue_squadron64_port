@@ -1,8 +1,13 @@
 #include "mission_overlay/npc_radar_dish.c"
 
-unsigned long rs64t_actor_radar_dish_audio(void) {
-    return sizeof(((struct RadarDish *)0)->audio);
-}
+#include "factor5_list.h"
+
+_Static_assert(sizeof(((struct RadarDish *)0)->audio) >= sizeof(struct SndEmitter), "radar dish audio node holds an emitter");
+_Static_assert(offsetof(struct UnkMinimalNpcCtx, tmpl) == offsetof(struct RadarDish, tmpl), "radar dish init view tmpl");
+_Static_assert(offsetof(struct UnkMinimalNpcCtx, obj) == offsetof(struct RadarDish, obj), "radar dish init view obj");
+_Static_assert(offsetof(struct UnkMinimalNpcCtx, turnSpeed) == offsetof(struct RadarDish, turnSpeed), "radar dish init view turn speed");
+_Static_assert(offsetof(struct UnkMinimalNpcCtx, state) == offsetof(struct RadarDish, state), "radar dish init view state");
+_Static_assert(offsetof(struct UnkMinimalNpcOwner, ctx) == offsetof(struct NpcContext, ctx), "radar dish init owner ctx");
 
 extern void *rs64t_last_identity;
 
@@ -18,12 +23,4 @@ int rs64t_actor_radar_dish_pose(void) {
     rs64t_last_identity = NULL;
     radarDishPoseDish(&npc, (u8 *)&mat, &node);
     return ok && rs64t_last_identity == (void *)mat.mtx;
-}
-
-int rs64t_actor_radar_dish_init_view(void) {
-    return offsetof(struct UnkMinimalNpcCtx, tmpl) == offsetof(struct RadarDish, tmpl) &&
-           offsetof(struct UnkMinimalNpcCtx, obj) == offsetof(struct RadarDish, obj) &&
-           offsetof(struct UnkMinimalNpcCtx, turnSpeed) == offsetof(struct RadarDish, turnSpeed) &&
-           offsetof(struct UnkMinimalNpcCtx, state) == offsetof(struct RadarDish, state) &&
-           offsetof(struct UnkMinimalNpcOwner, ctx) == offsetof(struct NpcContext, ctx);
 }

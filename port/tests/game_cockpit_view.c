@@ -2,15 +2,11 @@
 
 #include <stddef.h>
 
-void rs64t_cockpit_view(size_t *o) {
-    o[0] = offsetof(struct CockpitModel, mtx);
-    o[1] = offsetof(struct CockpitMesh, node);
-    o[2] = offsetof(struct CockpitLightState, elements);
-    o[3] = offsetof(struct CockpitNpc, timer) + sizeof(f32);
-    o[4] = sizeof(struct CockpitNpc);
-    o[5] = sizeof(struct CockpitLightState);
-    o[6] = offsetof(struct CockpitMsg, head);
-}
+_Static_assert(offsetof(struct CockpitModel, mtx) == offsetof(struct MeshInstance, meshdef0[0].mtx), "cockpit model matrix is the mesh's first node matrix");
+_Static_assert(offsetof(struct CockpitMesh, node) == offsetof(struct MeshInstance, meshdef0), "cockpit draw node is the mesh's first node");
+_Static_assert(offsetof(struct CockpitLightState, elements) >= offsetof(struct CockpitNpc, timer) + sizeof(f32), "cockpit lights start after the cockpit's own fields");
+_Static_assert(sizeof(struct CockpitNpc) >= sizeof(struct CockpitLightState), "cockpit context holds its lights");
+_Static_assert(offsetof(struct CockpitMsg, head) == 3 * sizeof(void *), "cockpit draw list is the fourth render list");
 
 struct player_struct gPlayers[1];
 

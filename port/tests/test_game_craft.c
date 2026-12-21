@@ -39,7 +39,6 @@ f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *a, f32 *out) {
     return 100.0f;
 }
 
-void rs64t_craft_anim_view(size_t *o);
 void rs64t_craft_anim_request(u8 mode);
 u8 rs64t_craft_glow_quads(s16 *center);
 f32 rs64t_craft_glow_prev_speed(void);
@@ -257,16 +256,6 @@ TEST(rumble_patterns_are_whole_records) {
     initPlayerRumblePatterns(craft);
     check(((struct PlayerRumblePattern *)gRumblePatterns[5])->onTimes == rumblePatternOnTimes[5], "pattern 5 on times");
     check(((struct PlayerRumblePattern *)gRumblePatterns[12])->offTimes == rumblePatternOffTimes[12], "pattern 12 off times");
-}
-
-TEST(glow_views_follow_the_mesh) {
-    size_t o[5];
-    rs64t_craft_anim_view(o);
-    check(o[0] == offsetof(struct meshdef1, flags), "glow node flags");
-    check(o[1] == offsetof(struct meshdef1, facegroup_pointer), "glow node face group");
-    check(o[2] == offsetof(struct meshdef1, vertex_pointers), "glow node vertices");
-    check(o[3] == offsetof(struct facegroup, face_offset), "glow mesh faces");
-    check(o[4] == offsetof(struct facegroup, face_count), "glow mesh face count");
 }
 
 TEST(engine_glow_and_trails_read_the_craft) {

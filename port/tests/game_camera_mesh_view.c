@@ -2,9 +2,9 @@
 
 #include <stddef.h>
 
-void rs64t_camera_mesh_view(size_t *o) {
-    o[0] = offsetof(struct UnkRenderCtx, farDistance);
-}
+#include "main/scene_slot_types.h"
+
+_Static_assert(offsetof(struct UnkRenderCtx, farDistance) == offsetof(struct SceneViewCamera, farPlane), "mesh visibility far distance is the camera far plane");
 
 int rs64t_named_child_node(void) {
     static struct object_entry entry;

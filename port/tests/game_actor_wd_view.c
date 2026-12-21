@@ -2,22 +2,39 @@
 
 #include <stddef.h>
 
-unsigned long rs64t_actor_wd_slot(void) {
-    return offsetof(struct WdActorObject, ownerSlot);
-}
+#include "factor5_list.h"
+#include "main/heavy_mech_effects.h"
+#include "main/object_collision.h"
+#include "mission_overlay/object_context_pool.h"
 
-unsigned long rs64t_actor_wd_move(void) {
-    return offsetof(struct WdActorMoveView, moveType);
-}
-
-unsigned long rs64t_actor_wd_hit_part(void) {
-    return offsetof(struct WdHitSrc, part);
-}
-
-unsigned long rs64t_actor_wd_audio(void) {
-    return sizeof(((struct WdCtx *)0)->audio1) < sizeof(((struct WdCtx *)0)->audio2) ? sizeof(((struct WdCtx *)0)->audio1)
-                                                                                        : sizeof(((struct WdCtx *)0)->audio2);
-}
+_Static_assert(offsetof(struct WdActorObject, ownerSlot) == offsetof(struct ActorObject, npcSlot), "devastator view npc slot");
+_Static_assert(offsetof(struct WdActorMoveView, moveType) == offsetof(struct ActorObject, moveType), "devastator view move type");
+_Static_assert(offsetof(struct WdHitSrc, part) == offsetof(struct SegmentSphereHit, part), "devastator hit view part");
+_Static_assert(sizeof(((struct WdCtx *)0)->audio1) >= sizeof(struct SndEmitter), "devastator audio node 1 holds an emitter");
+_Static_assert(sizeof(((struct WdCtx *)0)->audio2) >= sizeof(struct SndEmitter), "devastator audio node 2 holds an emitter");
+_Static_assert(offsetof(struct WdVortexMesh, node) == offsetof(struct MeshInstance, meshdef0), "devastator vortex mesh node");
+_Static_assert(offsetof(struct WdVortexMesh, rootMtx) == offsetof(struct MeshInstance, meshdef0[0].mtx), "devastator vortex mesh matrix");
+_Static_assert(offsetof(struct WdVortexMeshDef, scale) == offsetof(struct object_entry, afloat), "devastator vortex mesh scale");
+_Static_assert(offsetof(struct WdVortexMeshDef, radius) == offsetof(struct object_entry, afloat_list[2]), "devastator vortex mesh radius");
+_Static_assert(offsetof(struct WdTurretInitCtx, tmpl) == offsetof(struct WdTurretCtx, rec), "devastator turret init view template");
+_Static_assert(offsetof(struct WdTurretInitCtx, actor) == offsetof(struct WdTurretCtx, obj), "devastator turret init view actor");
+_Static_assert(offsetof(struct WdTurretInitCtx, turnRate) == offsetof(struct WdTurretCtx, turnRate), "devastator turret init view turn rate");
+_Static_assert(offsetof(struct WdTurretInitCtx, recoil) == offsetof(struct WdTurretCtx, recoil), "devastator turret init view recoil");
+_Static_assert(offsetof(struct WdTurretInitCtx, type) == offsetof(struct WdTurretCtx, type), "devastator turret init view type");
+_Static_assert(offsetof(struct WdTurretInitCtx, state) == offsetof(struct WdTurretCtx, state), "devastator turret init view state");
+_Static_assert(offsetof(struct WdTurretInitCtx, muzzleIndex) == offsetof(struct WdTurretCtx, padAE), "devastator turret init view muzzle");
+_Static_assert(offsetof(struct WdTurretInitOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator turret init owner ctx");
+_Static_assert(offsetof(struct WdHeavyTmpl, velocity) == offsetof(struct HeavyMechPartTmpl, velocity), "devastator template velocity");
+_Static_assert(offsetof(struct WdHeavyTmpl, accelY) == offsetof(struct HeavyMechPartTmpl, accelY), "devastator template accelY");
+_Static_assert(offsetof(struct WdHeavyTmpl, timer) == offsetof(struct HeavyMechPartTmpl, timer), "devastator template timer");
+_Static_assert(offsetof(struct WdHeavyTmpl, bounce) == offsetof(struct HeavyMechPartTmpl, bounce), "devastator template bounce");
+_Static_assert(offsetof(struct WdHeavyTmpl, pivotX) == offsetof(struct HeavyMechPartTmpl, pivot), "devastator template pivot");
+_Static_assert(offsetof(struct WdHeavyTmpl, spinRate) == offsetof(struct HeavyMechPartTmpl, spinRate), "devastator template spinRate");
+_Static_assert(offsetof(struct WdNpcSelf, ctx) == offsetof(struct NpcContext, ctx), "devastator npc view ctx");
+_Static_assert(offsetof(struct WdNpcSelf, frame) == offsetof(struct NpcContext, frame), "devastator npc view frame");
+_Static_assert(offsetof(struct WdNpcSelf, mesh) == offsetof(struct NpcContext, mesh), "devastator npc view mesh");
+_Static_assert(offsetof(struct WdNpcSelf, flags) == offsetof(struct NpcContext, flags), "devastator npc view flags");
+_Static_assert(offsetof(struct WdNpcSelf, index) == offsetof(struct NpcContext, slot), "devastator npc view index is the npc slot");
 
 static void *wdIdentity[3];
 static int wdIdentityCount;
@@ -73,42 +90,7 @@ int rs64t_actor_wd_turret_draw(void) {
            wdIdentity[2] == (void *)nodes[2].mtx && wdFirstMove[0] == -1.0f && wdFirstMove[2] == -3.0f;
 }
 
-int rs64t_actor_wd_vortex_mesh(void) {
-    return offsetof(struct WdVortexMesh, node) == offsetof(struct MeshInstance, meshdef0) &&
-           offsetof(struct WdVortexMesh, rootMtx) == offsetof(struct MeshInstance, meshdef0[0].mtx) &&
-           offsetof(struct WdVortexMeshDef, scale) == offsetof(struct object_entry, afloat) &&
-           offsetof(struct WdVortexMeshDef, radius) == offsetof(struct object_entry, afloat_list[2]);
-}
-
-int rs64t_actor_wd_turret_init_view(void) {
-    return offsetof(struct WdTurretInitCtx, tmpl) == offsetof(struct WdTurretCtx, rec) &&
-           offsetof(struct WdTurretInitCtx, actor) == offsetof(struct WdTurretCtx, obj) &&
-           offsetof(struct WdTurretInitCtx, turnRate) == offsetof(struct WdTurretCtx, turnRate) &&
-           offsetof(struct WdTurretInitCtx, recoil) == offsetof(struct WdTurretCtx, recoil) &&
-           offsetof(struct WdTurretInitCtx, type) == offsetof(struct WdTurretCtx, type) &&
-           offsetof(struct WdTurretInitCtx, state) == offsetof(struct WdTurretCtx, state) &&
-           offsetof(struct WdTurretInitCtx, muzzleIndex) == offsetof(struct WdTurretCtx, padAE) &&
-           offsetof(struct WdTurretInitOwner, ctx) == offsetof(struct NpcContext, ctx);
-}
-
-void rs64t_heavy_tmpl_wd(unsigned long *o) {
-    o[0] = offsetof(struct WdHeavyTmpl, velocity);
-    o[1] = offsetof(struct WdHeavyTmpl, accelY);
-    o[2] = offsetof(struct WdHeavyTmpl, timer);
-    o[3] = offsetof(struct WdHeavyTmpl, bounce);
-    o[4] = offsetof(struct WdHeavyTmpl, pivotX);
-    o[5] = offsetof(struct WdHeavyTmpl, spinRate);
-}
-
 void rs64t_wd_vortex_hit(unsigned long *o) {
     o[0] = offsetof(struct WdVortexHitMsg, hit);
     o[1] = sizeof(((struct WdVortexHitMsg *)0)->hit);
-}
-
-void rs64t_actor_wd_npc_self(unsigned long *o) {
-    o[0] = offsetof(struct WdNpcSelf, ctx);
-    o[1] = offsetof(struct WdNpcSelf, frame);
-    o[2] = offsetof(struct WdNpcSelf, mesh);
-    o[3] = offsetof(struct WdNpcSelf, flags);
-    o[4] = offsetof(struct WdNpcSelf, index);
 }

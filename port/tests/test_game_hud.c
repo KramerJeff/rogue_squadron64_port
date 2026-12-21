@@ -9,21 +9,15 @@
 
 #include "rs64_test.h"
 
-void rs64t_radar_marker_view(size_t *o);
 void *rs64t_radar_register(u32 *item);
 
 void rs64t_parse_triggers(u32 *list, s32 count);
 extern struct UnkRegisteredObject *gRadarObjectiveMarkers[];
 extern s16 gRadarObjectiveMarkerCount;
 
-void rs64t_spline_view(size_t *o);
-
-void rs64t_cockpit_view(size_t *o);
 int rs64t_cockpit_timer_setter(void);
 
 int rs64t_cockpit_nudge(f32 *sway);
-
-void rs64t_trigger_list_view(size_t *o);
 
 struct MissionState gMissionState;
 struct GameSettings gGameSettings;
@@ -32,14 +26,10 @@ u32 rs64t_radar_centre_st_word(void);
 
 void rs64t_cockpit_accumulate(f32 *out);
 
-void rs64t_hud_cam_view(size_t *o);
-
 int rs64t_type1_waits(void);
-size_t rs64t_script_cursor_kind(void);
 
 TEST(scripted_actor_waits_and_name_message_by_name) {
     check(rs64t_type1_waits(), "an actor waits on its boolean or count index, not on the value byte");
-    check(rs64t_script_cursor_kind() == 0x18, "the type-4 name message kind is at 0x18 as the wingman reads it");
 }
 
 TEST(pause_menu_views_name_their_fields) {
@@ -56,17 +46,6 @@ TEST(cockpit_offsets_follow_the_craft_frame) {
     f32 out[3];
     rs64t_cockpit_accumulate(out);
     check(out[0] == 0.0f && out[1] == 2.0f && out[2] == 3.0f, "cockpit offsets turn with the craft's up and forward axes");
-}
-
-TEST(hud_frame_reads_the_scene_camera) {
-    size_t o[6];
-    rs64t_hud_cam_view(o);
-    check(o[0] == offsetof(struct SceneViewCamera, lateList), "HUD camera late list");
-    check(o[1] == offsetof(struct SceneViewCamera, width), "HUD camera width");
-    check(o[2] == offsetof(struct SceneViewCamera, height), "HUD camera height");
-    check(o[3] == offsetof(struct SceneViewCamera, fov), "HUD camera fov");
-    check(o[4] == offsetof(struct SceneViewCamera, farPlane), "HUD camera far plane");
-    check(o[5] == offsetof(struct SceneViewCamera, mtx), "HUD camera matrix");
 }
 
 TEST(hud_render_payload_is_the_camera_pointer_list) {
@@ -88,15 +67,6 @@ TEST(pause_lights_read_as_scene_lights) {
     check(offsetof(struct PauseLightNode, range) == offsetof(struct Rs64Light, range), "pause lights: range");
     check(sizeof(struct PauseLightNode) >= sizeof(struct Rs64Light), "pause lights: size");
     check(first->next == second && second->prev == first, "pause lights are linked");
-}
-
-TEST(radar_marker_reads_dat_words) {
-    size_t o[4];
-    rs64t_radar_marker_view(o);
-    check(o[0] == 0x10, "radar marker position");
-    check(o[1] == 0x2C, "radar marker linked item word");
-    check(o[2] == 0x30, "radar marker required boolean");
-    check(o[3] == 0x44, "radar marker maximum count");
 }
 
 TEST(radar_marker_links_its_named_item) {
@@ -123,16 +93,6 @@ TEST(trigger_list_is_a_list_of_words) {
     check((void *)gRadarObjectiveMarkers[0] == first && (void *)gRadarObjectiveMarkers[1] == second, "markers are the listed items");
 }
 
-TEST(spline_node_reads_dat_words) {
-    static const size_t want[8] = {0x1C, 0x20, 0x24, 0x28, 0x2C, 0x40, 0x50, 0xD8};
-    size_t o[8];
-    int i;
-    rs64t_spline_view(o);
-    for (i = 0; i < 8; i++) {
-        check(o[i] == want[i], "spline node field at its DAT offset");
-    }
-}
-
 TEST(cockpit_part_takes_over_the_node_s_face_list) {
     static struct meshdef1 node;
     static struct facegroup group;
@@ -150,14 +110,7 @@ TEST(cockpit_part_takes_over_the_node_s_face_list) {
 }
 
 TEST(cockpit_views_its_mesh_and_messages_by_name) {
-    size_t o[7];
-    rs64t_cockpit_view(o);
     check(rs64t_cockpit_timer_setter(), "cockpit timer is set by name");
-    check(o[0] == offsetof(struct MeshInstance, meshdef0[0].mtx), "cockpit model matrix is the mesh's first node matrix");
-    check(o[1] == offsetof(struct MeshInstance, meshdef0), "cockpit draw node is the mesh's first node");
-    check(o[2] >= o[3], "cockpit lights start after the cockpit's own fields");
-    check(o[4] >= o[5], "cockpit context holds its lights");
-    check(o[6] == 3 * sizeof(void *), "cockpit draw list is the fourth render list");
 }
 
 TEST(cockpit_nudge_moves_the_sway) {
@@ -165,12 +118,6 @@ TEST(cockpit_nudge_moves_the_sway) {
     int kept = rs64t_cockpit_nudge(sway);
     check(kept, "cockpit nudge leaves the player index alone");
     check(sway[0] == -0.005f && sway[1] == 0.005f, "cockpit nudge moves the sway");
-}
-
-TEST(trigger_zones_read_the_dat_header_by_name) {
-    size_t o[2];
-    rs64t_trigger_list_view(o);
-    check(o[0] == offsetof(struct dat_file_header, type7_ptrs) && o[1] == 4, "trigger zones are the type-7 list word");
 }
 
 TEST(hud_views_share_one_layout) {

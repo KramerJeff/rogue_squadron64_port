@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-void rs64t_camera_mission_view(size_t *o) {
-    o[0] = offsetof(struct PrimaryViewSetupView, height);
-    o[1] = offsetof(struct PrimaryViewSetupView, fov);
-}
+#include "main/scene_slot_types.h"
+
+_Static_assert(offsetof(struct PrimaryViewSetupView, height) == offsetof(struct SceneViewCamera, height), "mission cutscene view height");
+_Static_assert(offsetof(struct PrimaryViewSetupView, fov) == offsetof(struct SceneViewCamera, fov), "mission cutscene view fov");
