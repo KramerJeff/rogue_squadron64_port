@@ -6,38 +6,9 @@
 #include <sys/stat.h>
 
 #include "capture.h"
+#include "swap.h"
 
 extern void (*rs64_audio_task_hook)(OSTask *task);
-
-typedef struct CaptureField {
-    u16 offset;
-    u8 width;
-} CaptureField;
-
-#define SOURCE_WIDTH 9
-
-static const CaptureField header_fields[] = {{0x00, 2}, {0x02, 2}, {0x04, 4}, {0x08, 4}, {0x0C, 4}};
-
-static const CaptureField record_fields[] = {
-    {0x00, 4}, {0x04, 4}, {0x08, 4}, {0x0C, 4}, {0x10, 4}, {0x14, 4}, {0x18, 4}, {0x1C, 4},
-    {0x20, 2}, {0x22, 2}, {0x24, 4}, {0x28, 4}, {0x2C, 2}, {0x2E, 2}, {0x30, 4}, {0x34, 4},
-    {0x38, 2}, {0x3A, 2}, {0x3C, 1}, {0x3D, 1}, {0x3E, 1}, {0x3F, 1}, {0x40, SOURCE_WIDTH}, {0x44, 4},
-    {0x48, 2}, {0x4A, 2}, {0x4C, 2}, {0x4E, 2},
-};
-
-static const CaptureField echo_fields[] = {
-    {0x00, 4}, {0x04, 4}, {0x08, 2}, {0x0A, 2}, {0x0C, 4}, {0x10, 4}, {0x14, 4}, {0x18, 4},
-    {0x1C, 4}, {0x20, 4}, {0x24, 4}, {0x28, 4}, {0x2C, 2}, {0x2E, 2}, {0x30, 2}, {0x32, 2},
-    {0x34, 2}, {0x36, 2}, {0x38, 2}, {0x3A, 2}, {0x3C, 2}, {0x3E, 2}, {0x40, 2}, {0x42, 2},
-    {0x44, 2}, {0x46, 2},
-};
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
-#define BLOCK_SIZE 0xA10
-#define BLOCK_HEADER 0x10
-#define RECORD_SIZE 0x50
-#define RECORDS 32
-#define ECHO_SIZE 0x48
 
 static RS64CaptureLister capture_lister;
 static void (*capture_previous)(OSTask *task);
@@ -55,90 +26,17 @@ void rs64_capture_add(RS64CaptureList *list, const void *data, u32 size, u32 kin
     r->kind = kind;
 }
 
-static void put_be(u8 *dst, const u8 *src, u32 width) {
-    u32 v32;
-    u16 v16;
-    if (width == 4) {
-        memcpy(&v32, src, 4);
-        dst[0] = (u8)(v32 >> 24);
-        dst[1] = (u8)(v32 >> 16);
-        dst[2] = (u8)(v32 >> 8);
-        dst[3] = (u8)v32;
-    } else if (width == 2) {
-        memcpy(&v16, src, 2);
-        dst[0] = (u8)(v16 >> 8);
-        dst[1] = (u8)v16;
-    } else {
-        dst[0] = src[0];
-    }
-}
-
-static void convert_fields(u8 *dst, const u8 *src, u32 size, const CaptureField *fields, u32 count) {
-    u32 i;
-    for (i = 0; i < count; i++) {
-        const CaptureField *f = &fields[i];
-        if (f->width == SOURCE_WIDTH) {
-            if (f->offset + 4u > size) {
-                continue;
-            }
-            if (src[0x3C] != 0) {
-                put_be(dst + f->offset, src + f->offset, 4);
-            } else {
-                put_be(dst + f->offset, src + f->offset, 2);
-                put_be(dst + f->offset + 2, src + f->offset + 2, 2);
-            }
-        } else if (f->offset + (u32)f->width <= size) {
-            put_be(dst + f->offset, src + f->offset, f->width);
-        }
-    }
-}
-
-static void convert_halves(u8 *dst, const u8 *src, u32 size) {
-    u32 i;
-    for (i = 0; i + 2 <= size; i += 2) {
-        put_be(dst + i, src + i, 2);
-    }
-    if (size & 1) {
-        dst[size - 1] = src[size - 1];
-    }
-}
-
-static void convert_blocks(u8 *dst, const u8 *src, u32 size) {
-    u32 at;
-    for (at = 0; at < size; at += BLOCK_SIZE) {
-        u32 left = size - at < BLOCK_SIZE ? size - at : BLOCK_SIZE;
-        u32 r;
-        convert_fields(dst + at, src + at, left, header_fields, COUNT(header_fields));
-        for (r = 0; r < RECORDS; r++) {
-            u32 off = BLOCK_HEADER + r * RECORD_SIZE;
-            if (off >= left) {
-                break;
-            }
-            convert_fields(dst + at + off, src + at + off, left - off, record_fields, COUNT(record_fields));
-        }
-    }
-}
-
-static u8 *convert(const RS64CaptureRegion *r) {
-    u8 *out = malloc(r->size);
-    const u8 *src = r->data;
-    if (out == NULL) {
-        return NULL;
-    }
-    memcpy(out, src, r->size);
-    switch (r->kind) {
+static int swap_kind(u32 kind) {
+    switch (kind) {
     case RS64_CAPTURE_U16:
     case RS64_CAPTURE_S16:
-        convert_halves(out, src, r->size);
-        break;
+        return RS64_SWAP_HALVES;
     case RS64_CAPTURE_TASK_BLOCKS:
-        convert_blocks(out, src, r->size);
-        break;
+        return RS64_SWAP_BLOCKS;
     case RS64_CAPTURE_ECHO:
-        convert_fields(out, src, r->size < ECHO_SIZE ? r->size : ECHO_SIZE, echo_fields, COUNT(echo_fields));
-        break;
+        return RS64_SWAP_ECHO;
     }
-    return out;
+    return RS64_SWAP_RAW;
 }
 
 static void put_u32(u8 *dst, u32 v) {
@@ -191,16 +89,10 @@ static u8 *capture_image(const OSTask *task, const RS64CaptureList *list, size_t
     at += 4;
     for (i = 0; i < list->count; i++) {
         const RS64CaptureRegion *r = &list->regions[i];
-        u8 *bytes = convert(r);
-        if (bytes == NULL) {
-            free(out);
-            return NULL;
-        }
         put_u32(out + at, addr32(r->data));
         put_u32(out + at + 4, r->size);
-        memcpy(out + at + 8, bytes, r->size);
+        rs64_swap_to_be(out + at + 8, r->data, r->size, swap_kind(r->kind));
         at += 8 + r->size;
-        free(bytes);
     }
     *size = total;
     return out;
