@@ -41,7 +41,6 @@
 #include "main/mesh_objects.h"
 #include "main/model_animation.h"
 
-#include "fp_asm_helpers.h"
 
 struct AtPtVec3 {
     f32 x, y, z;

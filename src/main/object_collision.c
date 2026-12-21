@@ -3,7 +3,6 @@
 // collision shape (box or vertical cylinder) in collideSegmentAgainstObjectNodes. A hit fills a SegmentSphereHit
 // (point, surface normal, segment parameter, distance, shape volume, named node hit).
 // Entry points: findSegmentObjectSphereHit, getSegmentSphereEntryT, transformMeshPartIntoWorld.
-#include <stdint.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
@@ -16,7 +15,6 @@
 #include "main/random_effect_npcs.h"
 #include "main/object_collision.h"
 
-#include "fp_asm_helpers.h"
 
 /* One collision shape of a HOB object (the list at object_entry->header_end_offset, ended by node 0xFF). */
 struct ObjCollShape {

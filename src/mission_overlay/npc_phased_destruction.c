@@ -2,8 +2,6 @@
 // five variants (PhasedCraft.variant) that picks its engine sound, its path parameters (gPhasedCraftPathParams)
 // and its death effects. It bobs while alive; on death spawnPhasedCraftDeathEffects spawns the variant's
 // explosions and debris. Entry point: npcPhasedCraftUpdate (spawned from dat_npc_setup.c).
-#include <stddef.h>
-#include <stdint.h>
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
@@ -70,7 +68,6 @@ struct PhasedCraft {
 };
 
 
-#include "fp_asm_helpers.h"
 
 void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
     struct PhasedVec points[4];

@@ -5,7 +5,6 @@
 // two slots (createTextCrossFade / crossFadeToText / updateTextCrossFade) and
 // TypewriterText types text out letter by letter (createTypewriterText / ...Flagged / ...Looping).
 #include "common.h"
-#include "rs64_native.h"
 
 #include "PR/os.h"
 

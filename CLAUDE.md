@@ -153,6 +153,8 @@ current pairing port each session (`adb connect <ip>:<port>`). The app is descri
 - `port/src/`: the port (libultra stand-ins in `os/`, renderer in `gfx/` and `gles/`, audio in `audio/`, the bottom
   screen in `bottom/`, asset converters in `assets/`, Android glue in `android/`). `port/include/`: headers that
   come before `include/` on the include path (`rs64_native.h`, fixed-width `PR/ultratypes.h`, `fp_asm_helpers.h`).
+  Every game object and game test gets `rs64_game_prelude.h` through `-include` (`stddef.h`, `stdint.h`,
+  `rs64_native.h`, `fp_asm_helpers.h`), so game files do not include those themselves (CTest `game_prelude_only`).
 - `port/tests/`: CTest programs, CMake test scripts and input scripts (`scripts/`). `port/android/`: the app.
 - `tools/port/`: build and test tools for the port.
 - `docs/port/`: the port's notes and rulings. The other `docs/` folders describe the game's file formats and systems;

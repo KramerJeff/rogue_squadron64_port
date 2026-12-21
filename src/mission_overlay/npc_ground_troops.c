@@ -3,7 +3,6 @@
 // toward a target (aimGroundTroopAtTarget) and stormtroopers stop to shoot (tickGroundTroopFireEffect fires).
 // FsNpc is the NPC context, GtTemplate the DAT record. Entry point: npcGroundTroopUpdate (the NPC message
 // handler); initGroundTroopObject is its createAndInitObject callback.
-#include <stddef.h>
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/controller_input.h"
@@ -183,7 +182,6 @@ struct GtAnimPair {
 extern u8 D_main_bss_80138058[];
 
 
-#include "fp_asm_helpers.h"
 
 s32 tickGroundTroopFireEffect(void *owner);
 void initGroundTroopObject(void *owner);

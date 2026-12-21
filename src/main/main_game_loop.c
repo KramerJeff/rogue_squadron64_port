@@ -2,7 +2,6 @@
 // cinematics in the cinematic overlay, and each mission in the mission overlay (applyVideoConfig, initMission,
 // runMissionLoop, endMissionCleanup). After a mission it switches on gMissionState.missionResult:
 // 0 quit from the pause menu, 1 complete, 2 failed, 3 game over, 4/5 demo ended.
-#include "rs64_native.h"
 #include "common.h"
 
 #include "PR/os.h"

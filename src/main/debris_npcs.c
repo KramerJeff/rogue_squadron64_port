@@ -4,8 +4,6 @@
 // segments behind an NPC (spawnTrailNpc, spawnAttachPointTrailNpc; gTrailRenderNodeTemplate).
 // The GlowNode functions (createMeshGlows, advanceMeshGlowBlink, queueMeshGlowsForDraw, releaseMeshGlows) put
 // blinking light glows on a mesh's "glw*" attach points. loadSfxAsset sets up the trail template and glow tables.
-#include <stdint.h>
-#include <stddef.h>
 #include "common.h"
 #include "game_settings.h"
 #include "main/display_list_builder.h"
@@ -628,7 +626,6 @@ struct MeDrawMsg {
 #define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
-#include "fp_asm_helpers.h"
 
 /* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
 #define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextNpcIndexInChain((d)->key) : (d)->npc)

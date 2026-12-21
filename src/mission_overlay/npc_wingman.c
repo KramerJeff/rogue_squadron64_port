@@ -3,8 +3,6 @@
 // installed by initWingmanFireCallback), X-wing S-foils, pilot speech, and the fall/skid crash. npcTieVariantUpdate:
 // TIE fighter, interceptor, bomber and TIE-D placed as level NPCs (TvObj context), with their guns
 // (npcTieVariantTickEffects), the bomber drop run and destruction.
-#include <stddef.h>
-#include <stdint.h>
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
@@ -369,7 +367,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachA
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachC_D);
 
-#include "fp_asm_helpers.h"
 
 extern f32 gMissionElapsedTime;
 

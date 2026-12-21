@@ -132,7 +132,6 @@ f32 sinf(f32);
 f32 cosf(f32);
 extern u8 D_main_bss_80138058[];
 
-#include "fp_asm_helpers.h"
 
 struct {
     u8 pad00[0x24];

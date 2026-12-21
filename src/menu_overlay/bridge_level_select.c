@@ -4,9 +4,6 @@
 // State: bridgeMenuState / bridgeTransitionState and the bridge* globals; BridgeLight / BridgeRenderCtxFull mirror
 // display_list_builder's SceneLight / CameraSetup. Entry points: initLevelSelectScreen, tickLevelSelectScreen
 // (returns 0xFFFFFF while running, the level, or 0xFFFFFE on cancel), shutdownLevelSelectScreen.
-#include <stddef.h>
-#include <stdint.h>
-#include "rs64_native.h"
 #include "common.h"
 #include "common_types.h"
 

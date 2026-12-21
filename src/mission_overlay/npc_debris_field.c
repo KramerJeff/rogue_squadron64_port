@@ -1,10 +1,8 @@
-#include <stddef.h>
 // The NPC handler for level dat items of type 0x21 (npcDebrisFieldUpdate, spawned from dat_npc_setup.c, also as
 // a child of another NPC when slot flag 0x20 is set): a static object with a mesh named by its dat item, a
 // health pool on its actor object and a second hit-point pool that only hit kind 0xC lowers. NpcDebrisContext
 // is its context; with no secondary hit points left it sways (advanceDebrisFieldSway), and when its health
 // runs out it explodes into debris. initDebrisFieldObject is its object init callback.
-#include <stdint.h>
 #include "common.h"
 #include "factor5_list.h"
 
@@ -35,7 +33,6 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 
-#include "fp_asm_helpers.h"
 
 struct NpcDebrisVec3 {
     f32 v[3];

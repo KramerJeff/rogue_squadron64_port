@@ -5,7 +5,6 @@
 // ground. AttachActor is the car context, CraftTemplate its dat item, AttachState its object state.
 // Entry point: npcTrainCarUpdate (the message handler).
 #include "common.h"
-#include <stdint.h>
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "level_objectives.h"
@@ -1094,7 +1093,6 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt UNUSED) {
 
 extern u8 D_main_bss_80138058[];
 
-#include "fp_asm_helpers.h"
 
 s32 tickTrainCarFall(struct AttachActor *frame, f32 dt) {
     AttVec3 target = { { 0.0f, 1.0f, 0.0f } };

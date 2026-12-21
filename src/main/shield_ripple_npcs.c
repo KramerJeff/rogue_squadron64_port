@@ -4,8 +4,6 @@
 // attachedShieldNpcHandler is the same 0x180-byte ShieldState on a mesh that follows a parent NPC.
 // Hits (message 5) start a ripple facing the shot. loadShieldPalette loads the ripple colours (gShieldPalette).
 #include "common.h"
-
-#include <stddef.h>
 #include "main/streamed_voices_3d_audio.h"
 #include "common_types.h"
 
@@ -29,7 +27,6 @@
 #include "level_objectives.h"
 #include "npc_common.h"
 
-#include "fp_asm_helpers.h"
 
 struct NpcMeshLight {
     u8 color[4];

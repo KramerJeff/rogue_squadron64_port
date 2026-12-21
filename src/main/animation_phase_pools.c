@@ -2,7 +2,6 @@
 // tickAnimatedTextures) holds textures whose frames all come from one asset; each frame is uploaded
 // in turn as an 8.8 fixed-point phase advances at a set rate. The 8 texture anim slots (registerTextureAnimSlot,
 // tickTextureAnimSlots) cycle a run of entries in a texture's TLUT (palette cycling).
-#include "rs64_native.h"
 #include "textures.h"
 #include "common.h"
 

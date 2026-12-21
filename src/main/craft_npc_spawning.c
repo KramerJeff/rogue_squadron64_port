@@ -4,7 +4,6 @@
 // when terrain hides it from the camera. staticShadowNpcHandler and fadingShadowNpcHandler are standalone shadow NPCs.
 // updateDestructionDebrisNpc is the handler of a destructible dat structure (DebrisState / DebrisParams): hits,
 // health per difficulty, debris and swap to a wrecked model (attachDebrisModelVariant). Also small gPlayers getters.
-#include "rs64_native.h"
 #include "common.h"
 #include "PR/ultratypes.h"
 
@@ -695,7 +694,6 @@ u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state) 
     linkNpcIntoChain(gNpcCategoryHeads[10], self);
     return 1;
 }
-#include "fp_asm_helpers.h"
 
 extern s32 gMissionDifficulty;
 extern u32 gMissionMode;

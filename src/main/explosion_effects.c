@@ -4,9 +4,6 @@
 // states, UnkWaterSprayState and UnkWakeState. Entry points: initWaterSprayParticles, triggerObjectDestructionEffects,
 // the spawn*Burst helpers, spawnWaterSprayNpc, spawnGatedDistanceEffectPair (player craft wake) and
 // spawnEffectNpcWithRampedScale.
-#include <stdint.h>
-#include <stddef.h>
-#include "rs64_native.h"
 #include "common.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
@@ -191,7 +188,6 @@ void initWaterSprayParticles(void) {
     gNextCraftWakeTime = 0.0f;
 }
 
-#include "fp_asm_helpers.h"
 
 struct UnkSprayMat {
     Mat4x3 m;

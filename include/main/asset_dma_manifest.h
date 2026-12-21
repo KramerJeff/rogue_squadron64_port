@@ -1,7 +1,6 @@
 #ifndef MAIN_ASSET_DMA_MANIFEST_H
 #define MAIN_ASSET_DMA_MANIFEST_H
 
-#include "rs64_native.h"
 #include "PR/ultratypes.h"
 #include "PR/os.h"
 

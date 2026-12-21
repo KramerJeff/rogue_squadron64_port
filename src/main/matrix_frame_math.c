@@ -96,7 +96,6 @@ void orthonormalizeFrame(Mat4x3 frame) {
     vec3Cross(frame[2], frame[1], side);
 }
 
-#include "fp_asm_helpers.h"
 
 void orthonormalizeFrameAndSnapToZero(Mat4x3 frame) {
     Vec3f side;

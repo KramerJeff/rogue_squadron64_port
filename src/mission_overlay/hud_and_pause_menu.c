@@ -4,10 +4,7 @@
 // and the pause screen. Messages: 1 build, 2 free, 3 update (updatePauseMenu runs the pause state machine and
 // input), 4 link into the render lists (drawPauseMenu lays out the menu and the rotating medal), 5 start the fade
 // (startHudScreenFade), 12 reset the lives display (resetHudLivesAndRadar).
-#include "rs64_native.h"
 #include "common.h"
-
-#include <stddef.h>
 
 #include "PR/gu.h"
 

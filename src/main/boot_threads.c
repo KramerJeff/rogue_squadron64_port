@@ -3,7 +3,6 @@
 // buffers out of the top of RDRAM (partitionFramebufferMemory -> gVideoBufferAddresses), sets up the heap, services
 // and video, then starts mainBootstrapWorker, which loads the code past the first MiB, the periodic callback and
 // MusyX and calls the config's entry. Also the pre-NMI thread and applyVideoConfig (a later video mode change).
-#include "rs64_native.h"
 #include "common.h"
 
 #include "PR/os.h"

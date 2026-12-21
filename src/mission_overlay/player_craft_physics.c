@@ -3,7 +3,6 @@
 // 0x20), damage, hits and health regeneration, controller rumble patterns (gRumblePatterns) and the craft's speech
 // clips (once-per-level and random damage lines). Entry points: initPlayerCraftMovementMode, updatePlayerCraftPhysics,
 // handlePlayerCraftHit, loadPlayerStartPosition, start/stopPlayerRumblePattern, playSpeechClipOncePerLevel.
-#include <stddef.h>
 #include "common.h"
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
@@ -235,7 +234,6 @@ struct UnkPlayerMtx {
 extern Vec3f gLevelCenter;
 void normalizeVec3IfNonZero(Vec3f);
 
-#include "fp_asm_helpers.h"
 
 void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;

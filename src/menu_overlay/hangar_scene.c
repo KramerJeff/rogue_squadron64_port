@@ -5,8 +5,6 @@
 // (hangarCameraState 0-8), updateHangarBays and updateHangarShadows animate the models and shadows.
 // Also: the secondary-weapon text, the craft voice lines and gracefulMenuShutdown.
 #include "hob.h"
-#include <stddef.h>
-#include "rs64_native.h"
 #include "common.h"
 #include "main/main_heap.h"
 #include "common_variables.h"
@@ -891,7 +889,6 @@ s32 runHangarSelectionFrame(u8 level) {
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
 
-#include "fp_asm_helpers.h"
 
 void updateHangarShadows(void) {
     struct HangarVec3 pos;

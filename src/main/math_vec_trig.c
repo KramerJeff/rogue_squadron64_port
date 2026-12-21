@@ -4,7 +4,6 @@
 // isSphereInViewFrustum, the view-frustum test of a point or sphere against a scene camera.
 // A Mat4x3 holds the 3x3 rotation in rows 0-2 and the translation in row 3; a quaternion is (w, x, y, z).
 #include "common.h"
-#include "rs64_native.h"
 #include "main/scene_slots.h"
 
 #include "PR/gu.h"
@@ -26,7 +25,6 @@ f32 gCachedFovCotangent = 0.0f;
 Vec3f gUnitDiagonalVec3 = { 0.57735026f, 0.57735026f, 0.57735026f };
 u32 D_main_80037858[2] = { 0xCB460483, 0x4A062814 };
 
-#include "fp_asm_helpers.h"
 
 f32 asinfApprox(f32 y) {
     f32 s2;

@@ -129,13 +129,14 @@ endif()
 add_subdirectory(tests)
 
 add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
-target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
+set(RS64_GAME_PRELUDE -include ${RS64_ROOT}/port/include/rs64_game_prelude.h)
+target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GAME_PRELUDE})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
 if(NOT ANDROID)
     function(rs64_add_game_test name)
         add_library(${name}_objects OBJECT ${RS64_ROOT}/port/tests/${name}.c ${ARGN})
-        target_compile_options(${name}_objects PRIVATE ${RS64_NATIVE_FLAGS})
+        target_compile_options(${name}_objects PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GAME_PRELUDE})
         target_include_directories(${name}_objects PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src)
         set(stubs ${CMAKE_CURRENT_BINARY_DIR}/generated/${name}_stubs.c)
         add_custom_command(OUTPUT ${stubs}
@@ -361,6 +362,9 @@ add_test(NAME rs64_exports_nothing
 add_test(NAME native_object_count
     COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
+add_test(NAME game_prelude_only
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -P ${RS64_ROOT}/port/tests/check_game_prelude.cmake)
+set_tests_properties(game_prelude_only PROPERTIES LABELS unit)
 
 add_test(NAME undefined_symbols_current
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})

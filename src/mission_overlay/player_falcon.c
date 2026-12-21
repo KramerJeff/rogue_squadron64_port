@@ -36,7 +36,6 @@
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/input_and_demo_playback.h"
-#include "fp_asm_helpers.h"
 
 
 typedef struct {

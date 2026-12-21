@@ -4,10 +4,8 @@
 // (drawGlyphGrid) and the gfx task submission (submitGfxFrame).
 // Entry points: initRenderSubsystem / initVideoBootWrapper / advanceVideoFrame (init),
 // frameStartReset, setupCameraMatrices (one camera pass), beginFrameDLChunk, submitGfxFrame.
-#include <stddef.h>
 #include "hob.h"
 #include "common.h"
-#include "rs64_native.h"
 #include "main/scene_slots.h"
 
 #include "PR/sptask.h"
@@ -2765,7 +2763,6 @@ struct OrientedFace {
 };
 f32 sinf(f32);
 
-#include "fp_asm_helpers.h"
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {

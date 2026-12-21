@@ -5,8 +5,6 @@
 // Per frame, submitMeshInstanceIfVisible / selectMeshLodAndSubmitForRender cull an instance, pick its LOD
 // (rebuildMeshInstanceNodesInline) and link it into the render list. Also: named node and attach-point lookups.
 #include "common.h"
-#include "rs64_native.h"
-#include <stddef.h>
 #include "game_settings.h"
 
 #include "main/main_heap.h"

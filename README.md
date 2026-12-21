@@ -152,7 +152,8 @@ Edit `src/` and `include/` in place and rebuild. Keep each edit as small as the 
 game file is a possible conflict when merging from the decomp. Code that only the port needs goes in `port/`.
 `port/include/` comes before `include/` on the include path (`rs64_native.h`, fixed-width `PR/ultratypes.h`,
 `fp_asm_helpers.h`); a new header there that shadows a game header needs
-`cmake --build build/native --clean-first`.
+`cmake --build build/native --clean-first`. Game files get `stddef.h`, `stdint.h`, `rs64_native.h` and
+`fp_asm_helpers.h` from `port/include/rs64_game_prelude.h`, passed with `-include`, and do not include them.
 
 The decomp's own files (the `Makefile`, `roguesquadron.yaml`, `symbol_files/`, the matching tools in `tools/`,
 `docs/matching/`) stay in the tree unchanged so merges stay clean. `make` is not maintained here and may no longer

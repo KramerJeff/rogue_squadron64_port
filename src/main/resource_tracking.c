@@ -4,7 +4,6 @@
 // updateCraftEnvMapAndEngineFlicker refreshes the UVs and jitters the "eng_a/b" engine nodes by speed.
 // Entry points: attachedMeshOverlayNpcHandler (NPC handler spawned by every player craft),
 // allocAndSetupModelInstance and updateCraftEnvMapAndEngineFlicker (menus, hangar, cutscenes).
-#include "rs64_native.h"
 #include "common.h"
 
 #include "main/resource_tracking.h"
@@ -27,7 +26,6 @@
 #include "main/dat_file_loading.h"
 #include "main/192E0.h"
 #include "main/mesh_objects.h"
-#include <stddef.h>
 #define RS64_MESH_MTX(m) ((f32 *)((struct MeshInstance *)(m))->meshdef0[0].mtx)
 #include "main/scene_slots.h"
 #include "main/string_utils.h"
@@ -339,7 +337,6 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
 
 
 
-#include "fp_asm_helpers.h"
 
 s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
     f32 eye[3];

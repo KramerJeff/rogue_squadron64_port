@@ -4,7 +4,6 @@
 // is the sprite-drawn variant. Also the weapon asset loading (loadWeaponsHobObjects: HOBs, lights palette,
 // weapon_info), the collision queries (findNpcHitAlongVelocity*, findNpcAlongDirectionRay) and the point light
 // spawners (spawnTerrainPointLight*).
-#include <stddef.h>
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "PR/ultratypes.h"
@@ -208,7 +207,6 @@ void steerHomingCueToTarget(struct CueTracker *cue, f32 dt) {
     }
 }
 
-#include "fp_asm_helpers.h"
 
 struct SprayHit {
     u8 pad00[0x18];

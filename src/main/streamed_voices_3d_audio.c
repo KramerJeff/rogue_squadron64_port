@@ -4,8 +4,6 @@
 // SND_EMITTER) on s3dEmitterRoot and listeners (struct SndListener, SND_LISTENER) on s3dListenerRoot.
 // Entry points: sndAddEmitter(Ex) / sndUpdateEmitter / sndRemoveEmitter / sndCheckEmitter / sndEmitterVoiceID,
 // sndAddListener / sndUpdateListener / sndRemoveListener, and s3dHandle (per frame: volume, pan, doppler, start lists).
-#include "rs64_native.h"
-#include "fp_asm_helpers.h"
 #include "common.h"
 
 #include "main/streamed_voices_3d_audio.h"

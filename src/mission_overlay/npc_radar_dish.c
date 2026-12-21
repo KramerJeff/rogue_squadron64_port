@@ -169,7 +169,6 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
     }
 }
 
-#include "fp_asm_helpers.h"
 
 struct UnkMinimalNpcOwner;
 void initRadarDishObject(struct UnkMinimalNpcOwner *);

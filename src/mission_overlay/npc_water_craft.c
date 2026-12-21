@@ -6,7 +6,6 @@
 #include "common.h"
 #include "factor5_list.h"
 
-#include <stddef.h>
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -620,7 +619,6 @@ typedef struct {
 
 extern CraftColor gWaterCraftExplosionColor;
 
-#include "fp_asm_helpers.h"
 
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     CraftVec3 debrisPos;

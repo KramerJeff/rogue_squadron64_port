@@ -5,7 +5,6 @@
 // per-kind tables. Entry points: npcGroundTransportUpdate (the message handler) and resetGroundTransportSpeechTimer.
 #include "common.h"
 
-#include <stddef.h>
 
 #include "factor5_list.h"
 #include "main/matrix_frame_math.h"

@@ -4,9 +4,7 @@
 // (requestBackdropDecode / pollBackdropDecodeReply, runBackdropDecodeWorker).
 // Also: the full-screen fade sprite (startScreenFade, stepScreenFade, isScreenFadeActive, endScreenFade) and
 // drop shadows made of the GRAD1/GRAD2 gradient textures (attachDropShadow, updateDropShadow).
-#include <stddef.h>
 #include "common.h"
-#include "rs64_native.h"
 
 #include "compiler/gcc/string.h"
 

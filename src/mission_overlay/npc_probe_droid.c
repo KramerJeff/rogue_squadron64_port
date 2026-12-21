@@ -2,7 +2,6 @@
 // (spawn, teardown, update, draw, hit, push); Probe is its 0x11C-byte state. It hovers with a bobbing hop, wanders
 // to random points within the range of a named dat item (initProbeDroidScatterLaunch), shoots at its target
 // (fireProbeDroidShot, the weapon callback) and on death tumbles, falls or explodes.
-#include <stdint.h>
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
@@ -80,7 +79,6 @@ typedef struct {
     ProbeVec3 unused;
 } ProbeFrame;
 
-#include "fp_asm_helpers.h"
 
 s32 fireProbeDroidShot(void *self);
 

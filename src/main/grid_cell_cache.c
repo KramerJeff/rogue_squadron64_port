@@ -4,7 +4,6 @@
 // edge), and touchGridCell marks a cell used and makes sure its texture is in the cache. The cache
 // (gTerrainTexCache, "ltex_cache_%d" textures) is filled from "level/tex" by terrainTextureLoaderWorker, a service
 // worker fed with gTerrainTexLoadRequests. Set up by allocAndInitGridCellArray and loadLevelTextureCache.
-#include <stddef.h>
 #include "PR/ultratypes.h"
 #include "PR/os.h"
 #include "main/asset_dma_manifest.h"

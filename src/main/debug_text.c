@@ -3,7 +3,6 @@
 // setDebugTextCursor / drawDebugTextString queue glyphs (struct glyph_pos, up to 0x800 per frame) at a pixel
 // cursor; flushDebugTextOverlay emits the queued glyphs into the display list and empties the queue.
 #include "common.h"
-#include "rs64_native.h"
 #include "main/main_heap.h"
 
 #include "compiler/gcc/string.h"

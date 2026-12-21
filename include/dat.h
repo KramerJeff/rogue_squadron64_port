@@ -3,7 +3,6 @@
 
 #include "PR/ultratypes.h"
 #include "common_types.h"
-#include <stdint.h>
 
 #define RS64_P32(x) ((void *)(uintptr_t)(x))
 #define RS64_U32(p) ((u32)(uintptr_t)(p))

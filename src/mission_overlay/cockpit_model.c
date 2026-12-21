@@ -4,7 +4,6 @@
 // linked into the draw list only in cockpit view, with its own near/far planes (getCockpitClipPlanes).
 // Other entry points: getCockpitDisplayTimer, findCockpitModelNode / copyCockpitModelMatrix (the HUD and
 // radar find their cockpit parts through gActiveCockpitNpc) and accumulateVectorInObjectFrame.
-#include <stddef.h>
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -247,7 +246,6 @@ extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
 
 
-#include "fp_asm_helpers.h"
 
 s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;

@@ -4,9 +4,7 @@
 // gCurrentMenuData (struct MenuView) holds the rows of the current menu; gMenuSaveSlots (struct MenuSaveSlot) the three
 // account slots of the save carousel; gLetterWheel (struct LetterWheel) the 29-letter wheel for names and passcodes.
 // The 3D props (R logo, helmet, controller, medal) are linked into gMenuCameraSetup's render list each frame.
-#include <stddef.h>
 #include "common.h"
-#include "rs64_native.h"
 
 #include "cheat_codes.h"
 #include "game_settings.h"
@@ -2796,7 +2794,6 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
     }
 }
 
-#include "fp_asm_helpers.h"
 
 static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
     obj->link.next = gSaveSlotLogoRenderList;

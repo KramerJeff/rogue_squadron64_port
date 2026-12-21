@@ -4,7 +4,6 @@
 // (struct SpeechSlot: state, handle, samples played). serviceVoicePoolFrame runs from the SI callback.
 // Entry points (speech_playback.c): initSpeechStreams, loadSpeechFile, allocAndConfigureNewVoice,
 // isVoiceHandleActive, setVoiceMixByKey, getVoicePlaybackProgressByKey, stopVoiceByHandle, shutdownSpeechStreams.
-#include "rs64_native.h"
 #include "common.h"
 #include "PR/os.h"
 
