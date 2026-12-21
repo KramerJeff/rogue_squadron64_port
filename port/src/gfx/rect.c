@@ -17,15 +17,6 @@ static u32 bits(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
 }
 
-static int fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op) {
-    u32 addr = (u32)(uintptr_t)cmd;
-    if (rs64_gfx_resolve_range(addr, slots * sizeof(Gfx)) != cmd) {
-        rs64_gfx_error(f, "command data runs past the end of memory", op, addr);
-        return 0;
-    }
-    return 1;
-}
-
 static u32 cycle(const Rs64GfxState *s) {
     return s->draw.othermode_h & (3u << G_MDSFT_CYCLETYPE);
 }
@@ -206,13 +197,13 @@ int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             return 1;
         case OP_TEXRECT:
         case OP_TEXRECTFLIP:
-            if (!fits(f, cmd, 2, op)) {
+            if (!rs64_gfx_inline_fits(f, cmd, 2, op)) {
                 return 1;
             }
             texture_rect(f, s, cmd, op == OP_TEXRECTFLIP);
             return 2;
         case OP_SPRITE:
-            if (!fits(f, cmd, 3, op)) {
+            if (!rs64_gfx_inline_fits(f, cmd, 3, op)) {
                 return 1;
             }
             sprite(f, s, cmd);

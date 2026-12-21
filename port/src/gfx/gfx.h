@@ -82,6 +82,8 @@ typedef struct Rs64GfxFrame {
     u32 errors;
     u32 lit_reported;
     Rs64ViPlace vi;
+    const void *open_state;
+    u8 open_texels;
 } Rs64GfxFrame;
 
 typedef struct {
@@ -93,6 +95,7 @@ typedef struct {
     u8 cimg_fmt, cimg_siz;
     u32 zimg;
     s32 fog_multiplier, fog_offset;
+    u8 draw_clean;
 } Rs64GfxState;
 
 void rs64_gfx_run_task(OSTask *task);
@@ -133,6 +136,8 @@ void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
+Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 st_in_texels);
+int rs64_gfx_inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op);
 int rs64_gfx_slot_clip(int slot, float out[4]);
 void rs64_gfx_projection_scale(float *sx, float *sy);
 u8 rs64_gfx_fog_alpha(const Rs64GfxState *s, float z, float w);
@@ -147,6 +152,8 @@ void rs64_gfx_segment_set(int segment, u32 base);
 void rs64_gfx_segments_reset(void);
 void *rs64_gfx_resolve(u32 addr);
 void *rs64_gfx_resolve_range(u32 addr, u32 size);
+u32 rs64_gfx_resolve_count(void);
+const u8 *rs64_gfx_region_end(const void *p);
 int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last);
 int rs64_image_bounds(uintptr_t *first, uintptr_t *last);
 int rs64_gfx_image_aliases_arena(void);

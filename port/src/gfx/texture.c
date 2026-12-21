@@ -440,6 +440,7 @@ void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {
     last_mode = mode;
     last_tile = s->texture_tile;
     last_on = s->texture_on;
+    s->draw_clean = 0;
     n = !s->texture_on ? 0 : (mode & (3u << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE ? 2 : 1;
     s->draw.texture_count = n;
     for (i = 0; i < 2; i++) {
