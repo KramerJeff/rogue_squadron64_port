@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "byte_order.h"
 #include "png.h"
 
 #define STORED_MAX 65535u
@@ -51,10 +52,6 @@ static void put32(u8 *p, u32 v) {
     p[1] = (u8)(v >> 16);
     p[2] = (u8)(v >> 8);
     p[3] = (u8)v;
-}
-
-static u32 get32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
 }
 
 static int write_chunk(FILE *f, const char *kind, const u8 *data, size_t n) {
@@ -181,7 +178,7 @@ static int inflate_stored(const u8 *z, size_t zn, u8 *out, size_t out_size) {
         at += n;
         done += n;
     }
-    return done == out_size && at + 4 <= zn && get32(z + at) == adler(out, out_size);
+    return done == out_size && at + 4 <= zn && be32(z + at) == adler(out, out_size);
 }
 
 int rs64_png_read(const char *path, u8 **rgba, int *width, int *height) {
@@ -208,9 +205,9 @@ int rs64_png_read(const char *path, u8 **rgba, int *width, int *height) {
         if (at + 12 > size) {
             goto fail;
         }
-        n = get32(file + at);
+        n = be32(file + at);
         kind = file + at + 4;
-        if (n > size - at - 12 || crc(kind, n + 4) != get32(file + at + 8 + n)) {
+        if (n > size - at - 12 || crc(kind, n + 4) != be32(file + at + 8 + n)) {
             goto fail;
         }
         if (memcmp(kind, "IHDR", 4) == 0) {
@@ -218,8 +215,8 @@ int rs64_png_read(const char *path, u8 **rgba, int *width, int *height) {
             if (n != 13 || d[8] != 8 || d[9] != 6 || d[10] != 0 || d[11] != 0 || d[12] != 0) {
                 goto fail;
             }
-            w = get32(d);
-            h = get32(d + 4);
+            w = be32(d);
+            h = be32(d + 4);
             if (w == 0 || h == 0 || w > 16384 || h > 16384) {
                 goto fail;
             }

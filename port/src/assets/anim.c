@@ -1,9 +1,8 @@
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
+#include "trace.h"
 #include "anim_load.h"
+#include "convert.h"
 
 void *rs_malloc(u32 size, u16 flags);
 void rs_free(void *p);
@@ -12,27 +11,26 @@ void rs_free(void *p);
 #define N64_KEY 0x1C
 #define ALIGN8(x) (((x) + 7) & ~(size_t)7)
 
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
+static const Rs64Field track_fields[] = {
+    {RS64_F_U32, 0x4, offsetof(struct Rs64AnimTrack, flags), 1, NULL},
+    {RS64_F_U16, 0x8, offsetof(struct Rs64AnimTrack, vec), 4, NULL},
+    {RS64_F_END, 0, 0, 0, NULL},
+};
+static const Rs64Struct track_struct = {"anim track", N64_TRACK, sizeof(struct Rs64AnimTrack), track_fields};
 
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
+static const Rs64Field key_fields[] = {
+    {RS64_F_U32, 0x0, offsetof(struct Rs64AnimKey, count), 2, NULL},
+    {RS64_F_OFFSET, 0x8, offsetof(struct Rs64AnimKey, times), 5, NULL},
+    {RS64_F_END, 0, 0, 0, NULL},
+};
+static const Rs64Struct key_struct = {"anim key", N64_KEY, sizeof(struct Rs64AnimKey), key_fields};
 
 static int fits(u32 offset, u32 length, u32 size) {
     return offset <= size && length <= size - offset;
 }
 
-static s16 *data(u8 *raw, u32 size, u32 offset, int *bad) {
-    if (offset == 0) {
-        return NULL;
-    }
-    if (offset >= size || (offset & 1)) {
-        *bad = 1;
-        return NULL;
-    }
-    return (s16 *)(raw + offset);
+static int odd_data(const u8 *k) {
+    return (be32(k + 8) | be32(k + 0xC) | be32(k + 0x10) | be32(k + 0x14) | be32(k + 0x18)) & 1;
 }
 
 struct Rs64AnimHeader *rs64_anim_load(const u8 *file, u32 size, u16 heap_flags) {
@@ -74,33 +72,20 @@ struct Rs64AnimHeader *rs64_anim_load(const u8 *file, u32 size, u16 heap_flags) 
     tracks = (struct Rs64AnimTrack *)(h + 1);
     keys = (struct Rs64AnimKey *)((u8 *)h + keys_at);
     raw = (u8 *)h + raw_at;
-    for (i = 0; i + 1 < size; i += 2) {
-        u16 v = be16(file + i);
-        memcpy(raw + i, &v, 2);
-    }
+    memcpy(raw, file, size & ~1u);
+    be_swap16(raw, size / 2);
     h->count = count;
     h->tracks = count != 0 ? tracks : NULL;
+    rs64_convert_into(&track_struct, count, file + toff, tracks, raw, size);
     for (i = 0; i < count; i++) {
-        const u8 *t = file + toff + i * N64_TRACK;
-        koff = be32(t);
-        tracks[i].flags = (s32)be32(t + 4);
-        tracks[i].vec[0] = (s16)be16(t + 8);
-        tracks[i].vec[1] = (s16)be16(t + 0xA);
-        tracks[i].vec[2] = (s16)be16(t + 0xC);
-        tracks[i].nodeCount = be16(t + 0xE);
+        koff = be32(file + toff + i * N64_TRACK);
         if (koff == 0) {
             continue;
         }
         tracks[i].keys = keys;
+        bad |= rs64_convert_into(&key_struct, tracks[i].nodeCount, file + koff, keys, raw, size);
         for (j = 0; j < tracks[i].nodeCount; j++, keys++) {
-            const u8 *k = file + koff + j * N64_KEY;
-            keys->count = (s32)be32(k);
-            keys->flags = (s32)be32(k + 4);
-            keys->times = data(raw, size, be32(k + 8), &bad);
-            keys->pos = data(raw, size, be32(k + 0xC), &bad);
-            keys->scl = data(raw, size, be32(k + 0x10), &bad);
-            keys->rot = data(raw, size, be32(k + 0x14), &bad);
-            keys->piv = data(raw, size, be32(k + 0x18), &bad);
+            bad |= odd_data(file + koff + j * N64_KEY);
         }
     }
     if (bad) {
@@ -108,9 +93,7 @@ struct Rs64AnimHeader *rs64_anim_load(const u8 *file, u32 size, u16 heap_flags) 
         rs_free(h);
         return NULL;
     }
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: anim size 0x%X tracks %u keys %u\n", size, count, nkeys);
-    }
+    asset_trace("anim size 0x%X tracks %u keys %u\n", size, count, nkeys);
     return h;
 }
 

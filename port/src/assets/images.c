@@ -1,7 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
+#include "trace.h"
 #include "textures.h"
 #include "images.h"
 
@@ -12,14 +9,6 @@ void rs_free(void *p);
 #define N64_ENT 4
 #define NATIVE_HEADER ((u32)((sizeof(struct full_image_header) + 7) & ~(size_t)7))
 
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
-
 static u32 record_length(const u8 *rec) {
     return (be32(rec) + 7) & ~3u;
 }
@@ -29,10 +18,8 @@ void rs64_image_fix_partial(struct partial_image_header *img) {
     img->flags_type.as_u16 = be16(p);
     img->image_pixel_width = be16(p + 4);
     img->image_pixel_height = be16(p + 6);
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: partial image %ux%u flags 0x%04X\n", img->image_pixel_width, img->image_pixel_height,
+    asset_trace("partial image %ux%u flags 0x%04X\n", img->image_pixel_width, img->image_pixel_height,
                 img->flags_type.as_u16);
-    }
 }
 
 static u32 fitted_length(const u8 *file, u32 off, u32 size) {
@@ -110,8 +97,8 @@ static void *image_convert(const u8 *file, u32 size, u32 walk_end, u32 *native_s
         noff += nlen;
     }
     memcpy(out + noff, file + off, tail);
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: image file size 0x%X native 0x%X first %ux%u flags 0x%04X\n", size, total + tail,
+    if (asset_tracing()) {
+        asset_trace("image file size 0x%X native 0x%X first %ux%u flags 0x%04X\n", size, total + tail,
                 ((struct full_image_header *)out)->ent.width, ((struct full_image_header *)out)->ent.height,
                 ((struct full_image_header *)out)->ent.flags_type);
     }
