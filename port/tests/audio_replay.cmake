@@ -1,7 +1,4 @@
-set(rom "$ENV{RS64_ROM}")
-if(NOT rom)
-    set(rom "${DEFAULT_ROM}")
-endif()
+include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
 execute_process(
     COMMAND "${PYTHON}" -B "${SCRIPT}" --replay "${REPLAY}" --driver "${DRIVER}" --rom "${rom}"
         --captures "${CAPTURES}" --work "${WORK}/audio_replay"
