@@ -81,5 +81,58 @@ class DataTest(unittest.TestCase):
         self.assertIn("const unsigned int rs64_rom_symbol_count = 1;", text)
 
 
+class TestStubsTest(unittest.TestCase):
+    def test_wanted_drops_defined_and_reserved_names(self):
+        wanted = gen_stubs.wanted_symbols({"f", "g", "__asan_init", "__tsan_read4", "_start"}, {"g"})
+        self.assertEqual(wanted, {"f", "_start"})
+
+    def test_allowed_names_come_from_marker_symbols(self):
+        allowed = gen_stubs.allowed_names({"rs64_zero_stub_initActorGun", "rs64_zero_stub_gCurrentLevel", "main"})
+        self.assertEqual(allowed, {"initActorGun", "gCurrentLevel"})
+
+    def test_parse_sizes_reads_nm_sizes(self):
+        text = (
+            "gCurrentLevel B 0000000000000010 0000000000000004\n"
+            "strName R 0000000000000000 000000000000000c\n"
+            "someFunction T 0000000000000000 0000000000000020\n"
+            "noSize U\n"
+        )
+        self.assertEqual(gen_stubs.parse_sizes(text), {"gCurrentLevel": 4, "strName": 12, "someFunction": 32})
+
+    def test_functions_are_weak_and_return_zero(self):
+        text, errors = gen_stubs.render_test_stubs({"b", "a"}, set(), set(), {})
+        self.assertEqual(errors, [])
+        self.assertLess(text.index("Rs64Zero a(void)"), text.index("Rs64Zero b(void)"))
+        self.assertIn("typedef struct { long i; double f; } Rs64Zero;", text)
+        self.assertIn('__attribute__((weak)) Rs64Zero a(void) {\n    return rs64_stub_hit("a");\n}', text)
+
+    def test_unexpected_call_fails(self):
+        text, _ = gen_stubs.render_test_stubs({"a"}, set(), set(), {})
+        self.assertIn("long rs64_stub_unexpected;", text)
+        self.assertIn("rs64_stub_unexpected++;", text)
+        self.assertIn('dprintf(2, "FAIL unexpected call to stub %s\\n", name);', text)
+        self.assertIn("if (rs64_stub_unexpected != 0) {\n        _exit(1);", text)
+
+    def test_allowed_function_just_returns_zero(self):
+        text, errors = gen_stubs.render_test_stubs({"a", "b"}, set(), {"a"}, {})
+        self.assertEqual(errors, [])
+        self.assertIn("__attribute__((weak)) Rs64Zero a(void) {\n    return (Rs64Zero){0, 0};\n}", text)
+        self.assertIn('return rs64_stub_hit("b");', text)
+
+    def test_allowed_data_gets_weak_storage_of_its_size(self):
+        text, errors = gen_stubs.render_test_stubs(set(), {"gX", "gY"}, {"gX"}, {"gX": 6, "gY": 4})
+        self.assertEqual(errors, [])
+        self.assertIn("__attribute__((weak, aligned(16))) unsigned char gX[6];", text)
+        self.assertNotIn("gY", text)
+
+    def test_allowed_data_without_size_is_an_error(self):
+        _, errors = gen_stubs.render_test_stubs(set(), {"gX"}, {"gX"}, {})
+        self.assertEqual(errors, ["no size known for allowed data symbol gX"])
+
+    def test_allowed_name_that_is_not_missing_is_an_error(self):
+        _, errors = gen_stubs.render_test_stubs({"a"}, set(), {"a", "stale"}, {})
+        self.assertEqual(errors, ["allowed stub stale is not a missing symbol"])
+
+
 if __name__ == "__main__":
     unittest.main()

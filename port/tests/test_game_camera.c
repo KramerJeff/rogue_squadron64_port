@@ -7,6 +7,15 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(recycleGridCellToFreeList);
+RS64_ZERO_STUB(requestViFlagsClear);
+RS64_ZERO_STUB(requestViFlagsSet);
+RS64_ZERO_STUB(setFogEnabled);
+RS64_ZERO_STUB(setFogParams);
+RS64_ZERO_STUB(slotDispatcherIter);
+RS64_ZERO_STUB(touchGridCell);
+RS64_ZERO_STUB(updateGridCellColors);
+
 struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
 

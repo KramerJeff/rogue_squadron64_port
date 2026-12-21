@@ -16,13 +16,6 @@ struct MeshInstance *rs64t_train_instantiate(char *name) {
     return &trainMesh;
 }
 
-void rs64t_train_frame(Mat4x3 m, f32 x, f32 y, f32 z) {
-    (void)m;
-    (void)x;
-    (void)y;
-    (void)z;
-}
-
 s32 rs64t_train_create(struct ActorObject **out, s32 extra, struct NpcContext *npc,
                        void (*init)(struct NpcContext *, void *, struct UnkObjectSpawnData *),
                        struct UnkObjectSpawnData *data) {

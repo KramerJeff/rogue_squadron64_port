@@ -8,44 +8,11 @@
 static int awingQuatCalls;
 static f32 awingQuatDegrees;
 
-s32 rs64t_awing_attach(struct MeshInstance *inst, char *name, s32 index, f32 *out, Mat4x3 m, s32 flags) {
-    (void)inst;
-    (void)name;
-    (void)index;
-    (void)out;
-    (void)m;
-    (void)flags;
-    return 0;
-}
-
-void rs64t_awing_accumulate(f32 *out, f32 *local, void *object) {
-    (void)out;
-    (void)local;
-    (void)object;
-}
-
 void rs64t_awing_quat(Vec4f q, Vec3f axis, f32 degrees) {
     (void)q;
     (void)axis;
     awingQuatCalls++;
     awingQuatDegrees = degrees;
-}
-
-void rs64t_awing_rotate(Vec4f q, Vec3f in, Vec3f out) {
-    (void)q;
-    (void)in;
-    (void)out;
-}
-
-s32 rs64t_awing_cue(s32 a, u16 slot, f32 *pos, f32 *scale, s32 b, f32 c, f32 d) {
-    (void)a;
-    (void)slot;
-    (void)pos;
-    (void)scale;
-    (void)b;
-    (void)c;
-    (void)d;
-    return 0;
 }
 
 int rs64t_awing_render(struct NpcContext *self, void *msg) {

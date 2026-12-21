@@ -6,6 +6,14 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(buildScaleMat34);
+RS64_ZERO_STUB(checkGunLineOfFire);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+RS64_ZERO_STUB(setFrameFromEulerAngles);
+RS64_ZERO_STUB(translateMat34);
+
 static void *meshSeen;
 static void *objSeen;
 
@@ -16,10 +24,6 @@ s32 computeAttachPointTransform(struct MeshInstance *mesh, char *name, s32 i, f3
 
 void generatePerpEmitDirectionWithJitter(struct ActorObject *obj, f32 *v, u8 i) {
     objSeen = obj;
-}
-
-u8 checkGunLineOfFire(struct ActorObject *obj, f32 *v, s32 i, f32 *p) {
-    return 0;
 }
 
 s32 gMissionDifficulty;
@@ -47,24 +51,6 @@ s32 createAndInitObject(struct ActorObject **out, s32 extra, struct NpcContext *
 
 u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
     return 1;
-}
-
-void setFrameFromEulerAngles(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
-}
-
-void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
 }
 
 TEST(turret_views_name_the_context) {

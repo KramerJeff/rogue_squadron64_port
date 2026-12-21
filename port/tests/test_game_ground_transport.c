@@ -5,6 +5,8 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(rotateMat34Y);
+
 static void *identityDst;
 static f32 firstMove[3];
 static int moves;
@@ -19,9 +21,6 @@ void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
         firstMove[1] = y;
         firstMove[2] = z;
     }
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
 }
 
 static void *frameDst;

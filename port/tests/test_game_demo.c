@@ -7,18 +7,15 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(applyVolumeSettingsToMixer);
+RS64_ZERO_STUB(setRngSeed);
+
 static u8 demo_buffer[BUFFER_ENTRIES * 8];
 static u8 demo_original[BUFFER_ENTRIES * 8];
 
 struct GameSettings gGameSettings;
 OSContPad gPolledControllerPads[4];
 s32 gDataManifestSlot;
-
-void applyVolumeSettingsToMixer(void) {
-}
-
-void setRngSeed(u32 seed) {
-}
 
 void *load_asset(char *path) {
     return demo_buffer;

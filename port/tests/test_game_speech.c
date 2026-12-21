@@ -11,6 +11,11 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(osGetTime);
+RS64_ZERO_STUB(registerSiCallback);
+RS64_ZERO_STUB(rs_free);
+RS64_ZERO_STUB(unregisterSiCallback);
+
 unsigned int rs64_gsm_frames(void);
 static u32 clip[CLIP_WORDS];
 static u8 pool[0x8000] __attribute__((aligned(16)));
@@ -28,10 +33,6 @@ void *rs_malloc(u32 size, u16 flags) {
     (void)flags;
     pool_used += (size + 15) & ~15u;
     return p;
-}
-
-void rs_free(void *p) {
-    (void)p;
 }
 
 void bzero(void *p, int n) {
@@ -70,17 +71,8 @@ s32 osRecvMesg(OSMesgQueue *q, OSMesg *m, s32 flag) {
     return 0;
 }
 
-OSTime osGetTime(void) {
-    return 0;
-}
-
 s32 sndStreamAllocLength(s32 num) {
     return (num + 4) * 2;
-}
-
-s32 registerSiCallback(void (*fn)(void)) {
-    (void)fn;
-    return 0;
 }
 
 void synchronousDmaTransfer(u8 *src, u8 *dst, s32 size) {
@@ -100,10 +92,6 @@ s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 s
 void sndStreamFree(s32 id) {
     (void)id;
     frees++;
-}
-
-void unregisterSiCallback(void (*fn)(void)) {
-    (void)fn;
 }
 
 void osYieldThread(void) {

@@ -2,23 +2,11 @@
 
 static u8 probeHeap[0x400];
 
-s32 setEffectIntensity(struct ActorObject *obj, f32 value) {
-    return 0;
-}
-
 void *rs_malloc(u32 size, u16 flags) {
     (void)size;
     (void)flags;
     __builtin_memset(probeHeap, 0, sizeof(probeHeap));
     return probeHeap;
-}
-
-s32 sndAddEmitterEx(struct SndEmitter *em, struct SndFVector *pos, struct SndFVector *vel, f32 a, f32 b, s32 c, u16 d, u16 e, u8 f, u8 g) {
-    return 0;
-}
-
-s32 createMeshGlows(struct GlowNode *glows, struct MeshInstance *mesh) {
-    return 0;
 }
 
 int rs64t_probe_spawn(u32 *item, f32 *got, void **frame) {

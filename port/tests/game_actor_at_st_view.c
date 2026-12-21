@@ -36,24 +36,6 @@ s32 rs64t_at_st_raycast(f32 *pos, f32 *dir, void *ignored, f32 *out) {
     longjmp(atStJump, 1);
 }
 
-void rs64t_at_st_frame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
-    (void)dst;
-    (void)frame;
-    (void)scale;
-}
-
-void rs64t_at_st_release(struct MeshInstance *inst) {
-    (void)inst;
-}
-
-s32 rs64t_at_st_submit(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 r) {
-    (void)ctx;
-    (void)inst;
-    (void)pos;
-    (void)r;
-    return 0;
-}
-
 void rs64t_at_st_shadow(struct CraftNode **path, void *ctx, struct BankingBasis *basis, struct CraftShadow *shadow) {
     (void)basis;
     (void)shadow;

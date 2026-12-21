@@ -10,6 +10,13 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(hwDisableIrq);
+RS64_ZERO_STUB(hwEnableIrq);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(musyxSetVoicePitchBend);
+RS64_ZERO_STUB(musyxTriggerVoiceAttack);
+RS64_ZERO_STUB(setVoiceModulationParams);
+
 static s32 ctrlCalls;
 static u8 ctrlSeq[4];
 static u8 ctrlValue[4];
@@ -32,12 +39,6 @@ void stopNewestSpeechSlot(void);
 static s32 stopped[4];
 static int stopCount;
 u8 gMusyXActiveFlag;
-
-void hwDisableIrq(void) {
-}
-
-void hwEnableIrq(void) {
-}
 
 u8 isVoiceHandleActive(s32 handle) {
     return handle >= 100;
@@ -71,15 +72,6 @@ s32 voiceBlock(u8 prio) {
 
 void musyxInitVoiceFromSample(s32 voice, void *sample, u8 flags) {
     __builtin_memcpy(sampleWords, sample, sizeof(sampleWords));
-}
-
-void musyxSetVoicePitchBend(s32 voice, u16 bend) {
-}
-
-void setVoiceModulationParams(s32 voice, s32 vol, s32 pan, s32 span, s32 fxVol) {
-}
-
-void musyxTriggerVoiceAttack(s32 voice) {
 }
 
 void rs64_musyx_voice_in_ram(s32 voice) {

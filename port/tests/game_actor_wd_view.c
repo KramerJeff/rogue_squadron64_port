@@ -46,16 +46,6 @@ void buildMat34FromFrame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
     wdFrameDst = dst;
 }
 
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *mesh, Vec3f pos, f32 r) {
-    return 0;
-}
-
 int rs64t_actor_wd_turret_draw(void) {
     static struct WdTurretCtx obj;
     static struct NpcContext owner;

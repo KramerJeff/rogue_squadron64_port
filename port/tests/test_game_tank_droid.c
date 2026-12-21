@@ -6,6 +6,14 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(buildScaleMat34);
+RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
+RS64_ZERO_STUB(initActorRenderDescriptorIfUninit);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+RS64_ZERO_STUB(setFrameFromEulerAngles);
+
 static struct MeshInstance mesh;
 static struct object_entry entry;
 static struct meshdef0_inner nodes[2];
@@ -37,21 +45,6 @@ u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
     return 1;
 }
 
-void setFrameFromEulerAngles(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
-}
-
 void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     moveDst = m;
 }
@@ -66,19 +59,8 @@ u8 checkGunLineOfFire(struct ActorObject *o, f32 *v, s32 i, f32 *p) {
     return 0;
 }
 
-void resolveNpcAttachmentPos(struct ActorObject *o, Mat4x3 m, f32 a, f32 b) {
-}
-
-s32 initActorRenderDescriptorIfUninit(struct ActorObject *o, u8 a, struct UnkActorRenderDesc *d, u8 b, struct ObjectiveCallArgs *c) {
-    return 0;
-}
-
 s32 getNpcCurrentHealth(struct ActorObject *o) {
     return 1;
-}
-
-s32 clearPendingAndDestroyChildNpc(void **p) {
-    return 0;
 }
 
 void releaseMeshInstance(struct MeshInstance *m) {

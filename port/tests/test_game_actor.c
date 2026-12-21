@@ -9,6 +9,17 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(gMissionDifficulty);
+RS64_ZERO_STUB(initActorGun);
+RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rs64t_at_st_frame);
+RS64_ZERO_STUB(rs64t_at_st_release);
+RS64_ZERO_STUB(rs64t_at_st_submit);
+RS64_ZERO_STUB(setEffectIntensity);
+RS64_ZERO_STUB(submitMeshInstanceIfVisible);
+
 unsigned long rs64t_actor_at_at_slot(void);
 unsigned long rs64t_actor_at_st_slot(void);
 unsigned long rs64t_actor_shuttle_slot(void);

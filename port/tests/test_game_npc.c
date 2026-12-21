@@ -7,6 +7,12 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(buildMat34FromFrameScaled3);
+RS64_ZERO_STUB(createMeshGlows);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(setFrameFromEulerAngles);
+RS64_ZERO_STUB(slotDispatcherIter);
+
 static struct object_entry testEntry;
 static struct MeshInstance testMesh;
 
@@ -15,20 +21,6 @@ static char *lastHobName;
 struct MeshInstance *instantiateHobObjectByName(char *name) {
     lastHobName = name;
     return &testMesh;
-}
-
-void setFrameFromEulerAngles(f32 (*m)[3], f32 x, f32 y, f32 z) {
-}
-
-void buildMat34FromFrameScaled3(f32 (*out)[3], f32 (*frame)[3], f32 *scale) {
-}
-
-u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
-    return 0;
-}
-
-s32 createMeshGlows(struct GlowNode *glows, struct MeshInstance *mesh) {
-    return 0;
 }
 
 u16 gNpcCategoryHeads[0x20];

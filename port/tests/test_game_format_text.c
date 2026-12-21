@@ -7,6 +7,10 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(insertLookupEntry);
+RS64_ZERO_STUB(requestViFlagsClear);
+RS64_ZERO_STUB(setLookupEntryActive);
+
 static struct FormatMsgReply reply;
 static int reply_ready;
 
@@ -19,16 +23,6 @@ OSMesg tryRecvServiceMessage(OSId id) {
     }
     reply_ready = 0;
     return &reply;
-}
-
-void insertLookupEntry(struct UiLookupTable *t, void *e, u8 p) {
-}
-
-void setLookupEntryActive(struct UiLookupTable *t, void *e, u8 on) {
-}
-
-s32 requestViFlagsClear(s32 flags) {
-    return 0;
 }
 
 TEST(reply_gives_the_low_byte_of_the_token) {

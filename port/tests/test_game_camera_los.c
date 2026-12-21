@@ -4,6 +4,19 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(D_main_bss_80138926);
+RS64_ZERO_STUB(buildRotationMatrixFromEulerAngles);
+RS64_ZERO_STUB(craftCockpitLookLimits);
+RS64_ZERO_STUB(extractPosAndAnglesFromTransform);
+RS64_ZERO_STUB(gGameSettings);
+RS64_ZERO_STUB(gMissionPaused);
+RS64_ZERO_STUB(gPauseRequested);
+RS64_ZERO_STUB(gPlayerAuxCameras);
+RS64_ZERO_STUB(raycastTerrain);
+RS64_ZERO_STUB(resetAudioListenerPosition);
+RS64_ZERO_STUB(sampleTerrainHeightAtWorldXz);
+RS64_ZERO_STUB(scaleVec3ByScalar);
+
 static struct NpcContext occluder;
 static f32 occluderFrame[12];
 static Mat4x3 target;
@@ -20,10 +33,6 @@ void transformVec3ByMat34(Mat4x3 m, Vec3f in, Vec3f out) {
     out[0] = in[0];
     out[1] = in[1];
     out[2] = in[2];
-}
-
-s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
-    return 0;
 }
 
 u16 findActiveNpcInSlotChain(u16 chain, struct findActiveNpcInSlotChain_arg1 *it) {

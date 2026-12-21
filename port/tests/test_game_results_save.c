@@ -9,6 +9,9 @@ static u8 eeprom[0x200];
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(releaseSerialLock);
+RS64_ZERO_STUB(waitForSerialIdle);
+
 void *rs_malloc(u32 size, u16 tag) {
     return calloc(1, (size_t)size);
 }
@@ -19,12 +22,6 @@ void rs_free(void *p) {
 
 void rs_memset(void *p, u8 v, u32 n) {
     memset(p, v, (size_t)n);
-}
-
-void waitForSerialIdle(void) {
-}
-
-void releaseSerialLock(void) {
 }
 
 s32 osEepromProbe(OSMesgQueue *mq) {

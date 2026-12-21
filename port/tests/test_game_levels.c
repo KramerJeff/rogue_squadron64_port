@@ -9,6 +9,10 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(rs64t_tow_submit);
+RS64_ZERO_STUB(rs64t_train_frame);
+RS64_ZERO_STUB(slotDispatcherIter);
+
 extern struct NpcContext rs64t_owner;
 extern void *rs64t_found_node;
 extern char *rs64t_found_name;

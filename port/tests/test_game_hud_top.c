@@ -23,14 +23,7 @@ static struct CameraObject camera;
 
 #include "rs64_test.h"
 
-void renderRadarMinimap(struct Radar *radar) {
-    (void)radar;
-}
-
-u8 hasCockpitRadarPanel(struct Radar *radar) {
-    (void)radar;
-    return 0;
-}
+RS64_ZERO_STUB(renderRadarMinimap);
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     (void)playerId;

@@ -27,10 +27,6 @@ u16 spawnNpcWithSubtype(npc_update handler, void *arg, u32 flags, u8 priority) {
     return 0x21;
 }
 
-s32 slotDispatcherIter(u16 slot, s32 action, void *arg) {
-    return 0;
-}
-
 u16 rs64t_structure_spawn(void **params, void **spawnedArg) {
     u16 slot = spawnDatStructureNpcByType(params);
     *spawnedArg = lastSubtypeArg;

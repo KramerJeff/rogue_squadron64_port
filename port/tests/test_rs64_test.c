@@ -9,6 +9,8 @@ static char order[64];
 static int verdicts;
 static int wrong;
 
+long rs64_stub_unexpected;
+
 static void verdict(int ok, const char *what) {
     verdicts++;
     if (!ok) {
@@ -32,6 +34,11 @@ TEST(first_runs_by_line) {
 
 TEST(no_checks) {
     strcat(order, "c");
+}
+
+TEST(calls_a_stub) {
+    strcat(order, "d");
+    rs64_stub_unexpected++;
 }
 
 static void early(void) {
@@ -76,21 +83,24 @@ int main(void) {
     slurp(out_file, out, sizeof(out));
     slurp(err_file, err, sizeof(err));
 
-    verdict(strcmp(order, "0bacz") == 0, "tests run in file order, whatever order they were added in");
+    verdict(strcmp(order, "0bacdz") == 0, "tests run in file order, whatever order they were added in");
     verdict(result == 1, "a failed check makes the run return 1");
-    verdict(failures == 2, "both failed checks are counted");
-    verdict(rs64_checks == 7, "every check is counted");
+    verdict(failures == 3, "every failed check is counted");
+    verdict(rs64_checks == 13, "every check is counted");
     verdict(strcmp(out,
                    "main: ok (1 checks)\n"
-                   "early: ok (0 checks)\n"
-                   "second_in_file: FAILED (4 checks, 2 failed)\n"
-                   "first_runs_by_line: ok (2 checks)\n"
-                   "no_checks: ok (0 checks)\n"
-                   "late: ok (0 checks)\n") == 0,
+                   "early: ok (1 checks)\n"
+                   "second_in_file: FAILED (5 checks, 2 failed)\n"
+                   "first_runs_by_line: ok (3 checks)\n"
+                   "no_checks: ok (1 checks)\n"
+                   "calls_a_stub: FAILED (1 checks, 1 failed)\n"
+                   "late: ok (1 checks)\n") == 0,
             "one line per test in file order with its check count");
     verdict(strstr(err, "FAIL deliberate failure\n") != NULL, "a failed check names itself on stderr");
-    verdict(strstr(err, "FAIL line 24: 1 + 1 == 3\n") != NULL, "CHECK names its line and condition");
+    verdict(strstr(err, "FAIL line 26: 1 + 1 == 3\n") != NULL, "CHECK names its line and condition");
     verdict(strstr(err, "FAIL a passing check") == NULL, "a passing check prints nothing");
+    verdict(strstr(err, "FAIL calls_a_stub called a generated stub\n") != NULL, "a generated stub call fails the test that made it");
+    verdict(strstr(err, "FAIL no_checks called") == NULL, "a test without stub calls passes the stub check");
     if (wrong != 0) {
         fprintf(stderr, "stdout was:\n%s\nstderr was:\n%s\n", out, err);
         return 1;

@@ -10,6 +10,9 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(resetMeshFrameStamp);
+RS64_ZERO_STUB(setMat34Identity);
+
 static u8 *highArena;
 static size_t highUsed;
 static int frees;
@@ -41,10 +44,6 @@ char *getGameOrFrontText(s32 textId) {
     return "AB\n";
 }
 
-s32 resetMeshFrameStamp(struct meshdef1 *m) {
-    return 0;
-}
-
 s16 getGlyphWidth(u16 font, u8 c) {
     return 32;
 }
@@ -55,9 +54,6 @@ u16 getGlyphTextureIdA(u16 fontId, s32 charCode) {
 
 u16 getGlyphTextureIdS(u16 font, u8 c) {
     return c;
-}
-
-void setMat34Identity(Mat4x3 m) {
 }
 
 s32 enqueueMeshForDeferredRelease(struct meshdef1 *m) {

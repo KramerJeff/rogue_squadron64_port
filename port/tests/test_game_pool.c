@@ -21,10 +21,6 @@ void *rs_malloc(u32 size, u16 flags) {
     return p;
 }
 
-void rs_free(void *p) {
-    (void)p;
-}
-
 s32 allocateNpcSlot(struct NpcContext *npc) {
     (void)npc;
     return 7;

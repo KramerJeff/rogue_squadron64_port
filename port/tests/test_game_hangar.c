@@ -9,6 +9,13 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(isSphereInViewFrustum);
+RS64_ZERO_STUB(resetMeshFrameStamp);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+RS64_ZERO_STUB(translateMat34);
+
 static char *high_string(const char *s) {
     char *p = mmap((void *)0x7e0000000000ULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (p == MAP_FAILED) {
@@ -19,10 +26,6 @@ static char *high_string(const char *s) {
 }
 
 u16 gCraftShadowTextureIds[14];
-
-s32 resetMeshFrameStamp(struct meshdef1 *m) {
-    return 0;
-}
 
 void zmemcpy(void *d, void *s, u32 n) {
     __builtin_memcpy(d, s, n);
@@ -43,22 +46,6 @@ static f32 scale_z;
 void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     scale_x = x;
     scale_z = z;
-}
-
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
-}
-
-void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
-}
-
-u8 isSphereInViewFrustum(void *view, void *a, void *pos, f32 r, f32 *out) {
-    return 0;
 }
 
 void setMat34Identity(Mat4x3 m) {

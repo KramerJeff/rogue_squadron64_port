@@ -15,6 +15,8 @@ static int failures;
 static long rs64_checks;
 static Rs64Test *rs64_tests;
 
+extern long rs64_stub_unexpected __attribute__((weak));
+
 __attribute__((unused)) static int check(int ok, const char *what) {
     rs64_checks++;
     if (!ok) {
@@ -38,6 +40,8 @@ __attribute__((unused, format(printf, 2, 3))) static int checkf(int ok, const ch
     }
     return ok;
 }
+
+#define RS64_ZERO_STUB(name) __attribute__((used)) const char rs64_zero_stub_##name = 0
 
 #define CHECK(cond) checkf((cond) != 0, "line %d: %s", __LINE__, #cond)
 
@@ -76,8 +80,12 @@ __attribute__((unused)) static int rs64_test_run(void) {
     for (test = rs64_tests; test != NULL; test = test->next) {
         long checks = rs64_checks;
         int failed = failures;
+        long stubs = &rs64_stub_unexpected != NULL ? rs64_stub_unexpected : 0;
 
         test->fn();
+        if (&rs64_stub_unexpected != NULL) {
+            checkf(rs64_stub_unexpected == stubs, "%s called a generated stub", test->name);
+        }
         rs64_test_report(test->name, rs64_checks - checks, failures - failed);
     }
     fflush(stdout);

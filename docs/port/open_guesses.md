@@ -174,6 +174,13 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 132 | The HUD's `texIds` and `fontTexIds` are material ids (indexes into `gMaterialSlots`), so `rs64_bottom_game_image` reaches the right `TextureDataSlot` through `gMaterialSlots[id].textureSlot` (6 Task 4) | Task 5: the bottom screen's weapon icon and lives digits drawn with `rs64_bottom_game_image` match the top HUD's in level 0 | a wrong or missing picture on the bottom screen |
 | 134 | One GL context drives both desktop windows on every SDL video backend, and swap interval 0 set while the bottom window is current applies only to that window (as with X11 EGL under WSLg) (6 Task 6) | Run the desktop build with two windows on a native X11 and a Wayland session; both windows draw, and the top keeps 30 fps in level 0 | a black or frozen bottom window, or a top that drops to the display rate |
 
+## Simplify plan
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 136 | A game test never compares the address of a function it only calls with null: generated stubs give every call-only missing function a real address, where it used to be 0. Symbols with any other reference are data and stay at 0 unless the test lists them with `RS64_ZERO_STUB` (Task B2) | Search the game files the tests include for function addresses compared with null or stored | a game test whose result changes with no stub call reported |
+| 137 | Generated stubs return a struct of a `long` and a `double`, which the x86-64 SysV ABI returns in `rax` and `xmm0`, so a caller expecting an integer, a pointer or a float reads 0. Game tests build only on desktop; on another ABI (arm64 returns it in `x0` and `x1`) a float caller would read garbage (Task B2) | Build the game tests on an arm64 Linux host and run them | a float read from an allowed stub that is not 0 |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

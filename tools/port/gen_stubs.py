@@ -130,9 +130,100 @@ def missing_symbols(build_dir, table_names=()):
     return classify_relocations(relocs)
 
 
+ALLOW_PREFIX = "rs64_zero_stub_"
+
+TEST_HEADER = """typedef struct { long i; double f; } Rs64Zero;
+
+int dprintf(int fd, const char *format, ...);
+void _exit(int status);
+
+long rs64_stub_unexpected;
+
+static Rs64Zero rs64_stub_hit(const char *name) {
+    rs64_stub_unexpected++;
+    dprintf(2, "FAIL unexpected call to stub %s\\n", name);
+    return (Rs64Zero){0, 0};
+}
+
+__attribute__((destructor)) static void rs64_stub_check(void) {
+    if (rs64_stub_unexpected != 0) {
+        _exit(1);
+    }
+}
+"""
+
+
+def wanted_symbols(undefined, defined):
+    return {name for name in undefined - defined if not name.startswith("__")}
+
+
+def allowed_names(defined):
+    return {name[len(ALLOW_PREFIX):] for name in defined if name.startswith(ALLOW_PREFIX)}
+
+
+def parse_sizes(text):
+    sizes = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 4:
+            sizes[parts[0]] = int(parts[3], 16)
+    return sizes
+
+
+def render_test_stubs(functions, data, allowed, sizes):
+    errors = []
+    lines = [TEST_HEADER]
+    for name in sorted(functions):
+        body = "return (Rs64Zero){0, 0};" if name in allowed else f'return rs64_stub_hit("{name}");'
+        lines.append(f"__attribute__((weak)) Rs64Zero {name}(void) {{\n    {body}\n}}\n")
+    for name in sorted(data & allowed):
+        if name in sizes:
+            lines.append(f"__attribute__((weak, aligned(16))) unsigned char {name}[{sizes[name]}];\n")
+        else:
+            errors.append(f"no size known for allowed data symbol {name}")
+    for name in sorted(allowed - functions - data):
+        errors.append(f"allowed stub {name} is not a missing symbol")
+    return "\n".join(lines), errors
+
+
+def game_sizes(object_list):
+    objects = read_list(object_list)
+    out = subprocess.run([tool("RS64_NM", ["llvm-nm", "llvm-nm-18", "nm"]), "-P", "-S", "--defined-only", *objects],
+                         capture_output=True, text=True, check=True).stdout
+    sizes = parse_sizes(out)
+    if TABLE.exists():
+        for name, kind, width, offset, size in parse_tsv(TABLE.read_text()):
+            sizes.setdefault(name, size)
+    return sizes
+
+
+def test_main(out, object_list, objects):
+    defined = nm_symbols(objects, True)
+    wanted = wanted_symbols(nm_symbols(objects, False), defined | system_symbols())
+    relocs = {k: v for k, v in parse_relocations(
+        subprocess.run([readelf(), "-r", "-W", *objects], capture_output=True, text=True, check=True).stdout).items()
+        if k in wanted}
+    for name in wanted - set(relocs):
+        relocs[name] = set()
+    functions, data = classify_relocations(relocs)
+    text, errors = render_test_stubs(functions, data, allowed_names(defined), game_sizes(object_list))
+    out = pathlib.Path(out)
+    if errors:
+        out.unlink(missing_ok=True)
+        for error in errors:
+            print(f"{out.name}: {error}", file=sys.stderr)
+        return 1
+    if not out.exists() or out.read_text() != text:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, newline="\n")
+    return 0
+
+
 def main(argv):
+    if len(argv) >= 3 and argv[0] == "--test":
+        return test_main(argv[1], pathlib.Path(argv[2]), argv[3:])
     if len(argv) != 2:
-        print("usage: gen_stubs.py <build_dir> <out.c>", file=sys.stderr)
+        print("usage: gen_stubs.py <build_dir> <out.c> | --test <out.c> <game_objects.txt> <object>...", file=sys.stderr)
         return 2
     rows = parse_tsv(TABLE.read_text()) if TABLE.exists() else []
     functions, data = missing_symbols(pathlib.Path(argv[0]), [r[0] for r in rows])

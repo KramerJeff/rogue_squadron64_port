@@ -19,15 +19,6 @@ s32 createAndInitObject(struct ActorObject **out, s32 kind, struct NpcContext *n
     return 0;
 }
 
-void initActorGun(struct ActorObject *obj, f32 a, f32 b, f32 c, f32 d, void *cb, s32 gun, f32 speed, f32 range, f32 jitter) {
-}
-
-u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
-    (void)head;
-    (void)npc;
-    return 0;
-}
-
 u16 spawnNpcOfType(npc_update fn, void *arg, u32 flags, u8 priority) {
     (void)fn;
     (void)arg;
@@ -44,12 +35,6 @@ struct CraftShadow *allocateCraftShadow(f32 a, f32 b, u16 c) {
 
 s32 setNpcHealth(struct ActorObject *obj, s32 *health, void *def) {
     return 1;
-}
-
-void initActorTargeting(struct ActorObject *obj, f32 a, f32 b, f32 c, f32 d) {
-}
-
-void setObjectDetailLevel(struct ActorObject *obj, s32 level) {
 }
 
 void *findMeshInstanceNodeByName(struct UnkHmtOwner *mesh, char *name, s32 *out) {
@@ -105,8 +90,6 @@ void *rs64t_wingman_mesh(void) {
     return &wingMesh;
 }
 
-
-
 int rs64t_tie_spawn(u32 *item, void **ctx, void **frame, u32 *mesh, void **lod) {
     static struct NpcContext npc;
     static u8 block[0x200];
@@ -148,8 +131,13 @@ int rs64t_tie_reset(u32 *item) {
 
 #include "rs64_test.h"
 
-
-
+RS64_ZERO_STUB(createMeshGlows);
+RS64_ZERO_STUB(initActorGun);
+RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(setEffectIntensity);
+RS64_ZERO_STUB(setObjectDetailLevel);
+RS64_ZERO_STUB(sndAddEmitterEx);
 
 int rs64t_probe_spawn(u32 *item, f32 *got, void **frame);
 int rs64t_probe_reset(u32 *item);

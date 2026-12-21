@@ -6,6 +6,18 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(copyTextureContextTiles);
+RS64_ZERO_STUB(floatModulo);
+RS64_ZERO_STUB(getLastSelectedAccount);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+RS64_ZERO_STUB(scaleFontTextAboutCenter);
+RS64_ZERO_STUB(setFontTextAlpha);
+RS64_ZERO_STUB(setFontTextColor);
+RS64_ZERO_STUB(setLookupEntryActive);
+RS64_ZERO_STUB(setLookupEntryPriority);
+
 static char requested[3][0x20];
 static int requests;
 static struct account_data *high_account;
@@ -39,15 +51,8 @@ struct ui_element *getTextureContextUiElement(struct TextureContext *ctx) {
     return &dummy_element;
 }
 
-void setLookupEntryActive(struct UiLookupTable *t, void *e, u8 on) {
-}
-
 s32 getActiveAccountsBitmask(void) {
     return 1;
-}
-
-s32 getLastSelectedAccount(void) {
-    return 0;
 }
 
 struct account_data *getAccountDataPtr(u8 i) {
@@ -70,24 +75,8 @@ struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
     return &dummy_element;
 }
 
-void setLookupEntryPriority(struct UiLookupTable *t, struct ui_element_mk2 *e, u8 p) {
-}
-
 struct ui_element_mk2 *getFontTextElement(u16 font, u16 slot) {
     return &dummy_text;
-}
-
-void setFontTextColor(u16 font, u16 slot, struct rgba *c) {
-}
-
-f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
-    return 0.0f;
-}
-
-void setFontTextAlpha(u16 fontId, u16 slot, u8 alpha) {
-}
-
-void copyTextureContextTiles(struct TextureContext *a, struct TextureContext *b, u16 n) {
 }
 
 void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
@@ -97,23 +86,10 @@ void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     m[2][2] = z;
 }
 
-void rotateMat34X(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
-}
-
 void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     m[3][0] += x;
     m[3][1] += y;
     m[3][2] += z;
-}
-
-f32 floatModulo(f32 a, f32 b) {
-    return 0.0f;
 }
 
 f32 quadraticEaseInOut(f32 t) {

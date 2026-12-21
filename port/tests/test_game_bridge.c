@@ -8,17 +8,15 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(rotateMat34ByQuat);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateMat34Z);
+
 void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
     __builtin_memset(m, 0, sizeof(Mat4x3));
     m[0][0] = x;
     m[1][1] = y;
     m[2][2] = z;
-}
-
-void rotateMat34Y(Mat4x3 m, f32 a) {
-}
-
-void rotateMat34Z(Mat4x3 m, f32 a) {
 }
 
 void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
@@ -49,9 +47,6 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
         __builtin_memcpy(last_axis[axes], axis, sizeof(Vec3f));
     }
     axes++;
-}
-
-void rotateMat34ByQuat(Mat4x3 m, Vec4f q) {
 }
 
 TEST(camera_matches_the_scene_camera) {
@@ -93,7 +88,6 @@ TEST(blue_lights_sit_at_their_posts) {
     }
     check(gBridgeRenderCtx.head == (struct MeshListNode *)&bridgeBlueLightHobs[6], "blue_lights_sit_at_their_posts: list head");
 }
-
 
 TEST(bridge_lights_read_as_scene_lights) {
     check(offsetof(struct BridgeLight, type) == offsetof(struct Rs64Light, type), "bridge lights: type");

@@ -33,6 +33,24 @@ int rs64t_xwing_spawn(struct NpcContext *self, void *arg);
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(allocateCraftAnimationStateForSlot);
+RS64_ZERO_STUB(allocateCraftShadow);
+RS64_ZERO_STUB(countTrailingZeros16);
+RS64_ZERO_STUB(gButtonHoldTime);
+RS64_ZERO_STUB(gControllerBindings);
+RS64_ZERO_STUB(initPlayerCraftMovementMode);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(loadPlayerStartPosition);
+RS64_ZERO_STUB(refreshPlayerSecondaryWeaponHud);
+RS64_ZERO_STUB(releaseMeshInstanceId);
+RS64_ZERO_STUB(rotateMat34X);
+RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rs64t_awing_accumulate);
+RS64_ZERO_STUB(rs64t_awing_attach);
+RS64_ZERO_STUB(rs64t_awing_cue);
+RS64_ZERO_STUB(rs64t_awing_rotate);
+RS64_ZERO_STUB(updatePlayerHudFrame);
+
 static void *drawnCtx;
 static void *shadowCtx;
 static void *shadowPath;
@@ -42,9 +60,6 @@ struct SceneViewSlot gSceneViewSlots[4];
 u32 gMissionFlags;
 struct GameSettings gGameSettings;
 
-void releaseMeshInstanceId(struct MeshInstance *inst) {
-}
-
 s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *mesh, Vec3f pos, f32 r) {
     drawnCtx = ctx;
     return 0;
@@ -53,9 +68,6 @@ s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *m
 void updateCraftShadow(void *path, void *ctx, void *basis, void *shadow) {
     shadowPath = path;
     shadowCtx = ctx;
-}
-
-void updatePlayerHudFrame(u8 idx, void *cam, f32 *aim) {
 }
 
 static u32 firstAllocSize;
@@ -79,29 +91,8 @@ void *rs_malloc(u32 size, u16 flags) {
     return p;
 }
 
-void rs_free(void *p) {
-}
-
 struct MeshInstance *instantiateHobObjectByName(char *name) {
     return &spawnMesh;
-}
-
-void loadPlayerStartPosition(void *p, void *at) {
-}
-
-void *refreshPlayerSecondaryWeaponHud(s32 i) {
-    return NULL;
-}
-
-void allocateCraftAnimationStateForSlot(void *p, s32 i, void *list) {
-}
-
-u16 linkNpcIntoChain(u16 head, struct NpcContext *self) {
-    return 0;
-}
-
-void *allocateCraftShadow(f32 a, f32 b, s32 c) {
-    return NULL;
 }
 
 u16 spawnNpcOfType(npc_update fn, void *args, u32 a, u8 b) {

@@ -4,6 +4,22 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(addEmitterForceField);
+RS64_ZERO_STUB(applyRgbaTintToMeshVertices);
+RS64_ZERO_STUB(gCurrentLevel);
+RS64_ZERO_STUB(gNpcCategoryHeads);
+RS64_ZERO_STUB(gParticlePalette);
+RS64_ZERO_STUB(gSceneViewSlots);
+RS64_ZERO_STUB(gWaterWaveAmplitudeWorld);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(quatFromAxisAngle);
+RS64_ZERO_STUB(quatMultiply);
+RS64_ZERO_STUB(rotateVec3ByQuat);
+RS64_ZERO_STUB(setMeshInstanceFlags);
+RS64_ZERO_STUB(spawnOrientedEffectIfBudgetOkAlt);
+RS64_ZERO_STUB(vec3Cross);
+RS64_ZERO_STUB(vec3Length);
+
 static void *attachedOffset;
 static u16 attachedParent;
 static f32 source[4][3];

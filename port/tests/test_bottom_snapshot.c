@@ -42,11 +42,6 @@ void renderRadarMinimap(struct Radar *radar) {
     minimap_calls++;
 }
 
-u8 hasCockpitRadarPanel(struct Radar *radar) {
-    (void)radar;
-    return 0;
-}
-
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     (void)playerId;
     return vehicle;

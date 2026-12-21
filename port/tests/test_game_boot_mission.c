@@ -9,6 +9,18 @@ u8 gMissionFirstAttempt;
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(applyLevelScreenAndCameraSettings);
+RS64_ZERO_STUB(applyVideoConfig);
+RS64_ZERO_STUB(endMissionCleanup);
+RS64_ZERO_STUB(freeManifestSegmentAssets);
+RS64_ZERO_STUB(initMission);
+RS64_ZERO_STUB(initializeNumLives);
+RS64_ZERO_STUB(loadOverlay);
+RS64_ZERO_STUB(rs64_milestone);
+RS64_ZERO_STUB(rs64_mission_note);
+RS64_ZERO_STUB(rs64_mission_result_note);
+RS64_ZERO_STUB(rs64_naboo_key_note);
+
 static u32 flagsAtDemoCheck;
 static u32 cheatsAtDemoCheck;
 static int demoChecks;
@@ -31,43 +43,8 @@ s32 loadDataBlockManifest(char *name) {
     return 1;
 }
 
-s32 freeManifestSegmentAssets(s32 slot) {
-    (void)slot;
-    return 0;
-}
-
-void rs64_naboo_key_note(unsigned int key) {
-    (void)key;
-}
-
-void rs64_mission_note(int level, int craft) {
-    (void)level;
-    (void)craft;
-}
-
-void rs64_mission_result_note(int result) {
-    (void)result;
-}
-
-void rs64_milestone(const char *name) {
-    (void)name;
-}
-
 void rs64_exit(int code) {
     _exit(code);
-}
-
-void initializeNumLives(void) {
-}
-
-void loadOverlay(s32 n) {
-    (void)n;
-}
-
-void cinematicLoopBody(u16 level, u8 type, u8 arg) {
-    (void)level;
-    (void)type;
-    (void)arg;
 }
 
 void saveSettingsForDemoMission(void) {
@@ -76,24 +53,8 @@ void saveSettingsForDemoMission(void) {
     demoChecks++;
 }
 
-void applyLevelScreenAndCameraSettings(void) {
-}
-
-s32 applyVideoConfig(struct game_config_0x10 *a, struct game_config_0x2C *b, struct game_config_0x1C *c) {
-    (void)a;
-    (void)b;
-    (void)c;
-    return 0;
-}
-
-void initMission(void) {
-}
-
 void runMissionLoop(void) {
     gMissionState.missionResult = 3;
-}
-
-void endMissionCleanup(void) {
 }
 
 static void read_stderr_of_cheats(char *out, size_t size) {

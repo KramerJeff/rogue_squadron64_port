@@ -7,6 +7,19 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(isTerrainCellBlockedAtWorldXz);
+RS64_ZERO_STUB(orthonormalizeFrame);
+RS64_ZERO_STUB(randomDirectionInCone);
+RS64_ZERO_STUB(releaseSnowSpeederTowCable);
+RS64_ZERO_STUB(scaleVec3ByRandomRange);
+RS64_ZERO_STUB(setObjectFlagBit4);
+RS64_ZERO_STUB(spawnDebris1Npc);
+RS64_ZERO_STUB(spawnEffectNpcWithRampedScale);
+RS64_ZERO_STUB(spawnExplosionSprite);
+RS64_ZERO_STUB(spawnOrientedNpc);
+RS64_ZERO_STUB(stopAllRumbleEffects);
+RS64_ZERO_STUB(stopRumbleEffect);
+
 static s32 lastPakPort = -1;
 static s32 terrainSamples;
 
@@ -15,15 +28,9 @@ u32 gMissionMode;
 u32 gMissionEventRequests;
 u8 gDyingPlayerIndex;
 
-void stopAllRumbleEffects(void) {
-}
-
 s32 clearControllerPakPresence(u8 port) {
     lastPakPort = port;
     return 0;
-}
-
-void orthonormalizeFrame(f32 (*m)[3]) {
 }
 
 f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *a, f32 *out) {
@@ -80,9 +87,6 @@ u8 areXwingSFoilsOpen(u8 player) {
     return 1;
 }
 
-void sendSlotActionTwelve(u16 npc) {
-}
-
 f32 vec3Dot(Vec3f a, Vec3f b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
@@ -117,14 +121,8 @@ void resetHudInstancesAndUnbindNpcs(void) {
     hudResets++;
 }
 
-void releaseSnowSpeederTowCable(void) {
-}
-
 s32 allocateNpcSlot(struct NpcContext *ctx) {
     return 0xFFFF;
-}
-
-void setObjectFlagBit4(struct NpcContext *ctx) {
 }
 
 struct NpcContext *getNpcContextByIndex(u16 slot) {
@@ -136,46 +134,8 @@ f32 vec3Length(Vec3f v) {
     return 10.0f;
 }
 
-void startCrashOrbitCamera(struct inner_player_struct *player) {
-}
-
-s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
-    return 0;
-}
-
-u16 spawnEffectNpcWithRampedScale(void *pos, u16 npc, f32 a, f32 b, f32 c) {
-    return 0;
-}
-
-void spawnOrientedNpc(s32 type, void *pos, void *rot, void *color, f32 a, f32 b, f32 c, f32 d) {
-}
-
-void spawnExplosionSprite(void *pos, f32 scale) {
-}
-
-void randomDirectionInCone(Vec3f a, Vec3f b, f32 c, s32 d, s32 e, s32 f) {
-}
-
-void scaleVec3ByRandomRange(Vec3f v, f32 a, f32 b) {
-}
-
-void spawnDebris1Npc(void *pos, void *dir, f32 a, f32 b, f32 c) {
-}
-
-s32 stopRumbleEffect(s32 handle) {
-    return 0;
-}
-
 u32 startRumbleEffect(u8 port, UNIDENTIFIED_TYPE *pattern) {
     return -1;
-}
-
-u8 isRumbleSlotActive(u8 port) {
-    return 0;
-}
-
-s32 sndRemoveEmitter(struct SndEmitter *e) {
-    return 0;
 }
 
 s32 sndAddEmitter(struct SndEmitter *e, struct SndFVector *p, struct SndFVector *v, f32 a, f32 b, s32 c, u16 d, u8 f,

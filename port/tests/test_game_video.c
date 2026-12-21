@@ -8,45 +8,23 @@ u8 gVideoFlags[12];
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(discardFramebufferHeap);
+RS64_ZERO_STUB(getViModeType);
+RS64_ZERO_STUB(osCreateMesgQueue);
+RS64_ZERO_STUB(osRecvMesg);
+RS64_ZERO_STUB(osSendMesg);
+RS64_ZERO_STUB(osViSetSpecialFeatures);
+RS64_ZERO_STUB(osViSwapBuffer);
+RS64_ZERO_STUB(osWritebackDCache);
+RS64_ZERO_STUB(osYieldThread);
+RS64_ZERO_STUB(rs_memset);
+
 static OSViMode *set_mode;
 static u16 fb_a[512 * 448];
 static u16 fb_b[512 * 448];
 
-void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count) {
-}
-
-s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag) {
-    return 0;
-}
-
-s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag) {
-    return 0;
-}
-
-void osYieldThread(void) {
-}
-
-void osWritebackDCache(void *p, s32 n) {
-}
-
-void osViSwapBuffer(void *p) {
-}
-
 void osViSetMode(OSViMode *mode) {
     set_mode = mode;
-}
-
-void osViSetSpecialFeatures(u32 func) {
-}
-
-void discardFramebufferHeap(void) {
-}
-
-void rs_memset(u8 *p, u8 v, u32 n) {
-}
-
-u8 getViModeType(void) {
-    return 0;
 }
 
 static void init(s16 width, s16 height, u16 top, u16 bottom, u8 interlace, u8 shared) {

@@ -4,6 +4,11 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(initRenderStateArrays);
+RS64_ZERO_STUB(quadraticEaseInOut);
+RS64_ZERO_STUB(setupCameraMatrices);
+RS64_ZERO_STUB(strMenuLayerFmt);
+
 static struct MeshInstance medal;
 static struct meshdef0 layers[5];
 static int nextLayer;

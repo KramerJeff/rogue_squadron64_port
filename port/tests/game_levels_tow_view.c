@@ -12,14 +12,6 @@ void rs64t_tow_mat3x4Multiply(Mat4x3 a, Mat4x3 b, Mat4x3 out) {
     towDst = out;
 }
 
-s32 rs64t_tow_submit(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 r) {
-    (void)ctx;
-    (void)inst;
-    (void)pos;
-    (void)r;
-    return 0;
-}
-
 int rs64t_tow_segment_matrix(void) {
     static struct TowCableSegment segs[0x3C];
     static struct CameraObject cam;

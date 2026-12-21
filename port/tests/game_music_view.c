@@ -15,12 +15,6 @@ void rs64t_music_zone_fields(const u8 *item, u32 *out) {
 struct LevelDat gLevelDat;
 u16 gNpcCategoryHeads[0x20];
 
-u16 linkNpcIntoChain(u16 head, struct NpcContext *npc) {
-    (void)head;
-    (void)npc;
-    return 0;
-}
-
 int rs64t_music_zone_box(u32 *item, u32 *list, u32 *file, f32 *box, void **frame) {
     static struct NpcContext npc;
     static u8 block[0x100];
