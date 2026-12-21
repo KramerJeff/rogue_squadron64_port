@@ -217,6 +217,40 @@ TEST(redecodes_after_content_change) {
     free(rgba);
 }
 
+TEST(version_moves_only_when_art_changes) {
+    u32 *rgba;
+    u32 v;
+    u16 w;
+    u16 h;
+    u16 none = 0xFFFF;
+
+    setup_flip();
+    v = rs64_bottom_art_version();
+    rgba = image(5, &w, &h);
+    free(rgba);
+    check(rs64_bottom_art_version() != v, "a first decode moves the version");
+    v = rs64_bottom_art_version();
+    rgba = image(5, &w, &h);
+    free(rgba);
+    rs64_bottom_art_prepare_on_game_thread(&none, 1);
+    check(rs64_bottom_art_version() == v, "the same texels leave the version alone");
+    fill_flip(2);
+    rgba = image(5, &w, &h);
+    free(rgba);
+    check(rs64_bottom_art_version() != v, "new texels move the version");
+    v = rs64_bottom_art_version();
+    materials[5].material_type = 0;
+    rgba = image(5, &w, &h);
+    free(rgba);
+    check(rs64_bottom_art_version() != v, "a dropped image moves the version");
+    v = rs64_bottom_art_version();
+    rgba = image(5, &w, &h);
+    free(rgba);
+    check(rs64_bottom_art_version() == v, "dropping it again leaves the version alone");
+    rs64_bottom_art_reset();
+    check(rs64_bottom_art_version() != v, "a reset moves the version");
+}
+
 static int flip_done;
 static int flip_bad;
 static int flip_reads;

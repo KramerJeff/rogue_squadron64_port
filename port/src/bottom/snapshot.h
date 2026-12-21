@@ -24,6 +24,7 @@ typedef struct {
     float map_u, map_v;
     float hud_opacity;
     u16 image_ids[RS64_IMAGE_COUNT];
+    u32 art_version;
     u32 sequence;
 } Rs64BottomState;
 

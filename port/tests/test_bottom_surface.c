@@ -10,6 +10,7 @@
 #include "../src/bottom/placement.h"
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
+#include "../src/perf.h"
 #include "../src/present.h"
 
 #define RS64_TEST_OWN_MAIN
@@ -147,7 +148,28 @@ static int fake_latest(Rs64BottomState *out) {
     return (int)out->sequence;
 }
 
+static Rs64BottomState built;
+static int builds;
+static Rs64BottomState game;
+static int hud_dummy;
+
 static void fake_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
+    built = *s;
+    builds++;
+}
+
+void rs64_bottom_read_game(void *hud, void *radar, Rs64BottomState *out) {
+    *out = game;
+}
+
+void rs64_bottom_art_prepare_on_game_thread(const u16 *texture_ids, int count) {
+}
+
+void rs64_bottom_art_reset(void) {
+}
+
+u32 rs64_bottom_art_version(void) {
+    return 0;
 }
 
 static void next_snapshot(void) {
@@ -347,6 +369,59 @@ TEST(top_lost_and_bottom_lost_both_stop_drawing) {
     check(on_bottom(), "both_lost: the items move to the bottom again");
     rs64_present_bottom_surface_window(NULL);
     check(on_top(), "both_lost: and back on top when it goes");
+}
+
+static unsigned long long rebuilds_after_frame(void) {
+    show_frame();
+    return rs64_perf_last()->counter[RS64_PERF_BOTTOM_REBUILDS];
+}
+
+static unsigned long long run_frames(int n) {
+    unsigned long long total = 0;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        rs64_bottom_capture(&hud_dummy, NULL);
+        total += rebuilds_after_frame();
+    }
+    return total + rebuilds_after_frame();
+}
+
+TEST(identical_frames_rebuild_the_bottom_once) {
+    unsigned long long rebuilt;
+    int o = load(&opens);
+    int b;
+
+    rs64_present_bottom_surface_window(&win_a);
+    check(wait_for(&opens, o + 1, 1000) && on_bottom(), "identical_frames: the bottom is open");
+    rs64_present_bottom_source(rs64_bottom_latest, fake_build);
+    rs64_perf_enable(1);
+    rebuilds_after_frame();
+    rebuilds_after_frame();
+    memset(&game, 0, sizeof(game));
+    game.in_mission = 1;
+    game.shield_upper = RS64_RGBA(0x4F, 0xD9, 0x26, 0xB9);
+    game.has_weapon = 1;
+    game.weapon_id = 0;
+    game.lives = 3;
+    rebuilt = run_frames(60);
+    checkf(rebuilt == 1, "identical_frames: 60 identical frames rebuild once, got %llu", rebuilt);
+    b = builds;
+    rebuilt = run_frames(60);
+    checkf(rebuilt == 0, "identical_frames: 60 more identical frames rebuild nothing, got %llu", rebuilt);
+    check(builds == b, "identical_frames: nothing built");
+    game.shield_upper = RS64_RGBA(0xEA, 0x00, 0x00, 0x40);
+    rebuilt = run_frames(30);
+    checkf(rebuilt == 1, "identical_frames: a shield change rebuilds once, got %llu", rebuilt);
+    check(built.shield_upper == RS64_RGBA(0xEA, 0x00, 0x00, 0x40), "identical_frames: the rebuild shows the new shields");
+    game.weapon_id = 2;
+    rebuilt = run_frames(30);
+    checkf(rebuilt == 1, "identical_frames: a weapon switch rebuilds once, got %llu", rebuilt);
+    check(built.weapon_id == 2, "identical_frames: the rebuild shows the new weapon");
+    rs64_perf_enable(0);
+    rs64_present_bottom_source(fake_latest, fake_build);
+    rs64_present_bottom_surface_window(NULL);
+    check(on_top(), "identical_frames: back on top when the bottom goes");
 }
 
 int main(void) {

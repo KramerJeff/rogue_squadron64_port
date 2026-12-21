@@ -1,4 +1,5 @@
 #include <pthread.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "art.h"
@@ -16,13 +17,14 @@ void rs64_bottom_capture(void *hud, void *radar) {
     memset(&next, 0, sizeof(next));
     rs64_bottom_read_game(hud, radar, &next);
     rs64_bottom_art_prepare_on_game_thread(next.image_ids, RS64_IMAGE_COUNT);
+    next.art_version = rs64_bottom_art_version();
     pthread_mutex_lock(&lock);
     if (next.paused && current.in_mission) {
         if (!current.paused) {
             current.paused = 1;
             current.sequence++;
         }
-    } else {
+    } else if (memcmp(&next, &current, offsetof(Rs64BottomState, sequence)) != 0) {
         next.sequence = current.sequence + 1;
         current = next;
     }

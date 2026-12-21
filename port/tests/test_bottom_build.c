@@ -430,6 +430,63 @@ TEST(outside_mission_is_the_panel) {
     check(f.draw_count == 0 && f.vertex_count == 0 && f.texture_count == 0, "the panel leaves nothing stale");
 }
 
+static void free_frame(Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->texture_count; i++) {
+        free(f->textures[i].rgba);
+    }
+    free(f->textures);
+    free(f->vertices);
+    free(f->draws);
+}
+
+static int same_textures(const Rs64GfxFrame *a, const Rs64GfxFrame *b) {
+    u32 i;
+
+    if (a->texture_count != b->texture_count) {
+        return 0;
+    }
+    for (i = 0; i < a->texture_count; i++) {
+        const Rs64GfxTexture *x = &a->textures[i];
+        const Rs64GfxTexture *y = &b->textures[i];
+        if (x->width != y->width || x->height != y->height || x->key != y->key || x->rgba == y->rgba ||
+            memcmp(x->rgba, y->rgba, (size_t)x->width * x->height * 4) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+TEST(same_text_is_composed_once) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame a;
+    Rs64GfxFrame b;
+    unsigned before;
+    unsigned first;
+
+    memset(&a, 0, sizeof(a));
+    memset(&b, 0, sizeof(b));
+    strcpy(s.objective_text[2], "GUARD THE SANDCRAWLER");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &a);
+    first = rs64_bottom_text_composed() - before;
+    check(first > 0, "same_text: new strings are composed");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &b);
+    checkf(rs64_bottom_text_composed() == before, "same_text: a rebuild composes no text, composed %u",
+           rs64_bottom_text_composed() - before);
+    check(same_textures(&a, &b), "same_text: the rebuild has the same texture pixels and keys in its own copies");
+    check(a.vertex_count == b.vertex_count && memcmp(a.vertices, b.vertices, a.vertex_count * sizeof(*a.vertices)) == 0,
+          "same_text: the rebuild has the same vertices");
+    strcpy(s.objective_text[2], "GUARD THE JAWAS");
+    before = rs64_bottom_text_composed();
+    rs64_bottom_build(&s, &b);
+    check(rs64_bottom_text_composed() == before + 1, "same_text: only the changed line is composed");
+    free_frame(&a);
+    free_frame(&b);
+}
+
 int main(void) {
     int i;
 
