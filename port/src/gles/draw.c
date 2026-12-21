@@ -102,7 +102,10 @@ struct Rs64GlesTarget {
     DrawCache cache;
 };
 
+enum { DRAW_TOP, DRAW_TARGET, DRAW_OVER };
+
 static DrawCache top;
+static DrawCache over;
 static int has_astc;
 static float max_aniso = 1.0f;
 static int widescreen_on;
@@ -127,6 +130,7 @@ static void cache_forget(DrawCache *c) {
 
 void rs64_gles_draw_forget(void) {
     cache_forget(&top);
+    cache_forget(&over);
 }
 
 static u32 field(u32 w, int shift, int width) {
@@ -783,7 +787,7 @@ static void finish_frame(void) {
     }
 }
 
-static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int top_target) {
+static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int mode) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
     u32 stride;
@@ -802,7 +806,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     stride = ((u32)sizeof(DrawConstants) + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
     base = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
     c->frame_number++;
-    wide = top_target ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
+    wide = mode == DRAW_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
     view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, wide);
     pl.wide = view_w > fb_w;
     pl.ox = (view_w - fb_w) / 2.0f;
@@ -831,9 +835,11 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
 
     memset(&sh, 0xFF, sizeof(sh));
-    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    if (mode != DRAW_OVER) {
+        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    }
     RS64_GL(glViewport)(0, 0, out_w, out_h);
-    if (!top_target) {
+    if (mode == DRAW_TARGET) {
         set_enabled(GL_SCISSOR_TEST, &sh.scissor_on, 0);
         set_colour_alpha(1);
         RS64_GL(glClearColor)(0, 0, 0, 1);
@@ -875,7 +881,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     submit(c, pending, pending_first, pending_count);
     finish_frame();
-    if (top_target) {
+    if (mode == DRAW_TOP) {
         rs64_gles_msaa_resolve();
     }
 }
@@ -887,9 +893,13 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     rs64_perf_begin(RS64_PERF_GL_SUBMIT);
     rs64_gles_gpu_timer_begin();
     rs64_gles_size(&out_w, &out_h);
-    draw_into(&top, f, rs64_gles_draw_framebuffer(), out_w, out_h, 1);
+    draw_into(&top, f, rs64_gles_draw_framebuffer(), out_w, out_h, DRAW_TOP);
     rs64_gles_gpu_timer_end();
     rs64_perf_end(RS64_PERF_GL_SUBMIT);
+}
+
+void rs64_gles_draw_frame_over(const Rs64GfxFrame *f, int out_w, int out_h) {
+    draw_into(&over, f, 0, out_w, out_h, DRAW_OVER);
 }
 
 typedef struct {
@@ -1017,7 +1027,7 @@ void rs64_gles_draw_frame_to(Rs64GlesTarget *t, const Rs64GfxFrame *f) {
     RS64_GL(glGetIntegerv)(GL_ARRAY_BUFFER_BINDING, &buffer);
     RS64_GL(glGetIntegerv)(GL_CURRENT_PROGRAM, &program);
     RS64_GL(glGetIntegerv)(GL_VIEWPORT, viewport);
-    draw_into(&t->cache, f, t->fbo, t->width, t->height, 0);
+    draw_into(&t->cache, f, t->fbo, t->width, t->height, DRAW_TARGET);
     restore_bindings(fbo);
     RS64_GL(glBindVertexArray)((GLuint)vao);
     RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, (GLuint)buffer);

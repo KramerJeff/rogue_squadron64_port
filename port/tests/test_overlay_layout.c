@@ -98,28 +98,3 @@ TEST(test_every_character_has_a_glyph) {
     check(rs64_overlay_glyph(' ', rows) && (rows[0] | rows[3] | rows[6]) == 0, "space is blank");
     check(!rs64_overlay_glyph('~', rows), "an unknown character has no glyph");
 }
-
-TEST(test_render_draws_text_on_black) {
-    static unsigned char rgba[RS64_OVERLAY_W * RS64_OVERLAY_H * 4];
-    Rs64FrameStats s = {60, 16.7, 16.7, 5.0};
-    int lit = 0;
-    int edge_lit = 0;
-    int opaque = 1;
-    int i;
-
-    memset(rgba, 0x55, sizeof(rgba));
-    rs64_overlay_render(&s, rgba);
-    for (i = 0; i < RS64_OVERLAY_W * RS64_OVERLAY_H; i++) {
-        int x = i % RS64_OVERLAY_W;
-        int y = i / RS64_OVERLAY_W;
-        int on = rgba[i * 4] != 0 || rgba[i * 4 + 1] != 0 || rgba[i * 4 + 2] != 0;
-        opaque &= rgba[i * 4 + 3] == 255;
-        lit += on;
-        if (on && (x == 0 || y == 0 || x == RS64_OVERLAY_W - 1 || y == RS64_OVERLAY_H - 1)) {
-            edge_lit++;
-        }
-    }
-    check(opaque, "every panel pixel is opaque");
-    check(lit > 50, "the text lights pixels");
-    check(edge_lit == 0, "the panel's edge stays black");
-}

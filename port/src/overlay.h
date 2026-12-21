@@ -14,8 +14,6 @@
 void rs64_overlay_place(int w, int h, int tw, int th, int *x, int *y, int *pw, int *ph);
 void rs64_overlay_lines(const Rs64FrameStats *s, char lines[RS64_OVERLAY_LINES][16]);
 int rs64_overlay_glyph(char c, unsigned char rows[RS64_OVERLAY_GLYPH_H]);
-void rs64_overlay_render(const Rs64FrameStats *s, unsigned char *rgba);
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th);
 void rs64_overlay_toggle(void);
 void rs64_overlay_set(int on);
 int rs64_overlay_on(void);

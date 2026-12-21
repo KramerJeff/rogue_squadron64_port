@@ -18,6 +18,7 @@
 #include "rs64_native.h"
 #include "settings.h"
 #include "widescreen.h"
+#include "window_text.h"
 
 #ifdef RS64_HAVE_SDL2
 #include <EGL/egl.h>
@@ -76,7 +77,6 @@ static long long last_show_ns;
 static long long render_ns;
 static Rs64FrameStats stats;
 static int have_stats;
-static int overlay_dirty;
 static int context_up;
 static int bottom_on;
 static int bottom_surface;
@@ -300,12 +300,13 @@ static void bottom_window_event(int event) {
 }
 #endif
 
-static void overlay_draw(int w, int h, int tw, int th) {
-    if (!rs64_overlay_on() || !have_stats) {
-        return;
+static void window_text_draw(int w, int h, int tw, int th) {
+    static Rs64GfxFrame text;
+
+    rs64_window_text_build(&text, rs64_overlay_on() && have_stats ? &stats : NULL, w, h, tw, th);
+    if (text.draw_count != 0) {
+        rs64_gles_draw_frame_over(&text, w, h);
     }
-    rs64_overlay_draw(&stats, overlay_dirty, w, h, tw, th);
-    overlay_dirty = 0;
 }
 
 static int window_present(int timed) {
@@ -333,8 +334,7 @@ static int window_present(int timed) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    overlay_draw(w, h, tw, th);
-    rs64_panel_draw(w, h);
+    window_text_draw(w, h, tw, th);
     if (timed) {
         rs64_perf_begin(RS64_PERF_SWAP);
     }
@@ -721,7 +721,6 @@ static void count_frame(void) {
         return;
     }
     have_stats = 1;
-    overlay_dirty = 1;
     if (rs64_overlay_on()) {
         fprintf(stderr, "frames: %d fps avg %.1f ms worst %.1f ms render %.1f ms\n", stats.fps, stats.avg_ms,
                 stats.worst_ms, stats.render_ms);
