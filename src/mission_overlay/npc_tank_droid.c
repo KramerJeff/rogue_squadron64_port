@@ -48,43 +48,11 @@ f32 gTankDroidShotScaleA[3] = { 1.0f, 1.0f, 1.5f };
 f32 gTankDroidShotScaleB[3] = { 0.5f, 0.5f, 0.9f };
 u32 D_mission_overlay_8010A8A8[2] = { 0xB8480003, 0x8FC30088 };
 
-struct TankDroid {
-    f32 frame[12];
-    struct MeshInstance *mesh;
-    u8 *tmpl;
-    struct ActorObject *obj;
-    struct meshdef0_inner *topNode;
-    struct meshdef0_inner *barrelNode;
-    u8 *topBone;
-    u8 *barrelBone;
-    f32 radius;
-    f32 scale;
-    f32 yaw;
-    f32 pitch;
-    f32 height;
-    u16 slot60;
-    u16 slot62;
-    u16 slot64;
-    u16 slot66;
-    u8 turretAudioNode[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
-    u8 engineAudioNode[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
-    u8 turretAudio;
-    u8 engineAudio;
-    s8 outOfRange;
-    u8 state;
-    f32 turnSpeed;
-    f32 recoilTimer;
-    f32 recoilOffset;
-};
-
-#define TD(p) ((struct TankDroid *)(p))
-
 typedef struct TankDroid TankDroidState;
-typedef struct { u8 pad0[4]; TankDroidState *droid; } TankDroidOwner;
 
 void initTankDroidObject(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *selfPtr = self;
-    TankDroidState *droid = ((TankDroidOwner *)selfPtr)->droid;
+    TankDroidState *droid = ((struct NpcContext *)selfPtr)->ctx;
     u8 *tmpl;
     u8 *tmplByDifficulty;
 
@@ -111,13 +79,13 @@ s32 fireTankDroidWeapon(u8 *self, s32 unused UNUSED, s32 weapon) {
     f32 progress;
     f32 value;
     u8 fired;
-    u8 *npc = (u8 *)((struct NpcContext *)self)->ctx;
+    struct TankDroid *npc = ((struct NpcContext *)self)->ctx;
 
     if (weapon == 0) {
-        computeAttachPointTransform(*(void **)&TD(npc)->mesh, "a", 0, muzzle[0], 0, 0);
-        fired = checkGunLineOfFire(*(void **)&TD(npc)->obj, muzzle[0], 0, &progress);
+        computeAttachPointTransform(npc->mesh, "a", 0, muzzle[0], 0, 0);
+        fired = checkGunLineOfFire(npc->obj, muzzle[0], 0, &progress);
         if (fired == 1) {
-            value = ((f32 *)(*(u8 **)&TD(npc)->tmpl + 0xC0))[gMissionDifficulty];
+            value = ((f32 *)(npc->tmpl + 0xC0))[gMissionDifficulty];
             value = (value + 10.0f) * 0.25f;
             cueMsg.b74 = 0;
             cueMsg.f70 = value;
@@ -125,27 +93,27 @@ s32 fireTankDroidWeapon(u8 *self, s32 unused UNUSED, s32 weapon) {
                 cueMsg.f70 = 50.0f;
             }
             cueMsg.h58 = 2;
-            *(s32 *)&TD(npc)->recoilTimer = 0;
-            slotDispatcherIter(triggerCueWithSlotEffect(*(void **)&TD(npc)->obj, 2, muzzle[0], gTankDroidShotScaleA, fired, 10.0f, progress), 0xA, (s16 *)&cueMsg);
-            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)&TD(npc)->frame[9], 10.0f, 0.3f, 0, 0xD, 0x7D, 0x28);
+            npc->recoilTimer = 0;
+            slotDispatcherIter(triggerCueWithSlotEffect(npc->obj, 2, muzzle[0], gTankDroidShotScaleA, fired, 10.0f, progress), 0xA, (s16 *)&cueMsg);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)npc->frame.v.vel, 10.0f, 0.3f, 0, 0xD, 0x7D, 0x28);
         }
     } else {
-        computeAttachPointTransform(*(void **)&TD(npc)->mesh, "b", 0, muzzle[0], 0, 0);
-        value = ((f32 *)(*(u8 **)&TD(npc)->tmpl + 0xD4))[gMissionDifficulty];
+        computeAttachPointTransform(npc->mesh, "b", 0, muzzle[0], 0, 0);
+        value = ((f32 *)(npc->tmpl + 0xD4))[gMissionDifficulty];
         if (value != 0.0f) {
-            resolveNpcAttachmentPos(*(struct ActorObject **)&TD(npc)->obj, muzzle, 10.0f, value);
+            resolveNpcAttachmentPos(npc->obj, muzzle, 10.0f, value);
         }
-        fired = checkGunLineOfFire(*(void **)&TD(npc)->obj, muzzle[0], 1, &progress);
+        fired = checkGunLineOfFire(npc->obj, muzzle[0], 1, &progress);
         if (fired == 1) {
-            triggerCueWithSlotEffect(*(void **)&TD(npc)->obj, 2, muzzle[0], gTankDroidShotScaleB, fired, 10.0f, progress);
-            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)&TD(npc)->frame[9], 10.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+            triggerCueWithSlotEffect(npc->obj, 2, muzzle[0], gTankDroidShotScaleB, fired, 10.0f, progress);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)npc->frame.v.vel, 10.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
         }
     }
     return 0;
 }
 
 
-void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
+void npcTankDroidComputeAimMotion(struct TankDroid *npc, f32 dt) {
     Mat4x3 frameMtx;
     Mat4x3 invMtx;
     AimV3 toTarget;
@@ -158,16 +126,16 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     u8 hasTarget;
     s32 los;
 
-    hasTarget = isPendingChildNpcActive(*(struct ActorObject **)&TD(npc)->obj);
-    if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct ActorObject **)&TD(npc)->obj)) == hasTarget) {
-        targetPos = getObjectMeshTransformOrLocal(*(void **)&TD(npc)->obj, meshBuf);
-        buildMat34FromFrame(frameMtx, (f32 (*)[3])npc, 1.0f);
+    hasTarget = isPendingChildNpcActive(npc->obj);
+    if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(npc->obj)) == hasTarget) {
+        targetPos = getObjectMeshTransformOrLocal(npc->obj, meshBuf);
+        buildMat34FromFrame(frameMtx, npc->frame.m, 1.0f);
         mat3x3InverseInto(invMtx, frameMtx);
         transformVec3ByMat34(invMtx, targetPos, dir.w);
-        dir.s.y -= *(f32 *)&TD(npc)->height;
+        dir.s.y -= npc->height;
         vec3NormalizeInto(toTarget.w, dir.w);
-        buildRotationMatrixX(frameMtx, *(f32 *)&TD(npc)->pitch);
-        rotateMat34Y(frameMtx, *(f32 *)&TD(npc)->yaw);
+        buildRotationMatrixX(frameMtx, npc->pitch);
+        rotateMat34Y(frameMtx, npc->yaw);
         transformVec3ByMat34(frameMtx, gTankDroidForwardAxis.w, dir.w);
         angle = acosfApprox(vec3Dot(dir.w, toTarget.w)) * 57.29578f;
         if (angle > 0.001f) {
@@ -177,11 +145,11 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             AimV4 c;
             AimV4 a;
             AimV4 b;
-            if (angle > 10.0f && TD(npc)->turretAudio == 0) {
-                TD(npc)->turretAudio = los; /* los == 1 here; reusing it is a matching artifact */
-                sndAddEmitterEx((struct SndEmitter *)&TD(npc)->turretAudioNode, (struct SndFVector *)npc, (struct SndFVector *)&TD(npc)->frame[9], 8.0f, 0.1f, 7, 0x4A, los, 0x6E, 0x28);
+            if (angle > 10.0f && npc->turretAudio == 0) {
+                npc->turretAudio = los; /* los == 1 here; reusing it is a matching artifact */
+                sndAddEmitterEx(&npc->turretAudioNode, (struct SndFVector *)npc, (struct SndFVector *)npc->frame.v.vel, 8.0f, 0.1f, 7, 0x4A, los, 0x6E, 0x28);
             }
-            maxStep = *(f32 *)&TD(npc)->turnSpeed * (dt * 30.0f);
+            maxStep = npc->turnSpeed * (dt * 30.0f);
             if (maxStep < angle) {
                 angle = maxStep;
             }
@@ -204,28 +172,28 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             buildRotationMatrixY(frameMtx, -angle);
             transformVec3ByMat34(frameMtx, toTarget.w, axis.w);
             axis.s.x = 0.0f;
-            *(f32 *)&TD(npc)->yaw = angle;
+            npc->yaw = angle;
             pitch = acosfApprox(vec3Dot(gTankDroidForwardAxis.w, axis.w) / (vec3Length(gTankDroidForwardAxis.w) * vec3Length(axis.w))) * 57.29578f;
             if (!(axis.s.y <= 0.0f)) {
                 pitch = -pitch;
             }
-            *(f32 *)&TD(npc)->pitch = pitch;
+            npc->pitch = pitch;
             if (pitch > 35.0f) {
-                *(f32 *)&TD(npc)->pitch = 35.0f;
+                npc->pitch = 35.0f;
             } else if (pitch < -10.0f) {
-                *(f32 *)&TD(npc)->pitch = -10.0f;
+                npc->pitch = -10.0f;
             }
-        } else if (TD(npc)->turretAudio == los) {
-            TD(npc)->turretAudio = 0;
-            sndRemoveEmitter((struct SndEmitter *)&TD(npc)->turretAudioNode);
+        } else if (npc->turretAudio == los) {
+            npc->turretAudio = 0;
+            sndRemoveEmitter(&npc->turretAudioNode);
         }
     } else {
         Mat4x3 mtx;
         AimV3 turned;
         AimV3 curDir;
 
-        buildRotationMatrixX(mtx, *(f32 *)&TD(npc)->pitch);
-        rotateMat34Y(mtx, *(f32 *)&TD(npc)->yaw);
+        buildRotationMatrixX(mtx, npc->pitch);
+        rotateMat34Y(mtx, npc->yaw);
         transformVec3ByMat34(mtx, gTankDroidForwardAxis.w, curDir.w);
         angle = acosfApprox(vec3Dot(gTankDroidForwardAxis.w, curDir.w)) * 57.29578f;
         if (angle > 0.001f) {
@@ -234,11 +202,11 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             AimV3 c;
             AimV3 a;
             AimV3 b;
-            if (angle > 10.0f && TD(npc)->turretAudio == 0) {
-                TD(npc)->turretAudio = 1;
-                sndAddEmitterEx((struct SndEmitter *)&TD(npc)->turretAudioNode, (struct SndFVector *)npc, (struct SndFVector *)&TD(npc)->frame[9], 8.0f, 0.1f, 7, 0x4A, 1, 0x6E, 0x28);
+            if (angle > 10.0f && npc->turretAudio == 0) {
+                npc->turretAudio = 1;
+                sndAddEmitterEx(&npc->turretAudioNode, (struct SndFVector *)npc, (struct SndFVector *)npc->frame.v.vel, 8.0f, 0.1f, 7, 0x4A, 1, 0x6E, 0x28);
             }
-            maxStep = *(f32 *)&TD(npc)->turnSpeed * (dt * 30.0f);
+            maxStep = npc->turnSpeed * (dt * 30.0f);
             if (maxStep < angle) {
                 angle = maxStep;
             }
@@ -261,17 +229,17 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             buildRotationMatrixY(mtx, -angle);
             transformVec3ByMat34(mtx, turned.w, axis.w);
             axis.s.x = 0.0f;
-            *(f32 *)&TD(npc)->yaw = angle;
+            npc->yaw = angle;
             pitch = acosfApprox(vec3Dot(gTankDroidForwardAxis.w, axis.w) / (vec3Length(gTankDroidForwardAxis.w) * vec3Length(axis.w))) * 57.29578f;
             if (!(axis.s.y <= 0.0f)) {
                 pitch = -pitch;
             }
-            *(f32 *)&TD(npc)->pitch = pitch;
+            npc->pitch = pitch;
             return;
         }
-        if (TD(npc)->turretAudio == 1) {
-            TD(npc)->turretAudio = 0;
-            sndRemoveEmitter((struct SndEmitter *)&TD(npc)->turretAudioNode);
+        if (npc->turretAudio == 1) {
+            npc->turretAudio = 0;
+            sndRemoveEmitter(&npc->turretAudioNode);
         }
     }
 }
@@ -304,7 +272,7 @@ static __inline__ void tankDroidTransform(Mat4x3 m, void *a, void *b) {
 }
 
 s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
-    u8 *droid = (u8 *)((struct NpcContext *)self)->ctx;
+    struct TankDroid *droid = ((struct NpcContext *)self)->ctx;
     /* Matching artifact: the union gives the two cases the same stack slots. */
     union {
         struct {
@@ -323,119 +291,119 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         {
         u8 *rec = data;
         f32 invSize;
-        *(u8 **)&TD(droid)->tmpl = data;
-        *(void **)&TD(droid)->mesh = instantiateHobObjectByName("tankdroid");
-        TD(droid)->mesh->lodDistances = (void *)gTankDroidLodDistances;
-        *(f32 *)&TD(droid)->frame[0] = *(f32 *)(data + 0x10);
-        *(f32 *)&TD(droid)->frame[1] = *(f32 *)(data + 0x14);
-        *(f32 *)&TD(droid)->frame[2] = *(f32 *)(data + 0x18);
-        setFrameFromEulerAngles((f32 (*)[3])droid, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
-        *(f32 *)&TD(droid)->frame[9] = *(f32 *)&TD(droid)->frame[10] = *(f32 *)&TD(droid)->frame[11] = 0.0f;
-        invSize = 1.0f / TD(droid)->mesh->object_entry->afloat;
-        *(f32 *)&TD(droid)->scale = invSize * *(f32 *)(data + 0x28);
-        buildScaleMat34(TD(droid)->mesh->meshdef0[0].mtx, invSize * *(f32 *)(data + 0x28), invSize * *(f32 *)(data + 0x2C), invSize * *(f32 *)(data + 0x30));
-        rotateMat34X(TD(droid)->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x1C));
-        rotateMat34Y(TD(droid)->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x20));
-        rotateMat34Z(TD(droid)->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x24));
-        translateMat34(TD(droid)->mesh->meshdef0[0].mtx, *(f32 *)&TD(droid)->frame[0], *(f32 *)&TD(droid)->frame[1], *(f32 *)&TD(droid)->frame[2]);
+        droid->tmpl = data;
+        droid->mesh = instantiateHobObjectByName("tankdroid");
+        droid->mesh->lodDistances = (void *)gTankDroidLodDistances;
+        droid->frame.v.pos[0] = *(f32 *)(data + 0x10);
+        droid->frame.v.pos[1] = *(f32 *)(data + 0x14);
+        droid->frame.v.pos[2] = *(f32 *)(data + 0x18);
+        setFrameFromEulerAngles(droid->frame.m, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
+        droid->frame.v.vel[0] = droid->frame.v.vel[1] = droid->frame.v.vel[2] = 0.0f;
+        invSize = 1.0f / droid->mesh->object_entry->afloat;
+        droid->scale = invSize * *(f32 *)(data + 0x28);
+        buildScaleMat34(droid->mesh->meshdef0[0].mtx, invSize * *(f32 *)(data + 0x28), invSize * *(f32 *)(data + 0x2C), invSize * *(f32 *)(data + 0x30));
+        rotateMat34X(droid->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x1C));
+        rotateMat34Y(droid->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x20));
+        rotateMat34Z(droid->mesh->meshdef0[0].mtx, *(f32 *)(data + 0x24));
+        translateMat34(droid->mesh->meshdef0[0].mtx, droid->frame.v.pos[0], droid->frame.v.pos[1], droid->frame.v.pos[2]);
         ((struct NpcContext *)self)->frame = (void *)droid;
-        ((struct NpcContext *)self)->mesh = (u32)(uintptr_t)TD(droid)->mesh;
+        ((struct NpcContext *)self)->mesh = (u32)(uintptr_t)droid->mesh;
         {
             u8 *heads = (u8 *)gNpcCategoryHeads;
             s32 headOffset;
-            *(u16 *)&TD(droid)->slot60 = linkNpcIntoChain(*(u16 *)(heads + 0x1C), (struct NpcContext *)self);
+            droid->slot60 = linkNpcIntoChain(*(u16 *)(heads + 0x1C), (struct NpcContext *)self);
             headOffset = 0x2C;
             if (*(s32 *)(data + 0xA0) == 1) {
                 headOffset = 0x2E;
             }
-            *(u16 *)&TD(droid)->slot62 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
-            *(f32 *)&TD(droid)->height = (*(f32 *)&TD(droid)->scale / 0.075f) * -0.54f;
-            *(void **)&TD(droid)->topNode = findMeshInstanceNodeByName(*(void **)&TD(droid)->mesh, "toptrns", (TD(droid)->topBone = 0, (s32 *)&TD(droid)->topBone));
-            *(void **)&TD(droid)->barrelNode = findMeshInstanceNodeByName(*(void **)&TD(droid)->mesh, "barreltr", (TD(droid)->barrelBone = 0, (s32 *)&TD(droid)->barrelBone));
+            droid->slot62 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+            droid->height = (droid->scale / 0.075f) * -0.54f;
+            droid->topNode = findMeshInstanceNodeByName(droid->mesh, "toptrns", (droid->topBone = 0, (s32 *)&droid->topBone));
+            droid->barrelNode = findMeshInstanceNodeByName(droid->mesh, "barreltr", (droid->barrelBone = 0, (s32 *)&droid->barrelBone));
             headOffset = 0x12;
             if (*(s32 *)(data + 0xA0) == 1) {
                 headOffset = 0xE;
             }
-            *(u16 *)&TD(droid)->slot64 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+            droid->slot64 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
             if (*(s32 *)(data + 0xA4) != 0) {
                 headOffset = 0x18;
                 if (*(s32 *)(data + 0xA0) == 1) {
                     headOffset = 0x1A;
                 }
-                *(u16 *)&TD(droid)->slot66 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+                droid->slot66 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
             } else {
-                *(u16 *)&TD(droid)->slot66 = 0xFFFF;
+                droid->slot66 = 0xFFFF;
             }
         }
-        *(f32 *)&TD(droid)->radius = TD(droid)->mesh->object_entry->afloat_list[2] * *(f32 *)&TD(droid)->scale;
-        *(f32 *)&TD(droid)->yaw = 0.0f;
-        *(f32 *)&TD(droid)->pitch = 0.0f;
-        TD(droid)->outOfRange = 0;
-        TD(droid)->turretAudio = 0;
-        TD(droid)->engineAudio = 0;
-        createAndInitObject((struct ActorObject **)&TD(droid)->obj, 0, (struct NpcContext *)self, initTankDroidObject, 0);
+        droid->radius = droid->mesh->object_entry->afloat_list[2] * droid->scale;
+        droid->yaw = 0.0f;
+        droid->pitch = 0.0f;
+        droid->outOfRange = 0;
+        droid->turretAudio = 0;
+        droid->engineAudio = 0;
+        createAndInitObject((struct ActorObject **)&droid->obj, 0, (struct NpcContext *)self, initTankDroidObject, 0);
         {
             char *name = ((char *)rec + *(s32 *)(rec + 0x8C));
             if (*name != '-') {
                 void *item = getLevelDatItemByName(name);
-                initActorAsType1((struct UnkType1Actor *)*(void **)&TD(droid)->obj, (struct UnkType1Src *)item, ((f32 *)(*(u8 **)&TD(droid)->tmpl + 0x90))[gMissionDifficulty], 0.0f, 0.0f, 0.0f, 0.0f);
-                updateActorFlags(*(void **)&TD(droid)->obj, 7, 0);
-                TD(droid)->engineAudio = 1;
-                sndAddEmitterEx((struct SndEmitter *)&TD(droid)->engineAudioNode, (struct SndFVector *)droid, (struct SndFVector *)&TD(droid)->frame[9], 12.0f, 0.5f, 0xF, 0x3B, 1, 0x78, 0);
+                initActorAsType1((struct UnkType1Actor *)droid->obj, (struct UnkType1Src *)item, ((f32 *)(droid->tmpl + 0x90))[gMissionDifficulty], 0.0f, 0.0f, 0.0f, 0.0f);
+                updateActorFlags(droid->obj, 7, 0);
+                droid->engineAudio = 1;
+                sndAddEmitterEx(&droid->engineAudioNode, (struct SndFVector *)droid, (struct SndFVector *)droid->frame.v.vel, 12.0f, 0.5f, 0xF, 0x3B, 1, 0x78, 0);
             }
         }
         }
         return 1;
     case 2:
-        if (TD(droid)->turretAudio == 1) {
-            TD(droid)->turretAudio = 0;
-            sndRemoveEmitter((struct SndEmitter *)&TD(droid)->turretAudioNode);
+        if (droid->turretAudio == 1) {
+            droid->turretAudio = 0;
+            sndRemoveEmitter(&droid->turretAudioNode);
         }
-        if (TD(droid)->engineAudio == 1) {
-            TD(droid)->engineAudio = 0;
-            sndRemoveEmitter((struct SndEmitter *)&TD(droid)->engineAudioNode);
+        if (droid->engineAudio == 1) {
+            droid->engineAudio = 0;
+            sndRemoveEmitter(&droid->engineAudioNode);
         }
-        initActorRenderDescriptorIfUninit(*(void **)&TD(droid)->obj, getNpcCurrentHealth(*(void **)&TD(droid)->obj) < 1, *(void **)&TD(droid)->tmpl, 0, (struct ObjectiveCallArgs *)(*(u8 **)&TD(droid)->tmpl + 0x70));
-        clearPendingAndDestroyChildNpc((void **)&TD(droid)->obj);
-        releaseMeshInstance(*(void **)&TD(droid)->mesh);
+        initActorRenderDescriptorIfUninit(droid->obj, getNpcCurrentHealth(droid->obj) < 1, droid->tmpl, 0, (struct ObjectiveCallArgs *)(droid->tmpl + 0x70));
+        clearPendingAndDestroyChildNpc((void **)&droid->obj);
+        releaseMeshInstance(droid->mesh);
         return 1;
     case 3:
         dt = *(f32 *)data;
         {
         f32 recoilStep = dt * 4.0f;
-        if (*(f32 *)&TD(droid)->recoilTimer < 1.0f) {
-            *(f32 *)&TD(droid)->recoilTimer += recoilStep;
-            if (*(f32 *)&TD(droid)->recoilTimer > 1.0f) {
-                *(f32 *)&TD(droid)->recoilTimer = 1.0f;
-                *(f32 *)&TD(droid)->recoilOffset = 0.0f;
-            } else if (*(f32 *)&TD(droid)->recoilTimer < 0.2f) {
-                *(f32 *)&TD(droid)->recoilOffset = *(f32 *)&TD(droid)->recoilTimer * 5.0f;
+        if (droid->recoilTimer < 1.0f) {
+            droid->recoilTimer += recoilStep;
+            if (droid->recoilTimer > 1.0f) {
+                droid->recoilTimer = 1.0f;
+                droid->recoilOffset = 0.0f;
+            } else if (droid->recoilTimer < 0.2f) {
+                droid->recoilOffset = droid->recoilTimer * 5.0f;
             } else {
-                *(f32 *)&TD(droid)->recoilOffset = 1.0f - (*(f32 *)&TD(droid)->recoilTimer - 0.2f) * 1.25f;
+                droid->recoilOffset = 1.0f - (droid->recoilTimer - 0.2f) * 1.25f;
             }
         }
         }
-        switch (TD(droid)->state) {
+        switch (droid->state) {
         case 0:
-            TD(droid)->state = 1;
+            droid->state = 1;
         case 1:
-            checkDatTriggerZoneCrossings((struct MovingPoint *)droid, dt, (u16 *)(*(u8 **)&TD(droid)->tmpl + 0x34));
-            dispatchEffectByActorType(*(void **)&TD(droid)->obj, dt);
-            if (updateActorTargetSelection(*(void **)&TD(droid)->obj, *(s32 *)(*(u8 **)&TD(droid)->tmpl + 0xA8), *(s32 *)(*(u8 **)&TD(droid)->tmpl + 0xAC), dt) != 0) {
-                TD(droid)->state = 1;
+            checkDatTriggerZoneCrossings((struct MovingPoint *)droid, dt, (u16 *)(droid->tmpl + 0x34));
+            dispatchEffectByActorType(droid->obj, dt);
+            if (updateActorTargetSelection(droid->obj, *(s32 *)(droid->tmpl + 0xA8), *(s32 *)(droid->tmpl + 0xAC), dt) != 0) {
+                droid->state = 1;
             }
             npcTankDroidComputeAimMotion(droid, dt);
-            if (isPendingChildNpcActive(*(struct ActorObject **)&TD(droid)->obj) == 1) {
+            if (isPendingChildNpcActive(droid->obj) == 1) {
                 scratch.a.save = *(TickMtx *)droid;
-                tankDroidRotateX(scratch.a.m, *(f32 *)&TD(droid)->pitch);
-                tankDroidRotateY(scratch.a.m, *(f32 *)&TD(droid)->yaw);
-                tankDroidTransform(scratch.a.m, &scratch.a.save.m[3], (u8 *)&TD(droid)->frame[3]);
-                tankDroidTransform(scratch.a.m, &scratch.a.save.m[6], (u8 *)&TD(droid)->frame[6]);
-                if (validateActorTargetLOS(*(struct ActorObject **)&TD(droid)->obj) == 1) {
-                    tickActorGun(*(struct ActorObject **)&TD(droid)->obj, dt, 0.0f, 0);
+                tankDroidRotateX(scratch.a.m, droid->pitch);
+                tankDroidRotateY(scratch.a.m, droid->yaw);
+                tankDroidTransform(scratch.a.m, &scratch.a.save.m[3], droid->frame.v.fwd);
+                tankDroidTransform(scratch.a.m, &scratch.a.save.m[6], droid->frame.v.up);
+                if (validateActorTargetLOS(droid->obj) == 1) {
+                    tickActorGun(droid->obj, dt, 0.0f, 0);
                 }
-                if (evaluateTargetTrackingVisibility(*(struct ActorObject **)&TD(droid)->obj, 80.0f, ((f32 *)(*(u8 **)&TD(droid)->tmpl + 0xD4))[gMissionDifficulty]) == 1) {
-                    tickActorGun(*(struct ActorObject **)&TD(droid)->obj, dt, 0.0f, 1);
+                if (evaluateTargetTrackingVisibility(droid->obj, 80.0f, ((f32 *)(droid->tmpl + 0xD4))[gMissionDifficulty]) == 1) {
+                    tickActorGun(droid->obj, dt, 0.0f, 1);
                 }
                 *(TickMtx *)droid = scratch.a.save;
             }
@@ -447,40 +415,40 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
             debrisCount = (s16)((s16)rand() % 2) + 3;
             for (i = 0; i < debrisCount; i++) {
                 f32 a, b;
-                randomDirectionInCone(scratch.b.p, scratch.b.v, *(f32 *)&TD(droid)->radius * 0.5f, 0x5A, 0, 0);
-                scratch.b.p[0] += *(f32 *)&TD(droid)->frame[0];
-                scratch.b.p[1] += *(f32 *)&TD(droid)->frame[1];
-                scratch.b.p[2] += *(f32 *)&TD(droid)->frame[2];
+                randomDirectionInCone(scratch.b.p, scratch.b.v, droid->radius * 0.5f, 0x5A, 0, 0);
+                scratch.b.p[0] += droid->frame.v.pos[0];
+                scratch.b.p[1] += droid->frame.v.pos[1];
+                scratch.b.p[2] += droid->frame.v.pos[2];
                 scaleVec3ByRandomRange(scratch.b.v, 3.0f, 4.0f);
                 a = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
                 b = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 91.42857f) + 0.6f;
                 spawnDebris1Npc(scratch.b.p, scratch.b.v, a, b, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
             }
             spawnDestructionEffectBurst((f32 *)droid, 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
-            spawnStaticShadowNpc(droid, *(f32 *)&TD(droid)->scale * 8.0f, *(f32 *)&TD(droid)->scale * 10.0f, 0xC);
-            spawnExplosionSprite(droid, *(f32 *)&TD(droid)->radius * 5.0f);
+            spawnStaticShadowNpc(droid, droid->scale * 8.0f, droid->scale * 10.0f, 0xC);
+            spawnExplosionSprite(droid, droid->radius * 5.0f);
             spawnTerrainPointLight((f32 *)droid);
-            sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)&TD(droid)->frame[9], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)droid->frame.v.vel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             }
             destroyNpcSlotByIndex(((struct NpcContext *)self)->slot);
             return 1;
         }
         if (isNpcWithinActiveReferenceRange((f32 *)droid) == 0) {
-            if (++*(s8 *)&TD(droid)->outOfRange >= 0x15) {
+            if (++droid->outOfRange >= 0x15) {
                 destroyNpcSlotByIndex(((struct NpcContext *)self)->slot);
                 return 1;
             }
         } else {
-            TD(droid)->outOfRange = 0;
+            droid->outOfRange = 0;
         }
-        destroyObjectOwnedNpcSlot(*(void **)&TD(droid)->obj);
+        destroyObjectOwnedNpcSlot(droid->obj);
         return 1;
     case 4:
         {
         u8 *bone;
         f32 (*nodeMtx)[3];
-        bone = *(u8 **)&TD(droid)->topBone;
-        nodeMtx = TD(droid)->topNode->mtx;
+        bone = droid->topBone;
+        nodeMtx = droid->topNode->mtx;
         setMat34Identity(nodeMtx);
         if (((TankDroidBone *)bone)->flags & 1) {
             translateMat34(nodeMtx, -((TankDroidBone *)bone)->pivotX, -((TankDroidBone *)bone)->pivotY, -((TankDroidBone *)bone)->pivotZ);
@@ -491,7 +459,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         if (((TankDroidBone *)bone)->flags & 4) {
             rotateMat34ByQuat(nodeMtx, ((TankDroidBone *)bone)->quat);
         }
-        rotateMat34Y(nodeMtx, *(f32 *)&TD(droid)->yaw);
+        rotateMat34Y(nodeMtx, droid->yaw);
         {
         u32 boneFlags = ((TankDroidBone *)bone)->flags;
         if ((boneFlags & 9) == 9) {
@@ -502,8 +470,8 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
             translateMat34(nodeMtx, ((TankDroidBone *)bone)->pivotX, ((TankDroidBone *)bone)->pivotY, ((TankDroidBone *)bone)->pivotZ);
         }
         }
-        bone = *(u8 **)&TD(droid)->barrelBone;
-        nodeMtx = TD(droid)->barrelNode->mtx;
+        bone = droid->barrelBone;
+        nodeMtx = droid->barrelNode->mtx;
         setMat34Identity(nodeMtx);
         if (((TankDroidBone *)bone)->flags & 1) {
             translateMat34(nodeMtx, -((TankDroidBone *)bone)->pivotX, -((TankDroidBone *)bone)->pivotY, -((TankDroidBone *)bone)->pivotZ);
@@ -514,8 +482,8 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         if (((TankDroidBone *)bone)->flags & 4) {
             rotateMat34ByQuat(nodeMtx, ((TankDroidBone *)bone)->quat);
         }
-        translateMat34(nodeMtx, 0.0f, 0.0f, -*(f32 *)&TD(droid)->recoilOffset * 1.2f);
-        rotateMat34X(nodeMtx, *(f32 *)&TD(droid)->pitch);
+        translateMat34(nodeMtx, 0.0f, 0.0f, -droid->recoilOffset * 1.2f);
+        rotateMat34X(nodeMtx, droid->pitch);
         {
         u32 boneFlags = ((TankDroidBone *)bone)->flags;
         if ((boneFlags & 9) == 9) {
@@ -526,45 +494,45 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
             translateMat34(nodeMtx, ((TankDroidBone *)bone)->pivotX, ((TankDroidBone *)bone)->pivotY, ((TankDroidBone *)bone)->pivotZ);
         }
         }
-        if (TD(droid)->turretAudio != 0) {
-            sndUpdateEmitter((struct SndEmitter *)&TD(droid)->turretAudioNode, (struct SndFVector *)droid, (struct SndFVector *)&TD(droid)->frame[9], 0x64);
+        if (droid->turretAudio != 0) {
+            sndUpdateEmitter(&droid->turretAudioNode, (struct SndFVector *)droid, (struct SndFVector *)droid->frame.v.vel, 0x64);
         }
-        buildMat34FromFrame(TD(droid)->mesh->meshdef0[0].mtx, (f32 (*)[3])droid, *(f32 *)&TD(droid)->scale);
-        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, *(void **)&TD(droid)->mesh, (f32 *)droid, *(f32 *)&TD(droid)->radius);
+        buildMat34FromFrame(droid->mesh->meshdef0[0].mtx, droid->frame.m, droid->scale);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, droid->mesh, (f32 *)droid, droid->radius);
         }
         return 1;
     case 5:
         {
         u8 *hitMsg = data;
-        if (getNpcCurrentHealth(*(void **)&TD(droid)->obj) > 0) {
+        if (getNpcCurrentHealth(droid->obj) > 0) {
             spawnNpcHitImpactEffects(data);
-            sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)&TD(droid)->frame[9], 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
-            if (getObjectDetailLevel(*(void **)&TD(droid)->obj) == 1 && gCinematicActive == 0) {
+            sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)droid->frame.v.vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+            if (getObjectDetailLevel(droid->obj) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
-            if (dealDamageToNpc(*(void **)&TD(droid)->obj, *(u16 *)(hitMsg + 6)) <= 0) {
-                TD(droid)->state = 2;
-                unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot60, (struct NpcContext *)self);
-                unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot62, (struct NpcContext *)self);
-                unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot64, (struct NpcContext *)self);
-                if (*(u16 *)&TD(droid)->slot66 != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot66, (struct NpcContext *)self);
+            if (dealDamageToNpc(droid->obj, *(u16 *)(hitMsg + 6)) <= 0) {
+                droid->state = 2;
+                unregisterAndFreeNpcSlot(droid->slot60, (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(droid->slot62, (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(droid->slot64, (struct NpcContext *)self);
+                if (droid->slot66 != 0xFFFF) {
+                    unregisterAndFreeNpcSlot(droid->slot66, (struct NpcContext *)self);
                 }
                 linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
                 {
-                    u8 *r = *(u8 **)&TD(droid)->tmpl;
-                    datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(*(u8 **)&TD(droid)->tmpl + 0x84));
+                    u8 *r = droid->tmpl;
+                    datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(droid->tmpl + 0x84));
                 }
                 tallyMidDetailObject((struct NpcContext *)self);
-                clearPendingChildNpc(*(void **)&TD(droid)->obj);
+                clearPendingChildNpc(droid->obj);
                 setObjectFlagBit4((struct NpcContext *)self);
-                if (TD(droid)->turretAudio == 1) {
-                    TD(droid)->turretAudio = 0;
-                    sndRemoveEmitter((struct SndEmitter *)&TD(droid)->turretAudioNode);
+                if (droid->turretAudio == 1) {
+                    droid->turretAudio = 0;
+                    sndRemoveEmitter(&droid->turretAudioNode);
                 }
-                if (TD(droid)->engineAudio == 1) {
-                    TD(droid)->engineAudio = 0;
-                    sndRemoveEmitter((struct SndEmitter *)&TD(droid)->engineAudioNode);
+                if (droid->engineAudio == 1) {
+                    droid->engineAudio = 0;
+                    sndRemoveEmitter(&droid->engineAudioNode);
                 }
             }
         }
@@ -578,39 +546,39 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         u8 *setMsg = data;
         switch (data[0x18]) {
         case 1:
-            setType1ActorParams((struct UnkType1Actor *)*(void **)&TD(droid)->obj, *(f32 *)data, data[9], data[0xA], data[8], *(s32 *)(data + 4));
+            setType1ActorParams((struct UnkType1Actor *)droid->obj, *(f32 *)data, data[9], data[0xA], data[8], *(s32 *)(data + 4));
             return 1;
         case 2:
         case 3:
             break;
         case 8:
-            if (getNpcCurrentHealth(*(void **)&TD(droid)->obj) > 0) {
+            if (getNpcCurrentHealth(droid->obj) > 0) {
                 u8 *heads;
                 s32 headOffset;
-                unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot62, (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(droid->slot62, (struct NpcContext *)self);
                 heads = (u8 *)gNpcCategoryHeads;
                 headOffset = 0x2C;
                 if (*(s32 *)data == 1) {
                     headOffset = 0x2E;
                 }
-                *(u16 *)&TD(droid)->slot62 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
-                unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot64, (struct NpcContext *)self);
+                droid->slot62 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(droid->slot64, (struct NpcContext *)self);
                 headOffset = 0x12;
                 if (*(s32 *)data == 1) {
                     headOffset = 0xE;
                 }
-                *(u16 *)&TD(droid)->slot64 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
-                if (*(u16 *)&TD(droid)->slot66 != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(*(u16 *)&TD(droid)->slot66, (struct NpcContext *)self);
-                    if (*(s32 *)(*(u8 **)&TD(droid)->tmpl + 0xA4) != 0) {
+                droid->slot64 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+                if (droid->slot66 != 0xFFFF) {
+                    unregisterAndFreeNpcSlot(droid->slot66, (struct NpcContext *)self);
+                    if (*(s32 *)(droid->tmpl + 0xA4) != 0) {
                         headOffset = 0x18;
                         if (*(s32 *)data == 1) {
                             headOffset = 0x1A;
                         }
-                        *(u16 *)&TD(droid)->slot66 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
+                        droid->slot66 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
                     }
                 }
-                setObjectDetailLevel(*(void **)&TD(droid)->obj, *(s32 *)setMsg);
+                setObjectDetailLevel(droid->obj, *(s32 *)setMsg);
             }
             return 1;
         }
