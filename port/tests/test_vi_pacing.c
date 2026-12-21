@@ -224,3 +224,25 @@ TEST(live_display_holds_the_timer_back) {
            "a 120 Hz display and the timer gave %lu retraces in %lld ms", ticks, elapsed / 1000000);
     checkf(fed >= 10, "a 120 Hz display gave only %d of %lu retraces", fed, ticks);
 }
+
+static int resumes;
+
+static void count_resume(void) {
+    resumes++;
+}
+
+TEST(display_frames_wanted_only_while_running) {
+    rs64_vi_pause(0);
+    rs64_vi_resume_hook = count_resume;
+    resumes = 0;
+    check(!rs64_vi_paused(), "running reads as paused");
+    rs64_vi_pause(1);
+    check(rs64_vi_paused(), "paused reads as running");
+    rs64_vi_pause(1);
+    checkf(resumes == 0, "pausing called the resume hook %d times", resumes);
+    rs64_vi_pause(0);
+    check(!rs64_vi_paused(), "resumed reads as paused");
+    rs64_vi_pause(0);
+    checkf(resumes == 1, "one resume called the resume hook %d times", resumes);
+    rs64_vi_resume_hook = NULL;
+}

@@ -43,6 +43,8 @@ void rs64_clock_resume(void);
 long long rs64_clock_paused_ns(void);
 long long rs64_clock_now_ns(void);
 void rs64_vi_pause(int paused);
+int rs64_vi_paused(void);
+extern void (*rs64_vi_resume_hook)(void);
 unsigned long rs64_vi_ticks(void);
 void rs64_vi_display_pacing(int on);
 int rs64_vi_display_frame(long long frame_ns);
@@ -62,5 +64,6 @@ void rs64_sched_preempt_check(void);
 void rs64_sched_host_progress(void);
 int rs64_sched_retrace_due(OSMesgQueue *mq);
 void rs64_os_post_retrace(OSMesgQueue *mq, OSMesg msg);
+unsigned rs64_sched_wakeups(OSThread *os);
 
 #endif

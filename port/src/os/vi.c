@@ -67,8 +67,12 @@ static long long mono_ns(void) {
     return (long long)t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
+void (*rs64_vi_resume_hook)(void);
+
 void rs64_vi_pause(int on) {
+    int resumed;
     pthread_mutex_lock(&vi_lock);
+    resumed = paused && !on;
     paused = on;
     resync = 1;
     pthread_cond_broadcast(&vi_resumed);
@@ -76,6 +80,17 @@ void rs64_vi_pause(int on) {
         pthread_cond_wait(&vi_resumed, &vi_lock);
     }
     pthread_mutex_unlock(&vi_lock);
+    if (resumed && rs64_vi_resume_hook != NULL) {
+        rs64_vi_resume_hook();
+    }
+}
+
+int rs64_vi_paused(void) {
+    int p;
+    pthread_mutex_lock(&vi_lock);
+    p = paused;
+    pthread_mutex_unlock(&vi_lock);
+    return p;
 }
 
 unsigned long rs64_vi_ticks(void) {
