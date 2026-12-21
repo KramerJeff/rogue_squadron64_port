@@ -10,20 +10,9 @@
 #include "../src/gfx/gfx.h"
 
 #include "rs64_test.h"
+#include "fixtures.h"
 
-static int near(float a, float b) {
-    return fabsf(a - b) < 0.01f;
-}
-
-static u32 addr32(const void *p) {
-    return (u32)(uintptr_t)p;
-}
-
-static u8 *arena(int slot) {
-    u8 *p = rs64_rdram_base() + 0x800000 + slot * 0x2000;
-    memset(p, 0, 0x2000);
-    return p;
-}
+FX_ARENA(0x800000, 0x2000)
 
 static Gfx *list_begin(int slot) {
     return (Gfx *)arena(slot) + 1;
@@ -50,7 +39,7 @@ static void bounds(const Rs64GfxFrame *f, const Rs64GfxDraw *d, float *x0, float
 static const Rs64GfxVertex *corner(const Rs64GfxFrame *f, const Rs64GfxDraw *d, float x, float y) {
     u32 i;
     for (i = d->first_vertex; i < d->first_vertex + d->vertex_count; i++) {
-        if (near(f->vertices[i].x, x) && near(f->vertices[i].y, y)) {
+        if (near(f->vertices[i].x, x, 0.01f) && near(f->vertices[i].y, y, 0.01f)) {
             return &f->vertices[i];
         }
     }
@@ -94,9 +83,9 @@ TEST(fill_rect_in_fill_mode) {
     check(d->screen_space && d->texture_count == 0 && d->vertex_count == 6, "fill: untextured screen-space quad");
     check(d->cimg == 0x10200000, "fill: draw records its colour image");
     bounds(f, d, &x0, &y0, &x1, &y1);
-    check(near(x0, 10) && near(y0, 20) && near(x1, 31) && near(y1, 41), "fill: covers x 10..31, y 20..41");
+    check(near(x0, 10, 0.01f) && near(y0, 20, 0.01f) && near(x1, 31, 0.01f) && near(y1, 41, 0.01f), "fill: covers x 10..31, y 20..41");
     v = &f->vertices[d->first_vertex];
-    check(v->r == 255 && v->g == 0 && v->b == 0 && v->a == 255 && near(v->w, 1), "fill: red, w = 1");
+    check(v->r == 255 && v->g == 0 && v->b == 0 && v->a == 255 && near(v->w, 1, 0.01f), "fill: red, w = 1");
 }
 
 TEST(texrect_coordinates) {
@@ -124,8 +113,8 @@ TEST(texrect_coordinates) {
     br = corner(f, d, 56, 12);
     check(tl != NULL && br != NULL, "texrect: corners at 40,8 and 56,12 (one-cycle is exclusive)");
     if (tl != NULL && br != NULL) {
-        check(near(tl->s, 0) && near(tl->t, 0), "texrect: texel 0 at top-left");
-        check(near(br->s, 16) && near(br->t, 4), "texrect: one texel per pixel to the far edges");
+        check(near(tl->s, 0, 0.01f) && near(tl->t, 0, 0.01f), "texrect: texel 0 at top-left");
+        check(near(br->s, 16, 0.01f) && near(br->t, 4, 0.01f), "texrect: one texel per pixel to the far edges");
     }
 }
 
@@ -150,7 +139,7 @@ TEST(copy_mode_dsdx) {
     d = &f->draws[0];
     br = corner(f, d, 8, 4);
     check(br != NULL, "copy: copy mode is inclusive");
-    check(br != NULL && near(br->s, 2 + 8) && near(br->t, 4), "copy: dsdx 4 steps one texel per pixel");
+    check(br != NULL && near(br->s, 2 + 8, 0.01f) && near(br->t, 4, 0.01f), "copy: dsdx 4 steps one texel per pixel");
 }
 
 TEST(texrect_flip_swaps_axes) {
@@ -173,7 +162,7 @@ TEST(texrect_flip_swaps_axes) {
     }
     d = &f->draws[0];
     tr = corner(f, d, 8, 0);
-    check(tr != NULL && near(tr->s, 0) && near(tr->t, 8), "flip: x steps t");
+    check(tr != NULL && near(tr->s, 0, 0.01f) && near(tr->t, 8, 0.01f), "flip: x steps t");
 }
 
 TEST(f5_texrect_from_vertex) {
@@ -213,12 +202,12 @@ TEST(f5_texrect_from_vertex) {
     d = &f->draws[0];
     check(d->vertex_count == 6 && d->st_in_texels && d->texture_count == 1, "sprite: textured quad");
     bounds(f, d, &x0, &y0, &x1, &y1);
-    check(near((x0 + x1) / 2, 100) && near((y0 + y1) / 2, 50), "sprite: centred on the vertex");
-    check(near(x1 - x0, 512) && near(y1 - y0, 256), "sprite: width and height as given");
+    check(near((x0 + x1) / 2, 100, 0.01f) && near((y0 + y1) / 2, 50, 0.01f), "sprite: centred on the vertex");
+    check(near(x1 - x0, 512, 0.01f) && near(y1 - y0, 256, 0.01f), "sprite: width and height as given");
     v = &f->vertices[d->first_vertex];
     check(v->r == 0xFF && v->g == 0x80 && v->b == 0x40 && v->a == 0xFF, "sprite: colour from the command");
     v = corner(f, d, 100 - 256, 50 - 128);
-    check(v != NULL && near(v->s, 0) && near(v->t, 0), "sprite: top-left is texel 0");
+    check(v != NULL && near(v->s, 0, 0.01f) && near(v->t, 0, 0.01f), "sprite: top-left is texel 0");
     v = corner(f, d, 100 + 256, 50 + 128);
-    check(v != NULL && near(v->s, 32) && near(v->t, 16), "sprite: bottom-right is the texture size");
+    check(v != NULL && near(v->s, 32, 0.01f) && near(v->t, 16, 0.01f), "sprite: bottom-right is the texture size");
 }

@@ -20,14 +20,10 @@ static int done;
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 void rs64_ai_set_sink(void (*s)(const u8 *bytes, u32 size, u32 rate)) {
     sink = s;
-}
-
-static void sleep_ms(int ms) {
-    struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L};
-    nanosleep(&t, NULL);
 }
 
 static void *ai_while_android_holds_the_mixer(void *unused) {

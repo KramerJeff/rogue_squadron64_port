@@ -15,6 +15,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static int forbidden;
 static int violations;
@@ -35,17 +36,6 @@ static int target_dummy;
 static int win_a;
 static int win_b;
 static int win_c;
-
-static long long now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
-static void sleep_ms(int ms) {
-    struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L};
-    nanosleep(&t, NULL);
-}
 
 static int load(int *p) {
     return __atomic_load_n(p, __ATOMIC_SEQ_CST);

@@ -15,18 +15,7 @@ void rs_free(void *p) {
 }
 
 #include "rs64_test.h"
-
-static void put32(u8 *p, u32 v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
-}
-
-static void put16(u8 *p, u16 v) {
-    p[0] = v >> 8;
-    p[1] = v;
-}
+#include "fixtures.h"
 
 static void header(u8 *rec, u32 image_size, u16 w, u16 h, u16 flags) {
     put32(rec, image_size);

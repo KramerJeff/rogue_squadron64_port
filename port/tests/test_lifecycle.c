@@ -17,6 +17,7 @@
 #include "../src/input/rumble.h"
 #include "../src/lifecycle.h"
 #include "../src/os/os_internal.h"
+#include "fixtures.h"
 
 static OSMesgQueue vi_queue;
 static OSMesg vi_buf[1];
@@ -31,18 +32,6 @@ static int retraces;
 static int woke;
 static int hook_done;
 static int got_sp;
-
-static void fail(const char *what) {
-    fprintf(stderr, "%s\n", what);
-    exit(1);
-}
-
-static void sleep_ms(long ms) {
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000000L;
-    nanosleep(&ts, NULL);
-}
 
 static int load(int *p) {
     return __atomic_load_n(p, __ATOMIC_SEQ_CST);
@@ -518,32 +507,25 @@ static const struct test_case cases[] = {
     {"request_pause_asks_the_mission_to_pause", case_request_pause_asks_the_mission_to_pause, 0},
 };
 
+static void run_case(const void *arg) {
+    const struct test_case *c = arg;
+    if (c->os == 2) {
+        run_paused_first(c->entry);
+    } else if (c->os) {
+        rs64_os_run(c->entry);
+    } else {
+        run_without_os(c->entry);
+    }
+}
+
 int main(int argc, char **argv) {
     size_t i;
     int failures = 0;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        pid_t pid;
-        int status;
         if (argc > 1 ? strcmp(argv[1], cases[i].name) != 0 : cases[i].slow) {
             continue;
         }
-        pid = fork();
-        if (pid == 0) {
-            alarm(cases[i].slow ? 9 : 5);
-            if (cases[i].os == 2) {
-                run_paused_first(cases[i].entry);
-            } else if (cases[i].os) {
-                rs64_os_run(cases[i].entry);
-            } else {
-                run_without_os(cases[i].entry);
-            }
-            _exit(5);
-        }
-        waitpid(pid, &status, 0);
-        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-            fprintf(stderr, "FAIL %s (status 0x%x)\n", cases[i].name, status);
-            failures++;
-        }
+        failures += fx_fork_case(cases[i].name, cases[i].slow ? 9 : 5, run_case, &cases[i]);
     }
     if (failures == 0) {
         printf("test_lifecycle: ok\n");

@@ -10,18 +10,11 @@
 #include "../src/gfx/gfx.h"
 
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static Rs64GfxFrame frame;
 
-static u32 addr32(const void *p) {
-    return (u32)(uintptr_t)p;
-}
-
-static u8 *arena(int slot) {
-    u8 *p = rs64_rdram_base() + 0xA00000 + slot * 0x4000;
-    memset(p, 0, 0x4000);
-    return p;
-}
+FX_ARENA(0xA00000, 0x4000)
 
 static void cmd(Gfx **p, u32 w0, u32 w1) {
     (*p)->words.w0 = w0;

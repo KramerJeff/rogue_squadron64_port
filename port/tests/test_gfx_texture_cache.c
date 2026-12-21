@@ -15,6 +15,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static Rs64GfxFrame frame;
 static u8 pixels[SIZE * SIZE * 4];
@@ -23,20 +24,7 @@ static u8 *indexed;
 static u8 *palette;
 static Gfx *list;
 
-static u32 addr32(const void *p) {
-    return (u32)(uintptr_t)p;
-}
-
-static u8 *arena(int slot) {
-    u8 *p = rs64_rdram_base() + 0x500000 + slot * 0x4000;
-    memset(p, 0, 0x4000);
-    return p;
-}
-
-static void put16(u8 *p, int i, u16 v) {
-    p[i * 2] = (u8)(v >> 8);
-    p[i * 2 + 1] = (u8)v;
-}
+FX_ARENA(0x500000, 0x4000)
 
 static Gfx *rect(Gfx *p, int x0, int x1) {
     gDPTextureRectangle(p, x0 << 2, 0, x1 << 2, SIZE << 2, G_TX_RENDERTILE, 0, 0, 1 << 8, 1 << 7);
@@ -52,13 +40,13 @@ static void build(void) {
     palette = arena(2);
     list = (Gfx *)arena(3) + 1;
     for (i = 0; i < 64; i++) {
-        put16(direct, i, 0xF801);
+        put16(direct + i * 2, 0xF801);
     }
     for (i = 0; i < 64; i++) {
         indexed[i] = 0x11;
     }
-    put16(palette, 16, 0x003F);
-    put16(palette, 17, 0x07C1);
+    put16(palette + 16 * 2, 0x003F);
+    put16(palette + 17 * 2, 0x07C1);
     p = list;
     gDPSetColorImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SIZE, 0x10200000);
     gDPSetScissor(p++, G_SC_NON_INTERLACE, 0, 0, SIZE, SIZE);
@@ -127,7 +115,7 @@ TEST(identical_frame_does_no_texture_work) {
 TEST(rewritten_texel_shows_the_same_frame) {
     const struct Rs64PerfFrame *c;
 
-    put16(direct, 2 * 8 + 3, 0x003F);
+    put16(direct + (2 * 8 + 3) * 2, 0x003F);
     c = frame_counts();
     check(count(c, RS64_PERF_TEX_DECODES) == 1, "texel rewrite: exactly one decode");
     check(count(c, RS64_PERF_TEX_UPLOADS) == 1, "texel rewrite: exactly one upload");
@@ -143,7 +131,7 @@ TEST(rewritten_texel_shows_the_same_frame) {
 TEST(rewritten_palette_shows_the_same_frame) {
     const struct Rs64PerfFrame *c;
 
-    put16(palette, 17, 0xFFFF);
+    put16(palette + 17 * 2, 0xFFFF);
     c = frame_counts();
     check(count(c, RS64_PERF_TEX_DECODES) == 1, "palette rewrite: exactly one decode");
     check(pixel_is(44, 20, 255, 255, 255), "palette rewrite: the new colour shows");

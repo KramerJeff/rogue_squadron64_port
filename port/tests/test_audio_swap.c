@@ -6,20 +6,13 @@
 #include "../src/audio/swap.h"
 
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static u32 seed = 777;
 
 static u32 next(void) {
     seed = seed * 1103515245u + 12345u;
     return seed >> 8;
-}
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
 }
 
 static u8 logical(const u16 *dmem, u32 a) {

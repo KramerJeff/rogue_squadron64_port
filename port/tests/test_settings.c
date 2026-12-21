@@ -6,18 +6,7 @@
 #include "../src/settings.h"
 
 #include "rs64_test.h"
-
-static void make_dir(char *dir, size_t size) {
-    const char *base = getenv("TMPDIR");
-    if (base == NULL) {
-        base = "/tmp";
-    }
-    snprintf(dir, size, "%s/rs64_settings_XXXXXX", base);
-    if (mkdtemp(dir) == NULL) {
-        fprintf(stderr, "cannot make a temp dir\n");
-        exit(1);
-    }
-}
+#include "fixtures.h"
 
 static void write_file(const char *path, const char *text) {
     FILE *f = fopen(path, "wb");
@@ -31,7 +20,7 @@ static void write_file(const char *path, const char *text) {
 
 TEST(test_controls_round_trip) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     rs64_settings_reset();
     rs64_controls_bind(RS64_N64_Z, RS64_SRC_X);
@@ -54,7 +43,7 @@ TEST(test_controls_round_trip) {
 
 TEST(test_controls_bad_values_keep_defaults) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     write_file(path, "bind_z=banana\nstick_dead_zone=7\nstick_response=wobbly\ninvert_y=maybe\n");
     check(rs64_settings_load(path) == 1, "a file with bad controls loads");
@@ -67,7 +56,7 @@ TEST(test_controls_bad_values_keep_defaults) {
 TEST(test_controls_duplicate_binds_stay_one_to_one) {
     int b, c, seen;
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     write_file(path, "bind_a=pad_x\nbind_b=pad_x\n");
     check(rs64_settings_load(path) == 1, "a duplicate file loads");
@@ -87,7 +76,7 @@ TEST(test_controls_duplicate_binds_stay_one_to_one) {
 
 TEST(test_controls_missing_file_resets) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/none.ini", dir);
     rs64_controls_bind(RS64_N64_A, RS64_SRC_Y);
     rs64_controls_set_invert_y(1);
@@ -133,7 +122,7 @@ TEST(test_set_bumps_generation_only_on_change) {
 
 TEST(test_override_not_saved) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_ANTI_ALIASING, 1);
@@ -148,7 +137,7 @@ TEST(test_override_not_saved) {
 TEST(test_round_trip) {
     int i;
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     rs64_settings_reset();
     for (i = 0; i < RS64_SET_COUNT; i++) {
@@ -164,7 +153,7 @@ TEST(test_round_trip) {
 
 TEST(test_missing_file_returns_0) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/none.ini", dir);
     check(rs64_settings_load(path) == 0, "a missing file returns 0");
     check(rs64_settings_get(RS64_SET_WIDESCREEN) == 0, "a missing file leaves defaults");
@@ -172,7 +161,7 @@ TEST(test_missing_file_returns_0) {
 
 TEST(test_load_tolerates_junk) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     write_file(path, "\r\nwidescreen=16:9\r\nbogus=1\nframe_rate=90\nanti_aliasing=4x");
     check(rs64_settings_load(path) == 1, "a junk file is still read");
@@ -183,14 +172,14 @@ TEST(test_load_tolerates_junk) {
 
 TEST(test_save_to_unwritable_folder_returns_0) {
     char dir[512], path[700];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/missing/settings.ini", dir);
     check(rs64_settings_save(path) == 0, "saving into a missing folder returns 0");
 }
 
 TEST(test_startup_is_loaded_value) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     write_file(path, "hd_textures=on\n");
     rs64_settings_load(path);
@@ -211,7 +200,7 @@ TEST(test_labels) {
 
 TEST(test_fill_label_and_file_value) {
     char dir[512], path[600];
-    make_dir(dir, sizeof dir);
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
     check(strcmp(rs64_settings_value_label(RS64_SET_WIDESCREEN, 2), "FILL") == 0, "widescreen fill label");
     write_file(path, "widescreen=fill\n");

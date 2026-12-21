@@ -13,6 +13,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static u8 table[RS64_MIXER_DATA_SIZE];
 static u8 *base;
@@ -27,11 +28,6 @@ static OSTask task;
 
 static u32 addr_of(const void *p) {
     return (u32)(uintptr_t)p;
-}
-
-static void put16(u8 *p, u16 v) {
-    p[0] = (u8)(v >> 8);
-    p[1] = (u8)v;
 }
 
 static s16 be16s(const u8 *p) {
