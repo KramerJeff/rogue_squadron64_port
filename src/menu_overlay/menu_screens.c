@@ -59,21 +59,6 @@
 #include "main/data_9E9D0.h"
 #include "echo_config.h"
 
-struct MenuSourceMesh {
-    u8 pad0[offsetof(struct meshdef1, flags)];
-    u32 flags;
-};
-
-struct MenuMeshInstance {
-    u8 pad0[offsetof(struct meshdef1, sourceMesh)];
-    struct MenuSourceMesh *sourceMesh;
-};
-
-struct MenuMeshNode {
-    u8 pad0[offsetof(struct meshdef0_inner, meshdef1_pointer)];
-    struct MenuMeshInstance *mesh;
-};
-
 extern char strMenuControllerHob[];
 extern char strMenuController[];
 extern char strMenuHelmetHob[];
@@ -206,40 +191,23 @@ struct LetterWheelLink {
     struct LetterWheelLink *prev;
 };
 
-struct LetterWheelFaceGroup {
-    u8 pad00[offsetof(struct facegroup, face_offset)];
-    struct LetterWheelFace *entries; /* 0x08 */
-    s32 count;                     /* 0x0C */
-}; // size 0x10
-
-struct LetterWheelMesh {
-    u8 pad00[offsetof(struct meshdef1, flags)];
-    s32 flags;                     /* 0x0C */
-    u8 pad10[offsetof(struct meshdef1, vertex_counts) - offsetof(struct meshdef1, flags) - sizeof(u32)];
-    s32 numVerts;                  /* 0x14 */
-    s32 numNormals;                /* 0x18 */
-    u8 pad1C[offsetof(struct meshdef1, facegroup_pointer) - offsetof(struct meshdef1, vertex_counts) - 2 * sizeof(u32)];
-    struct LetterWheelFaceGroup *group;   /* 0x20 */
-    Vec3f *verts;                  /* 0x24 */
-    Vec3f *normals;                /* 0x28 */
-    u8 pad2C[sizeof(struct meshdef1) - offsetof(struct meshdef1, unk2C)];
-}; // size 0x5C
-
 struct LetterWheel {
     struct LetterWheelLink link;         /* 0x0000 */
-    u8 pad0008[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
-    struct LetterWheelMesh *mesh0;        /* 0x0010 */
-    u8 pad0014[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
+    struct meshdef0 *parent0;
+    struct meshdef0 *firstChild0;
+    struct meshdef1 *mesh0;        /* 0x0010 */
+    f32 twoFloats0[2];
     Mat4x3 mat0;                       /* 0x001C */
     struct LetterWheelLink link2;        /* 0x004C */
-    u8 pad0054[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
-    struct LetterWheelMesh *mesh1;        /* 0x005C */
-    u8 pad0060[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
+    struct meshdef0 *parent1;
+    struct meshdef0 *firstChild1;
+    struct meshdef1 *mesh1;        /* 0x005C */
+    f32 twoFloats1[2];
     Mat4x3 mat1;                       /* 0x0068 */
-    struct LetterWheelMesh meshA;         /* 0x0098 */
-    struct LetterWheelMesh meshB;         /* 0x00F4 */
-    struct LetterWheelFaceGroup groupA;       /* 0x0150 */
-    struct LetterWheelFaceGroup groupB;       /* 0x0160 */
+    struct meshdef1 meshA;         /* 0x0098 */
+    struct meshdef1 meshB;         /* 0x00F4 */
+    struct facegroup groupA;       /* 0x0150 */
+    struct facegroup groupB;       /* 0x0160 */
     struct LetterWheelFace front[29];    /* 0x0170 */
     struct LetterWheelFace back[29];     /* 0x07C8 */
     Vec3f verts[116];                  /* 0x0E20 */
@@ -460,7 +428,7 @@ u8 D_menu_overlay_800CFB08[8];
 Vec3f gMedalNormalCache[64];
 struct RogueLogoWindowNode *gRogueLogoWindowNode;
 u8 D_menu_overlay_800CFE18[8];
-struct MenuSourceMesh *gMedalLayerMeshes[3];
+struct meshdef1 *gMedalLayerMeshes[3];
 struct ui_element *gEmblemShadowSprite;
 struct ui_element *gMedalShSprite;
 struct ui_element *gMissionResultBanner;
@@ -2738,9 +2706,16 @@ struct MenuRenderLink {
 };
 
 struct MenuModelObject {
-    u8 pad0[offsetof(struct MeshInstance, meshdef0)];
+    struct object_entry *object_entry;
+    UNIDENTIFIED_TYPE *lodDistances;
+    u16 flags;
+    u8 currentLod;
+    u8 id;
     struct MenuRenderLink link;
-    u8 pad14[offsetof(struct meshdef0_inner, mtx) - sizeof(struct MenuRenderLink)];
+    struct meshdef0 *parent;
+    struct meshdef0 *firstChild;
+    struct meshdef1 *mesh;
+    f32 twoFloats[2];
     Mat4x3 mat; /* 0x28: the model transform */
 };
 
@@ -4164,22 +4139,22 @@ struct LetterWheel *allocLetterWheel(void) {
     setMat34Identity(ctx->mat1);
     ctx->mesh0 = &ctx->meshA;
     ctx->mesh1 = &ctx->meshB;
-    ctx->meshA.group = &ctx->groupA;
-    ctx->meshA.verts = ctx->verts;
-    ctx->meshA.numVerts = 0x74;
-    ctx->meshA.normals = ctx->normals;
-    ctx->meshA.numNormals = 0x1D;
+    ctx->meshA.facegroup_pointer = &ctx->groupA;
+    ctx->meshA.vertex_pointers[0] = (struct vertex *)ctx->verts;
+    ctx->meshA.vertex_counts[0] = 0x74;
+    ctx->meshA.vertex_pointers[1] = (struct vertex *)ctx->normals;
+    ctx->meshA.vertex_counts[1] = 0x1D;
     ctx->meshA.flags = 0x06C6000B;
-    ctx->meshB.group = &ctx->groupB;
-    ctx->meshB.verts = ctx->verts;
-    ctx->meshB.numVerts = 0x74;
-    ctx->meshB.normals = ctx->normals;
-    ctx->meshB.numNormals = 0x1D;
+    ctx->meshB.facegroup_pointer = &ctx->groupB;
+    ctx->meshB.vertex_pointers[0] = (struct vertex *)ctx->verts;
+    ctx->meshB.vertex_counts[0] = 0x74;
+    ctx->meshB.vertex_pointers[1] = (struct vertex *)ctx->normals;
+    ctx->meshB.vertex_counts[1] = 0x1D;
     ctx->meshB.flags = 0x06D6000B;
-    ctx->groupA.entries = ctx->front;
-    ctx->groupA.count = 0x1D;
-    ctx->groupB.entries = ctx->back;
-    ctx->groupB.count = 0x1D;
+    ctx->groupA.face_offset = (struct face *)ctx->front;
+    ctx->groupA.face_count = 0x1D;
+    ctx->groupB.face_offset = (struct face *)ctx->back;
+    ctx->groupB.face_count = 0x1D;
     for (i = 0; i < 29; i++) {
         e0 = &ctx->front[i];
         e1 = &ctx->back[i];
@@ -4979,17 +4954,17 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
 void loadMedalModel(void **list UNUSED) {
     char buf[12];
     u8 i;
-    struct MenuSourceMesh *mat;
+    struct meshdef1 *mat;
 
     load_hmt_and_hob("frontend/medal/medal", NULL, 0, 0);
     gMedalModel = instantiateHobObjectByName("medal");
     setMeshInstanceFlags(gMedalModel, NULL, 0x01060000, 0);
     for (i = 0; i < 3; i++) {
         sprintf(buf, strMenuLayerFmt, i);
-        mat = ((struct MenuMeshNode *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->mesh->sourceMesh;
+        mat = (struct meshdef1 *)((struct meshdef0_inner *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->meshdef1_pointer->sourceMesh;
         gMedalLayerMeshes[i] = mat;
         mat->flags &= ~8;
-        remapMeshFaceMaterial((struct meshdef1 *)gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
+        remapMeshFaceMaterial(gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
     }
     loadRogueLogoModels(0, 1);
 }
@@ -6774,7 +6749,7 @@ void loadHelmetModel(void) {
     load_hmt_and_hob(strMenuHelmetHob, NULL, 0, 0);
     gHelmetModel = instantiateHobObjectByName(strMenuHelmet);
     setMeshInstanceFlags(gHelmetModel, NULL, 0x60000, 0);
-    ((struct MenuMeshNode *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->mesh->sourceMesh->flags |= 0x800000;
+    ((struct meshdef1 *)((struct meshdef0_inner *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->meshdef1_pointer->sourceMesh)->flags |= 0x800000;
 }
 
 struct MenuViewRowCounts {
