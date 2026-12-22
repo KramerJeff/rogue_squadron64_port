@@ -42,6 +42,7 @@ void *rs64t_last_identity;
 static f32 wdFirstMove[3];
 static int wdMoves;
 static void *wdFrameDst;
+static u16 wdFrameSlot;
 
 void setMat34Identity(Mat4x3 m) {
     rs64t_last_identity = m;
@@ -124,4 +125,167 @@ void rs64t_wd_debris_draw(int *o) {
     vacuumDebrisParticleHandler(&owner, 4, &msg);
     o[0] = __builtin_memcmp(&mesh, &before, offsetof(struct MeshInstance, meshdef0[0].mtx)) == 0;
     o[1] = node->mtx[0][0] == 22.0f;
+}
+
+void rs64t_wd_tilt(int *o) {
+    static struct WdCtx ctx;
+
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    ctx.partsDead = 7;
+    ctx.partsDeadCount = 3;
+    tiltWorldDevastatorForDeadParts((void *)&ctx, 0.1f);
+    o[0] = ctx.collapsing == 1;
+    o[1] = ctx.partsDead == 7 && ctx.partsDeadCount == 3;
+}
+
+void rs64t_wd_fall(int *o) {
+    static struct WdCtx ctx;
+    static struct ActorObject actor;
+    s32 i;
+
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    ctx.obj = &actor;
+    ctx.tmpl = (void *)&actor;
+    ctx.mesh = (void *)&actor;
+    actor.npcSlot = 42;
+    wdFrameSlot = 0;
+    ctx.scale = 2.0f;
+    ctx.frame.m[0][1] = 5.0f;
+    ctx.savedFrame.m[0][1] = 5.0f;
+    for (i = 0; i < 4; i++) {
+        ctx.partNpc[i] = 0xFFFF;
+    }
+    ctx.partNpc[2] = 7;
+    ctx.emitterCount = 2;
+    ctx.emitter[0] = 0xFFFF;
+    ctx.emitter[1] = 9;
+    updateWorldDevastatorFall((void *)&ctx, 0.1f);
+    o[0] = ctx.state == 3;
+    o[1] = ctx.scaleY == 2.0f;
+    o[2] = ctx.partNpc[2] == 0xFFFF;
+    o[3] = ctx.emitter[1] == 0xFFFF && ctx.emitterCount == 2;
+    o[4] = ctx.obj == &actor && ctx.tmpl == (void *)&actor && ctx.mesh == (void *)&actor && ctx.radius == 0.0f;
+    o[5] = wdFrameSlot == 42;
+}
+
+void rs64t_wd_vacuum_timer(int *o) {
+    static struct WdCtx ctx;
+
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    ctx.vacuumTimer = 1.0f;
+    spawnWorldDevastatorVacuumDebris((void *)&ctx);
+    o[0] = ctx.vacuumTimer < 1.0f && ctx.vacuumTimer > 0.9f;
+}
+
+void rs64t_wd_init(int *o) {
+    static struct WdCtx ctx;
+    static struct NpcContext owner;
+    static struct ActorObject actor;
+    static f32 item[0x100];
+
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    ctx.tmpl = (void *)item;
+    ctx.obj = &actor;
+    ctx.state = 5;
+    ctx.vacuumTimer = 3.0f;
+    ctx.collapsing = 1;
+    ctx.partsDeadCount = 2;
+    ctx.shieldUp = 0;
+    ctx.emitterCount = 4;
+    owner.ctx = (void *)&ctx;
+    initWorldDevastatorActor((void *)&owner);
+    o[0] = ctx.state == 0;
+    o[1] = ctx.vacuumTimer == 0.0f;
+    o[2] = ctx.collapsing == 0 && ctx.partsDeadCount == 0 && ctx.shieldUp == 1;
+    o[3] = ctx.emitterCount == 4 && ctx.tmpl == (void *)item && ctx.obj == &actor;
+}
+
+void zmemcpy(void *dst, void *src, u32 size) {
+    __builtin_memcpy(dst, src, size);
+}
+
+#define WD_SAME(view, field, name) \
+    _Static_assert(offsetof(struct view, field) == offsetof(struct WdCtx, name), "devastator " #view " " #field)
+#define WD_TILT(view, field, tilt) \
+    _Static_assert(offsetof(struct view, field) == offsetof(struct WdTiltCtx, tilt), "devastator " #view " " #field)
+
+WD_SAME(WdTiltCtx, frame, frame);
+WD_SAME(WdTiltCtx, tiltAngle, pad5C);
+WD_SAME(WdTiltCtx, collapsing, collapsing);
+WD_SAME(WdTiltCtx, partsDead, partsDead);
+WD_SAME(WdTiltCtx, partsDeadCount, partsDeadCount);
+WD_SAME(WdFallCtx, obj, obj);
+WD_SAME(WdFallCtx, scale, scale);
+WD_SAME(WdFallCtx, scaleY, scaleY);
+WD_SAME(WdFallCtx, minScaleY, pad48);
+WD_SAME(WdFallCtx, partNpc, partNpc);
+WD_SAME(WdFallCtx, state, state);
+WD_SAME(WdFallCtx, emitterCount, emitterCount);
+WD_SAME(WdFallCtx, emitter, emitter);
+WD_SAME(WdFallCtx, savedFrame, savedFrame);
+WD_SAME(WdSettleCtx, scale, scale);
+WD_SAME(WdSettleCtx, scaleY, scaleY);
+WD_SAME(WdSettleCtx, minScaleY, pad48);
+WD_TILT(WdSettleCtx, tiltQuat, tiltQuat);
+WD_TILT(WdSettleCtx, tiltAxis, tiltAxis);
+WD_SAME(WdTurretSpawnCtx, mesh, mesh);
+WD_SAME(WdTurretSpawnCtx, tmpl, tmpl);
+WD_SAME(WdTurretSpawnCtx, obj, obj);
+WD_SAME(WdTurretSpawnCtx, emitterCount, emitterCount);
+WD_SAME(WdTurretSpawnCtx, emitter, emitter);
+WD_SAME(WdTurretSpawnCtx, shieldGen, shieldGen);
+WD_SAME(WdVortexSpawnCtx, mesh, mesh);
+WD_SAME(WdVortexSpawnCtx, tmpl, tmpl);
+WD_SAME(WdVortexSpawnCtx, obj, obj);
+WD_TILT(WdVortexSpawnCtx, partPos, part0Pos);
+WD_SAME(WdVortexSpawnCtx, vortex, vortex);
+WD_SAME(WdVortexSpawnCtx, deadVortex, deadVortex);
+WD_SAME(WdVortexSpawnCtx, shieldPart, shieldPart);
+WD_SAME(WdVortexSpawnCtx, partNpc, partNpc);
+WD_SAME(WdVortexSpawnCtx, partEffect, partEffect);
+WD_SAME(WdVacuumCtx, mesh, mesh);
+WD_SAME(WdVacuumCtx, seg, seg);
+WD_SAME(WdVacuumCtx, vacuumTimer, vacuumTimer);
+WD_SAME(WdInitCtx, tmpl, tmpl);
+WD_SAME(WdInitCtx, actor, obj);
+WD_SAME(WdInitCtx, sway, sway);
+WD_SAME(WdInitCtx, swaySpeed, swaySpeed);
+WD_TILT(WdInitCtx, tiltAngle, tiltAngle);
+WD_TILT(WdInitCtx, tiltBlend, tiltBlend);
+WD_TILT(WdInitCtx, firstDeadParts, firstDeadParts);
+WD_SAME(WdInitCtx, collapsing, collapsing);
+WD_SAME(WdInitCtx, vacuumDot, vacuumDot);
+WD_SAME(WdInitCtx, part0Health, partHealth);
+WD_SAME(WdInitCtx, shieldUp, shieldUp);
+WD_SAME(WdInitCtx, partsDead, partsDead);
+WD_SAME(WdInitCtx, partsDeadCount, partsDeadCount);
+WD_SAME(WdInitCtx, state, state);
+WD_SAME(WdInitCtx, vacuumTimer, vacuumTimer);
+_Static_assert(offsetof(struct WdInitOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator init owner ctx");
+_Static_assert(sizeof(struct WdTiltCtx) <= sizeof(struct WdCtx) && sizeof(struct WdFallCtx) <= sizeof(struct WdCtx) &&
+               sizeof(struct WdTurretSpawnCtx) <= sizeof(struct WdCtx) && sizeof(struct WdVacuumCtx) <= sizeof(struct WdCtx) &&
+               sizeof(struct WdInitCtx) <= sizeof(struct WdCtx), "devastator views stay inside the context");
+
+void *getNpcFrame(u16 slot) {
+    static Mat4x3 frame;
+
+    wdFrameSlot = slot;
+    return frame;
+}
+
+int rs64t_wd_fall_stride_slot(void) {
+    return wdFrameSlot;
+}
+
+struct NpcContext *getNpcContextByIndex(u16 slot UNUSED) {
+    static struct NpcContext owner;
+    static void *mesh[sizeof(struct MeshInstance) / sizeof(void *)];
+    static f32 model[0x100];
+    u32 i;
+
+    for (i = 0; i < sizeof(mesh) / sizeof(mesh[0]); i++) {
+        mesh[i] = model;
+    }
+    owner.mesh = (void *)mesh;
+    return &owner;
 }

@@ -847,3 +847,20 @@ picture shape, widescreen off included.
 round up to a multiple of 60), and
 `60:camera:Camera_Gen` starts the named `level.dat` camera. Every 60 mission frames it prints how many degrees the
 cutscene camera is off its target.
+
+## World Devastator collapse (2026-12-22)
+
+Found by reading the code in a review; no run had reached it. A World Devastator whose parts were destroyed never
+fell, so level 15 could not be won.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/world_devastator.c` | the tilt, fall, settle, vacuum and init views of `struct WdCtx` (`WdTiltCtx`, `WdFallCtx`, `WdSettleCtx`, `WdVacuumCtx`, `WdInitCtx`, `WdInitOwner`) size their padding from `offsetof(struct WdCtx, ...)`; the turret-list view (`WdTurretSpawnCtx`), defined before `WdCtx`, repeats its two sound nodes instead | their padding stood for 4-byte pointers and N64 sound nodes (each node is 12 bytes larger natively). The tilt read the dead-part count from the high half of a part's health (always 0) and wrote `collapsing` 12 bytes below the byte the handler reads, so the handler never left state 1. The fall and the settle read the object, the scale, the part NPCs, the state and the turret list from wrong places; the turret spawner wrote its turret count, turret list and shield generator slot at wrong places; the vacuum kept its timer and force fields at wrong places; init wrote the state and the vacuum timer at wrong places | `test_game_actor` (`devastator_tilt_sees_the_dead_parts`, `devastator_fall_lands_through_its_context`, `devastator_vacuum_and_init_use_the_context`), static asserts in `game_actor_wd_view.c` |
+
+Every view of `struct WdCtx` is now held to it by static asserts in `port/tests/game_actor_wd_view.c`. The vortex
+view was already right, because it declares its three pointers and stops before the sound nodes.
+
+Seen in a run of level 15 with a debug edit that was not kept: three parts of the first World Devastator were marked
+dead at its 120th update. Before the fix it stayed in state 1 for the next 780 updates. After the fix it went to
+state 2 within 30 updates, fell from height 5.68 to the ground at 8.18 and settled in state 3. The parts were not
+shot off by a player; that is still to be seen (`known_issues.md`).

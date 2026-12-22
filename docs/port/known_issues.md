@@ -18,6 +18,7 @@ struct layout, never seen in a run), `test` (a test fails).
 |---|---|---|---|
 | Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
 | Attach points of models are read from the wrong field. | `src/main/mesh_objects.c` about line 1425 | code | 2026-12-22 |
+| The aim view of a World Devastator turret (`WdTurretAimCtx`) keeps N64 padding: natively `aimOrientNpcTowardTarget` takes the turret's level item for its actor and reads the radius, angles, turn rate and type from wrong places, so the turrets probably aim wrongly. | `src/main/world_devastator.c` about line 399 | code | 2026-12-22 |
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
 | Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
@@ -44,6 +45,7 @@ struct layout, never seen in a run), `test` (a test fails).
 | Subtitles in a mid-level cutscene with widescreen on. | Their line is unit-tested only. | 2026-12-22 |
 | Mid-level cutscenes of levels 4, 5, 12, 13, 16 and 17. | They use the fixed camera code but were never captured. | 2026-12-22 |
 | The snowspeeder's tow-cable cameras and the World Devastator's debris after their fixes. | Unit-tested only. | 2026-12-22 |
+| A World Devastator falling after a player shoots its parts off (level 15), and the tilt before it falls. | Seen only with three parts marked dead by a debug edit; the tilt and the win were not seen. | 2026-12-22 |
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
 | Every full-screen change on the Thor itself. | Only seen in desktop screenshots. | 2026-12-22 |
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |

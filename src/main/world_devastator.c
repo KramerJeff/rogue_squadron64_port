@@ -514,7 +514,10 @@ struct WdTurretSpawnCtx {
     void *mesh;
     struct WdTemplateTurretView *tmpl;
     struct WdActorObject *obj;
-    u8 pad3C[0x1B4 - 0x3C];
+    u8 pad3C[0x128 - 0x3C];
+    u8 audio1[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
+    u8 audio2[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
+    u8 pad1B0[4];
     u16 emitterCount;
     u16 emitter[0x20];
     u16 shieldGen;
@@ -847,7 +850,7 @@ static inline void wdLookupVacuumNode(struct WdCtx *ctx, f32 *out) {
 
 struct WdTiltCtx {
     Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
-    u8 pad30[0x5C - 0x30];
+    u8 pad30[offsetof(struct WdCtx, pad5C) - sizeof(Mat4x3)];
     f32 tiltAngle;
     f32 tiltPhase;
     f32 tiltRate;
@@ -1105,7 +1108,7 @@ void emitGroundDustBurst(f32 *pos) {
 
 struct WdFallCtx {
     Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
-    u8 pad30[0x38 - 0x30];
+    u8 pad30[offsetof(struct WdCtx, obj) - sizeof(Mat4x3)];
     struct WdActorObject *obj;
     u8 pad3C[0x40 - 0x3C];
     f32 scale;
@@ -1113,7 +1116,7 @@ struct WdFallCtx {
     f32 minScaleY;
     u8 pad4C[0x114 - 0x4C];
     u16 partNpc[4];
-    u8 pad11C[0x1B2 - 0x11C];
+    u8 pad11C[offsetof(struct WdCtx, state) - offsetof(struct WdCtx, partEffect)];
     s16 state;
     s16 emitterCount;
     u16 emitter[1];
@@ -1210,7 +1213,7 @@ void updateWorldDevastatorFall(struct WdFallCtx *wd, f32 dt) {
 
 struct WdSettleCtx {
     Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
-    u8 pad30[0x40 - 0x30];
+    u8 pad30[offsetof(struct WdCtx, scale) - sizeof(Mat4x3)];
     f32 scale;
     f32 scaleY;
     f32 minScaleY;
@@ -1348,7 +1351,7 @@ s32 vacuumDebrisParticleHandler(struct VacuumDebrisOwner *self, u16 msg, struct 
 struct WdVacuumCtx {
     u8 pad00[0x30];
     void *mesh;
-    u8 pad34[0x228 - 0x34];
+    u8 pad34[offsetof(struct WdCtx, seg) - offsetof(struct WdCtx, tmpl)];
     struct WdForceField seg[4];
     f32 vacuumTimer;
 };
@@ -2706,7 +2709,7 @@ struct WdTemplateInitView {
 };
 
 struct WdInitCtx {
-    u8 pad00[0x34];
+    u8 pad00[offsetof(struct WdCtx, tmpl)];
     struct WdTemplateInitView *tmpl;
     struct ActorObject *actor;
     u8 pad3C[0x54 - 0x3C];
@@ -2731,14 +2734,14 @@ struct WdInitCtx {
     u8 shieldUp;
     u8 partsDead;
     s16 partsDeadCount;
-    u8 padFC[0x1B2 - 0xFC];
+    u8 padFC[offsetof(struct WdCtx, state) - offsetof(struct WdCtx, vortex)];
     s16 state;
-    u8 pad1B4[0x2B8 - 0x1B4];
+    u8 pad1B4[offsetof(struct WdCtx, vacuumTimer) - offsetof(struct WdCtx, emitterCount)];
     s32 vacuumTimer;
 };
 
 struct WdInitOwner {
-    u8 pad0[4];
+    u8 pad0[offsetof(struct NpcContext, ctx)];
     struct WdInitCtx *ctx;
 };
 

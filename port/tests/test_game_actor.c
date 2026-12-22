@@ -9,9 +9,14 @@
 #include "rs64_test.h"
 
 RS64_ZERO_STUB(gMissionDifficulty);
+RS64_ZERO_STUB(gParticleSprites);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(isTerrainCellBlockedAtWorldXz);
+RS64_ZERO_STUB(mat3x3InverseInto);
+RS64_ZERO_STUB(orthonormalizeFrame);
 RS64_ZERO_STUB(quatFromAxisAngle);
+RS64_ZERO_STUB(quatFromAxisAngleSafe);
 RS64_ZERO_STUB(randomDirectionInCone);
 RS64_ZERO_STUB(rotateMat34X);
 RS64_ZERO_STUB(rotateMat34Y);
@@ -19,11 +24,18 @@ RS64_ZERO_STUB(rotateVec3ByQuat);
 RS64_ZERO_STUB(rs64t_at_st_frame);
 RS64_ZERO_STUB(rs64t_at_st_release);
 RS64_ZERO_STUB(rs64t_at_st_submit);
+RS64_ZERO_STUB(rs64_smoke_ramp);
+RS64_ZERO_STUB(sampleTerrainHeightAtWorldXz);
 RS64_ZERO_STUB(scaleVec3ByRandomRange);
 RS64_ZERO_STUB(setEffectIntensity);
+RS64_ZERO_STUB(slerpQuaternions);
+RS64_ZERO_STUB(slotDispatcherIter);
+RS64_ZERO_STUB(sndAddEmitter);
 RS64_ZERO_STUB(spawnDebris1Npc);
 RS64_ZERO_STUB(spawnExplosionSprite);
+RS64_ZERO_STUB(spawnParticleEmitter);
 RS64_ZERO_STUB(submitMeshInstanceIfVisible);
+RS64_ZERO_STUB(transformVec3ByMat34);
 
 #define SUB offsetof(struct UnkType1Actor, sub)
 
@@ -44,6 +56,10 @@ void rs64t_shuttle_set_msg(unsigned long *o);
 void rs64t_wd_vortex_hit(unsigned long *o);
 
 void rs64t_wd_debris_draw(int *o);
+void rs64t_wd_tilt(int *o);
+void rs64t_wd_fall(int *o);
+void rs64t_wd_vacuum_timer(int *o);
+void rs64t_wd_init(int *o);
 
 void rs64t_toward_actor(unsigned long *o);
 
@@ -69,6 +85,38 @@ TEST(devastator_debris_poses_its_mesh_matrix) {
     rs64t_wd_debris_draw(o);
     check(o[0], "drawing a piece of debris leaves its mesh pointers alone");
     check(o[1], "drawing a piece of debris fills its mesh matrix");
+}
+
+TEST(devastator_tilt_sees_the_dead_parts) {
+    int o[2];
+
+    rs64t_wd_tilt(o);
+    check(o[0], "three dead parts start the collapse where the handler reads it");
+    check(o[1], "the tilt leaves the dead-part count alone");
+}
+
+TEST(devastator_fall_lands_through_its_context) {
+    int o[6];
+
+    rs64t_wd_fall(o);
+    check(o[0], "a fallen devastator goes to state 3");
+    check(o[1], "a fallen devastator starts settling at full height");
+    check(o[2], "a fallen devastator destroys its part NPCs");
+    check(o[3], "a fallen devastator kills its turrets");
+    check(o[4], "the fall leaves the mesh, template and object pointers alone");
+    check(o[5], "the landing dust is placed from the devastator's own NPC slot");
+}
+
+TEST(devastator_vacuum_and_init_use_the_context) {
+    int o[4];
+
+    rs64t_wd_vacuum_timer(o);
+    check(o[0], "the vacuum counts its own timer down");
+    rs64t_wd_init(o);
+    check(o[0], "init resets the state");
+    check(o[1], "init resets the vacuum timer");
+    check(o[2], "init resets the collapse and the dead parts and raises the shield");
+    check(o[3], "init leaves the turret count and the pointers alone");
 }
 
 TEST(shuttle_reads_script_messages_as_sent) {
