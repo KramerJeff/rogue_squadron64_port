@@ -165,9 +165,14 @@ void rs64_milestone(const char *name) {
     }
 }
 
+void (*rs64_mission_frame_hook)(int frame);
+
 void rs64_frame_note(int frame, const float *pos) {
     printf("frame %d pos %.6g %.6g %.6g\n", frame, pos[0], pos[1], pos[2]);
     fflush(stdout);
+    if (rs64_mission_frame_hook != NULL) {
+        rs64_mission_frame_hook(frame);
+    }
 }
 
 void rs64_mission_note(int level, int craft) {

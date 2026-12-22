@@ -1,9 +1,16 @@
 #include "main/effect_objects.c"
 
+#include "main/mesh_objects.h"
+
 #include <stdio.h>
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(buildTransformMatrixFromEulerAngles);
+RS64_ZERO_STUB(createNpcReference);
+RS64_ZERO_STUB(mat3x4Multiply);
+RS64_ZERO_STUB(normalizeVec3IfNonZero);
+RS64_ZERO_STUB(resetHudInstancesAndUnbindNpcs);
 RS64_ZERO_STUB(D_main_bss_80138926);
 RS64_ZERO_STUB(buildRotationMatrixFromEulerAngles);
 RS64_ZERO_STUB(craftCockpitLookLimits);
@@ -11,13 +18,12 @@ RS64_ZERO_STUB(extractPosAndAnglesFromTransform);
 RS64_ZERO_STUB(gGameSettings);
 RS64_ZERO_STUB(gMissionPaused);
 RS64_ZERO_STUB(gPauseRequested);
-RS64_ZERO_STUB(gPlayerAuxCameras);
 RS64_ZERO_STUB(raycastTerrain);
 RS64_ZERO_STUB(resetAudioListenerPosition);
-RS64_ZERO_STUB(sampleTerrainHeightAtWorldXz);
 RS64_ZERO_STUB(scaleVec3ByScalar);
 
 static struct NpcContext occluder;
+static u32 npcMesh = 1;
 static f32 occluderFrame[12];
 static Mat4x3 target;
 
@@ -30,9 +36,16 @@ s32 gUseActiveViewSlot;
 struct SceneViewSlot *gActiveViewSlot;
 
 void transformVec3ByMat34(Mat4x3 m, Vec3f in, Vec3f out) {
-    out[0] = in[0];
-    out[1] = in[1];
-    out[2] = in[2];
+    out[0] = in[0] + m[3][0];
+    out[1] = in[1] + m[3][1];
+    out[2] = in[2] + m[3][2];
+}
+
+f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
+    out[0] = x;
+    out[1] = 0.0f;
+    out[2] = z;
+    return 0.0f;
 }
 
 u16 findActiveNpcInSlotChain(u16 chain, struct findActiveNpcInSlotChain_arg1 *it) {
@@ -44,7 +57,7 @@ u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *it) {
 }
 
 struct NpcContext *getNpcContextByIndex(u16 idx) {
-    occluder.mesh = 1;
+    occluder.mesh = npcMesh;
     return &occluder;
 }
 
@@ -121,4 +134,82 @@ TEST(view_cameras_follow_the_craft_matrix) {
         }
     }
     check(anchored > 0, "some view camera follows the craft");
+}
+
+#define PROT_READ_WRITE 3
+#define MAP_PRIVATE_ANONYMOUS 0x22
+
+void *mmap(void *addr, size_t length, int prot, int flags, int fd, long offset);
+
+struct CameraObject gPlayerAuxCameras[1][4];
+f32 gIdentityMat4x3[12];
+u32 gMissionEventRequests;
+static struct UnkLevelDatItem *camera_item;
+static struct UnkLevelDatItem *target_item;
+
+void *getLevelDatItemByName(char *name) {
+    return name[0] == '_' ? NULL : name[0] == 'c' ? camera_item : target_item;
+}
+
+static struct MeshInstance *target_mesh(void) {
+    static u8 *low;
+
+    if (low == NULL) {
+        low = mmap((void *)0x20000000, 0x2000, PROT_READ_WRITE, MAP_PRIVATE_ANONYMOUS, -1, 0);
+        check((uintptr_t)low < 0xFFFF0000u, "the test mesh has a 32-bit address");
+        camera_item = (struct UnkLevelDatItem *)(low + 0x1000);
+        target_item = (struct UnkLevelDatItem *)(low + 0x1800);
+        camera_item->targetOffset = 0x100;
+        ((char *)camera_item)[0x100] = 't';
+        target_item->npc = 5;
+    }
+    npcMesh = (u32)(uintptr_t)low;
+    return (struct MeshInstance *)low;
+}
+
+TEST(cutscene_camera_aims_at_its_target_mesh) {
+    struct MeshInstance *mesh = target_mesh();
+    struct CameraObject *cam = &gPlayerAuxCameras[0][2];
+
+    gMissionMode = 7;
+    gCableCamActive = 0;
+    gSceneViewSlots[0].camera = cam;
+    startLevelDatCamera(0, "camera");
+    check(cam->motionMode == 2, "the cutscene camera turns towards its target");
+    check(cam->targetMtx == (void *)mesh->meshdef0[0].mtx, "the cutscene camera's target is the mesh's matrix");
+}
+
+TEST(cable_camera_aims_at_the_tracked_npc_mesh) {
+    struct MeshInstance *mesh = target_mesh();
+    struct CameraObject *cam = &gPlayerAuxCameras[0][2];
+    static struct CameraObject current;
+
+    gSceneViewSlots[0].camera = &current;
+    gNpcTrackCameraTarget = 5;
+    mesh->meshdef0[0].mtx[3][0] = 1000.0f;
+    mesh->meshdef0[0].mtx[3][1] = -2000.0f;
+    mesh->meshdef0[0].mtx[3][2] = 3000.0f;
+    placeCameraNearTrackedNpc(0, cam);
+    check(cam->targetMtx == (void *)mesh->meshdef0[0].mtx, "the cable camera's target is the mesh's matrix");
+    check(fabsfAsm(cam->pos.f[0] - 1000.0f) <= 50.0f && fabsfAsm(cam->pos.f[1] + 2000.0f) <= 100.0f &&
+              fabsfAsm(cam->pos.f[2] - 3000.0f) <= 150.0f, "the cable camera is placed near the mesh");
+}
+
+TEST(track_camera_aims_at_the_npc_mesh) {
+    struct MeshInstance *mesh = target_mesh();
+    struct CameraObject *cam = &gPlayerAuxCameras[0][3];
+
+    gSceneViewSlots[0].camera = cam;
+    startNpcTrackCamera(0, 5);
+    check(cam->targetMtx == (void *)mesh->meshdef0[0].mtx, "the track camera's target is the mesh's matrix");
+}
+
+TEST(cable_camera_that_runs_out_ends_the_cutscene) {
+    static struct CameraObject current;
+
+    current.npcSlot = 0xFFFF;
+    gSceneViewSlots[0].camera = &current;
+    gMissionEventRequests = 0;
+    finishLevelDatCamera(0, gCableCamItemName);
+    check(gMissionEventRequests == 0x80, "a camera without a level item asks for the end of the cutscene");
 }

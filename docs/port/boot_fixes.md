@@ -828,3 +828,20 @@ watchdog right after `mission_end`, `mission_fixed_repeat` aborted by it right a
 | `src/menu_overlay/menu_screens.c` | `BackdropCraftState.glow` is a `struct GlowNode` | the node is 8 bytes larger natively than the room kept for it, so the Concert Hall's craft wrote past the end of its heap block | `test_game_menu_extras` (`backdrop_craft_has_room_for_its_glow_node`) |
 | `src/menu_overlay/menu_screens.c` | the Concert Hall's song name goes to a writable array, `gConcertHallSongTitle` | `setupMenuData` copied it over the string literal `"MAY THE FORCE BE WITH YOU!!!!"`, which is read-only natively: the game crashed on entering the Concert Hall | `test_game_menu_extras` (`concert_hall_song_name_is_written_to_a_buffer`) |
 | `src/main/font_and_player_anim.c` | `startTypewriterScroll` and `isTypewriterIdle` take the `struct TypewriterText`; `UnkInitOnceStruct` is gone | the view had N64 offsets and a big-endian flag mask, so the biography and the bridge briefing never scrolled out and always counted as idle | `test_game_typewriter` |
+
+## In-mission cutscene cameras (task FS10, 2026-12-22)
+
+The owner saw a hill in place of the TIE bombers over Mos Eisley in level 0's mid-level cutscene. It showed at every
+picture shape, widescreen off included.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/effect_objects.c` | `startLevelDatCamera`, `placeCameraNearTrackedNpc` and `startNpcTrackCamera` take the target's matrix as `meshdef0[0].mtx` of its `struct MeshInstance` | `mesh + 0x28` is the matrix only with 4-byte pointers; natively it points into the node's links, so the cutscene camera stood in the right place but looked 85 degrees away from its target. The snowspeeder's two tow-cable cameras had the same fault: `startNpcTrackCamera` follows the AT-AT being towed, and `placeCameraNearTrackedNpc` (also placed from that matrix) shows the wrapped AT-AT fall | `test_game_camera_los` (4 failures before), `mission_cutscene_mos_eisley` |
+| `src/main/effect_objects.c` | `finishLevelDatCamera` ends the cutscene when its camera has no level item | the tow-cable camera is named `__cable_cam`, which no `level.dat` holds. The falling AT-AT normally ends it, but if something destroys the AT-AT first the camera runs its 7 seconds out and the item was read through NULL | `test_game_camera_los` (crash before) |
+| `src/main/world_devastator.c` | `VacuumDebrisMesh` puts its matrix at `meshdef0[0].mtx` of `struct MeshInstance` | the 0x28 bytes of padding are right only with 4-byte pointers; natively each debris piece a World Devastator sucks up wrote its matrix over the mesh's parent, child and `meshdef1` pointers | `test_game_actor` (`devastator_debris_poses_its_mesh_matrix`) |
+
+`RS64_MISSION_EVENT` (command-line `rs64` only, `port/src/debug/`) starts such a cutscene without playing up to it:
+`300:count:1:21` sets objective count 1 to 21 at mission frame 300 (level 0's cutscene follows; other frame numbers
+round up to a multiple of 60), and
+`60:camera:Camera_Gen` starts the named `level.dat` camera. Every 60 mission frames it prints how many degrees the
+cutscene camera is off its target.

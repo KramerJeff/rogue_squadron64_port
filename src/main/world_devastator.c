@@ -1270,7 +1270,7 @@ struct VacuumDebrisMsg {
 };
 
 struct VacuumDebrisMesh {
-    u8 pad00[0x28];
+    u8 pad00[offsetof(struct MeshInstance, meshdef0[0].mtx)];
     f32 mtx[4][3];
 };
 
