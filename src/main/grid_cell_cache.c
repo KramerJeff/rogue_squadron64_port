@@ -798,6 +798,7 @@ void terrainTextureLoaderWorker(OSId *workerId) {
         }
         returnOne_80023334(request->texture->materialId, data);
         returnOne_8002335C(request->texture->tlutId, tlut);
+        rs64_gfx_name_level_tile((u32)(uintptr_t)data, request->index);
         request->texture->isLoaded = 1;
         gTerrainTexLoadBusy[request->busySlot] = 0;
     }
