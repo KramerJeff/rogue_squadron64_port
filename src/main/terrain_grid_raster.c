@@ -31,15 +31,16 @@ f32 gTerrainViewDistUpperY;
 f32 gTerrainViewDistLowerY;
 u32 D_main_bss_80130C64;
 u8 D_main_bss_80130C68[8];
-s16 gTerrainSpanMinX[0x50];
-s16 gTerrainSpanMaxX[0x50];
-s8  gTerrainViewMaxHeights[0x40][0x40];
-s8  gTerrainViewMinHeights[0x40][0x40];
+#define TERRAIN_VIEW_CELLS 128
+s16 gTerrainSpanMinX[TERRAIN_VIEW_CELLS + 16];
+s16 gTerrainSpanMaxX[TERRAIN_VIEW_CELLS + 16];
+s8  gTerrainViewMaxHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
+s8  gTerrainViewMinHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
 s32 gTerrainViewMinCellX;
 s32 gTerrainViewCellCountX;
 s32 gTerrainViewMinCellZ;
 s32 gTerrainViewCellCountZ;
-struct GridNode *gTerrainViewCellNodes[0x40][0x40];
+struct GridNode *gTerrainViewCellNodes[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
 struct hmp_context gLevelTerrain;
 struct rgba gLevelClearColor;
 void *gTerrainGridNodePool;
@@ -407,7 +408,7 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *frustum, Vec3f origin) 
     for (row = 0; row < rows; row++) {
         dx = ((f32) gTerrainViewMinCellX - frustum[0][0]) + 0.5f;
         for (col = 0; col < cols; col++) {
-            cellIdx = col + row * 64;
+            cellIdx = col + row * TERRAIN_VIEW_CELLS;
             maxH = &gTerrainViewMaxHeights[0][cellIdx];
             if (*maxH == -0x80 && gTerrainViewMinHeights[0][cellIdx] == *maxH) {
                 goto empty;
@@ -698,6 +699,33 @@ void recycleGridCellToFreeList(void);
 extern s32 gGridLitColorBufCount;
 extern s32 gGridLitColorBufsLeft;
 
+extern u8 gCinematicActive;
+
+static void rs64FitTerrainTables(void) {
+    f32 min;
+    f32 max;
+    f32 span = 0.0f;
+    s32 axis;
+    s32 i;
+
+    for (axis = 0; axis < 3; axis += 2) {
+        min = max = gTerrainViewFrustum[0][axis];
+        for (i = 1; i < 5; i++) {
+            min = gTerrainViewFrustum[i][axis] < min ? gTerrainViewFrustum[i][axis] : min;
+            max = gTerrainViewFrustum[i][axis] > max ? gTerrainViewFrustum[i][axis] : max;
+        }
+        span = max - min > span ? max - min : span;
+    }
+    if (span <= TERRAIN_VIEW_CELLS - 2) {
+        return;
+    }
+    for (i = 1; i < 5; i++) {
+        for (axis = 0; axis < 3; axis++) {
+            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + (gTerrainViewFrustum[i][axis] - gTerrainViewFrustum[0][axis]) * (TERRAIN_VIEW_CELLS - 2) / span;
+        }
+    }
+}
+
 s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDegrees) {
     struct Mat4x3Box camMtx;
     Vec3f ray;
@@ -731,7 +759,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     ray[0] *= gTerrainFrustumEdgeLength;
     ray[1] *= gTerrainFrustumEdgeLength;
     ray[2] *= gTerrainFrustumEdgeLength;
-    ray[0] *= rs64_widescreen_wide_scale();
+    ray[0] *= rs64_terrain_wide_scale(!gCinematicActive, gTerrainViewDistanceScale * 4.0f / 3.0f);
     camMtx = *camMtxPtr;
     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
@@ -743,6 +771,9 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     transformVec3ByMat34(camMtx.m, ray, gTerrainViewFrustum[3]);
     ray[0] = -ray[0];
     transformVec3ByMat34(camMtx.m, ray, gTerrainViewFrustum[4]);
+    if (rs64_widescreen_wide_scale() > 1.0f) {
+        rs64FitTerrainTables();
+    }
     origin[0] = 2.0f * (s32) (gTerrainViewFrustum[0][0] + (gLevelTerrain.origin[0] * 0.5f));
     origin[2] = 2.0f * (s32) (gTerrainViewFrustum[0][2] + (gLevelTerrain.origin[2] * 0.5f));
     origin[1] = gLevelTerrain.origin[1];

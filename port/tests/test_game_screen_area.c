@@ -13,6 +13,7 @@ RS64_ZERO_STUB(guMtxCatL);
 
 u8 gMenuOverlayActive;
 u16 gMenuOverlayScreen;
+s32 gCutsceneFrame;
 u8 gCinematicActive;
 enum Level gCurrentLevel;
 struct SceneViewSlot gSceneViewSlots[1];
@@ -54,13 +55,13 @@ static void cutscene(int level, u32 want, const char *name) {
 }
 
 TEST(each_screen_has_its_flags) {
-    menu(0, 2, "hangar");
-    menu(1, 2, "briefing");
+    menu(0, 3, "hangar");
+    menu(1, 3, "briefing");
     menu(2, 2, "title and main menu");
     menu(3, 2, "results");
     menu(4, 0, "difficulty chooser");
     menu(5, 0, "controller chooser");
-    menu(6, 10, "crawl");
+    menu(6, 11, "crawl");
     menu(7, 0, "cutscene chooser");
     menu(8, 10, "credits");
     menu(9, 0, "legal screen");
@@ -68,8 +69,9 @@ TEST(each_screen_has_its_flags) {
     menu(11, 0, "leaving the menus");
     menu(12, 0, "leaving the menus for the title");
     menu(200, 0, "an unknown screen");
-    cutscene(0, 2, "level 0 cutscene");
-    cutscene(15, 2, "level 15 cutscene");
+    cutscene(0, 3, "level 0 cutscene");
+    cutscene(15, 3, "level 15 cutscene");
+    cutscene(3, 3, "the ending");
     cutscene(0x13, 3, "boot logos");
 }
 
@@ -149,9 +151,62 @@ TEST(the_word_is_written_only_when_wide) {
     check(draw_camera(mission, &value) == 1 && value == 1, "16:9: the mission camera is wide");
     check(draw_camera(&other, &value) == 1 && value == 0, "16:9: another camera is not");
     gMenuOverlayActive = 1;
-    check(draw_camera(&other, &value) == 1 && value == 2, "16:9: the hangar zooms");
+    check(draw_camera(&other, &value) == 1 && value == 3, "16:9: the hangar zooms and is wide");
     in_flight();
     gCinematicActive = 1;
     gCurrentLevel = 0x13;
     check(draw_camera(&other, &value) == 1 && value == 3, "16:9: the boot logo zooms and is wide");
+}
+
+static void scale(int mission, float picture, float want, const char *name) {
+    float got = rs64_camera_wide_scale(mission, picture);
+
+    checkf(got > want - 0.0001f && got < want + 0.0001f, "%s: scale %f, want %f", name, got, want);
+}
+
+TEST(a_camera_widens_to_the_display) {
+    float cutscene_aspect = 640.0f / 170.0f / 2.0f;
+    float fill = 20.0f / 9.0f;
+
+    in_flight();
+    gCinematicActive = 1;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    check(rs64_camera_wide_scale(0, cutscene_aspect) == 1.0f, "off: a cutscene keeps the N64 cone");
+    check(rs64_camera_wide_scale(1, 4.0f / 3.0f) == 1.0f, "off: the mission camera keeps the N64 cone");
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    check(rs64_camera_wide_scale(0, cutscene_aspect) == 1.0f, "16:9: the zoom already fills a cutscene");
+    scale(1, 1.0f, 4.0f / 3.0f, "16:9: the mission camera follows the display alone");
+    rs64_widescreen_set_current(fill);
+    scale(0, cutscene_aspect, fill / cutscene_aspect, "fill: a cutscene reaches the sides");
+    scale(1, cutscene_aspect, fill * 0.75f, "fill: the mission camera follows the display alone");
+    check(rs64_camera_wide_scale(0, 0.0f) == 1.0f, "a camera with no shape keeps the N64 cone");
+    in_flight();
+    check(rs64_camera_wide_scale(0, cutscene_aspect) == 1.0f, "fill: another camera in flight keeps the N64 cone");
+    gMenuOverlayActive = 1;
+    gMenuOverlayScreen = 2;
+    check(rs64_camera_wide_scale(0, 1.43f) == 1.0f, "fill: the title keeps the N64 cone");
+    gMenuOverlayScreen = 0;
+    scale(0, cutscene_aspect, fill / cutscene_aspect, "fill: the hangar reaches the sides");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+TEST(the_first_logo_shot_has_no_ground) {
+    in_flight();
+    gCinematicActive = 1;
+    gCurrentLevel = LEVEL_LOGO;
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    rs64_cutscene_cells(400);
+    gCutsceneFrame = 60;
+    check(rs64_terrain_wide_scale(0, 4.0f / 3.0f) < 0.2f, "fill: no ground beside the Nintendo logo");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    check(rs64_terrain_wide_scale(0, 4.0f / 3.0f) == 1.0f, "off: the N64's ground");
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    gCutsceneFrame = 110;
+    check(rs64_terrain_wide_scale(0, 4.0f / 3.0f) > 1.6f, "fill: the flight after it is wide");
+    gCutsceneFrame = 60;
+    gCurrentLevel = 1;
+    rs64_cutscene_cells(400);
+    check(rs64_terrain_wide_scale(0, 640.0f / 340.0f) > 1.1f, "fill: other cutscenes are wide from the start");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    in_flight();
 }

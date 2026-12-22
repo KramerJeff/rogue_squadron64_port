@@ -11,12 +11,16 @@
 RS64_ZERO_STUB(gMissionDifficulty);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(randomDirectionInCone);
 RS64_ZERO_STUB(rotateMat34X);
 RS64_ZERO_STUB(rotateMat34Y);
 RS64_ZERO_STUB(rs64t_at_st_frame);
 RS64_ZERO_STUB(rs64t_at_st_release);
 RS64_ZERO_STUB(rs64t_at_st_submit);
+RS64_ZERO_STUB(scaleVec3ByRandomRange);
 RS64_ZERO_STUB(setEffectIntensity);
+RS64_ZERO_STUB(spawnDebris1Npc);
+RS64_ZERO_STUB(spawnExplosionSprite);
 RS64_ZERO_STUB(submitMeshInstanceIfVisible);
 
 #define SUB offsetof(struct UnkType1Actor, sub)
@@ -25,6 +29,7 @@ int rs64t_actor_wd_turret_draw(void);
 int rs64t_actor_radar_dish_pose(void);
 
 int rs64t_actor_pg_health_init(void);
+int rs64t_actor_pg_debris_burst(void);
 
 int rs64t_at_at_init_sets_state(void);
 int rs64t_at_at_camera_matrix(void);
@@ -109,5 +114,6 @@ TEST(devastator_turret_draws_through_its_context) {
 
 TEST(generators_and_dishes_use_their_own_context) {
     check(rs64t_actor_pg_health_init(), "power generator sets health and detail through its own context");
+    check(rs64t_actor_pg_debris_burst(), "power generator bursts its debris through its own context");
     check(rs64t_actor_radar_dish_pose(), "radar dish poses its node matrices by name");
 }

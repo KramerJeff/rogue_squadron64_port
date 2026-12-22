@@ -156,16 +156,18 @@ struct CloudLayer {
     u8 pad28[0x38 - 0x28];
 }; /* size 0x38 */
 
+#define CLOUD_CELLS (4 * 16)
+
 struct CloudLayers {
-    struct meshdef0_inner nodes[50];  /* 0x0000 */
-    struct meshdef1 meshes[50];       /* 0x0ED8 */
+    struct meshdef0_inner nodes[CLOUD_CELLS];  /* 0x0000 */
+    struct meshdef1 meshes[CLOUD_CELLS];       /* 0x0ED8 */
     struct meshdef1 cloudMeshes[14];  /* 0x20D0 */
     struct facegroup groups[14];      /* 0x25D8 */
     struct CloudFace faces[14];       /* 0x26B8 */
     u8 pad28E8[0x2B44 - 0x28E8];
     u16 *materials;                   /* 0x2B44 */
-    u8 unk2B48[50];                   /* 0x2B48 */
-    u8 unk2B7A[50];                   /* 0x2B7A */
+    u8 unk2B48[CLOUD_CELLS];                   /* 0x2B48 */
+    u8 unk2B7A[CLOUD_CELLS];                   /* 0x2B7A */
     u8 unk2BAC;                       /* 0x2BAC */
     struct CloudLayer layers[4];      /* 0x2BB0 */
 }; /* size 0x2C90 */
@@ -180,7 +182,7 @@ void loadTopCloudsAsset(struct SkyState *walker) {
     p = rs_malloc(sizeof(struct CloudLayers), 0);
     walker->particles = (u8 *)p;
     p->materials = loadAssetAndIterateSubchunks("gnrc_stuff/tl_clouds", NULL, NULL, 0, 0);
-    for (i = 0; i < 50; i++) {
+    for (i = 0; i < CLOUD_CELLS; i++) {
         p->nodes[i].firstChild = NULL;
         p->nodes[i].parent = NULL;
         p->nodes[i].prev_meshdef0_pointer = NULL;
@@ -299,10 +301,12 @@ void updateCloudLayers(void *list, void *camera, struct SkyState *walker, f32 *v
     f32 t;
     s32 layer;
     s32 count;
+    s32 n64Count;
     s32 i;
     s32 j;
 
     count = 0;
+    n64Count = 0;
     p = (struct CloudLayers *)walker->particles;
     clouds = p->cloudMeshes;
     for (layer = 0; layer < 4; layer++) {
@@ -370,7 +374,7 @@ void updateCloudLayers(void *list, void *camera, struct SkyState *walker, f32 *v
             tilt = 0.0f;
         }
         for (zoff = -30.0f, j = 0; j < 16; zoff += 30.0f) {
-            if (count >= 50) {
+            if (n64Count >= 50) {
                 break;
             }
             for (i = 0, xoff = -30.0f; i < 4; j++, i++, xoff += 30.0f) {
@@ -396,9 +400,9 @@ void updateCloudLayers(void *list, void *camera, struct SkyState *walker, f32 *v
                     count++;
                     node->prev_meshdef0_pointer = NULL;
                     *(struct meshdef0_inner **)list = node;
-                    if (count >= 50) {
-                        break;
-                    }
+                }
+                if (isSphereInViewFrustumN64(camera, NULL, cellPos, 30.0f, NULL) && ++n64Count >= 50) {
+                    break;
                 }
             }
         }

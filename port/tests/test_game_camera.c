@@ -5,7 +5,14 @@
 
 #include "main/scene_slot_types.h"
 
+#include "../src/widescreen.h"
+
 #include "rs64_test.h"
+
+extern u8 gCinematicActive;
+u8 gMenuOverlayActive;
+u16 gMenuOverlayScreen;
+s32 gCutsceneFrame;
 
 RS64_ZERO_STUB(recycleGridCellToFreeList);
 RS64_ZERO_STUB(requestViFlagsClear);
@@ -20,6 +27,7 @@ struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
 
 int rs64t_sky_links_meshes(void);
+int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most);
 int rs64t_named_child_node(void);
 int rs64t_env_map_frees_rest_positions(void);
 int rs64t_env_map_reads_a_high_model(void);
@@ -85,6 +93,40 @@ TEST(sky_links_its_meshes_by_their_scene_nodes) {
     check(rs64t_sky_links_meshes(), "sky links the dome and its bodies by their scene nodes");
 }
 
+u32 gScreenWidth;
+s32 gDisplayFullHeight;
+f32 gViewAspectScale;
+
+#define CLOUD_FRAMES 1000
+
+TEST(wide_clouds_keep_the_random_sequence) {
+    static unsigned int off[CLOUD_FRAMES];
+    static unsigned int now[CLOUD_FRAMES];
+    struct SceneViewCamera *cam = &gSceneViewSlots[0].cam;
+    int most;
+    int drawn;
+    int wide;
+
+    gScreenWidth = 320;
+    gDisplayFullHeight = 240;
+    gViewAspectScale = 1.0f;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    drawn = rs64t_cloud_run(cam, 224, 65.0f, CLOUD_FRAMES, off, &most);
+    checkf(drawn > 0 && most <= 50, "off: at most %d clouds are drawn", most);
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    wide = rs64t_cloud_run(cam, 224, 65.0f, CLOUD_FRAMES, now, &most);
+    check(__builtin_memcmp(off, now, sizeof(off)) == 0, "fill: flight's clouds leave the random sequence alone");
+    checkf(wide > drawn, "fill: the sides get clouds, %d against %d", wide, drawn);
+    checkf(most > 50, "fill: the N64's limit of 50 clouds comes into play, %d drawn", most);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    drawn = rs64t_cloud_run(cam, 170, RS64_CUTSCENE_FOV, CLOUD_FRAMES, off, &most);
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    wide = rs64t_cloud_run(cam, 224, RS64_CUTSCENE_FULL_FOV, CLOUD_FRAMES, now, &most);
+    check(__builtin_memcmp(off, now, sizeof(off)) == 0, "fill: a cutscene's clouds leave the random sequence alone");
+    checkf(wide > drawn, "fill: a cutscene's sides get clouds, %d against %d", wide, drawn);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
 TEST(named_child_node_is_found_in_the_object_table) {
     check(rs64t_named_child_node(), "named child node comes from the object entry's named mesh table");
 }
@@ -147,4 +189,89 @@ TEST(terrain_draw_links_the_far_list_by_name) {
     check(head == &node, "terrain node linked into the scene");
     check(is_terrain_face(node.faceList), "terrain far face list stored in faceList");
     check(node.meshFlags == 0x12345678, "terrain far list leaves the mesh flags alone");
+}
+
+static float terrain_reach(float aspect, float distance_scale, int cutscene) {
+    Vec3f origin = {0.0f, 0.0f, 0.0f};
+
+    terrain_setup();
+    gTerrainViewDistanceScale = distance_scale;
+    gCinematicActive = (u8)cutscene;
+    rs64_widescreen_set_current(aspect);
+    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, 65.0f);
+    gCinematicActive = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    return fabsf(gTerrainViewFrustum[1][0] - gTerrainViewFrustum[0][0]);
+}
+
+static int near_ratio(float got, float base, float want) {
+    return fabsf(got / base - want) < 0.001f;
+}
+
+TEST(terrain_reaches_the_sides_of_the_display) {
+    float fill = 20.0f / 9.0f;
+    float flight = terrain_reach(4.0f / 3.0f, 1.0f, 0);
+    float cutscene = terrain_reach(4.0f / 3.0f, 1.4117647f, 1);
+
+    check(near_ratio(terrain_reach(fill, 1.0f, 0), flight, fill * 0.75f), "fill: flight's terrain reaches the sides");
+    check(rs64_cutscene_cells(600) == 600, "off: the N64's cells");
+    gCinematicActive = 1;
+    rs64_widescreen_set_current(fill);
+    check(rs64_cutscene_cells(600) >= 708, "fill: a cutscene has cells for its sides");
+    check(near_ratio(terrain_reach(fill, 1.4117647f, 1), cutscene, fill / 1.8823529f), "fill: a cutscene's terrain reaches the sides, no further");
+    check(near_ratio(terrain_reach(16.0f / 9.0f, 1.4117647f, 1), cutscene, 1.0f), "16:9: a cutscene has the N64's terrain");
+    gCinematicActive = 1;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    rs64_cutscene_cells(600);
+    check(near_ratio(terrain_reach(fill, 1.4117647f, 1), cutscene, 1.0f), "switched on during a cutscene: no more terrain than it has cells for");
+}
+
+static float terrain_depth(float aspect, float distance, float scale, float yaw) {
+    Vec3f origin = {0.0f, 0.0f, 0.0f};
+    float n[3];
+
+    terrain_setup();
+    terrainCamera.mtx.m[0][0] = cosf(yaw);
+    terrainCamera.mtx.m[0][2] = -sinf(yaw);
+    terrainCamera.mtx.m[2][0] = sinf(yaw);
+    terrainCamera.mtx.m[2][2] = cosf(yaw);
+    gTerrainViewDistance = distance;
+    gTerrainViewDistanceScale = scale;
+    gCinematicActive = scale != 1.0f;
+    rs64_widescreen_set_current(aspect);
+    rs64_cutscene_cells(600);
+    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, 75.0f);
+    gCinematicActive = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    n[0] = (gTerrainViewFrustum[1][0] + gTerrainViewFrustum[2][0]) / 2.0f - gTerrainViewFrustum[0][0];
+    n[2] = (gTerrainViewFrustum[1][2] + gTerrainViewFrustum[2][2]) / 2.0f - gTerrainViewFrustum[0][2];
+    return n[2] * cosf(yaw) - n[0] * sinf(yaw);
+}
+
+TEST(a_wide_terrain_view_reaches_as_deep_as_the_n64s) {
+    float yaw;
+    float depth;
+    float n64;
+
+    for (yaw = 0.0f; yaw < 1.6f; yaw += 0.2f) {
+        n64 = terrain_depth(4.0f / 3.0f, 24.0f, 1.0f, yaw);
+        depth = terrain_depth(20.0f / 9.0f, 24.0f, 1.0f, yaw);
+        checkf(near_ratio(depth, n64, 1.0f), "fill: flight's ground at yaw %.1f is %.2f of the N64's depth", yaw, depth / n64);
+        n64 = terrain_depth(4.0f / 3.0f, 30.0f, 1.4117647f, yaw);
+        depth = terrain_depth(20.0f / 9.0f, 30.0f, 1.4117647f, yaw);
+        checkf(near_ratio(depth, n64, 1.0f), "fill: a cutscene's ground at yaw %.1f is %.2f of the N64's depth", yaw, depth / n64);
+        checkf(depth >= 0.75f * 30.0f + 1.0f, "fill: a cutscene's ground at yaw %.1f stops at %.1f, before the far plane", yaw, depth);
+    }
+}
+
+TEST(a_terrain_view_never_outgrows_its_tables) {
+    float yaw;
+
+    for (yaw = 0.0f; yaw < 1.6f; yaw += 0.2f) {
+        terrain_depth(20.0f / 9.0f, 80.0f, 1.4117647f, yaw);
+        checkf(gTerrainViewCellCountX <= TERRAIN_VIEW_CELLS && gTerrainViewCellCountZ <= TERRAIN_VIEW_CELLS,
+               "fill: %d by %d cells fit the tables", (int)gTerrainViewCellCountX, (int)gTerrainViewCellCountZ);
+        check(gTerrainViewCellCountX > TERRAIN_VIEW_CELLS - 8 || gTerrainViewCellCountZ > TERRAIN_VIEW_CELLS - 8,
+              "fill: and use them");
+    }
 }

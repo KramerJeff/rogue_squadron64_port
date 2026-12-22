@@ -43,4 +43,4 @@ function(shoot shape size sides)
 endfunction()
 
 shoot(wide 854x480 ${WIDE})
-shoot(fill 1200x540 rows)
+shoot(fill 1200x540 ${FILL})

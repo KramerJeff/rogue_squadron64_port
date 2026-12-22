@@ -22,6 +22,8 @@ void buildRotationMatrixZ(Mat4x3, f32);
 f32  vec3Length(Vec3f);
 f32  normalize_vector(Vec3f);
 u8   isSphereInViewFrustum(void *, void *, void *, f32, f32 *);
+u8   isSphereInViewFrustumN64(void *, void *, void *, f32, f32 *);
+f32  rs64CameraAspect(void *);
 f32 vec3NormalizeInto(Vec3f, Vec3f);
 f32  vec3Dot(Vec3f, Vec3f);
 f32  vec2Cross2D(Vec3f, Vec3f);

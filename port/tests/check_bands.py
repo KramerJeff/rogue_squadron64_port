@@ -10,6 +10,7 @@ LIT_SHARE = 0.02
 MIN_LIT = 0.05
 BAND = 1
 TOO_DARK = 3
+FLIGHT_BORDER = 0.03
 
 
 def bands(width, height, rgba):
@@ -45,7 +46,8 @@ def main():
         return TOO_DARK
     top, bottom, left, right = bands(width, height, rgba)
     print(f"{path}: {width}x{height}, black top {top} bottom {bottom} left {left} right {right}")
-    if top or bottom or (sides == "sides" and (left or right)):
+    allowed = height * FLIGHT_BORDER + 1 if sides == "mission" else 0
+    if max(top, bottom) > allowed or (sides != "rows" and (left or right)):
         print("FAIL: a black band")
         return BAND
     return 0

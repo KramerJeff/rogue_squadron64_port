@@ -41,7 +41,7 @@ SPECK = picture(x0=20, y0=20, x1=24, y1=24)
 
 
 class FullScreenCases(unittest.TestCase):
-    def shoot(self, *shots, sides="sides"):
+    def shoot(self, *shots, sides="sides", fill="rows"):
         with tempfile.TemporaryDirectory() as name:
             work = Path(name)
             (work / "rom.z64").write_bytes(b"")
@@ -52,7 +52,7 @@ class FullScreenCases(unittest.TestCase):
                 write_png(work / f"{i}.png", W, H, pixels)
             result = subprocess.run(
                 [CMAKE, f"-DRS64={fake}", f"-DDEFAULT_ROM={work / 'rom.z64'}", f"-DWORK={work}", "-DNAME=case",
-                 f"-DWIDE={sides}", "-DEXIT=bridge", "-DWAITS=1@@2", f"-DPYTHON={sys.executable}", "-DARGS=",
+                 f"-DWIDE={sides}", f"-DFILL={fill}", "-DEXIT=bridge", "-DWAITS=1@@2", f"-DPYTHON={sys.executable}", "-DARGS=",
                  "-P", str(HERE / "full_screen.cmake")],
                 env={"PATH": "/usr/bin:/bin", "FAKE_DIR": name}, capture_output=True, text=True)
             runs = len((work / "runs").read_text().split())
@@ -78,6 +78,16 @@ class FullScreenCases(unittest.TestCase):
 
     def test_sides_are_allowed_when_only_rows_count(self):
         self.check(True, 2, ONE_SIDE, ONE_SIDE, sides="rows")
+
+    def test_a_mission_shot_keeps_only_the_border_of_flight(self):
+        thin = picture(y0=1, y1=H - 2)
+        self.check(True, 2, thin, thin, sides="mission", fill="mission")
+        self.check(False, 1, BANDS, thin, sides="mission")
+        self.check(False, 1, ONE_SIDE, thin, sides="mission")
+
+    def test_the_wider_shape_can_need_its_sides(self):
+        self.check(True, 2, CLEAN, ONE_SIDE)
+        self.check(False, 2, CLEAN, ONE_SIDE, fill="sides")
 
     def test_a_dark_shot_is_taken_again(self):
         for dark in (BLACK, DIM, SPECK):

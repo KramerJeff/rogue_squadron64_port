@@ -2494,10 +2494,10 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                     ctx->angleMain = floatModulo(ctx->angleMain - d, 360.0f);
                     if (ctx->debris[0] != 0xFFFF) {
                         ctx->debrisPos[0].y -= 6.0f;
-                        spawnDebrisBurstFromTemplate((struct UnkDebrisBurstOwner *)ctx, 0);
+                        spawnDebrisBurstFromTemplate(ctx, 0);
                     }
                     if (ctx->debris[1] != 0xFFFF) {
-                        spawnDebrisBurstFromTemplate((struct UnkDebrisBurstOwner *)ctx, 1);
+                        spawnDebrisBurstFromTemplate(ctx, 1);
                     }
                     if (ctx->debrisDone == 2) {
                         destroyNpcSlotByIndex(self->slot);
@@ -2698,18 +2698,10 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
     return 1;
 }
 
-struct UnkDebrisBurstOwner {
-    u8 pad000[0x104];
-    u16 fx[2];
-    u16 debris[2];
-    Vec3f debrisPos[2];
-    u8 debrisDone;
-};
-
 float fabsf(float);
 
 
-void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
+void spawnDebrisBurstFromTemplate(struct PgCtx *owner, u8 which) {
     f32 *base;
     Vec3f pos;
     Vec3f dir;
@@ -2722,7 +2714,7 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
 
     for (i = 0; i < 12; i++) {
         randomDirectionInCone(pos, dir, 1.5f, 120, 0, 0);
-        base = (f32 *)(which * 12 + (s32)owner + 0x10C);
+        base = &owner->debrisPos[which].x;
         pos[0] = base[0] + pos[0];
         pos[1] = base[1] + pos[1];
         pos[2] = base[2] + pos[2];
@@ -2740,10 +2732,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
             spawnExplosionSprite(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, owner->debrisPos[which], up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    spawnOrientedNpc(0, &owner->debrisPos[which], up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, &owner->debrisPos[which], up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, &owner->debrisPos[which], up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, &owner->debrisPos[which], up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
     destroyNpcSlotByIndex(owner->debris[which]);
     owner->debris[which] = 0xFFFF;
     owner->fx[which] = 0xFFFF;

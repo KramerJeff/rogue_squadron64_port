@@ -996,3 +996,18 @@ int main(void) {
     }
     return rs64_test_run();
 }
+
+TEST(a_wide_draw_reaches_the_last_column) {
+    int area;
+
+    for (area = RS64_AREA_ZOOM | RS64_AREA_WIDE; area <= (RS64_AREA_ZOOM | RS64_AREA_WIDE | RS64_AREA_FIT); area += RS64_AREA_FIT) {
+        bordered_frame((u8)area);
+        draws[0].scissor[0] = 0;
+        draws[0].scissor[1] = 0;
+        draws[0].scissor[2] = 639 * 4;
+        draws[0].scissor[3] = 170 * 4;
+        render_zoom(ZOOM_W, ZOOM_H, 1);
+        checkf(near_rgb(zoom_pixel(0, 54), 0, 255, 0, 0), "area %d: the left column is drawn", area);
+        checkf(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 255, 0, 0), "area %d: the right column is drawn", area);
+    }
+}
