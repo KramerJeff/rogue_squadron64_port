@@ -30,6 +30,22 @@ rs64_add_run(mission_cmake_cases
         -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
 rs64_add_rom_test(boot_gfx_tasks SCRIPT boot_gfx_tasks.cmake TIMEOUT 90)
 
+function(rs64_add_full_screen_test name label wide exit waits)
+    list(JOIN ARGN "@@" args)
+    list(JOIN waits "@@" waits)
+    rs64_add_rom_test(${name} SCRIPT full_screen.cmake TIMEOUT 1900 LABEL ${label} SKIP "SKIP: no ROM;SKIP: no EGL display"
+        ARGS -DNAME=${name} -DWIDE=${wide} -DEXIT=${exit} -DWAITS=${waits} -DPYTHON=${Python3_EXECUTABLE} "-DARGS=${args}")
+endfunction()
+if(NOT ANDROID)
+    rs64_add_run(full_screen_cases
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_full_screen_cases.py ${CMAKE_COMMAND})
+    set(SCRIPTS ${CMAKE_CURRENT_LIST_DIR}/scripts)
+    rs64_add_full_screen_test(full_screen_title boot rows title_screen "0.1;2")
+    rs64_add_full_screen_test(full_screen_cutscene boot sides level_cutscene "6;9;12" --mission 1 --cutscene)
+    rs64_add_full_screen_test(full_screen_bridge menus sides bridge "1;3;6" --input ${SCRIPTS}/to_bridge.txt)
+    rs64_add_full_screen_test(full_screen_hangar menus sides hangar "0.1;2" --input ${SCRIPTS}/to_mission.txt)
+endif()
+
 rs64_add_test(test_os_thread LIBS rs64_os)
 set_target_properties(test_os_thread PROPERTIES ENABLE_EXPORTS ON)
 rs64_add_test(test_os_thread_unnamed MAIN test_os_thread.c DEFS RS64_TEST_UNNAMED LIBS rs64_os ARGS timeout_dumps_and_exits_4)

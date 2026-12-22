@@ -95,5 +95,6 @@ int rs64_widescreen_shift_for(const void *key);
 void rs64_widescreen_stretch_set(const void *key, int on);
 int rs64_widescreen_stretched(const void *key);
 void rs64_widescreen_shift_clear(void);
+unsigned rs64_screen_area(int mission_camera);
 
 #endif

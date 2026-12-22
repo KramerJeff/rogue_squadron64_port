@@ -54,6 +54,7 @@ typedef struct Rs64GfxDraw {
     u32 cimg, zimg;
     u8 wide;
     u8 stretch;
+    u8 area;
     float x_shift;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
@@ -85,6 +86,7 @@ typedef struct Rs64GfxFrame {
     u32 hd_new;
     u8 hd_all;
     u8 hd_begun;
+    u8 area;
     Rs64ViPlace vi;
     const void *open_state;
     u8 open_texels;
@@ -150,7 +152,8 @@ int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 u32 rs64_gfx_op_count(u32 op);
 int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p);
-void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, Rs64ViOutput *o);
+float rs64_vi_place_zoom(const Rs64ViPlace *p, int out_w, int out_h, u32 area);
+void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, float zoom, Rs64ViOutput *o);
 int rs64_gfx_op_handled(u32 op);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);

@@ -84,7 +84,8 @@ static void moveword(u32 w0, u32 w1) {
 
 static void widescreen_mark(Rs64GfxDraw *d, u32 w0, u32 w1) {
     if (w0 == RS64_WIDE_MARK_AREA) {
-        d->wide = w1 != 0;
+        d->wide = (w1 & RS64_AREA_WIDE) != 0;
+        d->area = (u8)w1;
     } else if (w0 == RS64_WIDE_MARK_SHIFT) {
         d->x_shift = (float)(s32)w1 / 4.0f;
     } else if (w0 == RS64_WIDE_MARK_STRETCH) {
@@ -99,6 +100,7 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
     switch (op) {
         case OP(G_SPNOOP):
             widescreen_mark(d, w0, w1);
+            f->area |= d->area;
             break;
         case OP(G_RDPLOADSYNC):
         case OP(G_RDPPIPESYNC):
@@ -191,6 +193,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     const Gfx *target;
 
     state.draw.wide = 0;
+    state.draw.area = 0;
     state.draw.x_shift = 0.0f;
     state.draw.stretch = 0;
     state.draw_clean = 0;

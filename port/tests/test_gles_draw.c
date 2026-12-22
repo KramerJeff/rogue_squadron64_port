@@ -8,6 +8,7 @@
 #include "../src/gfx/gfx.h"
 #include "../src/gfx/hd_pack.h"
 #include "../src/gles/gles.h"
+#include "../src/widescreen.h"
 
 #define SIZE 64
 
@@ -843,6 +844,143 @@ TEST(merged_draws_keep_every_triangle) {
         int at = i + 64 < MANY ? i + 64 : i;
         checkf(near_rgb(p, at * 2, 255 - at * 2, 40, 1), "merged draws: triangle %d drawn in order", at);
     }
+}
+
+#define ZOOM_W 192
+#define ZOOM_H 108
+
+static u8 zoom_pixels[ZOOM_W * ZOOM_H * 4];
+
+static const u8 *zoom_pixel(int x, int y) {
+    return &zoom_pixels[(y * ZOOM_W + x) * 4];
+}
+
+static void bordered_frame(u8 area) {
+    begin();
+    frame.width = 640;
+    frame.height = 170;
+    frame.vi.valid = 1;
+    frame.vi.top = 35.0f;
+    frame.vi.height = 170.0f;
+    frame.vi.first_row = 0.0f;
+    frame.vi.lines_per_row = 1.0f;
+    frame.area = area;
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    draws[0].area = area;
+    draws[0].wide = (area & RS64_AREA_WIDE) != 0;
+    screen_quad(0, 0, 640, 170, 0, 0, 0, 255, 0, 255);
+    screen_quad(280, 65, 360, 105, 0, 0, 255, 0, 0, 255);
+}
+
+static void render_zoom(int w, int h, int widescreen) {
+    rs64_gles_target_init(w, h);
+    rs64_gles_set_widescreen(widescreen);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(zoom_pixels);
+    rs64_gles_set_widescreen(0);
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+static int red_run(const u8 *first, int step) {
+    int i;
+    int n = 0;
+
+    for (i = 0; i < (step == 1 ? ZOOM_W : ZOOM_H); i++) {
+        const u8 *p = first + (size_t)i * step * 4;
+        n += p[0] == 255 && p[1] == 0;
+    }
+    return n;
+}
+
+TEST(a_zoomed_frame_has_no_bands) {
+    int across;
+    int down;
+
+    bordered_frame(0);
+    render_zoom(ZOOM_W, ZOOM_H, 1);
+    check(near_rgb(zoom_pixel(96, 5), 0, 0, 0, 0), "no zoom: a black band above");
+    check(near_rgb(zoom_pixel(96, 102), 0, 0, 0, 0), "no zoom: a black band below");
+    check(near_rgb(zoom_pixel(5, 54), 0, 0, 0, 0), "no zoom: a black side");
+    bordered_frame(RS64_AREA_ZOOM);
+    render_zoom(ZOOM_W, ZOOM_H, 1);
+    check(near_rgb(zoom_pixel(96, 0), 0, 255, 0, 0), "zoom: the top row is drawn");
+    check(near_rgb(zoom_pixel(96, ZOOM_H - 1), 0, 255, 0, 0), "zoom: the bottom row is drawn");
+    check(near_rgb(zoom_pixel(0, 54), 0, 255, 0, 0), "zoom: the left column is drawn");
+    check(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 255, 0, 0), "zoom: the right column is drawn");
+    across = red_run(zoom_pixel(0, 54), 1);
+    down = red_run(zoom_pixel(96, 0), ZOOM_W);
+    checkf(abs(across - 25) <= 1 && abs(down - 25) <= 1, "zoom: the square is %dx%d, want 25x25", across, down);
+}
+
+TEST(a_zoom_does_nothing_with_widescreen_off) {
+    static u8 plain[ZOOM_W * ZOOM_H * 4];
+
+    bordered_frame(0);
+    render_zoom(ZOOM_W, ZOOM_H, 0);
+    memcpy(plain, zoom_pixels, sizeof(plain));
+    bordered_frame(RS64_AREA_ZOOM | RS64_AREA_FIT | RS64_AREA_WIDE);
+    render_zoom(ZOOM_W, ZOOM_H, 0);
+    check(memcmp(plain, zoom_pixels, sizeof(plain)) == 0, "off: the flags change no pixel");
+}
+
+#define FILL_W 240
+
+static u8 fill_pixels[FILL_W * ZOOM_H * 4];
+
+static int first_blue(int w, int row) {
+    int x = 0;
+
+    while (x < w && fill_pixels[(row * w + x) * 4 + 2] != 255) {
+        x++;
+    }
+    return x;
+}
+
+static int blues_everywhere(int w) {
+    int i;
+    int n = 0;
+
+    for (i = 0; i < w * ZOOM_H; i++) {
+        n += fill_pixels[i * 4 + 2] == 255;
+    }
+    return n;
+}
+
+static void stretched_over_zoom(int w, float x0, float x1) {
+    bordered_frame(RS64_AREA_ZOOM);
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    draws[1].area = RS64_AREA_ZOOM;
+    draws[1].stretch = 1;
+    draws[1].scissor[2] = 640 * 4;
+    draws[1].scissor[3] = 170 * 4;
+    screen_quad(x0, 0, x1, 170, 0, 0, 0, 0, 255, 255);
+    rs64_gles_target_init(w, ZOOM_H);
+    rs64_gles_set_widescreen(1);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(fill_pixels);
+    rs64_gles_set_widescreen(0);
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+static void check_stretch_under_zoom(int w) {
+    int edge;
+
+    stretched_over_zoom(w, 0, 640);
+    checkf(blues_everywhere(w) == w * ZOOM_H, "stretch under zoom, %d wide: %d of %d pixels covered", w, blues_everywhere(w),
+           w * ZOOM_H);
+    stretched_over_zoom(w, 480, 640);
+    edge = first_blue(w, 54);
+    checkf(edge == w * 3 / 4, "stretch under zoom, %d wide: a wipe a quarter done starts at %d, want %d", w, edge, w * 3 / 4);
+    checkf(blues_everywhere(w) == w / 4 * ZOOM_H, "stretch under zoom, %d wide: the wipe covers %d pixels, want %d", w,
+           blues_everywhere(w), w / 4 * ZOOM_H);
+}
+
+TEST(a_stretched_draw_spans_a_zoomed_picture_with_black_sides) {
+    check_stretch_under_zoom(FILL_W);
+}
+
+TEST(a_stretched_draw_spans_a_zoomed_picture_with_trimmed_sides) {
+    check_stretch_under_zoom(ZOOM_W);
 }
 
 int main(void) {

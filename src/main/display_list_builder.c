@@ -3821,7 +3821,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     if (rs64_widescreen_wide_scale() > 1.0f) {
         DL_ENSURE_ROOM();
         gDisplayListHead->words.w0 = RS64_WIDE_MARK_AREA;
-        gDisplayListHead->words.w1 = gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam;
+        gDisplayListHead->words.w1 = rs64_screen_area(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
         gDisplayListHead++;
     }
 
