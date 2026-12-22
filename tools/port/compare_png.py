@@ -41,6 +41,10 @@ def read_png(path):
     for y in range(height):
         start = y * (stride + 1)
         kind = raw[start]
+        if kind == 0:
+            prev = raw[start + 1:start + 1 + stride]
+            out[y * stride:(y + 1) * stride] = prev
+            continue
         line = bytearray(raw[start + 1:start + 1 + stride])
         for x in range(stride):
             a = line[x - 4] if x >= 4 else 0

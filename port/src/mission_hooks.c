@@ -148,3 +148,18 @@ int rs64_cheat_note(const char *code, int accepted) {
 #endif
     return 0;
 }
+
+const Rs64Screen *(*rs64_screen_boot_hook)(void);
+float (*rs64_screen_step_hook)(float dt);
+
+const Rs64Screen *rs64_screen_boot(void) {
+    return rs64_screen_boot_hook != NULL ? rs64_screen_boot_hook() : NULL;
+}
+
+float rs64_screen_step(float dt) {
+    return rs64_screen_step_hook != NULL ? rs64_screen_step_hook(dt) : dt;
+}
+
+void rs64_screen_end(void) {
+    rs64_screen_step_hook = NULL;
+}

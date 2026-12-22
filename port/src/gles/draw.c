@@ -560,6 +560,22 @@ static void clear_black(const GLint r[4]) {
     RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
 }
 
+const float *rs64_gles_bar_colour;
+
+static void clear_bar(const GLint r[4]) {
+    const float *c = rs64_gles_bar_colour;
+
+    if (c == NULL) {
+        clear_black(r);
+        return;
+    }
+    set_scissor(r);
+    set_colour_alpha(1);
+    RS64_GL(glClearColor)(c[0], c[1], c[2], 1);
+    sh.clear_black = 0;
+    RS64_GL(glClear)(GL_COLOR_BUFFER_BIT);
+}
+
 static void clip_rows(const Placement *pl, float x0, float x1, float top, float bottom, GLint out[4]) {
     GLint t;
     GLint b;
@@ -612,11 +628,11 @@ static void black_sides(const Placement *pl, float fb_w) {
     rs64_gles_span(0, fb_w, pl->px_scale, pl->px_offset, &x, &w);
     if (x > 0) {
         GLint r[4] = {0, 0, x, h};
-        clear_black(r);
+        clear_bar(r);
     }
     if (x + w < out_w) {
         GLint r[4] = {x + w, 0, out_w - (x + w), h};
-        clear_black(r);
+        clear_bar(r);
     }
 }
 
@@ -627,11 +643,11 @@ static void black_bands(const Placement *pl, int out_w) {
 
     if (t > 0) {
         GLint r[4] = {0, h - t, out_w, t};
-        clear_black(r);
+        clear_bar(r);
     }
     if (b < h) {
         GLint r[4] = {0, 0, out_w, h - b};
-        clear_black(r);
+        clear_bar(r);
     }
 }
 

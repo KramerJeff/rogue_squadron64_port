@@ -46,6 +46,13 @@ run_case("t: TIMEOUT is required" "rs64_add_rom_test(t SCRIPT s.cmake)")
 run_case("t: LABEL needs a value" "rs64_add_rom_test(t SCRIPT s.cmake TIMEOUT 5 LABEL)")
 run_case("t: SKIP needs a value" "rs64_add_rom_test(t SCRIPT s.cmake TIMEOUT 5 SKIP ARGS -DX=1)")
 
+run_case(ok "rs64_add_wide_bars_test(t STATE bars)")
+run_case(ok "rs64_add_wide_bars_test(t STATE full BLACK_COLUMNS 40 BLACK_ROWS ANY ROUTE title MILESTONE m INPUT s.txt LABEL menus MIN_LIT 0.002)")
+run_case("wide_t: STATE is bars or full, not wide" "rs64_add_wide_bars_test(t STATE wide)")
+run_case("wide_t: BLACK_ROWS is a number of pixels or ANY, not few" "rs64_add_wide_bars_test(t STATE full BLACK_ROWS few)")
+run_case("wide_t: STATE is required" "rs64_add_wide_bars_test(t LABEL menus)")
+run_case("wide_t: unknown arguments: STAT bars" "rs64_add_wide_bars_test(t STATE full STAT bars)")
+
 run_case("LABLE" "rs64_add_test(t a.c LABLE slow)")
 run_case("t: LABEL needs a value" "rs64_add_test(t a.c LABEL)")
 run_case("t: SANITIZE needs a value" "rs64_add_test(t a.c SANITIZE LIBS m)")

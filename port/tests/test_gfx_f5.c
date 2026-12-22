@@ -126,6 +126,21 @@ TEST(widescreen_marks_reach_the_draw) {
     check(frame.vertex_count == 6 && frame.vertices[0].x < -1000.0f, "widescreen: a full-width fill reaches past the sides");
 }
 
+TEST(widescreen_words_are_counted) {
+    Gfx *list = begin(6);
+    Gfx *p = list;
+    unsigned long before = rs64_gfx_wide_words();
+
+    cmd(&p, 0x00575301, 1);
+    cmd(&p, 0x00575302, 4);
+    cmd(&p, 0x005753FF, 0);
+    cmd(&p, 0x00000000, 0);
+    cmd(&p, 0x00575200, 0);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(rs64_gfx_wide_words() - before == 3, "widescreen: every 0x005753xx word is counted and no other no-op is");
+}
+
 TEST(widescreen_fill_reaches_only_the_edge_it_touches) {
     Gfx *list = begin(4);
     Gfx *p = list;

@@ -7,9 +7,12 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gfx/hd_pack.h"
+#include "../src/debug/debug.h"
 #include "../src/gles/gles.h"
 
 #define SIZE 64
+#define BARS_W 160
+#define BARS_H 60
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -775,6 +778,63 @@ TEST(merged_draws_keep_every_triangle) {
         const u8 *p = pixel((i % 8) * 8 + 1, (i / 8) * 8 + 1);
         int at = i + 64 < MANY ? i + 64 : i;
         checkf(near_rgb(p, at * 2, 255 - at * 2, 40, 1), "merged draws: triangle %d drawn in order", at);
+    }
+}
+
+static void render_wide_bars(u8 *out, int painted) {
+    begin();
+    frame.width = 64;
+    frame.height = 48;
+    frame.vi.valid = 0;
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, 64, 48, 0, 0, 0, 255, 0, 255);
+    rs64_gles_bar_colour = NULL;
+    if (painted) {
+        rs64_paint_bars();
+    }
+    rs64_gles_target_init(BARS_W, BARS_H);
+    rs64_gles_set_widescreen(1);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(out);
+    rs64_gles_set_widescreen(0);
+    rs64_gles_bar_colour = NULL;
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+TEST(bars_are_painted_only_when_asked) {
+    static u8 out[BARS_W * BARS_H * 4];
+    const u8 *left = &out[(BARS_H / 2 * BARS_W + 2) * 4];
+    const u8 *right = &out[(BARS_H / 2 * BARS_W + BARS_W - 3) * 4];
+    const u8 *middle = &out[(BARS_H / 2 * BARS_W + BARS_W / 2) * 4];
+
+    render_wide_bars(out, 0);
+    check(near_rgb(left, 0, 0, 0, 0) && near_rgb(right, 0, 0, 0, 0), "bars: black by default");
+    check(near_rgb(middle, 0, 255, 0, 0), "bars: the picture is between them");
+    render_wide_bars(out, 1);
+    check(near_rgb(left, 255, 0, 255, 0) && near_rgb(right, 255, 0, 255, 0), "bars: magenta sides when painted");
+    check(near_rgb(middle, 0, 255, 0, 0), "bars: the picture keeps its colour");
+}
+
+TEST(bands_are_painted_only_when_asked) {
+    int painted;
+
+    for (painted = 0; painted < 2; painted++) {
+        int c = painted ? 255 : 0;
+        begin();
+        frame.vi.valid = 1;
+        frame.vi.top = 30;
+        frame.vi.height = 180;
+        frame.vi.lines_per_row = 180.0f / SIZE;
+        draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+        screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+        rs64_gles_bar_colour = NULL;
+        if (painted) {
+            rs64_paint_bars();
+        }
+        render();
+        rs64_gles_bar_colour = NULL;
+        check(near_rgb(pixel(32, 0), c, 0, c, 0) && near_rgb(pixel(32, SIZE - 1), c, 0, c, 0), "bands: top and bottom");
+        check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "bands: the picture is between them");
     }
 }
 

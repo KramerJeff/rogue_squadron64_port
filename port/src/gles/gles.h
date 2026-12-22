@@ -45,6 +45,7 @@ float rs64_gles_decal_factor(int out_h);
 void rs64_gles_span(double a, double b, double scale, double offset, int *start, int *length);
 void rs64_gles_columns(float fb_w, int out_w, int out_h, int wide, double *scale, double *offset);
 void rs64_gles_set_widescreen(int on);
+extern const float *rs64_gles_bar_colour;
 float rs64_gles_virtual_width(float fb_w, int out_w, int out_h, int wide);
 
 #endif

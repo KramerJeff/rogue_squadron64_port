@@ -15,6 +15,7 @@ typedef struct {
     int done;
 } BesideRun;
 
+int (*rs64_option_hook)(const char *name, const char *value);
 static const Rs64AppHooks *app_hooks;
 
 void rs64_app_hooks_set(const Rs64AppHooks *hooks) {
