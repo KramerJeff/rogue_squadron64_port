@@ -3,6 +3,10 @@
 
 #define RS64_WIDE_MARK_AREA 0x00575301u
 #define RS64_WIDE_MARK_SHIFT 0x00575302u
+#define RS64_AREA_WIDE 1u
+#define RS64_AREA_ZOOM 2u
+#define RS64_AREA_SIDES 4u
+#define RS64_AREA_FIT 8u
 
 float rs64_widescreen_x_scale(float aspect);
 int rs64_widescreen_hud_x(int n64_x, float aspect);
@@ -13,5 +17,6 @@ int rs64_widescreen_hud_shift(int x, int screen_width);
 void rs64_widescreen_shift_set(const void *key, int dx);
 int rs64_widescreen_shift_for(const void *key);
 void rs64_widescreen_shift_clear(void);
+unsigned rs64_screen_area(int mission_camera);
 
 #endif

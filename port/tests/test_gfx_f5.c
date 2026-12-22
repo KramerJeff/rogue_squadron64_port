@@ -151,3 +151,29 @@ TEST(widescreen_marks_end_with_the_list) {
           "widescreen: a new list starts without marks");
     check(frame.vertex_count == 6 && frame.vertices[0].x == 0.0f, "widescreen: an unmarked fill keeps its corners");
 }
+
+TEST(area_flags_reach_the_draw_and_the_frame) {
+    Gfx *list = begin(2);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575301, 2);
+    fill_screen(&p);
+    cmd(&p, 0x00575301, 4 | 8);
+    fill_screen(&p);
+    cmd(&p, 0x00575301, 3);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 3 && frame.draws[0].area == 2 && frame.draws[1].area == 12 && frame.draws[2].area == 3,
+          "area flags: each draw carries its own");
+    check(frame.area == 15, "area flags: the frame carries them all");
+    check(frame.vertex_count == 18 && frame.vertices[0].x == 0.0f, "area flags: a zoomed fill without wide keeps its corners");
+    check(frame.vertex_count == 18 && frame.vertices[12].x < -1000.0f, "area flags: a wide zoomed fill reaches the sides");
+
+    list = begin(3);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].area == 0 && frame.area == 0, "area flags: a new list starts with none");
+}

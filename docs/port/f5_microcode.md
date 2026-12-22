@@ -225,7 +225,11 @@ output.
 ## Port-only widescreen words (0x00 `G_SPNOOP`)
 
 Natively, patched game code writes two `G_SPNOOP` words the N64 game never writes (settings Task 8, decisions.md).
-`w0` 0x00575301: `w1` 1 lets the following draws use the screen beyond the 4:3 picture (full-width scissors span the
-target, fill rectangles that touch an edge reach past it), 0 stops it. `w0` 0x00575302: `w1` is a signed x shift in
+`w0` 0x00575301: `w1` holds flags for the following draws. 1 (wide) lets them use the screen beyond the 4:3 picture
+(full-width scissors span the target, fill rectangles that touch an edge reach past it). 2 (zoom) enlarges the whole
+frame evenly until the VI's visible lines fill the display's height, trimming at most 7% a side. 8 (fit), with 2, stops the zoom where the picture
+reaches the display's width. 4 (sides) is reserved: it is carried and does nothing. 0 is the plain picture. The zoom is
+per frame: one zoom flag in the list zooms all of it. `w0` 0x00575302: `w1` is a signed x shift in
 quarter N64 pixels for the following draws, 0 ends it. Both are cleared at the start of every display list, and
-`setupCameraMatrices` writes the first only while widescreen is on, so the lists at Off are unchanged.
+`setupCameraMatrices` writes the first only while widescreen is on, so the lists at Off are unchanged. Its flags come
+from `rs64_screen_area` (`port/src/screen_area.c`), which holds one table of screens.

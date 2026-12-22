@@ -511,6 +511,7 @@ typedef struct {
     float ox;
     float out_w;
     int wide;
+    float zoom;
     float out_h;
     double px_scale, px_offset;
     Rs64ViOutput y;
@@ -722,7 +723,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pl
         k.ymap[1] = pl->y.offset / out_h;
         texture_state(c, f, d, sharp, s, &k);
         blend_state(d, cycle, s);
-        depth_state(d, cycle, out_h, s);
+        depth_state(d, cycle, (int)lroundf(out_h * pl->zoom), s);
         scissor(d, pl, (float)(f->width != 0 ? f->width : DEFAULT_WIDTH), s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
     }
@@ -816,6 +817,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 used;
     Placement pl;
     float view_w;
+    float zoom;
     int wide;
     u32 i;
 
@@ -824,15 +826,17 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     base = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
     c->frame_number++;
     wide = mode == DRAW_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
-    view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, wide);
+    zoom = wide ? rs64_vi_place_zoom(&f->vi, out_w, out_h, f->area) : 1.0f;
+    view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, wide, zoom);
+    pl.zoom = zoom;
     pl.wide = view_w > fb_w;
     pl.ox = (view_w - fb_w) / 2.0f;
     pl.sx = out_w / view_w;
-    rs64_gles_columns(fb_w, out_w, out_h, wide, &pl.px_scale, &pl.px_offset);
+    rs64_gles_columns(fb_w, out_w, out_h, wide, zoom, &pl.px_scale, &pl.px_offset);
     pl.out_w = (float)out_w;
     pl.out_h = (float)out_h;
     if (f->vi.valid) {
-        rs64_vi_place_output(&f->vi, out_h, &pl.y);
+        rs64_vi_place_output(&f->vi, out_h, zoom, &pl.y);
     } else {
         pl.y.offset = 0;
         pl.y.scale = out_h / fb_h;
