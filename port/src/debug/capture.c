@@ -5,8 +5,8 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "../audio/swap.h"
 #include "capture.h"
-#include "swap.h"
 
 extern void (*rs64_audio_task_hook)(OSTask *task);
 

@@ -5,7 +5,7 @@
 #include <unistd.h>
 
 #include <PR/mbi.h>
-#include "../src/audio/capture.h"
+#include "../src/debug/capture.h"
 #include "../src/audio/musyx_frame.h"
 
 void (*rs64_audio_task_hook)(OSTask *task);

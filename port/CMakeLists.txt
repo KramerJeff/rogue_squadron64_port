@@ -96,6 +96,12 @@ list(REMOVE_ITEM RS64_AUDIO_SOURCES ${RS64_ROOT}/port/src/audio/sink.c)
 add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
 target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
+
+file(GLOB RS64_DEBUG_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/debug/*.c)
+add_library(rs64_debug STATIC ${RS64_DEBUG_SOURCES})
+target_compile_options(rs64_debug PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_debug PRIVATE ${RS64_NATIVE_INCLUDES})
+
 if(NOT ANDROID)
     find_package(SDL2 CONFIG)
 endif()
@@ -322,7 +328,7 @@ add_custom_command(OUTPUT ${RS64_STUBS}
 
 add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
-target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
+target_link_libraries(rs64 PRIVATE rs64_debug rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
     target_link_libraries(rs64 PRIVATE SDL2::SDL2)
 endif()
@@ -351,10 +357,18 @@ if(ANDROID)
             COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DREADELF=${CMAKE_READELF}
             -P ${RS64_ROOT}/port/tests/check_lib_exports.cmake)
         set_tests_properties(librs64_exports_only_entry_points PROPERTIES LABELS unit)
+        add_test(NAME librs64_no_debug_code
+            COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
+            -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
+        set_tests_properties(librs64_no_debug_code PROPERTIES LABELS unit)
     else()
         message(STATUS "No SDL2 source at ${RS64_SDL2_ANDROID_DIR}, so librs64.so is not built; run tools/port/fetch_sdl2.sh")
     endif()
 endif()
+add_test(NAME shipped_objects_no_debug_code
+    COMMAND ${CMAKE_COMMAND} -DLIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
+    -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
+set_tests_properties(shipped_objects_no_debug_code PROPERTIES LABELS unit)
 add_test(NAME rs64_exports_nothing
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DNM=${CMAKE_NM}
     -P ${RS64_ROOT}/port/tests/check_exports.cmake)
@@ -445,6 +459,10 @@ add_test(NAME boot_audio
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
     -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
 set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
+add_test(NAME boot_audio_capture
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_audio_capture.cmake)
+set_tests_properties(boot_audio_capture PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180 LABELS boot)
 add_test(NAME boot_demo_repeat
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/boot_demo_repeat -DFRAMES=300 -DREPEAT=1 -DDEMO=0

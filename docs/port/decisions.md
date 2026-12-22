@@ -614,3 +614,9 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 ## Simplify plan, Task B3: layout checks at compile time
 
 - **B3:** 16 test functions left empty after their layout checks became `_Static_assert`s are removed, not kept as empty tests (owner ruling, 2026-12-21) — why: the facts they tested are now checked at build time, and their only remaining runtime check was the harness's no-stub guard, which checked nothing because they call no game code — cost if wrong: none; unit-tier check count drops by those 16 guards
+
+## Simplify plan, Task E5: debug-only code out of the shipping binary
+
+- **E5:** `port/src/debug/` builds `rs64_debug`, a static library linked into the command-line `rs64` (desktop and Android) and the tests, never into `librs64.so`: the audio task capture (`RS64_AUDIO_CAPTURE`) and the PNG reader. `main_exe.c` calls `rs64_debug_install`, which sets `rs64_audio_init_hook`; the app leaves it null — why: one link boundary and no `#ifdef`; the app passes fixed arguments and sets no environment, so it could never capture — cost if wrong: a capture inside the app needs `rs64_debug` linked into `rs64_lib` and one call in `sdl_main.c`
+- **E5:** the watchdog, its thread dump and its `/proc/self/task/<tid>/stat` read stay in the app (ruling by the coordinating session during E5, not the owner's own decision) — why: the app's `last_run.log` gets the watchdog's hang report, and the `/proc` read is what stops the watchdog aborting the app while a thread is blocked in a file or GL call — cost if wrong: about 90 lines of shipped code
+- **E5:** `rs64_swap_to_be` (`port/src/audio/swap.c`, 28 lines, 556 bytes) stays in the app although only the capture and tests call it — why: it reads the same swap tables as the mixer's DMEM copies and `test_audio_swap` checks them against each other, so splitting it off would spread one table reader over two files — cost if wrong: 556 bytes
