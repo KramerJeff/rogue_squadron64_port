@@ -430,6 +430,67 @@ TEST(outside_mission_is_the_panel) {
     check(f.draw_count == 0 && f.vertex_count == 0 && f.texture_count == 0, "the panel leaves nothing stale");
 }
 
+static const Rs64GfxDraw *exit_cover(const Rs64GfxFrame *f) {
+    const Rs64GfxDraw *d = &f->draws[f->draw_count - 1];
+    Bounds b = bounds(f, d);
+
+    return b.x0 == 0.0f && b.y0 == 0.0f && b.x1 == RS64_BOTTOM_W && b.y1 == RS64_BOTTOM_H ? d : NULL;
+}
+
+TEST(mission_exit_fade_starts_at_the_mission_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(f.draw_count > 0, "exit fade: a mission draws");
+    check(exit_cover(&f) == NULL, "exit fade: nothing covers the bottom outside a mission exit");
+}
+
+TEST(mission_exit_fade_covers_the_whole_bottom_evenly) {
+    static const float amounts[3] = {0.25f, 0.5f, 0.75f};
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+        Rs64GfxFrame plain, f;
+        const Rs64GfxDraw *d;
+        u32 i;
+        int wrong = 0;
+
+        s.hud_opacity = 0.5f;
+        memset(&plain, 0, sizeof(plain));
+        memset(&f, 0, sizeof(f));
+        rs64_bottom_build(&s, &plain);
+        s.exit_fade = amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(f.draw_count == plain.draw_count + 1, "exit fade %.2f: one draw is added", amounts[k]);
+        checkf(memcmp(f.vertices, plain.vertices, plain.vertex_count * sizeof(*f.vertices)) == 0,
+               "exit fade %.2f: the mission picture under it is unchanged", amounts[k]);
+        d = exit_cover(&f);
+        checkf(d != NULL, "exit fade %.2f: the last draw covers the whole bottom", amounts[k]);
+        if (d == NULL) {
+            continue;
+        }
+        for (i = d->first_vertex; i < d->first_vertex + d->vertex_count; i++) {
+            const Rs64GfxVertex *v = &f.vertices[i];
+            wrong += v->r != 0 || v->g != 0 || v->b != 0 || v->a != (u8)(amounts[k] * 255.0f);
+        }
+        checkf(wrong == 0, "exit fade %.2f: black at that share, whatever the HUD opacity", amounts[k]);
+    }
+}
+
+TEST(mission_exit_fade_ends_at_the_menu_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    s.exit_fade = 1.0f;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(f.width == RS64_BOTTOM_W && f.height == RS64_BOTTOM_H, "exit fade: the last frame is 1240x1080");
+    check(f.draw_count == 0 && f.vertex_count == 0, "exit fade: the last frame is the menus' plain black");
+}
+
 static void free_frame(Rs64GfxFrame *f) {
     u32 i;
 

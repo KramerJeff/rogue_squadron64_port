@@ -508,7 +508,7 @@ void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
 
     rs64_quads_begin(&b, f, RS64_BOTTOM_W, RS64_BOTTOM_H,
                      s->hud_opacity < 0.0f ? 0.0f : s->hud_opacity > 1.0f ? 1.0f : s->hud_opacity);
-    if (!s->in_mission) {
+    if (!s->in_mission || s->exit_fade >= 1.0f) {
         return;
     }
     if (s->has_radar) {
@@ -519,5 +519,9 @@ void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
     lives(&b, s);
     if (s->has_weapon) {
         weapon(&b, s);
+    }
+    if (s->exit_fade > 0.0f) {
+        b.opacity = s->exit_fade;
+        rs64_quads_rect(&b, 0, 0, RS64_BOTTOM_W, RS64_BOTTOM_H, BLACK);
     }
 }

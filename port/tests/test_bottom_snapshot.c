@@ -20,6 +20,8 @@ u16 **gTextureTluts;
 u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
+struct player_struct gPlayers[1];
+u32 gMissionMode;
 
 static struct CameraObject camera;
 
@@ -39,9 +41,18 @@ static u8 palette[0x30] = {
     0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
 };
 
+void rs64_milestone(const char *name) {
+    (void)name;
+}
+
 void renderRadarMinimap(struct Radar *radar) {
     (void)radar;
     minimap_calls++;
+}
+
+void advanceRadarArcFadeTimer(struct Radar *radar, f32 dt) {
+    (void)radar;
+    (void)dt;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
@@ -388,6 +399,80 @@ TEST(mission_end_clears_in_mission) {
     rs64_bottom_capture(&hud, &radar);
     check(latest().in_mission == 1, "a later capture starts a mission again");
     hud.dimState = 0;
+}
+
+static void step_hud(f32 dt) {
+    struct NpcContext self;
+
+    gPlayers[0].inner.maxHealth = gPlayers[0].inner.currentHealth = 100.0f;
+    __builtin_memset(&self, 0, sizeof(self));
+    self.ctx = (UNIDENTIFIED_TYPE *)&hud;
+    handleHUD(&self, 3, &dt);
+}
+
+static void start_exit_swipe(void) {
+    struct NpcContext self;
+    f32 rate = 2.0f;
+
+    __builtin_memset(&self, 0, sizeof(self));
+    self.ctx = (UNIDENTIFIED_TYPE *)&hud;
+    gHudFadeColor = (struct rgba){ 0, 0, 0, 0xFF };
+    handleHUD(&self, 5, &rate);
+}
+
+TEST(mission_exit_fade_follows_the_swipe) {
+    f32 before = 0.0f;
+    int i;
+
+    setup();
+    draw();
+    check(latest().exit_fade == 0.0f, "play: no exit fade");
+    start_exit_swipe();
+    draw();
+    check(latest().exit_fade == 0.0f, "the swipe's start is the mission picture");
+    for (i = 1; i <= 15; i++) {
+        f32 now;
+
+        step_hud(1.0f / 30.0f);
+        draw();
+        now = latest().exit_fade;
+        checkf(near(now, i < 15 ? i / 15.0f : 1.0f, 2e-3f), "swipe frame %d: exit fade %f", i, now);
+        checkf(now > before, "swipe frame %d: the exit fade only grows", i);
+        before = now;
+    }
+    check(latest().exit_fade == 1.0f, "the exit fade is complete when the swipe is, half a second in");
+    step_hud(1.0f / 30.0f);
+    draw();
+    check(latest().exit_fade == 1.0f, "a held swipe holds the menu picture");
+    rs64_bottom_mission_ended();
+    check(latest().exit_fade == 0.0f && latest().in_mission == 0, "the mission's end leaves no exit fade");
+    hud.fade = 0.0f;
+    gHudFadeColor.a = 0;
+}
+
+TEST(mission_exit_fade_runs_over_a_paused_mission) {
+    Rs64BottomState s;
+    u32 seq;
+
+    setup();
+    draw();
+    hud.dimState = 3;
+    rs64_bottom_capture(&hud, &radar);
+    seq = latest().sequence;
+    gMissionState.numLives[0] = 1;
+    gHudFadeColor.a = 0xFF;
+    hud.fade = 0.25f;
+    rs64_bottom_capture(&hud, &radar);
+    s = latest();
+    check(s.exit_fade == 0.75f, "quitting from the pause menu fades too");
+    check(s.paused == 1 && s.lives == 3, "over the frozen mission picture");
+    check(s.sequence == seq + 1, "each fade step publishes once");
+    rs64_bottom_capture(&hud, &radar);
+    check(latest().sequence == seq + 1, "an unchanged fade publishes nothing");
+    rs64_bottom_mission_ended();
+    hud.dimState = 0;
+    hud.fade = 0.0f;
+    gHudFadeColor.a = 0;
 }
 
 TEST(cutscene_fade_is_captured) {

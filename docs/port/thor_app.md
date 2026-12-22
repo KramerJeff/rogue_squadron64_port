@@ -336,6 +336,9 @@ without the radar, objectives, shields, lives and secondary weapon; the bottom s
 shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom is
 plain black outside missions.
 
+When a level ends (complete, failed or quit from the pause menu), the bottom fades evenly to that black while the black
+swipe crosses the top screen: same start, same half second.
+
 On the desktop the bottom screen opens as a second window. `--one-screen` keeps everything on the top screen as
 before (no second window, the HUD stays on top). `--screenshot-bottom <file>` writes the bottom picture off screen
 when the run exits, like `--screenshot` does for the top. CTest `golden_bottom` checks it against a reference and

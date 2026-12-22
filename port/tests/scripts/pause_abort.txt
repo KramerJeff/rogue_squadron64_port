@@ -1,0 +1,13 @@
+wait mission_start
+idle 60
+press START
+wait pause_menu
+idle 30
+press DD
+idle 10
+press A
+idle 30
+press DU
+idle 10
+press A
+wait mission_end

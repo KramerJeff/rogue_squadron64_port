@@ -694,6 +694,9 @@ void rs64_bottom_read_game(void *hudPtr, void *radarPtr, Rs64BottomState *out) {
     out->in_mission = gCurrentLevel != 0x14;
     out->paused = hud->dimState != 0;
     out->hud_opacity = gHudOpacity;
+    if (hud->fade > 0.0f && gHudFadeColor.a != 0) {
+        out->exit_fade = hud->fade > 0.001f ? 1.0f - hud->fade : 1.0f;
+    }
     out->has_radar = gCurrentLevel != 0x14 && radar != NULL;
     if (out->has_radar) {
         const u8 *pal = radar->texture.plte_offset;
