@@ -22,6 +22,8 @@ added "Before R0 starts". Also on 2026-12-21, the owner added item 0 (full scree
   there. The N64 look keeps the slip (see item 5).
 - **Full screen comes first (2026-12-21).** Every screen that is not gameplay fills the display, and so does the
   end-of-level swipe (item 0).
+- **Wider pictures for the title, main menu and results (2026-12-21).** Each picture is extended with new art in the art
+  pack; without a pack, a dark, blurred copy of its edges fills the sides (item 0).
 
 ## Intent
 
@@ -174,9 +176,10 @@ does the black swipe at the end of a level. One of the first enhancements to bui
      shape.
   4. **Picture backdrops.** The 2.13 ones are enlarged to cover: at FILL that trims about 2% off the top and bottom, at
      16:9 about 8% off each side. The 1.43 ones (title, main menu, results) cannot be: covering FILL would cut off about
-     a third of the picture. They need a wider picture (see the open question).
+     a third of the picture. They get wider versions in the art pack, and a dark, blurred copy of the picture's edges
+     fills the sides when no pack is loaded.
 - **Never stretch** a picture, logo or text out of shape.
-- **Data:** wider backdrops for the title, main menu and results, if the owner picks that. Built from the ROM's art, so
+- **Data:** wider backdrops for the title, main menu and results. Built from the ROM's art, so
   they stay in a local pack.
 - **Game code changes:** small. More cameras marked for the sides, with the culling widened for the same cameras
   (`isSphereInViewFrustum`), and the swipe. Before widening a cutscene or menu caller, check that it only decides what is
@@ -187,9 +190,7 @@ does the black swipe at the end of a level. One of the first enhancements to bui
 - **Tests (written first):** at OFF, display lists and pictures are unchanged; for each screen in the list, no black
   columns or rows at 16:9 and FILL where the scene is not black; the swipe's black edge reaches both sides; text stays
   inside the display.
-- **Size:** M. It needs nothing from R0.
-- **Open question for the owner:** what fills the sides of the title, main menu and results? Recommended: a wider version
-  of each picture in the art pack, and a dark, blurred copy of the picture's edges when no pack is loaded.
+- **Size:** M for the code, plus the art for the wider pictures. It needs nothing from R0.
 
 ### 1. Bloom on lasers, explosions and engines
 
