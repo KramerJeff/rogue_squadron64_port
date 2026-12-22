@@ -12,7 +12,7 @@
 #include <PR/mbi.h>
 #include "musyx_voice.h"
 #include "musyx_frame.h"
-#include "capture.h"
+#include "musyx_hw.h"
 #include "mixer.h"
 #include "gsm.h"
 #include "../rdram.h"
@@ -85,7 +85,7 @@ static s32 (*cb_register)(void (*)());
 static void (*cb_unregister)(void (*)(void));
 static u8 *(*cb_trans_addr)(s32);
 
-void rs64_musyx_capture_regions(const OSTask *task, RS64CaptureList *list);
+void (*rs64_audio_init_hook)(void);
 
 static void print_audio_stats(void) {
     fprintf(stderr, "audio: musyx active %u, %u voices, %u Hz, %d samples per frame, %u tasks, %u audible buffers, %u speech frames\n",
@@ -469,7 +469,9 @@ s32 initAudioSubsystem(s32 *mixFrq, u8 voices, u16 mixerParam, s32 flags) {
         atexit(print_audio_stats);
     }
     rs64_mixer_install();
-    rs64_audio_capture_install(rs64_musyx_capture_regions);
+    if (rs64_audio_init_hook != NULL) {
+        rs64_audio_init_hook();
+    }
     initFactor5Mutex();
     ai_event_byte = 1;
     osCreateMesgQueue(&ai_queue, ai_msgs, 4);
@@ -560,25 +562,10 @@ u8 *hwTransAddr(u8 *addr) {
     return addr;
 }
 
-void rs64_musyx_capture_regions(const OSTask *task, RS64CaptureList *list) {
-    u32 i;
-    rs64_capture_add(list, task->t.data_ptr, task->t.data_size * RS64_TASK_BLOCK_SIZE, RS64_CAPTURE_TASK_BLOCKS);
-    if (rs64_synth.renderState != NULL) {
-        rs64_capture_add(list, rs64_synth.renderState, 0x298, RS64_CAPTURE_U16);
-    }
-    if (rs64_synth.echo != NULL) {
-        rs64_capture_add(list, rs64_synth.echo, sizeof(RS64Echo), RS64_CAPTURE_ECHO);
-        rs64_capture_add(list, RS64_PTR(void, rs64_synth.echo->buf), rs64_synth.echo->size * 2, RS64_CAPTURE_S16);
-    }
-    if (ring_buffers != NULL) {
-        rs64_capture_add(list, ring_buffers, decode_count * RS64_DECODE_BLOCK_BYTES, RS64_CAPTURE_RAW);
-    }
-    if (stream_buffers != NULL) {
-        rs64_capture_add(list, stream_buffers, stream_count * RS64_STREAM_BLOCK_BYTES, RS64_CAPTURE_RAW);
-    }
-    if (ai_buffers[0] != NULL) {
-        for (i = 0; i < 16; i++) {
-            rs64_capture_add(list, ai_buffers[i], 0x300, RS64_CAPTURE_RAW);
-        }
-    }
+void rs64_musyx_buffers(RS64MusyxBuffers *out) {
+    out->ring = ring_buffers;
+    out->ring_count = decode_count;
+    out->stream = stream_buffers;
+    out->stream_count = stream_count;
+    out->ai = ai_buffers;
 }

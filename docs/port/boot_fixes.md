@@ -66,7 +66,7 @@ pointers.
 | `build/native/port_include/PR/gbi.h` | generated from ultralib's with `Mtx_t` as `int[4][4]` | a native `Mtx` must be 64 bytes, the 16 words the game steps through its matrix pool by |
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
 | `port/src/audio/musyx_hw.c`, `musyx_voice.c` | the MusyX setup, audio thread, lock and voice functions in C (2b Task 6); `audio_stub.c` is gone; the shutdown waits yield, since native threads switch only at OS calls | — |
-| `port/src/audio/musyx_frame.c`, `musyx_cpu_mix.c`, `capture.c` | the per-frame synth (voice render, key-on records, stream and decode caches), the unused CPU mixer, and the audio task capture (2b Task 7) | the synth frame builds and submits real audio tasks; nothing runs them until Task 8 |
+| `port/src/audio/musyx_frame.c`, `musyx_cpu_mix.c`, `port/src/debug/capture.c` | the per-frame synth (voice render, key-on records, stream and decode caches), the unused CPU mixer, and the audio task capture (2b Task 7) | the synth frame builds and submits real audio tasks; nothing runs them until Task 8 |
 | `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
 | `port/src/assets/convert.c`, `port/src/assets/images.c`, `port/src/assets/hmt.c`, `port/src/assets/hob.c` | the field-table converter, and the image, HMT and HOB converters | asset files are big-endian with 32-bit offsets |
 | `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
