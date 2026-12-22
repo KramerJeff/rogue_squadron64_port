@@ -115,4 +115,8 @@ float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
 int rs64_cutscene_cells(int n64_cells);
 float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
 
+float rs64_draw_ratio(float d, float scale, float fov, float wide);
+float rs64_long_far(float n64_far);
+float rs64_n64_far(float far_plane);
+
 #endif

@@ -6,6 +6,10 @@
 
 #include "main/scene_slot_types.h"
 
+#include "levels.h"
+
+#include "../src/draw_distance.h"
+#include "../src/settings.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
@@ -18,6 +22,13 @@ struct SceneViewSlot gSceneViewSlots[1];
 u32 gScreenWidth;
 s32 gDisplayFullHeight;
 f32 gViewAspectScale;
+enum Level gCurrentLevel;
+u32 gMissionFlags;
+static int draw_step;
+
+int rs64_settings_get(Rs64Setting s) {
+    return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
 
 TEST(bounds_test_reads_the_view_matrix_by_name) {
     struct SceneViewCamera cam;
@@ -166,4 +177,42 @@ TEST(a_full_height_mission_cutscene_keeps_the_n64_cone_for_the_game) {
     check(seen_at(cam, 0.0f, 5.5f, 0.0f) == 1, "drawing sees above the old bar");
     check(seen_on_n64(cam, 0.0f, 5.5f, 0.0f) == 0, "the game does not");
     rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+u8 isSphereVisibleInSceneView(void *pos, f32 radius);
+
+TEST(a_longer_far_plane_is_for_drawing_only) {
+    struct SceneViewCamera cam;
+    struct SceneViewCamera n64;
+    f32 pos[3] = {0.0f, 0.0f, 0.0f};
+    f32 depth;
+    int drawn = 0;
+
+    scene_view(&cam);
+    gCinematicActive = 0;
+    for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
+        n64 = cam;
+        n64.farPlane = 38.0f;
+        rs64_draw_ratio(24.0f, 1.0f, 65.0f, 1.0f);
+        cam.farPlane = rs64_long_far(38.0f);
+        check(cam.farPlane > 38.0f, "the camera's far plane is longer");
+        for (pos[2] = 30.0f; pos[2] < 80.0f; pos[2] += 0.25f) {
+            depth = pos[2];
+            checkf(isSphereInViewFrustumN64(&cam, NULL, pos, 1.0f, NULL) == (depth - 1.0f < 38.0f),
+                   "the game sees a sphere at %f as on the n64", depth);
+            checkf(isSphereInViewFrustumN64(&cam, NULL, pos, 0.0f, NULL) == (depth < 38.0f),
+                   "the game sees a point at %f as on the n64", depth);
+            checkf(isSphereInViewFrustum(&cam, NULL, pos, 1.0f, NULL) == (depth - 1.0f < cam.farPlane),
+                   "a sphere at %f is drawn up to the camera's far plane", depth);
+            drawn += isSphereInViewFrustum(&cam, NULL, pos, 1.0f, NULL) != isSphereInViewFrustumN64(&n64, NULL, pos, 1.0f, NULL);
+        }
+    }
+    gSceneViewSlots[0].active = 1;
+    gSceneViewSlots[0].cam = cam;
+    pos[2] = 36.0f;
+    check(isSphereVisibleInSceneView(pos, 1.0f) == 1, "a spawner sees a place on the n64's screen");
+    pos[2] = 45.0f;
+    check(isSphereVisibleInSceneView(pos, 1.0f) == 0, "a spawner past the n64's far plane is free to spawn");
+    check(drawn > 0, "more is drawn than the game sees");
+    draw_step = RS64_DIST_N64;
 }

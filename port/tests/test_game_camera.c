@@ -5,6 +5,8 @@
 
 #include "main/scene_slot_types.h"
 
+#include "../src/draw_distance.h"
+#include "../src/settings.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
@@ -25,9 +27,16 @@ RS64_ZERO_STUB(updateGridCellColors);
 
 struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
+u32 gMissionFlags;
+static int draw_step;
+
+int rs64_settings_get(Rs64Setting s) {
+    return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
 
 int rs64t_sky_links_meshes(void);
 int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most);
+extern float rs64t_cloud_far;
 int rs64t_named_child_node(void);
 int rs64t_env_map_frees_rest_positions(void);
 int rs64t_env_map_reads_a_high_model(void);
@@ -125,6 +134,35 @@ TEST(wide_clouds_keep_the_random_sequence) {
     check(__builtin_memcmp(off, now, sizeof(off)) == 0, "fill: a cutscene's clouds leave the random sequence alone");
     checkf(wide > drawn, "fill: a cutscene's sides get clouds, %d against %d", wide, drawn);
     rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+#define WIDE_ANGLE 110.0f
+
+TEST(a_longer_far_plane_keeps_the_random_sequence) {
+    static unsigned int n64[CLOUD_FRAMES];
+    static unsigned int now[CLOUD_FRAMES];
+    struct SceneViewCamera *cam = &gSceneViewSlots[0].cam;
+    int most;
+    int drawn;
+    int longer;
+
+    gScreenWidth = 320;
+    gDisplayFullHeight = 240;
+    gViewAspectScale = 1.0f;
+    gCurrentLevel = 0;
+    gCinematicActive = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    rs64t_cloud_far = 38.0f;
+    drawn = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, n64, &most);
+    for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
+        rs64_draw_ratio(24.0f, 1.0f, 65.0f, 1.0f);
+        rs64t_cloud_far = rs64_long_far(38.0f);
+        longer = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, now, &most);
+        checkf(__builtin_memcmp(n64, now, sizeof(n64)) == 0, "far plane %.0f: clouds leave the random sequence alone", rs64t_cloud_far);
+        checkf(longer > drawn, "far plane %.0f: more clouds are drawn, %d against %d", rs64t_cloud_far, longer, drawn);
+    }
+    draw_step = RS64_DIST_N64;
+    rs64t_cloud_far = 100.0f;
 }
 
 TEST(named_child_node_is_found_in_the_object_table) {

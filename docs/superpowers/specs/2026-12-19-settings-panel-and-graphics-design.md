@@ -152,7 +152,8 @@ not run.
 - **Draw distance.** Far and Max push the fog start and end out and raise the game's draw cut-off for terrain and
   objects to match, through port patches. N64 changes nothing. The builder finds which distances only affect drawing
   and leaves alone any that also steer game logic.
-  **Dropped from this round (owner, 2026-12-20).** The terrain grid is fixed at 64x64 cells with a 650-cell cap and
+  **Dropped from this round (owner, 2026-12-20).** The terrain grid is fixed at 64x64 cells with a 650-cell cap
+  (corrected 2026-12-22: 650 is level 0's opening cutscene, missions have 2048) and
   already reaches about 35 cells at the N64 distance; doubling it crashed level 0, and fog alone gives only about
   1.25x before the terrain's edge shows. Enlarging the grid is logged as a future enhancement in
   `docs/port/enhancements.md`. The Draw distance row is hidden and the setting forced to N64. The record of every

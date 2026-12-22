@@ -5,7 +5,7 @@ loop, the first 32 frames and the save-data load (milestone 2a). Until the simpl
 game-code fix was a patch in `port/patches/`; A1 baked the patches into `src/` and `include/`, where game code is now
 edited in place. Line numbers are in the unpatched `src/` as of each milestone.
 
-The 8 MiB RDRAM arena sits at the fixed address `0x10000000` (`port/src/rdram.c`), so RDRAM addresses fit in 31 bits
+The RDRAM arena (32 MiB; 8 MiB in milestone 2a) sits at `0x10000000` (`port/src/rdram.c`), so its addresses fit in 31 bits
 and survive the game's `s32`/`u32` storage unchanged. Everything else in the low 4 GiB is reserved with no access, so a
 pointer to a global, a `malloc` block or a stack that is cut to 32 bits faults at once. Most fixes below are such
 pointers.
