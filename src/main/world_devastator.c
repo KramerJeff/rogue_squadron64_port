@@ -89,35 +89,6 @@ u32 data_pad_7CEA0[] = {
     0x24020271,
 };
 
-struct WdTurretShotCtx {
-    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
-    void *mesh;
-    void *tmpl;
-    void *actor;
-    u8 pad3C[0x98 - 0x3C];
-    s32 recoilPhase;
-    u8 pad9C[0xA4 - 0x9C];
-    s16 type;
-};
-
-struct WdTurretShotOwner {
-    u8 pad0[4];
-    struct WdTurretShotCtx *ctx;
-};
-
-extern char gTurretMuzzleAttachPoint[];
-struct SndEmitter;
-struct SndFVector;
-
-struct WdTurretTemplate {
-    u8 pad00[0x60];
-    u8 healthData[0x98 - 0x60];
-    f32 gunBurstDuration;
-    f32 gunBurstPause;
-    f32 gunShotsPerBurst;
-    f32 gunJitter;
-};
-
 struct WdTurretInitCtx {
     f32 frame[4][3];
     u8 *mesh;
@@ -140,6 +111,35 @@ struct WdTurretInitCtx {
     u16 slotCat6;
     s16 state;
     s16 muzzleIndex;
+};
+
+struct WdTurretShotCtx {
+    Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
+    void *mesh;
+    void *tmpl;
+    void *actor;
+    u8 pad3C[offsetof(struct WdTurretInitCtx, recoilPhase) - offsetof(struct WdTurretInitCtx, nodes)];
+    s32 recoilPhase;
+    u8 pad9C[0xA4 - 0x9C];
+    s16 type;
+};
+
+struct WdTurretShotOwner {
+    u8 pad0[offsetof(struct NpcContext, ctx)];
+    struct WdTurretShotCtx *ctx;
+};
+
+extern char gTurretMuzzleAttachPoint[];
+struct SndEmitter;
+struct SndFVector;
+
+struct WdTurretTemplate {
+    u8 pad00[0x60];
+    u8 healthData[0x98 - 0x60];
+    f32 gunBurstDuration;
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
 };
 
 struct WdTurretInitOwner {
@@ -317,7 +317,7 @@ struct WdGuidedShotCtx {
     void *mesh;
     struct WdGuidedTurretTemplate *tmpl;
     void *actor;
-    u8 pad3C[0xA0 - 0x3C];
+    u8 pad3C[offsetof(struct WdTurretInitCtx, shotsLeft) - offsetof(struct WdTurretInitCtx, nodes)];
     s32 shotsLeft;
     s16 type;
     u8 padA6[0xAE - 0xA6];
@@ -325,7 +325,7 @@ struct WdGuidedShotCtx {
 };
 
 struct WdGuidedShotOwner {
-    u8 pad0[4];
+    u8 pad0[offsetof(struct NpcContext, ctx)];
     struct WdGuidedShotCtx *ctx;
 };
 
@@ -583,7 +583,7 @@ void spawnWorldDevastatorTurrets(struct WdTurretSpawnCtx *wd) {
     wd->emitterCount = 0;
     for (ok = readFirstAttachPoint(wd->mesh, (struct UnkNameTreeCursor *)name); ok != 0; ok = readNextAttachPoint((struct UnkNameTreeCursor *)name)) {
         computeAttachPointTransform(wd->mesh, (char *)name, 0, av.frame[0], 0, 0);
-        tag = *(u32 *)name & ~0xFF;
+        tag = name[0] << 24 | name[1] << 16 | name[2] << 8;
         // Each tag has its own spawn call; cross-jumping merges them later. Five copies of the handler
         // address in the loop are what make loop.c hoist its %hi (and &av) out of the loop.
         if (tag == 0x73707400) { // "spt"
@@ -2110,7 +2110,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *spawn = arg;
             char *name = NULL;
             obj->rec = *(u8 **)arg;
-            switch (*(s16 *)(arg + 0x3A)) {
+            switch (*(s16 *)(arg + offsetof(struct WdTurretSpawn, type))) {
             case 0:
                 name = "tpt";
                 break;
@@ -2128,11 +2128,11 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 break;
             }
             obj->mesh = (u8 *)instantiateHobObjectByName(name);
-            obj->type = *(s16 *)(spawn + 0x3A);
-            obj->frame.r = *(struct WdTurretFrame *)(spawn + 4);
+            obj->type = *(s16 *)(spawn + offsetof(struct WdTurretSpawn, type));
+            obj->frame.r = *(struct WdTurretFrame *)(spawn + offsetof(struct WdTurretSpawn, frame));
             obj->frame.r.vel.v[0] = obj->frame.r.vel.v[1] = obj->frame.r.vel.v[2] = 0.0f;
             {
-                f32 sc = (1.0f / ((struct MeshInstance *)obj->mesh)->object_entry->afloat) * *(f32 *)(spawn + 0x34);
+                f32 sc = (1.0f / ((struct MeshInstance *)obj->mesh)->object_entry->afloat) * *(f32 *)(spawn + offsetof(struct WdTurretSpawn, scale));
                 obj->scale = sc;
                 buildMat34FromFrame(((struct MeshInstance *)obj->mesh)->meshdef0[0].mtx, obj->frame.m, sc);
             }
@@ -2147,9 +2147,9 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             obj->pitch = 0.0f;
             obj->radius = ((struct MeshInstance *)obj->mesh)->object_entry->afloat_list[2] * obj->scale;
             createAndInitObject((struct ActorObject **)&obj->obj, 0, (struct NpcContext *)self, initWdTurretActor, 0);
-            obj->link = *(u16 *)(spawn + 0x38);
+            obj->link = *(u16 *)(spawn + offsetof(struct WdTurretSpawn, parent));
             {
-                u8 *p = (u8 *)getNpcFrame(*(u16 *)(spawn + 0x38));
+                u8 *p = (u8 *)getNpcFrame(*(u16 *)(spawn + offsetof(struct WdTurretSpawn, parent)));
                 buildMat34FromFrame(parentMat, (f32 (*)[3])p, 1.0f);
                 parentMat[3][0] = parentMat[3][1] = parentMat[3][2] = 0.0f;
                 mat3x3InverseInto(invMat, parentMat);

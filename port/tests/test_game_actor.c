@@ -8,12 +8,18 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(computeAttachPointTransform);
+RS64_ZERO_STUB(createAndInitObject);
+RS64_ZERO_STUB(findMeshInstanceNodeByName);
+RS64_ZERO_STUB(getActorTargetSlot);
 RS64_ZERO_STUB(gMissionDifficulty);
+RS64_ZERO_STUB(gNpcCategoryHeads);
 RS64_ZERO_STUB(gParticleSprites);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
 RS64_ZERO_STUB(isPendingChildNpcActive);
 RS64_ZERO_STUB(isTerrainCellBlockedAtWorldXz);
+RS64_ZERO_STUB(linkNpcIntoChain);
 RS64_ZERO_STUB(mat3x3InverseInto);
 RS64_ZERO_STUB(orthonormalizeFrame);
 RS64_ZERO_STUB(quatFromAxisAngle);
@@ -62,6 +68,9 @@ void rs64t_wd_tilt(int *o);
 void rs64t_wd_fall(int *o);
 void rs64t_wd_vacuum_timer(int *o);
 void rs64t_wd_init(int *o);
+void rs64t_wd_turret_list(int *o);
+void rs64t_wd_turret_spawn_msg(int *o);
+void rs64t_wd_turret_shots(int *o);
 
 void rs64t_toward_actor(unsigned long *o);
 
@@ -119,6 +128,31 @@ TEST(devastator_vacuum_and_init_use_the_context) {
     check(o[1], "init resets the vacuum timer");
     check(o[2], "init resets the collapse and the dead parts and raises the shield");
     check(o[3], "init leaves the turret count and the pointers alone");
+}
+
+TEST(devastator_spawns_its_turrets_from_the_attach_points) {
+    int o[4];
+
+    rs64t_wd_turret_list(o);
+    check(o[0], "every turret attach point spawns a turret and no other point does");
+    check(o[1], "each attach point name picks its turret type");
+    check(o[2], "the turret slots and the shield generator slot are kept");
+    rs64t_wd_turret_spawn_msg(o);
+    check(o[0], "a turret takes its type from the spawn message");
+    check(o[1], "a turret takes its level item and its frame from the spawn message");
+    check(o[2], "a turret takes its scale from the spawn message");
+    check(o[3], "a turret takes its parent slot from the spawn message");
+}
+
+TEST(devastator_turret_shots_use_the_turret_context) {
+    int o[5];
+
+    rs64t_wd_turret_shots(o);
+    check(o[0], "a twin shot resets the recoil and leaves the mount matrix alone");
+    check(o[1], "a twin shot takes its shot size from the turret's type");
+    check(o[2], "a guided shot counts its shots and its muzzle");
+    check(o[3], "a guided shot leaves the radius and the turn rate alone");
+    check(o[4], "a guided shot takes its shot size from the turret's type");
 }
 
 TEST(shuttle_reads_script_messages_as_sent) {

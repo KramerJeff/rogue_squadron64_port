@@ -273,9 +273,6 @@ void *getNpcFrame(u16 slot) {
     return frame;
 }
 
-int rs64t_wd_fall_stride_slot(void) {
-    return wdFrameSlot;
-}
 
 struct NpcContext *getNpcContextByIndex(u16 slot UNUSED) {
     static struct NpcContext owner;
@@ -325,3 +322,155 @@ WD_TURRET(WdTurretAimCtx, type, type);
 _Static_assert(offsetof(struct WdShieldInitCtx, actor) == offsetof(struct WdShieldCtx, actor), "devastator shield init view actor");
 _Static_assert(offsetof(struct WdShieldInitCtx, state) == offsetof(struct WdShieldCtx, state), "devastator shield init view state");
 _Static_assert(offsetof(struct WdShieldInitOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator shield init owner ctx");
+
+static const char *wdPointNames[] = { "tpt0", "xyz0", "spt1", "btm0", "sdh2", "btg1" };
+static u32 wdPointNext;
+static s16 wdSpawnTypes[8];
+static u32 wdSpawnCount;
+
+u8 readNextAttachPoint(struct UnkNameTreeCursor *cursor) {
+    if (wdPointNext >= sizeof(wdPointNames) / sizeof(wdPointNames[0])) {
+        return 0;
+    }
+    __builtin_memcpy(cursor, wdPointNames[wdPointNext++], 5);
+    return 1;
+}
+
+u8 readFirstAttachPoint(struct UnkNameTreeOwner *inst UNUSED, struct UnkNameTreeCursor *cursor) {
+    wdPointNext = 0;
+    return readNextAttachPoint(cursor);
+}
+
+void *getLevelDatItemByName(char *name UNUSED) {
+    static u8 item[8];
+
+    return item;
+}
+
+u16 spawnNpcOfType(npc_update handler, void *msg, u32 size UNUSED, u8 priority UNUSED) {
+    if (handler == (npc_update)worldDevastatorTurretNpcHandler && wdSpawnCount < 8) {
+        wdSpawnTypes[wdSpawnCount] = ((struct WdTurretSpawn *)msg)->type;
+    }
+    return 100 + wdSpawnCount++;
+}
+
+void rs64t_wd_turret_list(int *o) {
+    static struct WdCtx ctx;
+    static struct ActorObject actor;
+    static struct WdTemplateTurretView tmpl;
+
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    ctx.tmpl = (void *)&tmpl;
+    ctx.obj = &actor;
+    wdSpawnCount = 0;
+    spawnWorldDevastatorTurrets((void *)&ctx);
+    o[0] = ctx.emitterCount == 5;
+    o[1] = wdSpawnTypes[0] == 0 && wdSpawnTypes[1] == 3 && wdSpawnTypes[2] == 4 && wdSpawnTypes[3] == 2 && wdSpawnTypes[4] == 1;
+    o[2] = ctx.emitter[0] == 100 && ctx.emitter[4] == 104 && ctx.shieldGen == 105;
+}
+
+static char *wdHobName;
+
+struct MeshInstance *instantiateHobObjectByName(char *name) {
+    static struct MeshInstance mesh;
+    static struct object_entry entry;
+
+    wdHobName = name;
+    entry.afloat = 4.0f;
+    mesh.object_entry = &entry;
+    return &mesh;
+}
+
+void rs64t_wd_turret_spawn_msg(int *o) {
+    static struct WdTurretCtx obj;
+    static struct NpcContext owner;
+    static u8 item[8];
+    struct WdTurretSpawn msg;
+
+    __builtin_memset(&obj, 0, sizeof(obj));
+    __builtin_memset(&msg, 0, sizeof(msg));
+    msg.datItem = item;
+    msg.frame[0][0] = 11.0f;
+    msg.frame[2][1] = 1.0f;
+    msg.scale = 2.0f;
+    msg.parent = 7;
+    msg.type = 3;
+    owner.ctx = (void *)&obj;
+    wdHobName = NULL;
+    wdFrameSlot = 0;
+    worldDevastatorTurretNpcHandler((u8 *)&owner, 1, (u8 *)&msg);
+    o[0] = wdHobName != NULL && __builtin_strcmp(wdHobName, "spt") == 0 && obj.type == 3;
+    o[1] = obj.rec == item && obj.frame.m[0][0] == 11.0f && obj.frame.m[2][1] == 1.0f;
+    o[2] = obj.scale == 0.5f;
+    o[3] = obj.link == 7 && wdFrameSlot == 7;
+}
+
+static f32 *wdShotScale;
+
+s32 triggerCueWithSlotEffect(struct ActorObject *actor UNUSED, s32 cue UNUSED, f32 *pos UNUSED, f32 *scale, u8 flag UNUSED, f32 speed UNUSED, f32 t UNUSED) {
+    wdShotScale = scale;
+    return 0;
+}
+
+u8 checkGunLineOfFireAhead(struct ActorObject *actor UNUSED, u8 *frame UNUSED, f32 range UNUSED, s32 flag UNUSED, f32 *t) {
+    *t = 0.0f;
+    return 1;
+}
+
+void *getObjectMeshTransformOrLocal(struct ActorObject *actor UNUSED, void *buf) {
+    __builtin_memset(buf, 0, sizeof(Mat4x3));
+    return buf;
+}
+
+void rs64t_wd_turret_shots(int *o) {
+    static struct WdTurretCtx obj;
+    static struct NpcContext owner;
+    static struct ActorObject actor;
+    static struct WdGuidedTurretTemplate tmpl;
+    s32 shots = 3;
+
+    __builtin_memset(&obj, 0, sizeof(obj));
+    obj.obj = &actor;
+    obj.type = 1;
+    obj.yaw = 37.5f;
+    obj.mat[3][2] = 5.0f;
+    obj.recoilPhase = 1.0f;
+    owner.ctx = (void *)&obj;
+    wdShotScale = NULL;
+    fireWdTurretTwinShot((void *)&owner);
+    o[0] = obj.mat[3][2] == 5.0f && obj.recoilPhase == 0.0f;
+    o[1] = wdShotScale == gTurretTypeParams[1].shotScale;
+    __builtin_memset(&obj, 0, sizeof(obj));
+    __builtin_memset(&tmpl, 0, sizeof(tmpl));
+    tmpl.maxTargetHeight = 100.0f;
+    obj.rec = (void *)&tmpl;
+    obj.obj = &actor;
+    obj.type = 4;
+    obj.radius = 9.0f;
+    obj.turnRate = 30.0f;
+    obj.padAE = 1;
+    __builtin_memcpy(&obj.shotsLeft, &shots, sizeof(shots));
+    wdShotScale = NULL;
+    fireWdTurretGuidedShot((void *)&owner);
+    __builtin_memcpy(&shots, &obj.shotsLeft, sizeof(shots));
+    o[2] = shots == 2 && obj.padAE == 2;
+    o[3] = obj.radius == 9.0f && obj.turnRate == 30.0f;
+    o[4] = wdShotScale == gTurretTypeParams[4].shotScale;
+}
+
+WD_TURRET(WdTurretInitCtx, recoilPhase, recoilPhase);
+WD_TURRET(WdTurretInitCtx, shotsLeft, shotsLeft);
+WD_TURRET(WdTurretShotCtx, mesh, mesh);
+WD_TURRET(WdTurretShotCtx, tmpl, rec);
+WD_TURRET(WdTurretShotCtx, actor, obj);
+WD_TURRET(WdTurretShotCtx, recoilPhase, recoilPhase);
+WD_TURRET(WdTurretShotCtx, type, type);
+WD_TURRET(WdGuidedShotCtx, mesh, mesh);
+WD_TURRET(WdGuidedShotCtx, tmpl, rec);
+WD_TURRET(WdGuidedShotCtx, actor, obj);
+WD_TURRET(WdGuidedShotCtx, shotsLeft, shotsLeft);
+WD_TURRET(WdGuidedShotCtx, type, type);
+WD_TURRET(WdGuidedShotCtx, muzzleIndex, padAE);
+_Static_assert(offsetof(struct WdTurretShotOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator turret shot owner ctx");
+_Static_assert(offsetof(struct WdGuidedShotOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator guided shot owner ctx");
+_Static_assert(offsetof(struct VacuumDebrisOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator debris owner ctx");
