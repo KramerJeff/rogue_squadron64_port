@@ -514,6 +514,52 @@ TEST(hd_ktx2_uv_scaling) {
     check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
 }
 
+TEST(a_picture_part_is_drawn_from_its_offset) {
+    static const struct {
+        float s, t;
+        u8 rgb[3];
+        const char *what;
+    } parts[] = {
+        {0, 0, {255, 0, 0}, "picture part: no offset"},
+        {5, 1, {0, 255, 0}, "picture part: moved right"},
+        {1, 5, {0, 0, 255}, "picture part: moved down"},
+    };
+    static u8 quarters[8 * 8 * 4];
+    u32 i;
+    int x;
+    int y;
+
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 8; x++) {
+            u8 *c = &quarters[(y * 8 + x) * 4];
+            c[0] = x < 4 && y < 4 ? 255 : 0;
+            c[1] = x >= 4 && y < 4 ? 255 : 0;
+            c[2] = y >= 4 ? 255 : 0;
+            c[3] = 255;
+        }
+    }
+    for (i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        Rs64GfxDraw *d;
+        begin();
+        memset(&textures[0], 0, sizeof(textures[0]));
+        textures[0].width = textures[0].height = 8;
+        textures[0].clamp_s = textures[0].clamp_t = 1;
+        textures[0].rgba = (u32 *)quarters;
+        textures[0].key = 0x9A47;
+        frame.texture_count = 1;
+        d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+                 (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+        d->texture_count = 1;
+        d->texture[0] = 0;
+        d->st_in_texels = 1;
+        d->picture_s[0] = parts[i].s;
+        d->picture_t[0] = parts[i].t;
+        screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+        render();
+        check(near_rgb(pixel(32, 32), parts[i].rgb[0], parts[i].rgb[1], parts[i].rgb[2], 0), parts[i].what);
+    }
+}
+
 TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 2 * 24 + 4;

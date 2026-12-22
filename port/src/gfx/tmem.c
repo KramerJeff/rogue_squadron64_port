@@ -77,6 +77,7 @@ typedef struct {
     u16 height;
     u32 hd_id;
     u32 hd_gen;
+    Rs64GfxPicturePart part;
     char key[128];
 } AddrTag;
 
@@ -85,6 +86,7 @@ typedef struct {
     u16 height;
     u32 hd_id;
     u32 hd_gen;
+    Rs64GfxPicturePart part;
     char key[128];
 } TmemTag;
 
@@ -95,6 +97,7 @@ static u32 addr_tag_clears;
 static u32 addr_tag_used;
 static TmemTag tmem_tags[TMEM_WORDS];
 static char pending_asset_key[128];
+static Rs64GfxPicturePart pending_part;
 static int tags_on;
 
 void rs64_gfx_texture_tags_enable(int on) {
@@ -106,9 +109,10 @@ static void resolve_hd_id(u32 *id, u32 *gen, const char *key) {
     *id = *gen != 0 ? rs64_hd_pack_find(key) : 0;
 }
 
-static void name_addr_tag(AddrTag *t, const char *key, u16 width, u16 height) {
+static void name_addr_tag(AddrTag *t, const char *key, u16 width, u16 height, Rs64GfxPicturePart part) {
     t->width = width;
     t->height = height;
+    t->part = part;
     snprintf(t->key, sizeof(t->key), "%s", key);
     resolve_hd_id(&t->hd_id, &t->hd_gen, t->key);
 }
@@ -240,6 +244,7 @@ void rs64_gfx_set_pending_asset_key(const char *asset_key) {
     if (!tags_on) {
         return;
     }
+    pending_part.width = 0;
     if (asset_key != NULL) {
         snprintf(pending_asset_key, sizeof(pending_asset_key), "%s", asset_key);
     } else {
@@ -253,6 +258,7 @@ void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, 
     if (!tags_on) {
         return;
     }
+    pending_part.width = 0;
     if (hmt_path == NULL || hmt_path[0] == '\0') {
         pending_asset_key[0] = '\0';
         return;
@@ -269,19 +275,38 @@ void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, 
              hmt_path, tex_index, n > 0 ? safe : "unnamed");
 }
 
-void rs64_gfx_commit_pending_asset_tag(u32 rdram_addr, u16 width, u16 height) {
-    if (!tags_on) {
-        return;
+static int is_full_backdrop(const char *name) {
+    static const char *const names[] = {"title", "credits", "music", "team"};
+    u32 i;
+
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (strcmp(name, names[i]) == 0) {
+            return 1;
+        }
     }
-    if (pending_asset_key[0] != '\0') {
-        rs64_gfx_tag_texture_addr_sized(rdram_addr, pending_asset_key, width, height);
-        pending_asset_key[0] = '\0';
-    } else {
-        rs64_gfx_tag_texture_addr_sized(rdram_addr, NULL, 0, 0);
+    if (strncmp(name, "back", 4) == 0) {
+        return name[4] >= '1' && name[4] <= '7' && name[5] == '\0';
     }
+    return strncmp(name, "planet_", 7) == 0 && name[7] >= '0' && name[7] <= '3' && name[8] == '\0';
 }
 
-static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, u16 tile_width, u16 tile_height, u16 width,
+                                        u16 height) {
+    u32 columns;
+
+    rs64_gfx_set_pending_asset_key(NULL);
+    if (!tags_on || !is_full_backdrop(name) || tile_width == 0 || width < tile_width) {
+        return;
+    }
+    columns = width / tile_width;
+    snprintf(pending_asset_key, sizeof(pending_asset_key), "data/backdrop/%s", name);
+    pending_part.x = (u16)(index % columns * tile_width);
+    pending_part.y = (u16)(index / columns * tile_height);
+    pending_part.width = width;
+    pending_part.height = height;
+}
+
+static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u16 height, Rs64GfxPicturePart part) {
     u32 mask = TAG_SLOTS - 1u;
     u32 slot;
     u32 first_tomb = TAG_SLOTS;
@@ -304,7 +329,7 @@ static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u
     for (probes = 0; probes < TAG_SLOTS; probes++) {
         u32 cur = addr_tags[slot].addr;
         if (cur == rdram_addr) {
-            name_addr_tag(&addr_tags[slot], asset_key, width, height);
+            name_addr_tag(&addr_tags[slot], asset_key, width, height, part);
             return;
         }
         if (cur == TAG_TOMBSTONE) {
@@ -318,7 +343,7 @@ static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u
                 addr_tag_used++;
             }
             addr_tags[slot].addr = rdram_addr;
-            name_addr_tag(&addr_tags[slot], asset_key, width, height);
+            name_addr_tag(&addr_tags[slot], asset_key, width, height, part);
             addr_tag_live++;
             return;
         }
@@ -326,13 +351,29 @@ static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u
     }
 }
 
-void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+static void tag_texture_part(u32 rdram_addr, const char *asset_key, u16 width, u16 height, Rs64GfxPicturePart part) {
     if (!tags_on) {
         return;
     }
     pthread_mutex_lock(&addr_tag_lock);
-    tag_texture_addr(rdram_addr, asset_key, width, height);
+    tag_texture_addr(rdram_addr, asset_key, width, height, part);
     pthread_mutex_unlock(&addr_tag_lock);
+}
+
+void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+    tag_texture_part(rdram_addr, asset_key, width, height, (Rs64GfxPicturePart){0});
+}
+
+void rs64_gfx_commit_pending_asset_tag(u32 rdram_addr, u16 width, u16 height) {
+    if (!tags_on) {
+        return;
+    }
+    if (pending_asset_key[0] != '\0') {
+        tag_texture_part(rdram_addr, pending_asset_key, width, height, pending_part);
+        rs64_gfx_set_pending_asset_key(NULL);
+    } else {
+        rs64_gfx_tag_texture_addr_sized(rdram_addr, NULL, 0, 0);
+    }
 }
 
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key) {
@@ -408,6 +449,7 @@ static void set_tmem_slot_tag(u16 tmem_word, const AddrTag *at) {
         tmem_tags[idx].height = at->height;
         tmem_tags[idx].hd_id = at->hd_id;
         tmem_tags[idx].hd_gen = at->hd_gen;
+        tmem_tags[idx].part = at->part;
         snprintf(tmem_tags[idx].key, sizeof(tmem_tags[idx].key), "%s", at->key);
     } else {
         tmem_tags[idx].width = 0;
@@ -434,6 +476,15 @@ const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h) {
         *out_h = 0;
     }
     return NULL;
+}
+
+const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w) {
+    const TmemTag *t = &tmem_tags[(u32)tmem_word & (TMEM_WORDS - 1u)];
+
+    if (rs64_gfx_tmem_tag_info(tmem_word, out_w, NULL) == NULL || t->part.width == 0) {
+        return NULL;
+    }
+    return &t->part;
 }
 
 u32 rs64_gfx_tmem_tag_id(u16 tmem_word, u16 *out_w, u16 *out_h) {
