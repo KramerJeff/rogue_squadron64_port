@@ -614,3 +614,8 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 ## Simplify plan, Task B3: layout checks at compile time
 
 - **B3:** 16 test functions left empty after their layout checks became `_Static_assert`s are removed, not kept as empty tests (owner ruling, 2026-12-21) — why: the facts they tested are now checked at build time, and their only remaining runtime check was the harness's no-stub guard, which checked nothing because they call no game code — cost if wrong: none; unit-tier check count drops by those 16 guards
+
+## Simplify plan, Task A5: merge rehearsal
+
+- **A5:** the rehearsal merged decomp `master` 67625853 in 0.27 s with 0 conflicts and 0 files changed; both its parents were already here. Conflict handling was **not** exercised — why: the decomp had no new work — cost if wrong: the first merge with real game changes may find problems in the routine
+- **A5:** `docs/port/decomp_merge.txt` records the merged commit, a hash of `symbol_files/`, and the decomp's renames; CTest `decomp_renames` reads it without git — why: git refuses this checkout inside WSL — cost if wrong: it cannot see a skipped record step after a merge that only renames files, or renames of struct fields, types, locals and names not in `symbol_files/`; it fails if the port ever edits `symbol_files/`, or reuses an old decomp name of 4 or more characters in `src/` or `include/`

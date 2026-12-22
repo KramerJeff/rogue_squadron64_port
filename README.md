@@ -169,11 +169,16 @@ Each game-code change the port needed, with its reason and its test, is listed i
 ```sh
 git remote add decomp https://github.com/KramerJeff/rogue_squadron64.git   # once
 git fetch decomp
-git merge decomp/master
+git merge --no-ff --no-commit decomp/master
+sh tools/port/record_decomp_merge.sh MERGE_HEAD
+git add docs/port/decomp_merge.txt
+git diff --cached --diff-filter=D --name-only HEAD -- port docs/port tools/port   # must print nothing
 ```
 
-Conflicts can only arise in the game files the port has changed (about 130 under `src/` and `include/`). Keep the
-port's change on top of the decomp's new code, then build and run the tests.
+The decomp's `master` still holds the port. If the last command prints anything, stop and ask the owner. Conflicts can
+arise in any file both sides changed, in `port/`, `docs/port/` and `tools/port/` as well as `src/` and `include/`. In
+game files keep the port's change on top of the decomp's new code, then build, run the tests and commit. `CLAUDE.md` has
+the full routine.
 
 ---
 

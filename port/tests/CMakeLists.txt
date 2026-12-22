@@ -219,3 +219,9 @@ endif()
 set_tests_properties(check_object_count_cases test_os_thread_unnamed test_recomp_fr PROPERTIES LABELS unit)
 set_tests_properties(difftest_musyx_frame difftest_gsm audio_replay PROPERTIES LABELS slow)
 set_tests_properties(boot_gfx_tasks PROPERTIES LABELS boot)
+
+add_test(NAME decomp_renames
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/decomp_renames.py ${RS64_ROOT})
+add_test(NAME decomp_renames_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_decomp_renames.py)
+set_tests_properties(decomp_renames decomp_renames_tool PROPERTIES LABELS unit)
