@@ -264,6 +264,12 @@ static void expect_offset(const char *what, u32 draw, float s, float t) {
            what, d->picture_s[0], d->picture_t[0], s, t);
 }
 
+static void expect_fit(const char *what, float s, float t) {
+    const Rs64GfxDraw *d = &frame.draws[0];
+    checkf(near(d->picture_fit_s[0], s, 1e-5) && near(d->picture_fit_t[0], t, 1e-5), "%s: fitted by %.5f, %.5f, not %.5f, %.5f",
+           what, d->picture_fit_s[0], d->picture_fit_t[0], s, t);
+}
+
 TEST(triangles_draw_their_part_of_the_pack_picture) {
     Gfx *list = (Gfx *)arena(1);
     Gfx *p;
@@ -277,6 +283,7 @@ TEST(triangles_draw_their_part_of_the_pack_picture) {
     check(is_pack_picture(), "a triangle binds the pack's picture");
     expect_offset("triangle", 0, 144 + 192, 64);
     checkf(frame.vertices[1].s == 0x1000, "triangle: the vertex keeps its own s, not %.2f", frame.vertices[1].s);
+    expect_fit("triangle", 64.0f / 63.0f, 32.0f / 31.0f);
     close_pack();
 }
 
@@ -292,6 +299,7 @@ TEST(triangles_without_a_pack_picture_start_at_zero) {
     run(list);
     check(frame.draw_count == 1 && !is_pack_picture(), "the original tile is drawn");
     expect_offset("original tile", 0, 0, 0);
+    expect_fit("original tile", 0, 0);
     close_pack();
 }
 

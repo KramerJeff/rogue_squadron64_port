@@ -563,6 +563,76 @@ TEST(a_picture_part_is_drawn_from_its_offset) {
     }
 }
 
+#define BAR_COLUMNS 16
+#define BAR_ROWS 8
+#define BAR_ZOOM 4
+
+static void bars_draw(int triangles, int column) {
+    Rs64GfxDraw *d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+                          (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    float x0 = column * SIZE / 2.0f;
+    float x1 = x0 + SIZE / 2.0f;
+
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->picture_s[0] = column * BAR_COLUMNS / 2;
+    if (!triangles) {
+        d->st_in_texels = 1;
+        screen_quad(x0, 0, x1, SIZE, BAR_COLUMNS / 2, BAR_ROWS, 255, 255, 255, 255);
+        return;
+    }
+    d->picture_fit_s[0] = (BAR_COLUMNS / 2) / (BAR_COLUMNS / 2 - 1.0f);
+    d->picture_fit_t[0] = BAR_ROWS / (BAR_ROWS - 1.0f);
+    d->texture_scale_s = (BAR_COLUMNS / 2 - 1) * 32 * 65536 / 0x1000;
+    d->texture_scale_t = (BAR_ROWS - 1) * 32 * 65536 / 0x1000;
+    d->viewport_scale[1] = -SIZE / 2;
+    x0 = x0 * 2 / SIZE - 1;
+    x1 = x1 * 2 / SIZE - 1;
+    corner(x0, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(x1, 1, 0, 0x1000, 0, 255, 255, 255, 255);
+    corner(x1, -1, 0, 0x1000, 0x1000, 255, 255, 255, 255);
+    corner(x0, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(x1, -1, 0, 0x1000, 0x1000, 255, 255, 255, 255);
+    corner(x0, -1, 0, 0, 0x1000, 255, 255, 255, 255);
+}
+
+TEST(picture_tiles_drawn_as_triangles_match_the_rectangles) {
+    static u8 bars[BAR_COLUMNS * BAR_ZOOM * BAR_ROWS * BAR_ZOOM * 4];
+    static u8 rectangles[SIZE * SIZE * 4];
+    int wrong = 0;
+    int pass;
+    u32 i;
+
+    for (i = 0; i < sizeof(bars) / 4; i++) {
+        bars[i * 4] = (u8)(i % (BAR_COLUMNS * BAR_ZOOM) * 4);
+        bars[i * 4 + 1] = (u8)(i / (BAR_COLUMNS * BAR_ZOOM) * 8);
+        bars[i * 4 + 3] = 255;
+    }
+    for (pass = 0; pass < 2; pass++) {
+        begin();
+        memset(&textures[0], 0, sizeof(textures[0]));
+        textures[0].width = BAR_COLUMNS * BAR_ZOOM;
+        textures[0].height = BAR_ROWS * BAR_ZOOM;
+        textures[0].n64_width = BAR_COLUMNS;
+        textures[0].n64_height = BAR_ROWS;
+        textures[0].clamp_s = textures[0].clamp_t = 1;
+        textures[0].rgba = (u32 *)bars;
+        textures[0].key = 0x9A49;
+        frame.texture_count = 1;
+        bars_draw(pass, 0);
+        bars_draw(pass, 1);
+        render();
+        if (pass == 0) {
+            memcpy(rectangles, pixels, sizeof(rectangles));
+        }
+    }
+    for (i = 0; i < sizeof(pixels); i++) {
+        wrong += abs(pixels[i] - rectangles[i]) > 1;
+    }
+    checkf(wrong == 0, "picture tiles as triangles: %d values differ from the same tiles as rectangles", wrong);
+}
+
 TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 2 * 24 + 4;
@@ -1296,4 +1366,83 @@ TEST(a_wide_draw_reaches_the_last_column) {
         checkf(near_rgb(zoom_pixel(0, 54), 0, 255, 0, 0), "area %d: the left column is drawn", area);
         checkf(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 255, 0, 0), "area %d: the right column is drawn", area);
     }
+}
+
+static void picture_quad(u8 area, int picture, float lines, int rectangle) {
+    static u8 blue[4 * 4] = {0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255};
+    Rs64GfxDraw *d;
+
+    bordered_frame(area);
+    frame.vi.height = lines;
+    frame.draw_count = frame.vertex_count = 0;
+    memset(draws, 0, sizeof(draws));
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = textures[0].height = 2;
+    textures[0].n64_width = 640;
+    textures[0].n64_height = 170;
+    textures[0].rgba = (u32 *)blue;
+    textures[0].key = 0x9A4A;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->area = area;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->picture_fit_s[0] = d->picture_fit_t[0] = picture;
+    d->viewport_scale[0] = 640;
+    d->viewport_trans[0] = 320;
+    d->viewport_scale[1] = d->viewport_trans[1] = 85;
+    d->scissor[2] = 639 * 4;
+    d->scissor[3] = 170 * 4;
+    if (rectangle) {
+        d->wide = 1;
+        screen_quad(0, 0, 640, 170, 0, 255, 255, 255, 255, 255);
+    } else {
+        clip_quad(0, 255, 255, 255);
+    }
+    render_zoom(ZOOM_W, ZOOM_H, 1);
+}
+
+TEST(picture_triangles_reach_the_last_column) {
+    int picture;
+
+    for (picture = 0; picture < 2; picture++) {
+        picture_quad(RS64_AREA_ZOOM | RS64_AREA_FIT, picture, 170.0f, 0);
+        check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles: the middle is drawn");
+        check(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 0, picture ? 255 : 0, 0), "picture triangles: the last column");
+    }
+}
+
+TEST(picture_triangles_stay_off_the_sides) {
+    picture_quad(0, 1, 170.0f, 0);
+    check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles with sides: the middle is drawn");
+    check(near_rgb(zoom_pixel(4, 54), 0, 0, 0, 0), "picture triangles with sides: the left side is black");
+    check(near_rgb(zoom_pixel(ZOOM_W - 5, 54), 0, 0, 0, 0), "picture triangles with sides: the right side is black");
+}
+
+TEST(picture_triangles_cover_the_columns_of_the_rectangles) {
+    static u8 rectangle[ZOOM_W];
+    int with_sides = 0;
+    int height;
+    int triangles;
+    int x;
+
+    for (height = 181; height <= 205; height++) {
+        int wrong = 0;
+
+        for (triangles = 0; triangles < 2; triangles++) {
+            picture_quad(RS64_AREA_ZOOM | RS64_AREA_FIT, 1, (float)height, !triangles);
+            for (x = 0; x < ZOOM_W; x++) {
+                u8 drawn = zoom_pixel(x, 54)[2] > 127;
+
+                if (triangles) {
+                    wrong += drawn != rectangle[x];
+                } else {
+                    rectangle[x] = drawn;
+                }
+            }
+        }
+        with_sides += rectangle[0] == 0 && rectangle[ZOOM_W / 2];
+        checkf(wrong == 0, "picture of %d lines: %d columns differ from the rectangle's", height, wrong);
+    }
+    check(with_sides > 4, "several of the pictures have sides");
 }

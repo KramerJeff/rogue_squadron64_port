@@ -476,13 +476,20 @@ int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxP
     return 1;
 }
 
+static float whole_tile(u16 texels) {
+    return texels > 1 ? texels / (texels - 1.0f) : 1.0f;
+}
+
 void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
     const Rs64GfxPicturePart *part;
     const Rs64GfxTexture *t;
+    u16 width = 0;
+    u16 height = 0;
 
     d->texture[unit] = tile >= 0 ? rs64_gfx_texture_for_tile(f, tile) : -1;
     d->tile[unit] = tile >= 0 ? *rs64_gfx_tile(tile) : (Rs64GfxTile){0};
     d->picture_s[unit] = d->picture_t[unit] = 0.0f;
+    d->picture_fit_s[unit] = d->picture_fit_t[unit] = 0.0f;
     if (d->texture[unit] < 0 || f->textures[d->texture[unit]].hd_key[0] == '\0') {
         return;
     }
@@ -491,6 +498,9 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
         t = &f->textures[d->texture[unit]];
         d->picture_s[unit] = part->x + (t->n64_width - part->width) / 2.0f;
         d->picture_t[unit] = part->y;
+        rs64_gfx_tmem_tag_info(d->tile[unit].tmem, &width, &height);
+        d->picture_fit_s[unit] = whole_tile(width);
+        d->picture_fit_t[unit] = whole_tile(height);
     }
 }
 

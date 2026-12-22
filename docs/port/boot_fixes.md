@@ -847,3 +847,15 @@ picture shape, widescreen off included.
 round up to a multiple of 60), and
 `60:camera:Camera_Gen` starts the named `level.dat` camera. Every 60 mission frames it prints how many degrees the
 cutscene camera is off its target.
+
+## Lines in the menu wipe (2026-12-22)
+
+The owner saw several vertical lines on the Thor (16:9, HD textures on) during the transition after START. On the
+desktop at 1920x1080 a wipe from right to left (the game picks the direction at random) showed a line of the old
+picture, one or two pixels wide, at one tile column after another, and a strip four pixels wide at the right edge.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c`, `port/src/screen_area.c` | `rs64_fit_screen_wipe` puts the wipe's mesh exactly on the backdrop's tiles, with widescreen on or a pack open | the game's own scale and offset (0.35664, -0.00168) make each column 63.91 pixels wide instead of 64 and end the last one at 511.34 instead of 512. The gap is less than one N64 pixel but up to two pixels at 1920x1080, and the old picture showed through it | `test_game_screen_area` (`the_wipe_lies_on_the_backdrop_tiles`), `backdrop_pack_wipe` |
+| `port/src/gfx/texture.c`, `port/src/gles/draw.c` | triangles that draw a tile of a pack picture show the whole tile, as its rectangle does (`picture_fit_s`, `picture_fit_t`) | the game scales a triangle's texture coordinates to 63 of a tile's 64 texels, half a texel in from each side; in the pack's sharper picture that moved the art and left a seam at each tile edge | `test_gfx_backdrop`, `test_gles_draw` (`picture_tiles_drawn_as_triangles_match_the_rectangles`) |
+| `port/src/gles/draw.c` | with widescreen on, the scissor does not cut the last column of the 4:3 picture off those triangles; it still keeps them off the sides, because the mesh runs past the picture | the backdrop's rectangles already reached that column, so the wipe left the old picture there | `test_gles_draw` (`picture_triangles_reach_the_last_column`, `picture_triangles_stay_off_the_sides`, `picture_triangles_cover_the_columns_of_the_rectangles`) |

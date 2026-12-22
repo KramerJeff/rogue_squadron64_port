@@ -114,5 +114,6 @@ unsigned rs64_screen_area(int mission_camera);
 float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
 int rs64_cutscene_cells(int n64_cells);
 float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
+void rs64_fit_screen_wipe(float m[4][3]);
 
 #endif

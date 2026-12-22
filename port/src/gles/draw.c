@@ -432,6 +432,10 @@ static int point_filtered(const Rs64GfxDraw *d) {
     return field(d->othermode_h, G_MDSFT_TEXTFILT, 2) == (G_TF_POINT >> G_MDSFT_TEXTFILT);
 }
 
+static int picture_triangles(const Rs64GfxDraw *d, int unit) {
+    return d->picture_fit_s[unit] > 0.0f && !d->screen_space && !d->st_in_texels;
+}
+
 static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64GfxDraw *d, int sharp, DrawState *s,
                           DrawConstants *k) {
     int i;
@@ -454,6 +458,12 @@ static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
         float ms = to_texel_s * shift_scale(tile->shifts);
         float mt = to_texel_t * shift_scale(tile->shiftt);
         float centre = filter == GL_LINEAR && !d->screen_space ? 0.5f : 0.0f;
+
+        if (picture_triangles(d, i)) {
+            ms *= d->picture_fit_s[i];
+            mt *= d->picture_fit_t[i];
+            centre = 0.0f;
+        }
 
         if ((u32)i < s->units) {
             int linear = sampling == GL_LINEAR;
@@ -602,10 +612,15 @@ static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w, GLint
     float x0 = d->scissor[0] / 4.0f;
     float x1 = d->scissor[2] / 4.0f;
     int full = d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1];
+    int wide = pl->wide || pl->stretches;
+    int whole = full || (x0 <= 1.0f && x1 >= fb_w - 1.0f);
 
-    if ((pl->wide || pl->stretches) && (d->wide || d->stretch) && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
+    if (wide && whole && (d->wide || d->stretch)) {
         x0 = -pl->ox;
         x1 = fb_w + pl->ox;
+    } else if (wide && whole && picture_triangles(d, 0)) {
+        x0 = (float)(0.5 / pl->px_scale);
+        x1 = fb_w + x0;
     } else if (full) {
         x0 = 0;
         x1 = fb_w;

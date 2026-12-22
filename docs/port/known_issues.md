@@ -23,9 +23,8 @@ struct layout, never seen in a run), `test` (a test fails).
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
 | Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
 | Corellia (level 3) shows dark square gaps in the sea. | level 3 | game | 2026-12-21 |
-| The menu wipe shows a one-pixel line of the old picture behind the moving band, in either direction, with or without a pack. | main menu page change | game | 2026-12-22 |
+| With widescreen off and no HD pack, the menu wipe shows a line of the old picture one or two pixels wide behind the moving band when it moves from right to left. With widescreen on or a pack it is fixed (`boot_fixes.md`, "Lines in the menu wipe"); this case was left because nothing may change there. | main menu page change | game | 2026-12-22 |
 | With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. | main menu page change | game | 2026-12-22 |
-| Several vertical lines show during the transition animation after START is chosen on the menu. Reported by the owner; cause not yet looked into. Several lines, so probably not the one-pixel line of the menu wipe above; a guess is gaps between the backdrop's tile columns, which the wipe draws as triangles. | START on the menu | owner | 2026-12-22 |
 | Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
 | Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |

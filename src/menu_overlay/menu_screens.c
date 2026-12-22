@@ -1970,6 +1970,7 @@ void runMainMenu(u8 port, u8 flags) {
         if (state == 2) {
             buildScaleMat34(preview->mesh->node.mtx, 0.35664f, 0.14275f, 1.0f);
             translateMat34(preview->mesh->node.mtx, -0.00168f, -0.00081f, 2.41421f);
+            rs64_fit_screen_wipe(preview->mesh->node.mtx);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
                 if ((preview->mesh->node.next_meshdef0_pointer = gMenuCameraSetup.scene) != NULL) {

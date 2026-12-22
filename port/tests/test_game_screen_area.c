@@ -260,3 +260,59 @@ TEST(the_first_logo_shot_has_no_ground) {
     rs64_widescreen_set_current(4.0f / 3.0f);
     in_flight();
 }
+
+#define WIPE_DEPTH 2.41421f
+#define WIPE_ASPECT (10.0f / 7.0f)
+
+static int pack_open;
+
+int rs64_hd_pack_is_open(void) {
+    return pack_open;
+}
+
+static void game_wipe_matrix(float m[4][3]) {
+    memset(m, 0, 12 * sizeof(float));
+    m[0][0] = 0.35664f;
+    m[1][1] = 0.14275f;
+    m[2][2] = 1.0f;
+    m[3][0] = -0.00168f;
+    m[3][1] = -0.00081f;
+    m[3][2] = WIPE_DEPTH;
+}
+
+static void check_wipe_on_tiles(const char *name) {
+    float m[4][3];
+    int i;
+
+    game_wipe_matrix(m);
+    rs64_fit_screen_wipe(m);
+    checkf(m[3][2] == WIPE_DEPTH && m[2][2] == 1.0f, "%s: the wipe keeps its depth", name);
+    for (i = 0; i <= 8; i++) {
+        float x = 256.0f + (m[0][0] * (i - 4) + m[3][0]) * 256.0f / WIPE_ASPECT;
+        checkf(x > i * 64 - 0.01f && x < i * 64 + 0.01f, "%s: column %d starts at %.3f, not %d", name, i, x, i * 64);
+    }
+    for (i = 0; i <= 14; i++) {
+        float y = 224.0f + (m[1][1] * (i - 7) + m[3][1]) * 224.0f;
+        checkf(y > i * 32 - 0.01f && y < i * 32 + 0.01f, "%s: row %d starts at %.3f, not %d", name, i, y, i * 32);
+    }
+}
+
+TEST(the_wipe_lies_on_the_backdrop_tiles) {
+    float before[4][3];
+    float after[4][3];
+
+    game_wipe_matrix(before);
+    game_wipe_matrix(after);
+    pack_open = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    rs64_fit_screen_wipe(after);
+    check(memcmp(before, after, sizeof(before)) == 0, "off without a pack: the wipe's matrix does not change");
+    pack_open = 1;
+    check_wipe_on_tiles("off with a pack");
+    pack_open = 0;
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    check_wipe_on_tiles("16:9");
+    rs64_widescreen_set_current(2400.0f / 1080.0f);
+    check_wipe_on_tiles("fill");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}

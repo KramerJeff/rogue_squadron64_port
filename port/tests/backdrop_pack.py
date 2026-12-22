@@ -20,6 +20,7 @@ WIPE_WIDTH = 800
 BLEND_SHARE = 0.003
 FAULT_SHARE = 0.02
 BAND_FAULT_SHARE = 0.5
+LINE_STEP = 24
 
 
 def ktx2(width, height, pixels):
@@ -96,6 +97,20 @@ def picture_place(x, y, width, height, wide):
     return column, (y - height / 2) * 480 / (height * zoom) + HEIGHT / 2
 
 
+def line_columns(image, wide):
+    width, height, pixels = image
+    side = (WIPE_WIDTH - ORIGINAL) / 2
+    last = side + ORIGINAL - (0 if wide else 2)
+    rows = range(height // 8, height * 7 // 8, max(height // 40, 1))
+    step = LINE_STEP + 255 * 6 / height
+    middle = []
+    for x in range(width):
+        if side < picture_place(x, 0, width, height, wide)[0] < last:
+            reds = sorted(pixels[(y * width + x) * 4] for y in rows)
+            middle.append((x, reds[len(reds) // 2]))
+    return [x for (_, before), (x, red) in zip(middle, middle[1:]) if abs(red - before) > step]
+
+
 def wipe_faults(image, wide):
     width, height, pixels = image
     side = (WIPE_WIDTH - ORIGINAL) / 2
@@ -115,6 +130,10 @@ def wipe_faults(image, wide):
         faults.append("part")
     if blended < total * BLEND_SHARE:
         faults.append("band")
+    lines = line_columns(image, wide)
+    if lines:
+        print(f"lines of the other picture at x {lines}")
+        faults.append("line")
     return faults
 
 
