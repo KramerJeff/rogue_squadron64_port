@@ -398,9 +398,9 @@ s32 fireWdTurretGuidedShot(struct WdGuidedShotOwner *self) {
 
 struct WdTurretAimCtx {
     Mat4x3 frame; /* 0x00: pos, fwd, up, vel */
-    u8 pad30[0x38 - 0x30];
+    u8 pad30[offsetof(struct WdTurretInitCtx, actor) - sizeof(Mat4x3)];
     void *actor;
-    u8 pad3C[0x84 - 0x3C];
+    u8 pad3C[offsetof(struct WdTurretInitCtx, scale) - offsetof(struct WdTurretInitCtx, nodes)];
     f32 radius;
     u8 pad88[4];
     f32 yaw;

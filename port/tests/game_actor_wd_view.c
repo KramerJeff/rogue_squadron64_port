@@ -289,3 +289,35 @@ struct NpcContext *getNpcContextByIndex(u16 slot UNUSED) {
     owner.mesh = (void *)mesh;
     return &owner;
 }
+
+static void *wdAimCleared;
+
+void clearPendingChildNpc(struct ActorObject *actor) {
+    wdAimCleared = actor;
+}
+
+int rs64t_wd_turret_aim_actor(void) {
+    static struct WdTurretCtx obj;
+    static struct ActorObject actor;
+    static u8 rec[8];
+
+    __builtin_memset(&obj, 0, sizeof(obj));
+    obj.rec = rec;
+    obj.obj = &actor;
+    wdAimCleared = NULL;
+    aimOrientNpcTowardTarget((struct WdTurretAimCtx *)&obj, 0.1f);
+    return wdAimCleared == (void *)&actor;
+}
+
+#define WD_TURRET(view, field, name) \
+    _Static_assert(offsetof(struct view, field) == offsetof(struct WdTurretCtx, name), "devastator " #view " " #field)
+
+WD_TURRET(WdTurretInitCtx, nodes, nodes);
+WD_TURRET(WdTurretInitCtx, scale, scale);
+WD_TURRET(WdTurretAimCtx, frame, frame);
+WD_TURRET(WdTurretAimCtx, actor, obj);
+WD_TURRET(WdTurretAimCtx, radius, scale);
+WD_TURRET(WdTurretAimCtx, yaw, yaw);
+WD_TURRET(WdTurretAimCtx, pitch, pitch);
+WD_TURRET(WdTurretAimCtx, turnRate, turnRate);
+WD_TURRET(WdTurretAimCtx, type, type);

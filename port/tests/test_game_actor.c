@@ -12,6 +12,7 @@ RS64_ZERO_STUB(gMissionDifficulty);
 RS64_ZERO_STUB(gParticleSprites);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(isPendingChildNpcActive);
 RS64_ZERO_STUB(isTerrainCellBlockedAtWorldXz);
 RS64_ZERO_STUB(mat3x3InverseInto);
 RS64_ZERO_STUB(orthonormalizeFrame);
@@ -40,6 +41,7 @@ RS64_ZERO_STUB(transformVec3ByMat34);
 #define SUB offsetof(struct UnkType1Actor, sub)
 
 int rs64t_actor_wd_turret_draw(void);
+int rs64t_wd_turret_aim_actor(void);
 int rs64t_actor_radar_dish_pose(void);
 
 int rs64t_actor_pg_health_init(void);
@@ -170,6 +172,7 @@ TEST(segment_hits_keep_their_n64_size) {
 
 TEST(devastator_turret_draws_through_its_context) {
     check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
+    check(rs64t_wd_turret_aim_actor(), "devastator turret aims through its own actor");
 }
 
 TEST(generators_and_dishes_use_their_own_context) {
