@@ -15,6 +15,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static int forbidden;
 static int violations;
@@ -35,17 +36,6 @@ static int target_dummy;
 static int win_a;
 static int win_b;
 static int win_c;
-
-static long long now_ms(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
-static void sleep_ms(int ms) {
-    struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L};
-    nanosleep(&t, NULL);
-}
 
 static int load(int *p) {
     return __atomic_load_n(p, __ATOMIC_SEQ_CST);
@@ -230,6 +220,7 @@ static int wait_for(int *p, int value, int ms) {
     while (load(p) < value && now_ms() < until) {
         show_frame();
     }
+    show_frame();
     return load(p) >= value;
 }
 
@@ -334,11 +325,11 @@ TEST(lost_during_draw_waits_for_the_draw) {
 }
 
 TEST(top_lost_and_bottom_lost_both_stop_drawing) {
-    int o;
+    int o = load(&opens);
     int i;
 
     rs64_present_bottom_surface_window(&win_a);
-    check(wait_for(&opens, load(&opens) + 1, 1000) && on_bottom(), "both_lost: the bottom is open first");
+    check(wait_for(&opens, o + 1, 1000) && on_bottom(), "both_lost: the bottom is open first");
     store(&top_lost, 1);
     rs64_present_surface_lost();
     rs64_present_bottom_surface_window(NULL);

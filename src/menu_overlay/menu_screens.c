@@ -12,6 +12,7 @@
 #include "PR/os.h"
 #include "common_types.h"
 #include "hmp.h"
+#include "npc_common.h"
 #include "main/player_struct_init.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_cell_cache.h"
@@ -58,21 +59,6 @@
 #include "main/main_game_loop.h"
 #include "main/data_9E9D0.h"
 #include "echo_config.h"
-
-struct MenuSourceMesh {
-    u8 pad0[offsetof(struct meshdef1, flags)];
-    u32 flags;
-};
-
-struct MenuMeshInstance {
-    u8 pad0[offsetof(struct meshdef1, sourceMesh)];
-    struct MenuSourceMesh *sourceMesh;
-};
-
-struct MenuMeshNode {
-    u8 pad0[offsetof(struct meshdef0_inner, meshdef1_pointer)];
-    struct MenuMeshInstance *mesh;
-};
 
 extern char strMenuControllerHob[];
 extern char strMenuController[];
@@ -137,7 +123,7 @@ struct MenuSaveSlot {
     s16 screenX;
     s16 screenY;
     f32 scale;
-    intptr_t account;
+    struct account_data *account;
     char name[4]; // account name, 3 chars + NUL
     u8 rank;
     u8 isEmpty;
@@ -160,10 +146,10 @@ struct AccountNameBytes {
 };
 
 struct MenuCameraSetup {
-    intptr_t scene;
-    intptr_t lights;
-    intptr_t late;
-    intptr_t early;
+    void *scene;
+    void *lights;
+    struct ui_element_mk2 *late;
+    struct ui_element_mk2 *early;
     s32 width;
     s32 height;
     s32 centerX;
@@ -206,40 +192,23 @@ struct LetterWheelLink {
     struct LetterWheelLink *prev;
 };
 
-struct LetterWheelFaceGroup {
-    u8 pad00[offsetof(struct facegroup, face_offset)];
-    struct LetterWheelFace *entries; /* 0x08 */
-    s32 count;                     /* 0x0C */
-}; // size 0x10
-
-struct LetterWheelMesh {
-    u8 pad00[offsetof(struct meshdef1, flags)];
-    s32 flags;                     /* 0x0C */
-    u8 pad10[offsetof(struct meshdef1, vertex_counts) - offsetof(struct meshdef1, flags) - sizeof(u32)];
-    s32 numVerts;                  /* 0x14 */
-    s32 numNormals;                /* 0x18 */
-    u8 pad1C[offsetof(struct meshdef1, facegroup_pointer) - offsetof(struct meshdef1, vertex_counts) - 2 * sizeof(u32)];
-    struct LetterWheelFaceGroup *group;   /* 0x20 */
-    Vec3f *verts;                  /* 0x24 */
-    Vec3f *normals;                /* 0x28 */
-    u8 pad2C[sizeof(struct meshdef1) - offsetof(struct meshdef1, unk2C)];
-}; // size 0x5C
-
 struct LetterWheel {
     struct LetterWheelLink link;         /* 0x0000 */
-    u8 pad0008[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
-    struct LetterWheelMesh *mesh0;        /* 0x0010 */
-    u8 pad0014[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
+    struct meshdef0 *parent0;
+    struct meshdef0 *firstChild0;
+    struct meshdef1 *mesh0;        /* 0x0010 */
+    f32 twoFloats0[2];
     Mat4x3 mat0;                       /* 0x001C */
     struct LetterWheelLink link2;        /* 0x004C */
-    u8 pad0054[offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(struct LetterWheelLink)];
-    struct LetterWheelMesh *mesh1;        /* 0x005C */
-    u8 pad0060[offsetof(struct meshdef0_inner, mtx) - offsetof(struct meshdef0_inner, meshdef1_pointer) - sizeof(void *)];
+    struct meshdef0 *parent1;
+    struct meshdef0 *firstChild1;
+    struct meshdef1 *mesh1;        /* 0x005C */
+    f32 twoFloats1[2];
     Mat4x3 mat1;                       /* 0x0068 */
-    struct LetterWheelMesh meshA;         /* 0x0098 */
-    struct LetterWheelMesh meshB;         /* 0x00F4 */
-    struct LetterWheelFaceGroup groupA;       /* 0x0150 */
-    struct LetterWheelFaceGroup groupB;       /* 0x0160 */
+    struct meshdef1 meshA;         /* 0x0098 */
+    struct meshdef1 meshB;         /* 0x00F4 */
+    struct facegroup groupA;       /* 0x0150 */
+    struct facegroup groupB;       /* 0x0160 */
     struct LetterWheelFace front[29];    /* 0x0170 */
     struct LetterWheelFace back[29];     /* 0x07C8 */
     Vec3f verts[116];                  /* 0x0E20 */
@@ -294,9 +263,7 @@ struct MciLink {
 };
 
 
-struct MenuViewRowCounts;
 struct ScreenWipeState;
-struct MenuTitleView;
 struct EliteRoguesState;
 struct EliteRogueData;
 
@@ -313,8 +280,8 @@ struct EliteRoguesState {
 struct MenuListNode {
     struct MenuListNode *next; /* 0x00 */
     struct MenuListNode *prev; /* 0x04 */
-    intptr_t parent;           /* 0x08 */
-    intptr_t child;            /* 0x0C */
+    struct MenuListNode *parent; /* 0x08 */
+    struct MenuListNode *child; /* 0x0C */
     struct meshdef1 *mesh;     /* 0x10 */
     s32 unk14;                 /* 0x14 */
     s32 unk18;                 /* 0x18 */
@@ -323,7 +290,7 @@ struct MenuListNode {
 
 struct MenuDispatchCtx {
     struct MenuRenderLink **sceneHead; /* 0x00 */
-    intptr_t *renderLists[4];         /* 0x04 */
+    void **renderLists[4];         /* 0x04 */
     void *clearRects;                 /* 0x14 */
     Mat4x3 cameraFrame;               /* 0x18 */
     struct meshdef1 *rootMesh;        /* 0x48 */
@@ -412,6 +379,7 @@ u8 gMenuKeepBackground;
 u8 gBiographyPaging;
 u8 gSpeechMuted;
 char gControllerSettingsTitle[0x20];
+char gConcertHallSongTitle[0x20];
 s32 gMenuSongHandle;
 f32 gMenuAnimTime;
 struct UiLookupTable *gMenuUiElementTable;
@@ -460,7 +428,7 @@ u8 D_menu_overlay_800CFB08[8];
 Vec3f gMedalNormalCache[64];
 struct RogueLogoWindowNode *gRogueLogoWindowNode;
 u8 D_menu_overlay_800CFE18[8];
-struct MenuSourceMesh *gMedalLayerMeshes[3];
+struct meshdef1 *gMedalLayerMeshes[3];
 struct ui_element *gEmblemShadowSprite;
 struct ui_element *gMedalShSprite;
 struct ui_element *gMissionResultBanner;
@@ -471,7 +439,7 @@ u8 gConcertHallPlayingIndex;
 struct MenuDispatchCtx gConcertHallGlowCamera;
 struct meshdef1 gConcertHallGlowMesh;
 struct MenuListNode gConcertHallGlowNode;
-intptr_t gConcertHallGlowListHeads[4];
+void *gConcertHallGlowListHeads[4];
 
 struct rgba mainMenuBlackColor = { 0x00, 0x00, 0x00, 0xFF };
 struct rgba mainMenuGreyColor = { 0xEB, 0xE1, 0xD7, 0xFF };
@@ -797,8 +765,8 @@ struct MenuView *setupMenuData(u8, u8, u8);
 void setAccountScreenAlpha(f32, u8, u8, u8, u8);
 void updateVolumeSlider(struct UiLookupTable *, f32, f32, s32);
 void refreshSettingToggleTexts(struct MenuView *, u8);
-void setPendingMenuTitle(struct MenuTitleView *, s32);
-void resetMenuElementInputState(struct MenuViewRowCounts *);
+void setPendingMenuTitle(struct MenuView *, char *);
+void resetMenuElementInputState(struct MenuView *);
 struct EliteRoguesState *resetEliteRoguesState(void);
 void resetLetterWheel(struct LetterWheel *, f32, f32);
 u16 runEraseAccountConfirm(u8, s32, f32, struct MenuView *, f32, u8);
@@ -811,7 +779,7 @@ void drawSaveSlotLogos(void *, f32);
 void loadControllerModel(struct MenuCameraSetup *);
 s32 stepScreenWipe(struct ScreenWipe *, f32);
 void initMainMenuGraphics(void);
-void startScreenWipe(struct ScreenWipeState *, s32, intptr_t, intptr_t);
+void startScreenWipe(struct ScreenWipeState *, s32, struct TextureContext *, struct TextureContext *);
 void *allocControllerLabelLines(void);
 void eliteRoguesMenuHandler(struct EliteRogueData *, struct EliteRoguesState *, u8, f32, f32);
 void drawControllerLabelLines(void **, u8 *, f32);
@@ -1012,14 +980,14 @@ void runMainMenu(u8 port, u8 flags) {
         elite = resetEliteRoguesState();
         gEliteRoguesFadeDir = 1.0f;
         gEliteRoguesFade = ctrlT;
-        resetMenuElementInputState((struct MenuViewRowCounts *)view);
+        resetMenuElementInputState(view);
         setupMenuData(4, port, flags);
         flags &= ~4;
         updateMenuPerFrame(view, ctrlT, ctrlT, 1, 1);
         view->backMenu = 1;
     }
     if (flags & 8) {
-        resetMenuElementInputState((struct MenuViewRowCounts *)view);
+        resetMenuElementInputState(view);
         setupMenuData(9, port, flags);
         updateMenuPerFrame(view, ctrlT, ctrlT, 1, 1);
         state = 0;
@@ -1051,7 +1019,7 @@ void runMainMenu(u8 port, u8 flags) {
         gMenuCameraSetup.late = 0;
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.early = (intptr_t)getTextureContextUiElement(gMenuBackgroundImage);
+        gMenuCameraSetup.early = (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
         gMenuCameraSetup.early = 0;
@@ -1182,7 +1150,7 @@ void runMainMenu(u8 port, u8 flags) {
                             delStep = 0;
                             gAccountTransitionTimer = 1.0f;
                             resetLetterWheel(gLetterWheel, 0.65f, -14.0f);
-                            setPendingMenuTitle((struct MenuTitleView *)view, (s32)getGameOrFrontText(0xAA));
+                            setPendingMenuTitle(view, getGameOrFrontText(0xAA));
                             gLetterWheelFadeIn = 0.0f;
                         } else {
                             sndFXStart(0x18, 0x5F, 0x40);
@@ -1236,7 +1204,7 @@ void runMainMenu(u8 port, u8 flags) {
                     case 9:
                         if (gMenuSaveSlots[gSelectedSaveSlot].account != 0) {
                             sndFXStart(0x6A, 0x64, 0x40);
-                            setPendingMenuTitle((struct MenuTitleView *)view, (s32)getGameOrFrontText(0xA9));
+                            setPendingMenuTitle(view, getGameOrFrontText(0xA9));
                             runEraseAccountConfirm(1, state, dt, view, fade, port);
                             state = 0xB;
                         } else {
@@ -1352,7 +1320,7 @@ void runMainMenu(u8 port, u8 flags) {
                 break;
             }
             if ((u8)pollBackdropDecodeReply(&msg0) || gMenuKeepBackground != 0) {
-                startScreenWipe((struct ScreenWipeState *)preview, rand() & 3, (intptr_t)gMenuBackgroundImage, (intptr_t)gMenuImageLoader);
+                startScreenWipe((struct ScreenWipeState *)preview, rand() & 3, gMenuBackgroundImage, gMenuImageLoader);
                 if (flags & 2) {
                     sndSeqVolume(0, 0x1F4, gMenuSongHandle, 1);
                 }
@@ -1404,7 +1372,7 @@ void runMainMenu(u8 port, u8 flags) {
                         state = 0;
                         break;
                     }
-                    resetMenuElementInputState((struct MenuViewRowCounts *)view);
+                    resetMenuElementInputState(view);
                     setupMenuData(next, port, flags);
                     fade = 0.0f;
                 }
@@ -1527,7 +1495,7 @@ void runMainMenu(u8 port, u8 flags) {
                     gBiographyIndex--;
                     sndFXStart(0x18, 0x6E, 0x40);
                 bioLeave:
-                    startTypewriterScroll((struct UnkInitOnceStruct *)gBiographyTypewriter);
+                    startTypewriterScroll(gBiographyTypewriter);
                     e->flags |= 3;
                     if (gMenuVoiceLine != NULL) {
                         requestVoiceLineFadeOut(gMenuVoiceLine);
@@ -1545,7 +1513,7 @@ void runMainMenu(u8 port, u8 flags) {
                     bioT = 1.0f;
                 }
                 e->rgba.a = (u32)((1.0f - bioT) * 255.0f);
-                if (bioT == 1.0f && isTypewriterIdle((struct UnkInitOnceStruct *)gBiographyTypewriter)) {
+                if (bioT == 1.0f && isTypewriterIdle(gBiographyTypewriter)) {
                     setLookupEntryActive(gMenuUiElementTable, e, 0);
                     if (bioBack == 0) {
                         goto startTransition;
@@ -1627,7 +1595,7 @@ void runMainMenu(u8 port, u8 flags) {
                     setupConfirmPromptRows(view, 0, 1);
                     updateMenuPerFrame(view, dt, fade, 0, 1);
                     state = 8;
-                    setPendingMenuTitle((struct MenuTitleView *)view, (s32)getGameOrFrontText(0xA8));
+                    setPendingMenuTitle(view, getGameOrFrontText(0xA8));
                 }
                 break;
             }
@@ -2004,11 +1972,11 @@ void runMainMenu(u8 port, u8 flags) {
             translateMat34(preview->mesh->node.mtx, -0.00168f, -0.00081f, 2.41421f);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
-                if ((preview->mesh->node.next_meshdef0_pointer = (struct meshdef0 *)gMenuCameraSetup.scene) != NULL) {
+                if ((preview->mesh->node.next_meshdef0_pointer = gMenuCameraSetup.scene) != NULL) {
                     preview->mesh->node.next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)&preview->mesh->node;
                 }
                 preview->mesh->node.prev_meshdef0_pointer = NULL;
-                gMenuCameraSetup.scene = (intptr_t)&preview->mesh->node;
+                gMenuCameraSetup.scene = &preview->mesh->node;
             } while (0);
         }
         if (!(flags & 2) || idle < 0.0f) {
@@ -2045,18 +2013,18 @@ void runMainMenu(u8 port, u8 flags) {
         if (done == 1) {
             break;
         }
-        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
-        gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.early = rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         if (gSaveSlotLogoRenderList != NULL) {
             initRenderStateArrays();
             gMenuCameraSetup.late = 0;
             gMenuCameraSetup.early = 0;
-            gMenuCameraSetup.scene = (intptr_t)gSaveSlotLogoRenderList;
+            gMenuCameraSetup.scene = gSaveSlotLogoRenderList;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         }
         initRenderStateArrays();
-        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
+        gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
         gMenuCameraSetup.early = 0;
         gMenuCameraSetup.scene = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -2265,7 +2233,7 @@ void readAccountForSelectionScreen(void) {
     do {
         if ((mask >> i) & 1) {
             acct = (u8 *)getAccountDataPtr(i);
-            gMenuSaveSlots[i].account = (intptr_t)acct;
+            gMenuSaveSlots[i].account = (struct account_data *)acct;
             lvl = acct[5];
             if (lvl > 0xF) {
                 lvl = 0xF;
@@ -2276,7 +2244,7 @@ void readAccountForSelectionScreen(void) {
                 *(struct AccountNameBytes *)gMenuSaveSlots[i].name = *(struct AccountNameBytes *)"---";
             }
             gMenuSaveSlots[i].rank = ((u8 *)gMenuSaveSlots[i].account)[4];
-            parseAccountDataBytes((struct account_data *)gMenuSaveSlots[i].account, medals);
+            parseAccountDataBytes(gMenuSaveSlots[i].account, medals);
             arg = medals;
         } else {
             gMenuSaveSlots[i].account = 0;
@@ -2465,7 +2433,7 @@ s32 cycleAccountLabelText(struct MenuView *view) {
     u8 medals[0x18];
     s8 front;
     struct MenuSaveSlot *slot;
-    intptr_t account;
+    struct account_data *account;
     u8 *medalPtr;
 
     front = (3 - gSaveCarouselIndex) % 3;
@@ -2476,7 +2444,7 @@ s32 cycleAccountLabelText(struct MenuView *view) {
     view->text[3] = gMenuSaveSlots[(front + 2) % 3].name;
     account = slot->account;
     if (account != 0) {
-        parseAccountDataBytes((struct account_data *)account, medals);
+        parseAccountDataBytes(account, medals);
         medalPtr = medals;
     } else {
         medalPtr = NULL;
@@ -2738,9 +2706,16 @@ struct MenuRenderLink {
 };
 
 struct MenuModelObject {
-    u8 pad0[offsetof(struct MeshInstance, meshdef0)];
+    struct object_entry *object_entry;
+    UNIDENTIFIED_TYPE *lodDistances;
+    u16 flags;
+    u8 currentLod;
+    u8 id;
     struct MenuRenderLink link;
-    u8 pad14[offsetof(struct meshdef0_inner, mtx) - sizeof(struct MenuRenderLink)];
+    struct meshdef0 *parent;
+    struct meshdef0 *firstChild;
+    struct meshdef1 *mesh;
+    f32 twoFloats[2];
     Mat4x3 mat; /* 0x28: the model transform */
 };
 
@@ -3166,7 +3141,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.text[n] = "<<<";
         gCurrentMenuData.kind[n] = 0x1B;
         n++;
-        gCurrentMenuData.text[n] = "MAY THE FORCE BE WITH YOU!!!!";
+        gCurrentMenuData.text[n] = gConcertHallSongTitle;
         gCurrentMenuData.kind[n] = 0x1D;
         n++;
         gCurrentMenuData.text[n] = ">>>";
@@ -4164,22 +4139,22 @@ struct LetterWheel *allocLetterWheel(void) {
     setMat34Identity(ctx->mat1);
     ctx->mesh0 = &ctx->meshA;
     ctx->mesh1 = &ctx->meshB;
-    ctx->meshA.group = &ctx->groupA;
-    ctx->meshA.verts = ctx->verts;
-    ctx->meshA.numVerts = 0x74;
-    ctx->meshA.normals = ctx->normals;
-    ctx->meshA.numNormals = 0x1D;
+    ctx->meshA.facegroup_pointer = &ctx->groupA;
+    ctx->meshA.vertex_pointers[0] = (struct vertex *)ctx->verts;
+    ctx->meshA.vertex_counts[0] = 0x74;
+    ctx->meshA.vertex_pointers[1] = (struct vertex *)ctx->normals;
+    ctx->meshA.vertex_counts[1] = 0x1D;
     ctx->meshA.flags = 0x06C6000B;
-    ctx->meshB.group = &ctx->groupB;
-    ctx->meshB.verts = ctx->verts;
-    ctx->meshB.numVerts = 0x74;
-    ctx->meshB.normals = ctx->normals;
-    ctx->meshB.numNormals = 0x1D;
+    ctx->meshB.facegroup_pointer = &ctx->groupB;
+    ctx->meshB.vertex_pointers[0] = (struct vertex *)ctx->verts;
+    ctx->meshB.vertex_counts[0] = 0x74;
+    ctx->meshB.vertex_pointers[1] = (struct vertex *)ctx->normals;
+    ctx->meshB.vertex_counts[1] = 0x1D;
     ctx->meshB.flags = 0x06D6000B;
-    ctx->groupA.entries = ctx->front;
-    ctx->groupA.count = 0x1D;
-    ctx->groupB.entries = ctx->back;
-    ctx->groupB.count = 0x1D;
+    ctx->groupA.face_offset = (struct face *)ctx->front;
+    ctx->groupA.face_count = 0x1D;
+    ctx->groupB.face_offset = (struct face *)ctx->back;
+    ctx->groupB.face_count = 0x1D;
     for (i = 0; i < 29; i++) {
         e0 = &ctx->front[i];
         e1 = &ctx->back[i];
@@ -4519,7 +4494,7 @@ u16 runEraseAccountConfirm(u8 reset, s32 state, f32 dt, struct MenuView *view, f
                 gErasedSlotFade = 0;
                 gErasedSlotStep = 0;
                 gAccountErased = 1;
-                *(struct AccountNameBytes *)((u8 *)&gMenuSaveSlots[gSelectedSaveSlot] + 0x10) = *(struct AccountNameBytes *)"---";
+                *(struct AccountNameBytes *)gMenuSaveSlots[gSelectedSaveSlot].name = *(struct AccountNameBytes *)"---";
             } else {
                 sndFXStart(0x19, 0x64, 0x40);
             }
@@ -4953,14 +4928,14 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
         waitForPrevFrameDone();
         frameStartReset();
         {
-            s32 saved = gMenuCameraSetup.scene;
+            void *saved = gMenuCameraSetup.scene;
 
             gMenuCameraSetup.scene = 0;
-            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.early = rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
             gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuUiElementTable);
             gMenuCameraSetup.early = 0;
             gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -4979,17 +4954,17 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
 void loadMedalModel(void **list UNUSED) {
     char buf[12];
     u8 i;
-    struct MenuSourceMesh *mat;
+    struct meshdef1 *mat;
 
     load_hmt_and_hob("frontend/medal/medal", NULL, 0, 0);
     gMedalModel = instantiateHobObjectByName("medal");
     setMeshInstanceFlags(gMedalModel, NULL, 0x01060000, 0);
     for (i = 0; i < 3; i++) {
         sprintf(buf, strMenuLayerFmt, i);
-        mat = ((struct MenuMeshNode *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->mesh->sourceMesh;
+        mat = ((struct meshdef0_inner *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->meshdef1_pointer->sourceMesh;
         gMedalLayerMeshes[i] = mat;
         mat->flags &= ~8;
-        remapMeshFaceMaterial((struct meshdef1 *)gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
+        remapMeshFaceMaterial(gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
     }
     loadRogueLogoModels(0, 1);
 }
@@ -5350,8 +5325,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
 }
 
 struct CreditsState;
-struct CreditsStateHeader;
-struct CreditsStateHeader *allocCreditsState(void);
+struct CreditsState *allocCreditsState(void);
 void updateCreditsText(struct CreditsState *credits, f32 fade, f32 dt);
 void cueMenuScreenAudioC(void);
 void initMenuScreenRenderContext(void);
@@ -5382,7 +5356,7 @@ void runCreditsScreen(s32 unused UNUSED) {
     gMedalShSprite->rgba.b = 0;
     gMedalShSprite->rgba.a = 0xFF;
     insertLookupEntry(gMenuBackUiElementTable, gMedalShSprite, 0xF);
-    text = (struct CreditsState *)allocCreditsState();
+    text = allocCreditsState();
     gMenuAnimTime = 0.0f;
     elapsed = gMenuAnimTime;
     gCreditsFinished = 0;
@@ -5441,10 +5415,10 @@ void runCreditsScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
-        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -5499,9 +5473,8 @@ struct CreditsState {
     u8 pad61[3];
 };
 
-struct CreditsLineBuffers;
-void allocCreditsLineBuffers(struct CreditsLineBuffers *);
-void freeCreditsLineBuffers(struct CreditsLineBuffers *);
+void allocCreditsLineBuffers(struct CreditsState *);
+void freeCreditsLineBuffers(struct CreditsState *);
 s32 layoutNextCreditsPage(struct CreditsState *);
 u8 scrollCreditsPage(struct CreditsState *, f32);
 
@@ -5525,7 +5498,7 @@ void updateCreditsText(struct CreditsState *credits, f32 fade, f32 dt) {
             credits->fade = 0.0f;
             credits->state = 1;
         } else if (credits->scrollMode == 1) {
-            allocCreditsLineBuffers((struct CreditsLineBuffers *)credits);
+            allocCreditsLineBuffers(credits);
             credits->fade = 0.0f;
             credits->state = 4;
             break;
@@ -5790,7 +5763,7 @@ u8 scrollCreditsPage(struct CreditsState *credits, f32 dt) {
         }
         if (c == '~') {
             credits->scrollMode = 0;
-            freeCreditsLineBuffers((struct CreditsLineBuffers *)credits);
+            freeCreditsLineBuffers(credits);
             return 1;
         }
         if (c == '\t') {
@@ -6027,13 +6000,13 @@ void runLegalScreen(s32 unused UNUSED) {
                     translateMat34(MODEL_MAT_OF(obj), 0.0f, 0.5f, 2.41421f);
                     node = &obj->link;
                     do { // block boundary: computes node before the head load
-                        head = (struct MenuRenderLink *)gMenuCameraSetup.scene;
+                        head = gMenuCameraSetup.scene;
                         obj->link.next = head;
                         if (head != NULL) {
                             head->prev = node;
                         }
                         obj->link.prev = NULL;
-                        gMenuCameraSetup.scene = (intptr_t)node;
+                        gMenuCameraSetup.scene = node;
                     } while (0);
                 }
             }
@@ -6043,7 +6016,7 @@ void runLegalScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuUiElementTable);
         gMenuCameraSetup.early = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
@@ -6445,12 +6418,12 @@ void runConcertHallScreen(u8 port) {
         if (!(gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS)) {
             drawConcertHallBackdropCraft((struct MenuRenderLink **)&gMenuCameraSetup, backdrop, 1.0f - fade, dt);
             do { // needed to match: keeps the %hi(gConcertHallGlowNode) ahead of the list-head load
-                gConcertHallGlowNode.next = (struct MenuListNode *)gMenuCameraSetup.scene;
+                gConcertHallGlowNode.next = gMenuCameraSetup.scene;
                 if (gConcertHallGlowNode.next != NULL) {
                     gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
                 }
                 gConcertHallGlowNode.prev = NULL;
-                gMenuCameraSetup.scene = (intptr_t)&gConcertHallGlowNode;
+                gMenuCameraSetup.scene = &gConcertHallGlowNode;
             } while (0);
         }
         if (done == 1) {
@@ -6459,14 +6432,14 @@ void runConcertHallScreen(u8 port) {
         waitForPrevFrameDone();
         frameStartReset();
         {
-            s32 saved = gMenuCameraSetup.scene;
+            void *saved = gMenuCameraSetup.scene;
 
             gMenuCameraSetup.scene = 0;
-            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.early = rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
             gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.late = rebuildActiveDisplayObjectList(gMenuUiElementTable);
             gMenuCameraSetup.early = 0;
             gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
@@ -6537,8 +6510,7 @@ struct BackdropCraftState {
     f32 spin;
     struct MenuModelObject *model;
     struct AnimTexState *craftAnim;
-    u8 glow;
-    u8 pad19[0x37];
+    struct GlowNode glow;
 }; // size 0x50
 
 void composeInterpolatedNodeMatrices(u8 *, u8 *, s32, s32, f32);
@@ -6594,9 +6566,9 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct BackdropC
             eye[2] = (sinf((gMenuAnimTime * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
             updateCraftEnvMapAndEngineFlicker(craft->craftAnim, eye, 3.0f);
         }
-        if (craft->glow != 0xFF) {
-            advanceMeshGlowBlink((struct GlowNode *)&craft->glow, craft->model, dt);
-            queueMeshGlowsForDraw((struct GlowNode *)&craft->glow, (struct UnkDatAttachOwner *)craft->model,
+        if (craft->glow.glowType != 0xFF) {
+            advanceMeshGlowBlink(&craft->glow, craft->model, dt);
+            queueMeshGlowsForDraw(&craft->glow, (struct UnkDatAttachOwner *)craft->model,
                                         (struct UnkDatCamera *)&gConcertHallGlowCamera);
         }
         craft->showTime += dt;
@@ -6622,7 +6594,7 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct BackdropC
                 rs_free(craft->craftAnim);
                 craft->craftAnim = NULL;
             }
-            createMeshGlows((struct GlowNode *)&craft->glow, (struct MeshInstance *)craft->model);
+            createMeshGlows(&craft->glow, (struct MeshInstance *)craft->model);
             if (rs_strcmp("imp_shuttle", (char *)concertHallBackdropCrafts[craft->craftIndex].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->model, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->model, "wngrot_b", &keyB),
@@ -6774,17 +6746,10 @@ void loadHelmetModel(void) {
     load_hmt_and_hob(strMenuHelmetHob, NULL, 0, 0);
     gHelmetModel = instantiateHobObjectByName(strMenuHelmet);
     setMeshInstanceFlags(gHelmetModel, NULL, 0x60000, 0);
-    ((struct MenuMeshNode *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->mesh->sourceMesh->flags |= 0x800000;
+    ((struct meshdef0_inner *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->meshdef1_pointer->sourceMesh->flags |= 0x800000;
 }
 
-struct MenuViewRowCounts {
-    u8 pad00[0x95];
-    u8 count;
-    u8 pad96[2];
-    s16 activeRows;
-};
-
-void resetMenuElementInputState(struct MenuViewRowCounts *view) {
+void resetMenuElementInputState(struct MenuView *view) {
     view->count = 0;
     view->activeRows = 0;
 }
@@ -6818,8 +6783,8 @@ struct ScreenWipeHandle *allocScreenWipe(void) {
 
 struct ScreenWipeState {
     s32 progress;
-    intptr_t oldImage;
-    intptr_t newImage;
+    struct TextureContext *oldImage;
+    struct TextureContext *newImage;
     u8 direction;
     u8 pad0D[3];
     s32 lastColumn;
@@ -6827,7 +6792,7 @@ struct ScreenWipeState {
 
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
-void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, intptr_t oldImage, intptr_t newImage) {
+void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, struct TextureContext *oldImage, struct TextureContext *newImage) {
     wipe->direction = rand() & 1;
     wipe->progress = 0;
     wipe->oldImage = oldImage;
@@ -6976,46 +6941,26 @@ void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame st
     }
 }
 
-struct CreditsStateHeader {
-    s32 cursor;
-    s32 textStart;
-    u8 pad8[0xC];
-    u8 state;
-    u8 scrollMode;
-    u8 pad16[0x4A];
-    u8 lastPage;
-    u8 pad61[3];
-};
-
-struct CreditsStateHeader *allocCreditsState(void) {
-    struct CreditsStateHeader *credits = rs_malloc(0x64, 0);
+struct CreditsState *allocCreditsState(void) {
+    struct CreditsState *credits = rs_malloc(sizeof(*credits), 0);
     u8 i;
 
-    rs_memset(credits, 0, 0x64);
+    rs_memset(credits, 0, sizeof(*credits));
     loadFont((u32)gMenuUiElementTable, 9, 0x12, 0x1000);
     insertFontTextElements(9, 0x14);
     for (i = 0; i < 0x12; i++) {
         getFontTextElement(9, i);
         setFontTextColor(9, i, &mainMenuLightBlueColor);
     }
-    credits->textStart = (s32)gCreditsTextPtr;
-    credits->cursor = (s32)gCreditsTextPtr;
+    credits->textStart = (u8 *)gCreditsTextPtr;
+    credits->cursor = (u8 *)gCreditsTextPtr;
     credits->scrollMode = 0;
     credits->state = 0;
     credits->lastPage = 0;
     return credits;
 }
 
-struct CreditsLineBuffers {
-    u8 pad00[0x18];
-    void *leftColumn;
-    void *rightColumn;
-    void *lineBuffers[14];
-    s32 scrollY;
-    f32 scrollSpeed;
-};
-
-void allocCreditsLineBuffers(struct CreditsLineBuffers *credits) {
+void allocCreditsLineBuffers(struct CreditsState *credits) {
     u8 i;
 
     for (i = 0; i < 16; i++) {
@@ -7029,7 +6974,7 @@ void allocCreditsLineBuffers(struct CreditsLineBuffers *credits) {
     credits->scrollSpeed = 18.5f;
 }
 
-void freeCreditsLineBuffers(struct CreditsLineBuffers *credits) {
+void freeCreditsLineBuffers(struct CreditsState *credits) {
     u8 i;
 
     rs_free(credits->leftColumn);
@@ -7072,14 +7017,7 @@ void setMedalCountTextAlpha(f32 alpha) {
     setFontTextAlpha(8U, 3U, alphaByte);
 }
 
-struct MenuTitleView {
-    u8 pad00[0xA4];
-    f32 titleFade;
-    u8 padA8[4];
-    s32 pendingTitle;
-};
-
-void setPendingMenuTitle(struct MenuTitleView *view, s32 title) {
+void setPendingMenuTitle(struct MenuView *view, char *title) {
     if (view->titleFade == 0.0f) {
         view->pendingTitle = title;
     }

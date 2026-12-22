@@ -17,6 +17,7 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
 static volatile long lock_calls;
 
@@ -319,16 +320,92 @@ TEST(test_arena_tagging_and_tmem_rules) {
     rs64_gfx_clear_texture_tags();
 }
 
-static void make_dir(char *dir, size_t size) {
-    const char *base = getenv("TMPDIR");
-    if (base == NULL) {
-        base = "/tmp";
+static const char *tag_after_load(u32 addr, Rs64GfxFrame *frame) {
+    Gfx *list = (Gfx *)(rs64_rdram_base() + 0x480000);
+    Gfx *p = list + 1;
+
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, addr);
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, frame);
+    return rs64_gfx_tmem_tag(0);
+}
+
+TEST(level_tiles_take_their_own_name_in_a_reused_slot) {
+    static Rs64GfxFrame frame;
+    u32 slot = (u32)(uintptr_t)(rs64_rdram_base() + 0x440000);
+    const char *tag;
+    u16 w = 0;
+    u16 h = 0;
+
+    rs64_gfx_clear_texture_tags();
+    rs64_gfx_name_level_tile(slot, 7);
+    tag = tag_after_load(slot, &frame);
+    check(tag != NULL && strcmp(tag, "data/level/tex/0007") == 0, "level tile: named after its index");
+    rs64_gfx_tmem_tag_info(0, &w, &h);
+    check(w == 64 && h == 64, "level tile: 64 by 64 texels");
+    rs64_gfx_name_level_tile(slot, 1234);
+    tag = tag_after_load(slot, &frame);
+    check(tag != NULL && strcmp(tag, "data/level/tex/1234") == 0, "level tile: a reused slot has only the new name");
+    rs64_gfx_clear_texture_tags();
+}
+
+TEST(level_changes_leave_room_for_new_names) {
+    static Rs64GfxFrame frame;
+    u32 base = (u32)(uintptr_t)(rs64_rdram_base() + 0x440000);
+    const char *tag;
+    u32 level;
+    u32 i;
+
+    for (level = 0; level < 20; level++) {
+        rs64_gfx_clear_texture_tags();
+        for (i = 0; i < 400; i++) {
+            rs64_gfx_name_level_tile(base + level * 16 + i * 0x820, i);
+        }
     }
-    snprintf(dir, size, "%s/rs64_hd_pack_XXXXXX", base);
-    if (mkdtemp(dir) == NULL) {
-        fprintf(stderr, "cannot make a temp dir\n");
-        exit(1);
+    tag = tag_after_load(base + 19 * 16 + 399 * 0x820, &frame);
+    check(tag != NULL && strcmp(tag, "data/level/tex/0399") == 0, "level change: the last level's tiles have names");
+    check(tag_after_load(base, &frame) == NULL, "level change: an old ground name is gone");
+    rs64_gfx_clear_texture_tags();
+}
+
+static volatile int renaming;
+
+static void *rename_tiles(void *arg) {
+    u32 base = (u32)(uintptr_t)arg;
+    u32 i = 0;
+
+    while (renaming) {
+        rs64_gfx_name_level_tile(base + 0x1000 + (i % 64) * 0x100, i % 2000);
+        if (i % 16 == 0) {
+            rs64_gfx_on_texture_arena_free(base + 0x9000, 0x100, base + 0x9100);
+        }
+        i++;
     }
+    return NULL;
+}
+
+TEST(tiles_named_on_another_thread_do_not_disturb_the_renderer) {
+    static Rs64GfxFrame frame;
+    u32 base = (u32)(uintptr_t)(rs64_rdram_base() + 0x440000);
+    pthread_t thread;
+    int wrong = 0;
+    int i;
+
+    rs64_gfx_clear_texture_tags();
+    rs64_gfx_name_level_tile(base, 7);
+    renaming = 1;
+    pthread_create(&thread, NULL, rename_tiles, (void *)(uintptr_t)base);
+    for (i = 0; i < 2000; i++) {
+        const char *tag = tag_after_load(base, &frame);
+        wrong += tag == NULL || strcmp(tag, "data/level/tex/0007") != 0;
+    }
+    renaming = 0;
+    pthread_join(thread, NULL);
+    checkf(wrong == 0, "a drawn tile keeps its name while others are loaded (%d misses)", wrong);
+    rs64_gfx_clear_texture_tags();
 }
 
 TEST(packs_mount_resolve_and_override) {
@@ -347,7 +424,7 @@ TEST(packs_mount_resolve_and_override) {
     static Rs64GfxFrame frame;
     int tidx;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
 
     memset(entries, 0, sizeof(entries));
@@ -514,7 +591,7 @@ TEST(lookup_takes_no_lock_and_reads_no_file_with_a_pack) {
     int tidx;
     u16 tw = 0, th = 0;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
@@ -566,7 +643,7 @@ TEST(pack_without_index_is_refused_with_a_message) {
     int fd;
     int ok;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/old_pack.zip", tmp);
     snprintf(log_path, sizeof(log_path), "%s/stderr.txt", tmp);
     memset(entries, 0, sizeof(entries));
@@ -612,7 +689,7 @@ TEST(central_directory_size_past_4gib_is_refused) {
     int fd;
     int ok;
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/huge.zip", tmp);
     memset(eocd, 0, sizeof(eocd));
     wr32(eocd, 0x06054B50u);
@@ -652,7 +729,7 @@ TEST(pack_with_two_indexes_is_refused) {
     u32 ktx_size = 0;
     u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
 
-    make_dir(tmp, sizeof(tmp));
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
     snprintf(zip_path, sizeof(zip_path), "%s/two.zip", tmp);
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "a.ktx2");
@@ -666,6 +743,111 @@ TEST(pack_with_two_indexes_is_refused) {
     free(ktx);
     free(entries[1].data);
     free(entries[2].data);
+    remove(zip_path);
+    rmdir(tmp);
+}
+
+#define PACK_TILES 10
+
+static int pack_tiles_drawn(Rs64GfxFrame *frame, char keys[][32]) {
+    u8 *img = rs64_rdram_base() + 0x460000;
+    Gfx *list = (Gfx *)(rs64_rdram_base() + 0x470000);
+    int hd[PACK_TILES * 2];
+    int drawn = 0;
+    int i;
+
+    rs64_gfx_frame_reset(frame);
+    for (i = 0; i < PACK_TILES * 2; i++) {
+        u32 addr = (u32)(uintptr_t)(img + (i % PACK_TILES) * 0x100);
+        Gfx *p = list + 1;
+        int t;
+
+        rs64_gfx_tag_texture_addr_sized(addr, keys[i % PACK_TILES], 4, 2);
+        gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, addr);
+        gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+        gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 15, 0);
+        gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_RENDERTILE, 0, 0, 0, 0, 0, 0, 0);
+        gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, 7 << G_TEXTURE_IMAGE_FRAC, 1 << G_TEXTURE_IMAGE_FRAC);
+        gSPEndDisplayList(p++);
+        rs64_gfx_interpret((u32)(uintptr_t)list, frame);
+        t = rs64_gfx_texture_for_tile(frame, G_TX_RENDERTILE);
+        check(t >= 0, "a tile always has a texture");
+        hd[i] = t >= 0 && frame->textures[t].hd_key[0] != '\0';
+    }
+    for (i = 0; i < PACK_TILES; i++) {
+        drawn += hd[i];
+        check(hd[i] == hd[i + PACK_TILES], "a tile keeps one look within a frame");
+    }
+    return drawn;
+}
+
+TEST(drawn_pack_textures_are_remembered) {
+    u32 emptied = 0;
+    u64 key;
+
+    for (key = 2; key < 40000; key++) {
+        rs64_hd_pack_mark_drawn(key);
+        rs64_hd_pack_forget_drawn(key);
+        emptied += rs64_hd_pack_trim_drawn();
+    }
+    check(emptied > 0 && emptied < 6, "the table is emptied only when it is half full");
+    rs64_hd_pack_mark_drawn(7);
+    rs64_hd_pack_mark_drawn(7 + 16384);
+    rs64_hd_pack_forget_drawn(7);
+    check(!rs64_hd_pack_is_drawn(7) && rs64_hd_pack_is_drawn(7 + 16384), "forgetting one leaves its neighbour");
+    for (key = 0; key < 20000; key++) {
+        rs64_hd_pack_mark_drawn(7);
+        rs64_hd_pack_forget_drawn(7);
+    }
+    check(!rs64_hd_pack_trim_drawn(), "a texture that comes and goes takes one place");
+}
+
+TEST(new_pack_textures_come_in_a_few_per_frame) {
+    static Rs64GfxFrame frame;
+    char tmp[512];
+    char zip_path[600];
+    static char keys[PACK_TILES * 2][32];
+    IndexRow rows[PACK_TILES * 2];
+    MemZipEntry entries[PACK_TILES * 2 + 1];
+    u32 ktx_size = 0;
+    u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
+    int i;
+
+    make_temp_dir(tmp, sizeof(tmp), "rs64_hd_pack");
+    snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
+    memset(entries, 0, sizeof(entries));
+    for (i = 0; i < PACK_TILES * 2; i++) {
+        IndexRow row = {keys[i], i, RS64_VK_FORMAT_R8G8B8A8_UNORM, 16, 8, 4, 2};
+        snprintf(keys[i], sizeof(keys[i]), "data/level/tex/%04d", i);
+        snprintf(entries[i].name, sizeof(entries[i].name), "%s.ktx2", keys[i]);
+        entries[i].data = ktx;
+        entries[i].size = ktx_size;
+        memcpy(&rows[i], &row, sizeof(row));
+    }
+    set_index(entries, PACK_TILES * 2, rows, PACK_TILES * 2);
+    check(write_zip_stored(zip_path, entries, PACK_TILES * 2 + 1) && rs64_hd_pack_open(zip_path), "pack loaded");
+    rs64_gfx_clear_texture_tags();
+    check(pack_tiles_drawn(&frame, keys) == PACK_TILES, "the first frame of a level brings in all its pack textures");
+    rs64_gfx_clear_texture_tags();
+    check(pack_tiles_drawn(&frame, keys) == PACK_TILES, "a level that starts with known textures draws them all");
+    check(pack_tiles_drawn(&frame, keys + PACK_TILES) == 4, "a later frame brings in four new ones");
+    check(pack_tiles_drawn(&frame, keys + PACK_TILES) == 8, "the next frame brings in four more");
+    check(pack_tiles_drawn(&frame, keys + PACK_TILES) == PACK_TILES, "the one after has them all");
+    check(pack_tiles_drawn(&frame, keys) == PACK_TILES, "the first ones stay");
+    for (i = 0; i < (int)frame.texture_count; i++) {
+        if (frame.textures[i].hd_key[0] != '\0') {
+            rs64_hd_pack_forget_drawn(frame.textures[i].key);
+        }
+    }
+    check(pack_tiles_drawn(&frame, keys) == 4, "textures the renderer dropped come back four at a time");
+    check(pack_tiles_drawn(&frame, keys) == 8, "four more dropped ones come back");
+    check(pack_tiles_drawn(&frame, keys) == PACK_TILES, "all dropped ones come back");
+
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_clear_texture_tags();
+    rs64_hd_pack_close();
+    free(ktx);
+    free(entries[PACK_TILES * 2].data);
     remove(zip_path);
     rmdir(tmp);
 }

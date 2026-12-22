@@ -16,6 +16,13 @@ image is padded that way before upscaling, so a texture that tiles in the game s
 Colour is bled into transparent pixels before and after upscaling, so bilinear filtering and mipmaps do not pull
 dark fringes into cut-out edges.
 
+--strong makes the neural categories bolder: the average colour is pulled back to the source, the grain the network
+smooths away is put back, and lines and panel edges are sharpened without halos. --layout joins textures that sit side
+by side in the game: a JSON file {"sheets": [{"overlap": 1, "wrap_x": true, "grid": [["a.png", "b.png"], ...]}]} names
+them row by row from the top (null for a gap), "overlap" being the source pixels neighbours share. Each one is then
+upscaled with its real neighbours around it, and edges that match in the source match in the output. A sheet can name
+its own --strong recipe with "look": "sky".
+
 Needs numpy and Pillow. The neural categories also need torch and spandrel plus a 4x ESRGAN checkpoint
 (--model); without them use --method lanczos for a quick preview.
 """
@@ -25,6 +32,7 @@ import json
 import math
 import os
 import sys
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -36,6 +44,21 @@ ALLOWED_SCALES = (2, 4, 8)
 METHOD_FOR = {"model": NEURAL, "terrain": NEURAL, "sprite": NEURAL, "backdrop": NEURAL, "ui": "crisp", "layer": "smooth"}
 PAD = 16
 RECIPE_VERSION = "1"
+SOFT = {"grain": 0.0, "fine": 0.5, "mid": 0.3, "wide": 0.0, "lines": 0.0, "room": 8, "contrast": 1.1}
+STRONG = {
+    "model": {"grain": 0.35, "fine": 0.8, "mid": 1.5, "wide": 0.6, "lines": 0.8, "room": 40, "contrast": 1.25},
+    "terrain": {"grain": 0.6, "fine": 0.7, "mid": 0.9, "wide": 0.5, "lines": 0.3, "room": 24, "contrast": 1.05},
+    "sprite": SOFT,
+    "backdrop": SOFT,
+    "sky": {"grain": 0.0, "fine": 0.4, "mid": 1.0, "wide": 0.9, "lines": 0.0, "room": 40, "contrast": 1.2},
+}
+STRONG_VERSION = "strong5"
+GRAIN_PATCH = 32
+EDGE_FADE = 8
+EDGE_BLUR = 3.0
+EDGE_ROUNDS = 6
+SAME_EDGE = 2.0
+LUMA = (0.299, 0.587, 0.114)
 
 
 def wrap_modes(ft):
@@ -209,8 +232,219 @@ def upscale_rgb(rgb, scale, method, engine):
     return out
 
 
-def process(rgba, scale, method, modes, engine=None):
-    """Upscale an HxWx4 uint8 image by an integer factor; returns an (h*scale)x(w*scale)x4 uint8 array."""
+def gaussian(a, sigma):
+    r = int(3 * sigma + 1)
+    k = np.exp(-np.arange(-r, r + 1, dtype=np.float32) ** 2 / (2 * sigma * sigma))
+    k /= k.sum()
+    for axis in (0, 1):
+        n = a.shape[axis]
+        pad = [(r, r) if i == axis else (0, 0) for i in range(3)]
+        p = np.pad(a, pad, mode="edge")
+        a = sum(k[i] * p[(slice(None),) * axis + (slice(i, i + n),)] for i in range(2 * r + 1))
+    return a.astype(np.float32)
+
+
+def lost_detail(up, src):
+    h, w = src.shape[:2]
+    return src.astype(np.float32) - resize(up.astype(np.float32), (w, h), Image.BOX)
+
+
+def match_colour(up, src, sigma=2.0, rounds=3):
+    """Pull the broad colours of an upscaled image back to its source, leaving the fine detail alone."""
+    size = (up.shape[1], up.shape[0])
+    for _ in range(rounds):
+        up = up + resize(gaussian(lost_detail(up, src), sigma), size, Image.BICUBIC)
+    return up
+
+
+def neighbourhood_range(a, r):
+    lo = hi = a
+    for axis in (0, 1):
+        pad = [(r, r) if i == axis else (0, 0) for i in range(3)]
+        n = a.shape[axis]
+        plo, phi = np.pad(lo, pad, mode="edge"), np.pad(hi, pad, mode="edge")
+        cut = [(slice(None),) * axis + (slice(i, i + n),) for i in range(2 * r + 1)]
+        lo = np.min([plo[c] for c in cut], axis=0)
+        hi = np.max([phi[c] for c in cut], axis=0)
+    return lo, hi
+
+
+def dark_lines(luma, r=4):
+    """How far each pixel lies below its surroundings when it is part of a thin dark line (0 elsewhere)."""
+    widest = neighbourhood_range(luma, r)[1]
+    return neighbourhood_range(widest, r)[0] - luma
+
+
+def sharpen(rgb, look):
+    """Boost lines, panel edges and broad shading; brightness stays within look["room"] of the local range."""
+    luma = (rgb @ np.array(LUMA, np.float32))[..., None]
+    near, far, broad = gaussian(luma, 1.2), gaussian(luma, 6.0), gaussian(luma, 20.0)
+    lo, hi = neighbourhood_range(luma, 4)
+    out = luma + look["fine"] * (luma - near) + look["mid"] * (near - far) + look["wide"] * (far - broad)
+    out = np.clip(out - look["lines"] * dark_lines(luma), lo - look["room"], hi + look["room"])
+    return rgb + (out - luma)
+
+
+def grain_field(grain, h, w, seed):
+    """An h x w field of blended random patches of grain, which tiles in both directions."""
+    n = GRAIN_PATCH
+    ramp = np.sin((np.arange(n) + 0.5) / n * np.pi).astype(np.float32)
+    window = (ramp[:, None] * ramp[None, :])[..., None]
+    out = np.zeros((h, w, 3), np.float32)
+    rng = np.random.RandomState(seed)
+    gh, gw = grain.shape[:2]
+    down, across = max(1, round(h / (n // 2))), max(1, round(w / (n // 2)))
+    for j in range(down):
+        for i in range(across):
+            y, x = j * h // down, i * w // across
+            sy, sx = rng.randint(0, gh), rng.randint(0, gw)
+            patch = grain[np.arange(sy, sy + n) % gh][:, np.arange(sx, sx + n) % gw] * window
+            np.add.at(out, np.ix_(np.arange(y, y + n) % h, np.arange(x, x + n) % w), patch)
+    return out
+
+
+def regrain(up, src, amount, seed=1, pad=0, modes=("wrap", "wrap")):
+    """Put back the grain the network smoothed away, as patches of the source's own grain at the output's pixel size.
+
+    pad is how many source pixels of padding the images carry; the grain inside it follows the edge modes."""
+    lost = lost_detail(up, src)
+    lost = lost - gaussian(lost, 2.0)
+    level = np.sqrt(gaussian(np.mean(lost * lost, axis=2, keepdims=True), 3.0))
+    grain = np.clip(lost / np.maximum(level, 1.0), -3, 3)
+    p = pad * up.shape[0] // src.shape[0]
+    field = grain_field(grain, up.shape[0] - 2 * p, up.shape[1] - 2 * p, seed)
+    if p:
+        field = pad_array(field, p, modes)
+    return up + amount * field * resize(level, (up.shape[1], up.shape[0]), Image.BILINEAR)
+
+
+def contrast(rgb):
+    return float((rgb @ np.array(LUMA, np.float32)).std())
+
+
+def limit_contrast(plain, strong, src, most):
+    """The mix of plain and strong nearest to strong whose contrast, at the source's size, is at most most times the source's."""
+    size = (src.shape[1], src.shape[0])
+    a, b = resize(plain, size, Image.BOX), resize(strong, size, Image.BOX)
+    for step in range(20, 0, -1):
+        if contrast(a + (b - a) * step / 20) <= most * contrast(src):
+            return plain + (strong - plain) * step / 20
+    return plain
+
+
+def strengthen(up, src, look, seed=1, pad=0, modes=("wrap", "wrap")):
+    up = match_colour(up, src)
+    if look["grain"]:
+        up = regrain(up, src, look["grain"], seed, pad, modes)
+    return limit_contrast(up, match_colour(sharpen(up, look), src, 10.0, 1), src, look["contrast"])
+
+
+def keep_average(up, up_alpha, rgb, alpha):
+    """Scale an upscaled image so that the average colour of its visible pixels is the source's; black stays black."""
+    if not alpha.any() or not up_alpha.any():
+        return up
+    want = np.average(rgb, axis=(0, 1), weights=alpha)
+    for _ in range(8):
+        up = np.clip(up, 0, 255)
+        have = np.average(up, axis=(0, 1), weights=up_alpha)
+        up = up * np.clip(want / np.maximum(have, 0.1), 0.5, 2.0).astype(np.float32)
+    return up
+
+
+def sheet_cells(sheet):
+    return {(r, c): rel for r, row in enumerate(sheet["grid"]) for c, rel in enumerate(row) if rel is not None}
+
+
+def sheet_neighbour(sheet, cells, r, c):
+    if sheet.get("wrap_x"):
+        c %= len(sheet["grid"][0])
+    return cells.get((r, c))
+
+
+def pad_from_sheet(sheet, images, rel, p):
+    """Pad a tile by p pixels of the tiles around it where it has the most neighbours in the sheet."""
+    cells = sheet_cells(sheet)
+    around = [(-1, -1), (-1, 1), (1, -1), (1, 1), (-1, 0), (1, 0), (0, -1), (0, 1)]
+    places = [at for at, name in cells.items() if name == rel]
+    r, c = max(places, key=lambda at: sum(sheet_neighbour(sheet, cells, at[0] + dy, at[1] + dx) is not None
+                                          for dy, dx in around))
+    tile = images[rel]
+    h, w = tile.shape[:2]
+    out = pad_array(tile, p, ("clamp", "clamp"))
+    for dy, dx in around + [(0, 0)]:
+        name = sheet_neighbour(sheet, cells, r + dy, c + dx)
+        if name is None:
+            continue
+        y, x = p + dy * (h - sheet["overlap"]), p + dx * (w - sheet["overlap"])
+        y0, x0 = max(y, 0), max(x, 0)
+        y1, x1 = min(y + h, h + 2 * p), min(x + w, w + 2 * p)
+        out[y0:y1, x0:x1] = images[name][y0 - y:y1 - y, x0 - x:x1 - x]
+    return out
+
+
+def edge_groups(sheet, images):
+    """Groups of (tile, side) edges that meet in the sheet and are the same in the source, commonest tile first."""
+    cells = sheet_cells(sheet)
+    uses = {}
+    for name in cells.values():
+        uses[name] = uses.get(name, 0) + 1
+    parent = {}
+
+    def root(e):
+        parent.setdefault(e, e)
+        while parent[e] != e:
+            e = parent[e]
+        return e
+
+    ov = sheet["overlap"]
+    for (r, c), a in cells.items():
+        for dy, dx, sides in ((0, 1, ("right", "left")), (1, 0, ("bottom", "top"))):
+            b = sheet_neighbour(sheet, cells, r + dy, c + dx)
+            if b is None:
+                continue
+            ea = edge_strip(images[a], sides[0], ov).astype(np.float32)
+            eb = edge_strip(images[b], sides[1], ov).astype(np.float32)
+            if np.abs(ea - eb).mean() <= SAME_EDGE:
+                parent[root((a, sides[0]))] = root((b, sides[1]))
+    groups = {}
+    for e in list(parent):
+        groups.setdefault(root(e), []).append(e)
+    return [sorted(g, key=lambda e: (-uses[e[0]], e)) for g in groups.values() if len(g) > 1]
+
+
+def edge_strip(a, side, n):
+    if side in ("top", "bottom"):
+        return a[:n] if side == "top" else a[-n:]
+    return a[:, :n] if side == "left" else a[:, -n:]
+
+
+def match_edges(sheet, images, up, scale):
+    """Make edges that are shared in the source identical in the output, fading the broad part of each change inwards."""
+    out = {k: v.astype(np.float32) for k, v in up.items()}
+    n = sheet["overlap"] * scale
+    fade = 0.5 + 0.5 * np.cos(np.arange(1, EDGE_FADE + 1, dtype=np.float32) / (EDGE_FADE + 1) * np.pi)
+    groups = edge_groups(sheet, images)
+    for _ in range(EDGE_ROUNDS):
+        for group in groups:
+            want = edge_strip(out[group[0][0]], group[0][1], n).copy()
+            for name, side in group[1:]:
+                view = out[name] if side in ("left", "right") else out[name].transpose(1, 0, 2)
+                target = want if side in ("left", "right") else want.transpose(1, 0, 2)
+                if side in ("right", "bottom"):
+                    view, target = view[:, ::-1], target[:, ::-1]
+                m = min(EDGE_FADE, view.shape[1] // 2 - n)
+                delta = (target - view[:, :n]).mean(axis=1, keepdims=True)
+                broad = gaussian(np.pad(delta, ((0, 0), (12, 12), (0, 0)), mode="edge"), EDGE_BLUR)[:, 12:13]
+                view[:, :n] = target
+                if m > 0:
+                    view[:, n:n + m] += broad * fade[None, :m, None]
+    return {k: np.clip(np.rint(v), 0, 255).astype(np.uint8) for k, v in out.items()}
+
+
+def process(rgba, scale, method, modes, engine=None, look=None, around=None, seed=1):
+    """Upscale an HxWx4 uint8 image by an integer factor; returns an (h*scale)x(w*scale)x4 uint8 array.
+
+    look is one of the STRONG recipes; around is the image already padded by PAD pixels of its real neighbours."""
     h, w = rgba.shape[:2]
     alpha = rgba[..., 3]
     rgb = rgba[..., :3].astype(np.float32)
@@ -218,14 +452,22 @@ def process(rgba, scale, method, modes, engine=None):
     if (alpha < 255).any():
         rgb = bleed(rgb, alpha > 0)
     p = min(PAD, max(h, w))
-    padded = pad_array(np.concatenate([rgb, alpha[..., None].astype(np.float32)], axis=2), p, modes)
+    if around is not None:
+        p = PAD
+        padded = around.astype(np.float32)
+    else:
+        padded = pad_array(np.concatenate([rgb, alpha[..., None].astype(np.float32)], axis=2), p, modes)
     up_rgb = upscale_rgb(padded[..., :3], scale, method, engine)
+    if look is not None and method not in ("crisp", "smooth"):
+        up_rgb = strengthen(up_rgb, padded[..., :3], look if binary else STRONG["sprite"], seed, p, modes)
     up_a = resize(np.clip(padded[..., 3:], 0, 255).astype(np.uint8), (padded.shape[1] * scale, padded.shape[0] * scale))
     crop = (slice(p * scale, (p + h) * scale), slice(p * scale, (p + w) * scale))
     up_rgb, up_a = up_rgb[crop], up_a[crop][..., 0]
     if binary and (alpha == 0).any():
         up_a = smoothstep_alpha(up_a, scale)
     up_a = np.clip(np.rint(up_a), 0, 255).astype(np.uint8)
+    if look is not None and around is None and method not in ("crisp", "smooth"):
+        up_rgb = keep_average(up_rgb, up_a, rgb, alpha)
     if (up_a < 255).any():
         up_rgb = bleed(up_rgb, up_a > 0, max_iter=2 * scale + 8)
     return np.concatenate([np.clip(np.rint(up_rgb), 0, 255).astype(np.uint8), up_a[..., None]], axis=2)
@@ -240,9 +482,9 @@ def out_name(rel):
     return rel[:-4] + ".png" if rel.endswith(".jpg") else rel
 
 
-def fingerprint(data, category, method, scale, modes, model):
+def fingerprint(data, category, method, scale, modes, model, extra=""):
     h = hashlib.sha1(data)
-    h.update(f"|{category}|{method}|{scale}|{modes}|{model}|{RECIPE_VERSION}".encode())
+    h.update(f"|{category}|{method}|{scale}|{modes}|{model}|{RECIPE_VERSION}{extra}".encode())
     return h.hexdigest()
 
 
@@ -318,6 +560,36 @@ def parse_scales(text, default):
     return scales
 
 
+def load_sheets(path, jobs):
+    """The sheets of a --layout file whose tiles are all in the plan, as (sheet, jobs of its tiles)."""
+    if not path:
+        return []
+    by_rel = {j["rel"]: j for j in jobs}
+    with open(path) as f:
+        sheets = json.load(f)["sheets"]
+    found = []
+    for sheet in sheets:
+        if sheet.get("look", "sprite") not in STRONG:
+            raise SystemExit(f"--layout: unknown look {sheet['look']!r}; use one of {', '.join(STRONG)}")
+        names = sorted(set(sheet_cells(sheet).values()))
+        if all(n in by_rel for n in names):
+            found.append((sheet, [by_rel[n] for n in names]))
+        elif any(n in by_rel for n in names):
+            raise SystemExit("--layout: a sheet is only partly selected; widen --only or drop --limit")
+    return found
+
+
+def upscale_group(group, sheet, images, engine, strong):
+    """Upscale one texture, or all the tiles of a sheet together. Returns {rel: output array}."""
+    out = {}
+    for j, method in group:
+        rel = j["rel"]
+        look = STRONG.get(sheet.get("look", j["category"]) if sheet else j["category"]) if strong else None
+        around = pad_from_sheet(sheet, images, rel, PAD) if sheet else None
+        out[rel] = process(images[rel], j["scale"], method, j["modes"], engine, look, around, zlib.crc32(rel.encode()))
+    return match_edges(sheet, images, out, group[0][0]["scale"]) if sheet else out
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default="assets/png")
@@ -329,6 +601,8 @@ def main(argv):
     ap.add_argument("--scales", help="per-category scales, e.g. all=2 or model=4,ui=8,backdrop=4")
     ap.add_argument("--terrain-pad", choices=("game", "wrap", "clamp", "mirror"), default="wrap",
                     help="edge mode used to pad terrain tiles ('game' uses the game's own flags: clamp)")
+    ap.add_argument("--strong", action="store_true", help="bolder colour, grain and lines for the neural categories")
+    ap.add_argument("--layout", help="JSON file of textures that sit side by side in the game (see above)")
     ap.add_argument("--only", action="append", help="only files whose path contains this text (repeatable)")
     ap.add_argument("--limit", type=int, help="stop after this many files (for trials)")
     ap.add_argument("--device", default="cuda" if os.environ.get("CUDA_VISIBLE_DEVICES") != "" else "cpu")
@@ -383,28 +657,48 @@ def main(argv):
             json.dump(done, f, indent=0, sort_keys=True)
         os.replace(dpath + ".tmp", dpath)
 
+    sheets = load_sheets(args.layout, jobs)
+    joined = {j["rel"] for _, members in sheets for j in members}
+    groups = [(sheet, members) for sheet, members in sheets] + [(None, [j]) for j in jobs if j["rel"] not in joined]
     skipped = made = 0
-    for i, j in enumerate(jobs, 1):
-        rel, out = j["rel"], out_name(j["rel"])
-        with open(os.path.join(args.src, rel), "rb") as f:
-            data = f.read()
-        used = j["method"] if (j["method"] != NEURAL or engine is not None) else "lanczos"
-        fp = fingerprint(data, j["category"], used, j["scale"], j["modes"], model_name if used == NEURAL else "-")
-        outpath = os.path.join(args.dst, *out.split("/"))
-        if done.get(out, {}).get("fingerprint") == fp and os.path.isfile(outpath):
-            skipped += 1
+    for sheet, members in groups:
+        data = {}
+        for j in members:
+            with open(os.path.join(args.src, j["rel"]), "rb") as f:
+                data[j["rel"]] = f.read()
+        joint = ""
+        if sheet:
+            h = hashlib.sha1(json.dumps(sheet, sort_keys=True).encode())
+            for rel in sorted(data):
+                h.update(data[rel])
+            joint = f"|sheet:{h.hexdigest()}"
+        group, prints = [], {}
+        for j in members:
+            used = j["method"] if (j["method"] != NEURAL or engine is not None) else "lanczos"
+            look = f"|{STRONG_VERSION}" if args.strong and j["category"] in STRONG else ""
+            group.append((j, used))
+            prints[j["rel"]] = fingerprint(data[j["rel"]], j["category"], used, j["scale"], j["modes"],
+                                           model_name if used == NEURAL else "-", look + joint)
+        paths = {r: os.path.join(args.dst, *out_name(r).split("/")) for r in data}
+        if all(done.get(out_name(r), {}).get("fingerprint") == prints[r] and os.path.isfile(paths[r]) for r in data):
+            skipped += len(members)
             continue
-        rgba = load_rgba(os.path.join(args.src, rel))
-        res = process(rgba, j["scale"], used, j["modes"], engine)
-        os.makedirs(os.path.dirname(outpath), exist_ok=True)
-        Image.fromarray(res, "RGBA").save(outpath, optimize=False)
-        done[out] = {"source": rel, "fingerprint": fp, "category": j["category"], "method": used, "scale": j["scale"],
-                     "mode_s": j["modes"][0], "mode_t": j["modes"][1],
-                     "src_size": [rgba.shape[1], rgba.shape[0]], "out_size": [res.shape[1], res.shape[0]]}
-        made += 1
-        if made % 25 == 0:
-            save()
-            print(f"[{i}/{len(jobs)}] {made} upscaled, {skipped} up to date", flush=True)
+        images = {r: load_rgba(os.path.join(args.src, r)) for r in data}
+        if sheet and len({(images[j["rel"]].shape, j["scale"]) for j in members}) != 1:
+            raise SystemExit("--layout: the tiles of a sheet must share one size and scale")
+        results = upscale_group(group, sheet, images, engine, args.strong)
+        for j, used in group:
+            rel, out = j["rel"], out_name(j["rel"])
+            rgba, res = images[rel], results[rel]
+            os.makedirs(os.path.dirname(paths[rel]), exist_ok=True)
+            Image.fromarray(res, "RGBA").save(paths[rel], optimize=False)
+            done[out] = {"source": rel, "fingerprint": prints[rel], "category": j["category"], "method": used,
+                         "scale": j["scale"], "mode_s": j["modes"][0], "mode_t": j["modes"][1],
+                         "src_size": [rgba.shape[1], rgba.shape[0]], "out_size": [res.shape[1], res.shape[0]]}
+            made += 1
+            if made % 25 == 0:
+                save()
+                print(f"[{made + skipped}/{len(jobs)}] {made} upscaled, {skipped} up to date", flush=True)
     save()
     print(f"{made} upscaled, {skipped} up to date, {len(jobs)} total; see {dpath}")
     return 0

@@ -7,6 +7,7 @@
 #include <PR/sptask.h>
 #include "../src/audio/mixer.h"
 #include "../src/rdram.h"
+#include "fixtures.h"
 
 enum { KIND_RAW, KIND_HALVES, KIND_BLOCKS, KIND_ECHO };
 
@@ -41,10 +42,6 @@ static Typed typed[8];
 static int typed_count;
 static Range writes[4096];
 static int write_count;
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
 
 static void put_be32(FILE *f, u32 v) {
     u8 b[4] = {(u8)(v >> 24), (u8)(v >> 16), (u8)(v >> 8), (u8)v};
@@ -145,24 +142,6 @@ static int by_start(const void *a, const void *b) {
         return x->start < y->start ? -1 : 1;
     }
     return x->size < y->size ? -1 : x->size > y->size;
-}
-
-static u8 *slurp(const char *path, long *size) {
-    FILE *f = fopen(path, "rb");
-    u8 *data;
-    if (f == NULL) {
-        return NULL;
-    }
-    fseek(f, 0, SEEK_END);
-    *size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    data = malloc(*size > 0 ? (size_t)*size : 1);
-    if (data != NULL && fread(data, 1, (size_t)*size, f) != (size_t)*size) {
-        free(data);
-        data = NULL;
-    }
-    fclose(f);
-    return data;
 }
 
 static int load_ucode_data(const char *rom_path) {

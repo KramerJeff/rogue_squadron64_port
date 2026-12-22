@@ -1,8 +1,7 @@
 #include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
+#include "trace.h"
+#include "convert.h"
 #include "hmt.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -15,53 +14,23 @@ void *rs_malloc(u32 size, u16 flags);
 #define NABOO_MAX_TEXTURES 40
 #define ALIGN8(x) (((x) + 7) & ~(size_t)7)
 
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
+static const Rs64Field material_fields[] = {
+    {RS64_F_U16, 0x00, offsetof(struct material_entry, material_type), 2, NULL},
+    {RS64_F_U32, 0x04, offsetof(struct material_entry, misc_float), 3, NULL},
+    {RS64_F_BYTES, 0x10, offsetof(struct material_entry, alwaysa), 0x14, NULL},
+    {RS64_F_END, 0, 0, 0, NULL},
+};
+static const Rs64Struct material_struct = {"material", N64_MATERIAL, sizeof(struct material_entry), material_fields};
 
-static u16 be16(const u8 *p) {
-    return (u16)((p[0] << 8) | p[1]);
-}
-
-static void material(struct material_entry *m, const u8 *src) {
-    u32 v;
-    m->material_type = be16(src);
-    m->texture_index = be16(src + 2);
-    v = be32(src + 4);
-    memcpy(&m->misc_float, &v, 4);
-    v = be32(src + 8);
-    memcpy(&m->one, &v, 4);
-    m->zero = be32(src + 0xC);
-    m->alwaysa = src[0x10];
-    memcpy(m->pad, src + 0x11, 3);
-    memcpy(m->material_name, src + 0x14, 16);
-}
-
-static void *resolve(u8 *raw, u32 size, u32 offset, int *bad) {
-    if (offset == 0) {
-        return NULL;
-    }
-    if (offset >= size) {
-        *bad = 1;
-        return NULL;
-    }
-    return raw + offset;
-}
-
-static void texture(struct texture_entry *e, const u8 *src, u8 *raw, u32 size, int *bad) {
-    int i;
-    for (i = 0; i < 8; i++) {
-        e->pixel_offsets[i] = resolve(raw, size, be32(src + i * 4), bad);
-    }
-    e->plte_offset = resolve(raw, size, be32(src + 0x20), bad);
-    e->texture_name_offset = resolve(raw, size, be32(src + 0x24), bad);
-    e->width = be16(src + 0x28);
-    e->height = be16(src + 0x2A);
-    e->one = src[0x2C];
-    e->bit_depth = src[0x2D];
-    e->flags_type = be16(src + 0x2E);
-    memcpy(&e->transparency_color, src + 0x30, 4);
-}
+static const Rs64Field texture_fields[] = {
+    {RS64_F_OFFSET, 0x00, offsetof(struct texture_entry, pixel_offsets), 10, NULL},
+    {RS64_F_U16, 0x28, offsetof(struct texture_entry, width), 2, NULL},
+    {RS64_F_BYTES, 0x2C, offsetof(struct texture_entry, one), 2, NULL},
+    {RS64_F_U16, 0x2E, offsetof(struct texture_entry, flags_type), 1, NULL},
+    {RS64_F_BYTES, 0x30, offsetof(struct texture_entry, transparency_color), 4, NULL},
+    {RS64_F_END, 0, 0, 0, NULL},
+};
+static const Rs64Struct texture_struct = {"texture", N64_TEXTURE, sizeof(struct texture_entry), texture_fields};
 
 struct Rs64HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags) {
     u32 materials;
@@ -73,7 +42,6 @@ struct Rs64HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags) {
     u8 *raw;
     struct Rs64HmtFile *h;
     int bad = 0;
-    u32 i;
 
     if (size < 8) {
         return NULL;
@@ -106,23 +74,17 @@ struct Rs64HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags) {
     memcpy(raw, file, size);
     h = (struct Rs64HmtFile *)block;
     h->material_count = (u16)materials;
-    for (i = 0; i < materials; i++) {
-        material(&h->materials[i], file + 8 + i * N64_MATERIAL);
-    }
+    rs64_convert_into(&material_struct, materials, file + 8, h->materials, raw, size);
     if (tex_off != 0) {
         struct Rs64HmtTextureSection *s = (struct Rs64HmtTextureSection *)(block + head);
         s->count = (u16)tex_count;
-        for (i = 0; i < tex_count; i++) {
-            texture(&s->ents[i], file + tex_off + 4 + i * N64_TEXTURE, raw, size, &bad);
-        }
+        bad = rs64_convert_into(&texture_struct, tex_count, file + tex_off + 4, s->ents, raw, size);
         h->textures = s;
     }
     if (bad) {
         fprintf(stderr, "rs64: HMT texture has an offset past its end (size 0x%X)\n", size);
     }
-    if (getenv("RS64_ASSET_TRACE") != NULL) {
-        fprintf(stderr, "asset: hmt size 0x%X materials %u textures %u\n", size, materials, tex_count);
-    }
+    asset_trace("hmt size 0x%X materials %u textures %u\n", size, materials, tex_count);
     return h;
 }
 

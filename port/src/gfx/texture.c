@@ -13,6 +13,7 @@
 #define TLUT_BASE 0x800
 #define KEEP_FRAMES 8
 #define BUDGET_BYTES (64u << 20)
+#define HD_NEW_PER_FRAME 4
 
 typedef struct {
     u64 key;
@@ -41,6 +42,7 @@ static u32 entry_bytes;
 static u32 frame_clock = 1;
 static u32 decode_count;
 static Memo memo[8];
+static u32 hd_level;
 
 u32 rs64_gfx_texture_decode_count(void) {
     return decode_count;
@@ -253,6 +255,23 @@ static Entry *insert(u64 key, u32 texels) {
     return find(key);
 }
 
+static int hd_turn(Rs64GfxFrame *f, u64 key) {
+    if (!f->hd_begun) {
+        f->hd_begun = 1;
+        f->hd_all = rs64_hd_pack_trim_drawn() || hd_level != rs64_gfx_texture_tag_clears();
+        hd_level = rs64_gfx_texture_tag_clears();
+    }
+    if (rs64_hd_pack_is_drawn(key)) {
+        return 1;
+    }
+    if (f->hd_new >= HD_NEW_PER_FRAME && !f->hd_all) {
+        return 0;
+    }
+    rs64_hd_pack_mark_drawn(key);
+    f->hd_new++;
+    return 1;
+}
+
 static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32 h) {
     u16 tag_w = 0;
     u16 tag_h = 0;
@@ -280,6 +299,9 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
         if (f->textures[i].key == key) {
             return (int)i;
         }
+    }
+    if (!hd_turn(f, key)) {
+        return -1;
     }
     tex = add_texture(f);
     memset(tex, 0, sizeof(*tex));

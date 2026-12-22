@@ -6,7 +6,7 @@
 
 #define STORED_MAX 65535u
 
-static const u8 signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+const u8 rs64_png_signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
 static u32 crc_table[256];
 
@@ -25,7 +25,7 @@ static void crc_init(void) {
     }
 }
 
-static u32 crc(const u8 *p, size_t n) {
+u32 rs64_png_crc(const u8 *p, size_t n) {
     u32 c = 0xFFFFFFFFu;
     size_t i;
     crc_init();
@@ -35,7 +35,7 @@ static u32 crc(const u8 *p, size_t n) {
     return c ^ 0xFFFFFFFFu;
 }
 
-static u32 adler(const u8 *p, size_t n) {
+u32 rs64_png_adler(const u8 *p, size_t n) {
     u32 a = 1;
     u32 b = 0;
     size_t i;
@@ -53,10 +53,6 @@ static void put32(u8 *p, u32 v) {
     p[3] = (u8)v;
 }
 
-static u32 get32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
-}
-
 static int write_chunk(FILE *f, const char *kind, const u8 *data, size_t n) {
     u8 head[8];
     u8 tail[4];
@@ -72,7 +68,7 @@ static int write_chunk(FILE *f, const char *kind, const u8 *data, size_t n) {
     if (n != 0) {
         memcpy(body + 4, data, n);
     }
-    put32(tail, crc(body, n + 4));
+    put32(tail, rs64_png_crc(body, n + 4));
     ok = fwrite(head, 1, 8, f) == 8 && (n == 0 || fwrite(data, 1, n, f) == n) && fwrite(tail, 1, 4, f) == 4;
     free(body);
     return ok;
@@ -114,7 +110,7 @@ int rs64_png_write(const char *path, const u8 *rgba, int width, int height) {
         at += n;
         done += n;
     } while (done < raw_size);
-    put32(z + at, adler(raw, raw_size));
+    put32(z + at, rs64_png_adler(raw, raw_size));
     at += 4;
 
     put32(ihdr, (u32)width);
@@ -124,7 +120,7 @@ int rs64_png_write(const char *path, const u8 *rgba, int width, int height) {
     ihdr[10] = ihdr[11] = ihdr[12] = 0;
 
     f = fopen(path, "wb");
-    ok = f != NULL && fwrite(signature, 1, 8, f) == 8 && write_chunk(f, "IHDR", ihdr, 13) &&
+    ok = f != NULL && fwrite(rs64_png_signature, 1, 8, f) == 8 && write_chunk(f, "IHDR", ihdr, 13) &&
          write_chunk(f, "IDAT", z, at) && write_chunk(f, "IEND", NULL, 0);
     if (f != NULL && fclose(f) != 0) {
         ok = 0;
@@ -132,137 +128,4 @@ int rs64_png_write(const char *path, const u8 *rgba, int width, int height) {
     free(raw);
     free(z);
     return ok ? 0 : -1;
-}
-
-static u8 *read_file(const char *path, size_t *size) {
-    FILE *f = fopen(path, "rb");
-    long n;
-    u8 *data;
-
-    if (f == NULL) {
-        return NULL;
-    }
-    fseek(f, 0, SEEK_END);
-    n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    data = n > 0 ? malloc((size_t)n) : NULL;
-    if (data != NULL && fread(data, 1, (size_t)n, f) != (size_t)n) {
-        free(data);
-        data = NULL;
-    }
-    fclose(f);
-    *size = (size_t)n;
-    return data;
-}
-
-static int inflate_stored(const u8 *z, size_t zn, u8 *out, size_t out_size) {
-    size_t at = 2;
-    size_t done = 0;
-    int last = 0;
-
-    if (zn < 6 || (z[0] & 0x0F) != 8 || ((z[0] << 8) | z[1]) % 31 != 0 || (z[1] & 0x20)) {
-        return 0;
-    }
-    while (!last) {
-        size_t n;
-        if (at + 5 > zn || (z[at] & 0x06) != 0) {
-            return 0;
-        }
-        last = z[at] & 1;
-        n = z[at + 1] | (z[at + 2] << 8);
-        if ((n ^ (z[at + 3] | (z[at + 4] << 8))) != 0xFFFF) {
-            return 0;
-        }
-        at += 5;
-        if (at + n > zn || done + n > out_size) {
-            return 0;
-        }
-        memcpy(out + done, z + at, n);
-        at += n;
-        done += n;
-    }
-    return done == out_size && at + 4 <= zn && get32(z + at) == adler(out, out_size);
-}
-
-int rs64_png_read(const char *path, u8 **rgba, int *width, int *height) {
-    size_t size = 0;
-    u8 *file = read_file(path, &size);
-    u8 *z = NULL;
-    size_t zn = 0;
-    u8 *raw = NULL;
-    u8 *pixels = NULL;
-    size_t at = 8;
-    u32 w = 0;
-    u32 h = 0;
-    int ended = 0;
-    size_t row;
-    size_t y;
-
-    *rgba = NULL;
-    if (file == NULL || size < 8 || memcmp(file, signature, 8) != 0) {
-        goto fail;
-    }
-    while (!ended) {
-        u32 n;
-        const u8 *kind;
-        if (at + 12 > size) {
-            goto fail;
-        }
-        n = get32(file + at);
-        kind = file + at + 4;
-        if (n > size - at - 12 || crc(kind, n + 4) != get32(file + at + 8 + n)) {
-            goto fail;
-        }
-        if (memcmp(kind, "IHDR", 4) == 0) {
-            const u8 *d = file + at + 8;
-            if (n != 13 || d[8] != 8 || d[9] != 6 || d[10] != 0 || d[11] != 0 || d[12] != 0) {
-                goto fail;
-            }
-            w = get32(d);
-            h = get32(d + 4);
-            if (w == 0 || h == 0 || w > 16384 || h > 16384) {
-                goto fail;
-            }
-        } else if (memcmp(kind, "IDAT", 4) == 0) {
-            u8 *grown = realloc(z, zn + n);
-            if (grown == NULL) {
-                goto fail;
-            }
-            z = grown;
-            memcpy(z + zn, file + at + 8, n);
-            zn += n;
-        } else if (memcmp(kind, "IEND", 4) == 0) {
-            ended = 1;
-        }
-        at += 12 + n;
-    }
-    if (w == 0) {
-        goto fail;
-    }
-    row = (size_t)w * 4 + 1;
-    raw = malloc(row * h);
-    pixels = malloc((size_t)w * h * 4);
-    if (raw == NULL || pixels == NULL || !inflate_stored(z, zn, raw, row * h)) {
-        goto fail;
-    }
-    for (y = 0; y < h; y++) {
-        if (raw[y * row] != 0) {
-            goto fail;
-        }
-        memcpy(pixels + y * (size_t)w * 4, raw + y * row + 1, (size_t)w * 4);
-    }
-    free(file);
-    free(z);
-    free(raw);
-    *rgba = pixels;
-    *width = (int)w;
-    *height = (int)h;
-    return 0;
-
-fail:
-    free(file);
-    free(z);
-    free(raw);
-    free(pixels);
-    return -1;
 }

@@ -12,15 +12,12 @@
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#include "fixtures.h"
 
-static u32 addr32(void *p) {
-    return (u32)(uintptr_t)p;
-}
+FX_ARENA(0x100000, 0x1000)
 
 static Gfx *arena_list(int slot) {
-    Gfx *g = (Gfx *)(rs64_rdram_base() + 0x100000 + slot * 0x1000);
-    memset(g, 0, 0x1000);
-    return g + 1;
+    return (Gfx *)arena(slot) + 1;
 }
 
 static u32 list_addr(Gfx *commands) {

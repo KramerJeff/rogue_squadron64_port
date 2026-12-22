@@ -11,24 +11,7 @@ void *rs_malloc(u32 size, u16 flags) {
 }
 
 #include "rs64_test.h"
-
-static void put32(u8 *p, u32 v) {
-    p[0] = v >> 24;
-    p[1] = v >> 16;
-    p[2] = v >> 8;
-    p[3] = v;
-}
-
-static void put16(u8 *p, u16 v) {
-    p[0] = v >> 8;
-    p[1] = v;
-}
-
-static void putf(u8 *p, f32 f) {
-    union { f32 f; u32 u; } v;
-    v.f = f;
-    put32(p, v.u);
-}
+#include "fixtures.h"
 
 #define LIGHT_AT 0x30
 #define TILE_AT (LIGHT_AT + 0xC + 2 * 0x20)

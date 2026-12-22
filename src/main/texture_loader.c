@@ -587,6 +587,7 @@ void initTextureLUTAndAllocBuffers(u16 textureSlots, u16 tlutSlots) {
     }
     gTextureArenaNext = gTextureArenaStart;
     gTlutArenaLow = gTextureArenaEnd;
+    rs64_gfx_clear_texture_tags();
 }
 
 void destroyTextureLUTs(void) {

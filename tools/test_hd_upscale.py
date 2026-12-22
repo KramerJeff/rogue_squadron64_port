@@ -159,6 +159,188 @@ class HdUpscaleTest(unittest.TestCase):
             Image.new("RGBA", (5, 5)).save(os.path.join(dst, "data/fonts/f.png"))
             self.assertEqual(hd.main(["x", "--src", src, "--dst", dst, "--verify"]), 1)
 
+    def test_match_colour_restores_the_source_average(self):
+        hd = self.hd
+        src = np.full((8, 8, 3), 100, np.float32)
+        src[:, 4:] = 160
+        up = hd.resize(src, (32, 32)) + 25
+        out = hd.match_colour(up, src)
+        self.assertLess(abs(out.mean() - src.mean()), 1.0)
+        self.assertEqual(out.shape, up.shape)
+
+    def test_sharpen_strengthens_edges_without_halos(self):
+        hd = self.hd
+        a = np.full((32, 32, 3), 80, np.float32)
+        a[:, 16:] = 160
+        soft = hd.gaussian(a, 2.0)
+        look = hd.STRONG["model"]
+        out = hd.sharpen(soft, look)
+        self.assertGreater(out[16, 18, 0] - out[16, 13, 0], soft[16, 18, 0] - soft[16, 13, 0] + 5)
+        self.assertGreaterEqual(out.min(), 80 - look["room"] - 0.01)
+        self.assertLessEqual(out.max(), 160 + look["room"] + 0.01)
+
+    def test_dark_lines_finds_thin_lines_and_not_broad_shapes(self):
+        hd = self.hd
+        luma = np.full((40, 80, 1), 150, np.float32)
+        luma[:, 20:23] = 90
+        luma[:, 50:] = 60
+        out = hd.dark_lines(luma)
+        self.assertEqual(out[20, 21, 0], 60)
+        self.assertEqual(out[20, 65, 0], 0)
+        self.assertEqual(out[20, 35, 0], 0)
+
+    def test_no_strong_recipe_makes_the_source_s_own_contrast_much_larger(self):
+        hd = self.hd
+        src = np.random.RandomState(8).randint(80, 170, (32, 32, 3)).astype(np.float32)
+        src = hd.gaussian(src, 1.5) * 3 - 250
+        up = hd.resize(src, (128, 128), Image.BILINEAR)
+        for name, look in hd.STRONG.items():
+            out = hd.strengthen(up, src, look)
+            ratio = hd.contrast(hd.resize(out, (32, 32), Image.BOX)) / hd.contrast(src)
+            self.assertLess(ratio, look["contrast"] + 0.03, name)
+            self.assertGreater(ratio, 0.9, name)
+
+    def test_keeping_the_average_leaves_black_black(self):
+        rgb = np.zeros((16, 16, 3), np.float32)
+        rgb[4:12, 4:12] = 200
+        up = np.zeros((64, 64, 3), np.float32)
+        up[18:46, 18:46] = 200
+        out = self.hd.keep_average(up, np.full((64, 64), 255), rgb, np.full((16, 16), 255))
+        self.assertEqual(out[0, 0].max(), 0)
+        self.assertLess(abs(out.mean() - rgb.mean()), 1)
+
+    def test_every_strong_recipe_keeps_the_average_colour(self):
+        hd = self.hd
+        rgba = np.random.RandomState(5).randint(60, 200, (24, 24, 4)).astype(np.uint8)
+        rgba[..., 3] = 255
+        rgba[4:20, 4:20, :3] = (250, 8, 2)
+        for name, look in hd.STRONG.items():
+            out = hd.process(rgba, 4, "esrgan", ("wrap", "wrap"), look=look)
+            drift = np.abs(out[..., :3].mean(axis=(0, 1)) - rgba[..., :3].mean(axis=(0, 1))).max()
+            self.assertLess(drift, 1, name)
+
+    def test_regrain_puts_back_lost_grain_only_where_the_source_has_it(self):
+        hd = self.hd
+        src = np.full((32, 32, 3), 128, np.float32)
+        src[:, :16] += np.random.RandomState(2).normal(0, 12, (32, 16, 1))
+        flat = np.full((128, 128, 3), 128, np.float32)
+        out = hd.regrain(flat, src, 1.0)
+        self.assertGreater(out[:, 8:48].std(), 5)
+        self.assertLess(out[:, 80:120].std(), 1.5)
+        self.assertLess(abs(out.mean() - 128), 1.0)
+        self.assertTrue(np.array_equal(out, hd.regrain(flat, src, 1.0)))
+
+    def test_strong_keeps_alpha_and_plain_output(self):
+        hd = self.hd
+        rgba = np.random.RandomState(3).randint(0, 256, (12, 12, 4)).astype(np.uint8)
+        rgba[..., 3] = 255
+        rgba[:4, :4, 3] = 0
+        plain = hd.process(rgba, 4, "esrgan", ("wrap", "clamp"))
+        strong = hd.process(rgba, 4, "esrgan", ("wrap", "clamp"), look=hd.STRONG["model"])
+        self.assertTrue(np.array_equal(plain[..., 3], strong[..., 3]))
+        self.assertFalse(np.array_equal(plain[..., :3], strong[..., :3]))
+
+    def test_fingerprint_changes_only_for_the_new_options(self):
+        hd = self.hd
+        base = hd.fingerprint(b"x", "model", "esrgan", 4, ("wrap", "wrap"), "m")
+        self.assertEqual(base, hd.fingerprint(b"x", "model", "esrgan", 4, ("wrap", "wrap"), "m", ""))
+        self.assertNotEqual(base, hd.fingerprint(b"x", "model", "esrgan", 4, ("wrap", "wrap"), "m", "strong"))
+
+    def cut_sheet(self):
+        y, x = np.mgrid[0:15, 0:28]
+        big = np.zeros((15, 28, 4), np.uint8)
+        big[..., 0] = 128 + 80 * np.sin(x / 28.0 * 2 * np.pi) + 20 * np.cos(y / 3.0)
+        big[..., 1] = big[..., 2] = big[..., 0]
+        big[..., 3] = 255
+        big = np.concatenate([big, big[:, :1]], axis=1)
+        images = {}
+        grid = []
+        for r in range(2):
+            grid.append([])
+            for c in range(4):
+                rel = f"t{r}{c}.png"
+                images[rel] = big[r * 7:r * 7 + 8, c * 7:c * 7 + 8]
+                grid[r].append(rel)
+        return {"overlap": 1, "wrap_x": True, "grid": grid}, images
+
+    def test_sheet_padding_uses_the_real_neighbours(self):
+        hd = self.hd
+        sheet, images = self.cut_sheet()
+        out = hd.pad_from_sheet(sheet, images, "t01.png", 4)
+        self.assertEqual(out.shape, (16, 16, 4))
+        self.assertTrue(np.array_equal(out[4:12, 4:12], images["t01.png"]))
+        self.assertTrue(np.array_equal(out[4:12, 12:], images["t02.png"][:, 1:5]))
+        self.assertTrue(np.array_equal(out[4:12, :4], images["t00.png"][:, 3:7]))
+        self.assertTrue(np.array_equal(out[12:, 4:12], images["t11.png"][1:5]))
+        wrapped = hd.pad_from_sheet(sheet, images, "t00.png", 4)
+        self.assertTrue(np.array_equal(wrapped[4:12, :4], images["t03.png"][:, 3:7]))
+
+    def test_shared_edges_match_after_upscaling(self):
+        hd = self.hd
+        sheet, images = self.cut_sheet()
+        noise = np.random.RandomState(4)
+        up = {k: np.clip(hd.process(v, 4, "smooth", ("clamp", "clamp")).astype(np.float32) +
+                         noise.normal(0, 6, (32, 32, 4)), 0, 255).astype(np.uint8) for k, v in images.items()}
+        out = hd.match_edges(sheet, images, up, 4)
+        g = sheet["grid"]
+        for r in range(2):
+            for c in range(4):
+                a, b = out[g[r][c]].astype(int), out[g[r][(c + 1) % 4]].astype(int)
+                self.assertLessEqual(abs(a[:, -4:, :3] - b[:, :4, :3]).max(), 2)
+        for c in range(4):
+            a, b = out[g[0][c]].astype(int), out[g[1][c]].astype(int)
+            self.assertLessEqual(abs(a[-4:, :, :3] - b[:4, :, :3]).max(), 2)
+        self.assertTrue(np.array_equal(out["t01.png"][12:20, 12:20], up["t01.png"][12:20, 12:20]))
+
+    def test_edge_changes_leave_no_streaks_inside_the_tile(self):
+        hd = self.hd
+        images = {"a.png": np.full((16, 16, 4), 100, np.uint8), "b.png": np.full((16, 16, 4), 100, np.uint8)}
+        up = {k: np.full((64, 64, 4), 100, np.uint8) for k in images}
+        up["a.png"][::2] = 130
+        up["a.png"][1::2] = 70
+        out = hd.match_edges({"overlap": 1, "grid": [["a.png", "b.png", "a.png"]]}, images, up, 4)
+        self.assertLess(out["b.png"][8:56, 5:59, 0].astype(int).std(), 1.0)
+
+    def test_edges_that_differ_in_the_source_are_left_alone(self):
+        hd = self.hd
+        images = {"a.png": np.full((8, 8, 4), 50, np.uint8), "b.png": np.full((8, 8, 4), 200, np.uint8)}
+        up = {k: np.repeat(np.repeat(v, 4, 0), 4, 1) for k, v in images.items()}
+        out = hd.match_edges({"overlap": 1, "grid": [["a.png", None, "a.png", "b.png"]]}, images, up, 4)
+        for k in up:
+            self.assertTrue(np.array_equal(out[k], up[k]))
+
+    def test_layout_with_an_unknown_look_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "layout.json")
+            with open(path, "w") as f:
+                json.dump({"sheets": [{"overlap": 1, "look": "skye", "grid": [["a.png"]]}]}, f)
+            with self.assertRaisesRegex(SystemExit, "skye"):
+                self.hd.load_sheets(path, [])
+
+    def test_layout_run_joins_tiles_and_leaves_the_rest_unchanged(self):
+        hd = self.hd
+        sheet, images = self.cut_sheet()
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "png")
+            os.makedirs(src)
+            for k, v in images.items():
+                Image.fromarray(v, "RGBA").save(os.path.join(src, k))
+            Image.fromarray(images["t00.png"], "RGBA").save(os.path.join(src, "lone.png"))
+            with open(os.path.join(d, "layout.json"), "w") as f:
+                json.dump({"sheets": [sheet]}, f)
+            base = ["x", "--src", src, "--method", "lanczos", "--dst"]
+            self.assertEqual(hd.main(base + [os.path.join(d, "a")]), 0)
+            self.assertEqual(hd.main(base + [os.path.join(d, "b"), "--layout", os.path.join(d, "layout.json")]), 0)
+
+            def px(folder, name):
+                return np.asarray(Image.open(os.path.join(d, folder, name))).astype(int)
+
+            self.assertTrue(np.array_equal(px("a", "lone.png"), px("b", "lone.png")))
+            seam = {f: abs(px(f, "t01.png")[:, -4:] - px(f, "t02.png")[:, :4]).max() for f in ("a", "b")}
+            self.assertGreater(seam["a"], 2)
+            self.assertLessEqual(seam["b"], 2)
+            self.assertEqual(hd.main(["x", "--src", src, "--dst", os.path.join(d, "b"), "--verify"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

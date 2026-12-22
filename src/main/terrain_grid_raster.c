@@ -1034,37 +1034,37 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
 struct TerrainRenderNode {
     struct TerrainRenderNode *next; /* 0x00 */
     struct TerrainRenderNode *prev; /* 0x04 */
-    intptr_t unk08;             /* 0x08 */
-    intptr_t unk0C;             /* 0x0C */
+    struct meshdef0 *unk08;     /* 0x08 */
+    struct meshdef0 *unk0C;     /* 0x0C */
     void *unk10;                /* 0x10 */
     s32 unk14;                  /* 0x14 */
     s32 unk18;                  /* 0x18 */
     Mat4x3 mtx;                 /* 0x1C */
     void *unk4C;                /* 0x4C */
-    intptr_t unk50;
-    intptr_t unk54;
+    struct meshdef1 *unk50;
+    struct meshdef1 *unk54;
     s32 meshFlags;
-    intptr_t unk5C;
+    void *unk5C;
     s32 unk60;
     s32 unk64;
     s32 unk68;
     void *faceList;
-    intptr_t unk70;
-    intptr_t unk74;
+    struct vertex *unk70;
+    struct vertex *unk74;
     u32 pad78;
     s32 pad7C;
     void *pad80[10];
     void *unkA8; /* 0xA8 */
     void *unkAC;
-    intptr_t unkB0;
+    struct meshdef1 *unkB0;
     s32 nearMeshFlags;
-    intptr_t unkB8;
+    void *unkB8;
     s32 unkBC;
     s32 unkC0;
     s32 unkC4;
     void *nearFaceList;
-    intptr_t unkCC;
-    intptr_t unkD0;
+    struct vertex *unkCC;
+    struct vertex *unkD0;
     u32 padD4;
     s32 padD8;
     void *padDC[10];

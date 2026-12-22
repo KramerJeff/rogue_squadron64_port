@@ -80,6 +80,7 @@ void rs64_gfx_set_pending_asset_key(const char *asset_key);
 void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
 void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);
 void rs64_gfx_on_texture_arena_free(unsigned int freed_addr, unsigned int freed_size, unsigned int arena_end);
+void rs64_gfx_name_level_tile(unsigned int rdram_addr, unsigned int index);
 void rs64_gfx_clear_texture_tags(void);
 
 #define RS64_WIDE_MARK_AREA 0x00575301u

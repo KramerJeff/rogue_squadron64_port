@@ -1,11 +1,33 @@
 #include "PR/ultratypes.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 u16 *packTlutEntriesRgba5551(u16 *dst, u16 flags, u8 *src, s16 count, u8 *trans);
 u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *trans);
 
 #include "rs64_test.h"
+
+void initTextureLUTAndAllocBuffers(u16 textureSlots, u16 tlutSlots);
+
+u8 *gTextureArenaStart;
+u8 *gTextureArenaEnd;
+u8 *gTextureArenaNext;
+u8 *gTlutArenaLow;
+static int name_clears;
+
+void *rs_malloc(u32 size, u16 flags) {
+    return calloc(1, size + 16);
+}
+
+void rs64_gfx_clear_texture_tags(void) {
+    name_clears++;
+}
+
+TEST(emptying_texture_memory_forgets_the_pack_names) {
+    initTextureLUTAndAllocBuffers(4, 4);
+    check(name_clears == 1, "a level change clears the names of the textures it drops");
+}
 
 TEST(rgba16_texels_in_n64_order) {
     u8 src[4] = {0x40, 0x01, 0x00, 0x20};

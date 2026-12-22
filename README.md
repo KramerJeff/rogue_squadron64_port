@@ -63,7 +63,7 @@ SDL2 is optional: without it `rs64` runs headless only. The Android build also n
    cmake --build build/native
    ```
    This compiles every `src/**/*.c` with clang and `-DTARGET_NATIVE` into the `rs64_game` object library, the port
-   code in `port/src/`, and links `build/native/rs64`. The port and the game code build at `-O2` with
+   code in `port/src/`, and links `build/native/rs64`. The game code builds at `-O2` and the port at `-O3`, both with
    `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with `-DRS64_OPTIMIZE=OFF` for an `-O0` build to
    debug.
 
@@ -169,11 +169,16 @@ Each game-code change the port needed, with its reason and its test, is listed i
 ```sh
 git remote add decomp https://github.com/KramerJeff/rogue_squadron64.git   # once
 git fetch decomp
-git merge decomp/master
+git merge --no-ff --no-commit decomp/master
+sh tools/port/record_decomp_merge.sh MERGE_HEAD
+git add docs/port/decomp_merge.txt
+git diff --cached --diff-filter=D --name-only HEAD -- port docs/port tools/port   # must print nothing
 ```
 
-Conflicts can only arise in the game files the port has changed (about 130 under `src/` and `include/`). Keep the
-port's change on top of the decomp's new code, then build and run the tests.
+The decomp's `master` still holds the port. If the last command prints anything, stop and ask the owner. Conflicts can
+arise in any file both sides changed, in `port/`, `docs/port/` and `tools/port/` as well as `src/` and `include/`. In
+game files keep the port's change on top of the decomp's new code, then build, run the tests and commit. `CLAUDE.md` has
+the full routine.
 
 ---
 
@@ -184,7 +189,7 @@ port's change on top of the decomp's new code, then build and run the tests.
 | `src/<segment>/<name>.c` | Game code, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. |
 | `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
 | `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). |
-| `port/src/` | The port: libultra stand-ins (`os/`), the renderer (`gfx/`, `gles/`), audio (`audio/`), the bottom screen (`bottom/`), asset converters (`assets/`), Android glue (`android/`). |
+| `port/src/` | The port: libultra stand-ins (`os/`), the renderer (`gfx/`, `gles/`), audio (`audio/`), the bottom screen (`bottom/`), asset converters (`assets/`), Android glue (`android/`), debug-only audio capture and PNG reader (`debug/`). |
 | `port/include/` | Headers that come before the game's on the include path. |
 | `port/tests/` | CTest programs, CMake test scripts and input scripts. |
 | `port/android/` | The Android app. |

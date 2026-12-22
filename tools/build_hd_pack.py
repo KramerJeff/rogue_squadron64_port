@@ -29,6 +29,9 @@ manifest.json, index.bin + <rel>.ktx2 entries for fast offset-based loading in t
 
 index.bin is the binary index rs64 reads. Packs made before it existed have only manifest.json;
 add the index to one with --add-index PACK.zip (the pack is rewritten through a temporary copy).
+
+--base PACK.zip starts from an existing pack of the same format: its entries are kept as they are, except those that
+--src also has, which are replaced.
 """
 
 KTX2_MAGIC = b"\xabKTX 20\xbb\r\n\x1a\n"
@@ -298,8 +301,19 @@ def cache_key(src_bytes, fmt, quality):
     return h.hexdigest()
 
 
+def copy_base_entries(base, zf, entries, fmt):
+    with zipfile.ZipFile(base, "r") as old:
+        meta = json.loads(old.read(manifest_name(old.namelist())).decode("utf-8"))
+        if meta.get("format") != fmt:
+            raise PackBuildError(f"{base} is {meta.get('format')}, not {fmt}")
+        for key, entry in meta["entries"].items():
+            if key not in entries:
+                zf.writestr(entry["ktx2"], old.read(entry["ktx2"]))
+                entries[key] = entry
+
+
 def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=None,
-               cache_dir=None, workers=None, only=None):
+               cache_dir=None, workers=None, only=None, base=None):
     if not os.path.isdir(src_dir):
         raise PackBuildError(f"source directory not found: {src_dir}")
     if fmt == "astc4x4":
@@ -366,6 +380,8 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
                     done_count += 1
                     if done_count % 200 == 0:
                         print(f"[{done_count}/{len(items)}] packed", flush=True)
+            if base:
+                copy_base_entries(base, zf, entries, fmt)
             pack_meta = {
                 "version": 1,
                 "format": fmt,
@@ -522,6 +538,7 @@ def main(argv):
     ap.add_argument("--cache", default="build/ktx2_cache", help="directory to cache compiled .ktx2 files")
     ap.add_argument("--workers", type=int, help="parallel compression workers")
     ap.add_argument("--only", action="append", help="only pack files matching substring (repeatable)")
+    ap.add_argument("--base", metavar="PACK", help="keep this pack's entries that --src does not replace")
     ap.add_argument("--verify", action="store_true", help="verify an existing --out pack archive and exit")
     ap.add_argument("--add-index", metavar="PACK", help="add index.bin to a pack built before it existed and exit")
     args = ap.parse_args(argv[1:])
@@ -544,7 +561,7 @@ def main(argv):
             return 1 if problems else 0
         meta = build_pack(args.src, args.out, fmt=args.format, quality=args.quality,
                           astcenc_bin=args.astcenc, cache_dir=args.cache,
-                          workers=args.workers, only=args.only)
+                          workers=args.workers, only=args.only, base=args.base)
     except PackBuildError as e:
         print(f"build_hd_pack: {e}", file=sys.stderr)
         return 1

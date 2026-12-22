@@ -28,6 +28,7 @@ Rs64Convert *rs64_convert_begin(const u8 *file, u32 size, u16 heap_flags);
 void *rs64_convert_at(Rs64Convert *c, const Rs64Struct *s, u32 file_offset, u32 count);
 void *rs64_convert_bytes(Rs64Convert *c, u32 file_offset, u32 size, int swap_width);
 void *rs64_convert_raw(Rs64Convert *c, u32 file_offset);
+int rs64_convert_into(const Rs64Struct *s, u32 count, const u8 *src, void *dst, u8 *raw, u32 size);
 int rs64_convert_end(Rs64Convert *c);
 
 #endif

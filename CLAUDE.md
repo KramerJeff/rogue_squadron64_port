@@ -56,14 +56,31 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 bash -c "cd /mnt/c/Users/jeffk/projects/r
 
 ## Merging from the decomp
 
+Do the merge on a branch, never on `master`. The remote is `decomp` (some checkouts call it `rs64`).
+
 ```
 git fetch decomp
-git merge decomp/master
+git merge --no-ff --no-commit decomp/master
+git diff --cached --stat HEAD                       # what the merge really changes
+sh tools/port/record_decomp_merge.sh MERGE_HEAD     # before the commit, in Git Bash
+git add docs/port/decomp_merge.txt
+git diff --cached --diff-filter=D --name-only HEAD -- port docs/port tools/port   # must print nothing
+git commit                                          # after the tests below
 ```
 
-Conflicts can only arise in game files the port has changed (about 130 under `src/` and `include/`). Resolve them by
-keeping the port's change on top of the decomp's new code. Then build, run the unit tests and the boot tests, and
-list them in the report. Do the merge on a branch, never on `master`.
+- The decomp's `master` still holds the port. `port/`, `docs/port/`, `tools/port/`, `CLAUDE.md` and `README.md` here
+  always win. If the check above prints anything (the record script also fails then), or the staged diff rolls any of
+  them back, stop and ask the owner: if the decomp deletes them, git removes the files this repository never changed
+  without a conflict.
+- `git log --stat HEAD..decomp/master` shows no files for merge commits; trust the staged diff.
+- Conflicts can arise in any file both sides changed: the game files under `src/` and `include/`, and the port's own
+  folders. In game files keep the port's change on top of the decomp's new code.
+- CTest `decomp_renames` reads `docs/port/decomp_merge.txt` (no git, no remote) and fails if a file the decomp
+  renamed is still at its old path or missing at its new one, or `src/` or `include/` code still uses a renamed
+  `symbol_files/` name. It also fails when `symbol_files/` differs from what was recorded. It cannot see a skipped
+  record step after a merge that only renames files, or renames of struct fields, types, locals and names that are not
+  in `symbol_files/`.
+- Then build, run the unit tests and the boot tests, and list them in the report.
 
 ## Native build and tests
 
@@ -75,8 +92,9 @@ python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/un
 
 - The build compiles every `src/**/*.c` with clang and `-DTARGET_NATIVE` into the `rs64_game` object library, and
   links `build/native/rs64`. Game tests (`port/tests/test_game_*.c`) compile or `#include` the game files from `src/`.
-- The port and the game code build at `-O2` with `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with
-  `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug. Game code keeps `-ffreestanding`; port code is built without it.
+- The game code builds at `-O2` and the port at `-O3`, both with `-ffp-contract=off
+  -fno-delete-null-pointer-checks`; configure with `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug. Game code keeps
+  `-ffreestanding`; port code is built without it.
 - Which native tests to run (owner decision, 2026-12-17). Every test carries one CTest label: `unit` (under about
   2 s; the set runs in about 16 s), `slow` (long difftests and audio replays), `boot` (boot, title, audio, golden)
   or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`
@@ -151,7 +169,8 @@ current pairing port each session (`adb connect <ip>:<port>`). The app is descri
   (`port/src/overlay_sections/<overlay>.h`, forced in by `port/CMakeLists.txt`).
 - `include/<segment>/<file>.h`: per-file prototypes. Game-wide types and globals are in `include/*.h`.
 - `port/src/`: the port (libultra stand-ins in `os/`, renderer in `gfx/` and `gles/`, audio in `audio/`, the bottom
-  screen in `bottom/`, asset converters in `assets/`, Android glue in `android/`). `port/include/`: headers that
+  screen in `bottom/`, asset converters in `assets/`, Android glue in `android/`, debug-only audio capture and PNG
+  reader in `debug/`). `port/include/`: headers that
   come before `include/` on the include path (`rs64_native.h`, fixed-width `PR/ultratypes.h`, `fp_asm_helpers.h`).
   Every game object and game test gets `rs64_game_prelude.h` through `-include` (`stddef.h`, `stdint.h`,
   `rs64_native.h`, `fp_asm_helpers.h`), so game files do not include those themselves (CTest `game_prelude_only`).

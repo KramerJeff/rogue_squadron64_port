@@ -103,29 +103,29 @@ struct ShadowFace {
 }; // size 0x28
 
 struct ShadowHob {
-    intptr_t nextMeshdef0;
-    intptr_t prevMeshdef0;
-    intptr_t parent;
-    intptr_t firstChild;
+    struct meshdef0 *nextMeshdef0;
+    struct meshdef0 *prevMeshdef0;
+    struct meshdef0 *parent;
+    struct meshdef0 *firstChild;
     void *meshdef1Ptr;
     s32 twoFloat0;
     u8 pad18[0x34];
-    intptr_t meshdef1Next; // meshdef1
-    intptr_t meshdef1Prev;
-    intptr_t sourceMesh;
+    struct meshdef1 *meshdef1Next; // meshdef1
+    struct meshdef1 *meshdef1Prev;
+    struct meshdef1 *sourceMesh;
     s32 meshdef1Flags;
-    intptr_t meshdef1Unk10;
+    void *meshdef1Unk10;
     s32 vertexCount0;
     s32 vertexCount1;
     s32 someFloat;
     void *facegroupPtr;
     Vec3f *vertexPtr0;
-    intptr_t vertexPtr1;
+    Vec3f *vertexPtr1;
     u32 pad78;
     s32 pad7C;
     void *pad80[10];
-    intptr_t facegroupNext; // facegroup
-    intptr_t facegroupPrev;
+    struct facegroup *facegroupNext; // facegroup
+    struct facegroup *facegroupPrev;
     struct ShadowFace *faceList;
     s32 faceCount;
     Vec3f verts[9];

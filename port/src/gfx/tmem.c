@@ -1,3 +1,4 @@
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,8 +88,10 @@ typedef struct {
     char key[128];
 } TmemTag;
 
+static pthread_mutex_t addr_tag_lock = PTHREAD_MUTEX_INITIALIZER;
 static AddrTag addr_tags[TAG_SLOTS];
 static u32 addr_tag_live;
+static u32 addr_tag_clears;
 static u32 addr_tag_used;
 static TmemTag tmem_tags[TMEM_WORDS];
 static char pending_asset_key[128];
@@ -176,14 +179,21 @@ static void untag_texture_addr(u32 rdram_addr) {
 }
 
 void rs64_gfx_clear_texture_tags(void) {
+    pthread_mutex_lock(&addr_tag_lock);
     memset(addr_tags, 0, sizeof(addr_tags));
     addr_tag_live = 0;
     addr_tag_used = 0;
+    pthread_mutex_unlock(&addr_tag_lock);
     memset(tmem_tags, 0, sizeof(tmem_tags));
     pending_asset_key[0] = '\0';
+    __atomic_fetch_add(&addr_tag_clears, 1, __ATOMIC_RELEASE);
 }
 
-void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_end) {
+u32 rs64_gfx_texture_tag_clears(void) {
+    return __atomic_load_n(&addr_tag_clears, __ATOMIC_ACQUIRE);
+}
+
+static void free_arena_tags(u32 freed_addr, u32 freed_size, u32 arena_end) {
     AddrTag *live;
     u32 n = 0;
     u32 i;
@@ -215,6 +225,15 @@ void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_en
     }
     rebuild_addr_tags(live, n);
     free(live);
+}
+
+void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_end) {
+    if (!tags_on) {
+        return;
+    }
+    pthread_mutex_lock(&addr_tag_lock);
+    free_arena_tags(freed_addr, freed_size, arena_end);
+    pthread_mutex_unlock(&addr_tag_lock);
 }
 
 void rs64_gfx_set_pending_asset_key(const char *asset_key) {
@@ -258,19 +277,16 @@ void rs64_gfx_commit_pending_asset_tag(u32 rdram_addr, u16 width, u16 height) {
         rs64_gfx_tag_texture_addr_sized(rdram_addr, pending_asset_key, width, height);
         pending_asset_key[0] = '\0';
     } else {
-        untag_texture_addr(rdram_addr);
+        rs64_gfx_tag_texture_addr_sized(rdram_addr, NULL, 0, 0);
     }
 }
 
-void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
     u32 mask = TAG_SLOTS - 1u;
     u32 slot;
     u32 first_tomb = TAG_SLOTS;
     u32 probes;
 
-    if (!tags_on) {
-        return;
-    }
     if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE) {
         return;
     }
@@ -310,8 +326,26 @@ void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 
     }
 }
 
+void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+    if (!tags_on) {
+        return;
+    }
+    pthread_mutex_lock(&addr_tag_lock);
+    tag_texture_addr(rdram_addr, asset_key, width, height);
+    pthread_mutex_unlock(&addr_tag_lock);
+}
+
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key) {
     rs64_gfx_tag_texture_addr_sized(rdram_addr, asset_key, 0, 0);
+}
+
+void rs64_gfx_name_level_tile(u32 rdram_addr, u32 index) {
+    char key[32];
+    if (!tags_on) {
+        return;
+    }
+    snprintf(key, sizeof(key), "data/level/tex/%04u", index);
+    rs64_gfx_tag_texture_addr_sized(rdram_addr, key, 64, 64);
 }
 
 static const AddrTag *lookup_addr_tag(u32 rdram_addr) {
@@ -334,6 +368,21 @@ static const AddrTag *lookup_addr_tag(u32 rdram_addr) {
         slot = (slot + 1u) & mask;
     }
     return NULL;
+}
+
+static const AddrTag *read_addr_tag(u32 rdram_addr, AddrTag *copy) {
+    const AddrTag *at;
+    if (!tags_on) {
+        return NULL;
+    }
+    pthread_mutex_lock(&addr_tag_lock);
+    at = lookup_addr_tag(rdram_addr);
+    if (at != NULL) {
+        *copy = *at;
+        at = copy;
+    }
+    pthread_mutex_unlock(&addr_tag_lock);
+    return at;
 }
 
 static void clear_tmem_words(u32 start_word, u32 word_count) {
@@ -700,6 +749,7 @@ static u32 texel_bytes(int siz) {
 
 static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
     const Rs64GfxTile *t = &tiles[bits(w1, 24, 3)];
+    AddrTag tag;
     u32 uls = bits(w0, 12, 12);
     u32 ult = bits(w0, 0, 12);
     u32 lrs = bits(w1, 12, 12);
@@ -748,7 +798,7 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
     } else {
         clear_tmem_words(base / 8u, (size + 7u) / 8u);
     }
-    set_tmem_slot_tag(t->tmem, lookup_addr_tag(timg_addr + start));
+    set_tmem_slot_tag(t->tmem, read_addr_tag(timg_addr + start, &tag));
 }
 
 static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
@@ -765,6 +815,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
     u32 r;
     u32 i;
     const AddrTag *at;
+    AddrTag tag;
 
     if (lrs < uls || lrt < ult) {
         return;
@@ -801,7 +852,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
         }
     }
     load_end(base);
-    at = (uls == 0 && ult == 0) ? lookup_addr_tag(timg_addr) : NULL;
+    at = (uls == 0 && ult == 0) ? read_addr_tag(timg_addr, &tag) : NULL;
     if (at != NULL && at->width != 0 && at->height != 0) {
         u32 loaded_texels_w = (timg_siz == G_IM_SIZ_4b) ? (lrs - uls + 1u) * 2u : (lrs - uls + 1u);
         if (loaded_texels_w < at->width || rows < at->height) {

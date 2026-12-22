@@ -524,28 +524,28 @@ struct UnkSfxQuad {
 struct UnkSfxRoot {
     struct UnkSfxRoot *next; /* draw list link: next */
     struct UnkSfxRoot *prev; /* draw list link: prev */
-    intptr_t parent;
-    intptr_t firstChild;
+    struct meshdef0 *parent;
+    struct meshdef0 *firstChild;
     void *meshdef1Pointer;
     s32 twoFloats;
     u8 pad18[4];
     Mat4x3 mtx;
-    intptr_t nextMeshdef1;
-    intptr_t prevMeshdef1;
-    intptr_t sourceMesh;
+    struct meshdef1 *nextMeshdef1;
+    struct meshdef1 *prevMeshdef1;
+    struct meshdef1 *sourceMesh;
     s32 meshdef1Flags;
-    intptr_t meshdef1Unk10;
+    void *meshdef1Unk10;
     s32 vertexCount; /* vertex count */
     s32 vertexCount2;
     s32 someFloat;
     void *facegroupPointer;
     void *vertexBuffer; /* vertex buffer */
-    intptr_t vertexPointer1;
+    void *vertexPointer1;
     u32 pad78;
     s32 pad7C;
     void *pad80[10];
-    intptr_t nextFacegroup;
-    intptr_t prevFacegroup;
+    struct facegroup *nextFacegroup;
+    struct facegroup *prevFacegroup;
     void *faceOffset;
     s32 quadCount; /* quad count */
     struct UnkSfxQuad quads[7];

@@ -110,6 +110,26 @@ class BuildHdPackTest(unittest.TestCase):
                 f.seek(off)
                 self.assertEqual(f.read(size), zf.read("data/pl_crafts/xwing_HMT/00_xnose.ktx2"))
 
+    def test_base_pack_keeps_the_entries_that_are_not_replaced(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old"), os.path.join(d, "new")
+            for folder, name, value in ((old, "a", 10), (old, "b", 20), (new, "b", 200), (new, "c", 250)):
+                os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+                Image.new("RGBA", (8, 8), (value,) * 4).save(os.path.join(folder, "data", name + ".png"))
+            base, out = os.path.join(d, "base.zip"), os.path.join(d, "out.zip")
+            self.assertEqual(bp.main(["x", "--src", old, "--out", base, "--format", "rgba8", "--cache", ""]), 0)
+            self.assertEqual(bp.main(["x", "--src", new, "--out", out, "--format", "rgba8", "--cache", "",
+                                      "--base", base]), 0)
+            self.assertEqual(bp.verify_pack(out), [])
+            self.assertEqual(sorted(bp.read_index(out)), ["data/a", "data/b", "data/c"])
+            with zipfile.ZipFile(base) as zb, zipfile.ZipFile(out) as zo:
+                self.assertEqual(zb.read("data/a.ktx2"), zo.read("data/a.ktx2"))
+                self.assertNotEqual(zb.read("data/b.ktx2"), zo.read("data/b.ktx2"))
+                self.assertEqual(json.loads(zo.read("manifest.json"))["count"], 3)
+            with self.assertRaises(bp.PackBuildError):
+                bp.copy_base_entries(base, None, {}, "astc4x4")
+
     def test_astc4x4_pack_when_astcenc_available(self):
         bp = self.bp
         astcenc = bp.find_astcenc()

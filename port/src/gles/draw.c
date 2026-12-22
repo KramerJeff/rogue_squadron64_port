@@ -17,6 +17,8 @@
 #endif
 
 #define TEXTURE_LIVE 1024
+#define N64_KEEP_FRAMES 128
+#define PACK_KEEP_FRAMES 3600
 #define RING 3
 #define WRAPS 3
 #define MIN_FILTERS 3
@@ -29,6 +31,7 @@ typedef struct {
     u16 width, height;
     GLuint name;
     u8 has_mips;
+    u8 pack;
     u32 last_used;
 } CachedTexture;
 
@@ -252,7 +255,7 @@ static CachedTexture *find_texture(const DrawCache *cache, const Rs64GfxTexture 
     return NULL;
 }
 
-static void rebuild_textures(DrawCache *cache, u32 cap, u32 oldest) {
+static void rebuild_textures(DrawCache *cache, u32 cap, u32 oldest, u32 oldest_pack) {
     CachedTexture *table = calloc(cap, sizeof(*table));
     u32 i;
 
@@ -266,8 +269,11 @@ static void rebuild_textures(DrawCache *cache, u32 cap, u32 oldest) {
         if (c->name == 0) {
             continue;
         }
-        if ((s32)(c->last_used - oldest) < 0) {
+        if ((s32)(c->last_used - (c->pack ? oldest_pack : oldest)) < 0) {
             RS64_GL(glDeleteTextures)(1, &c->name);
+            if (c->pack) {
+                rs64_hd_pack_forget_drawn(c->key);
+            }
             continue;
         }
         for (at = slot_of(c->key, c->width, c->height, cap); table[at].name != 0; at = (at + 1) & (cap - 1)) {
@@ -281,16 +287,20 @@ static void rebuild_textures(DrawCache *cache, u32 cap, u32 oldest) {
 }
 
 static CachedTexture *new_texture(DrawCache *cache, const Rs64GfxTexture *t) {
-    u32 age = 256;
+    u32 age = N64_KEEP_FRAMES * 2;
     u32 at;
 
+    if (cache->texture_count >= TEXTURE_LIVE) {
+        rebuild_textures(cache, cache->texture_cap, cache->frame_number - N64_KEEP_FRAMES,
+                         cache->frame_number - PACK_KEEP_FRAMES);
+    }
     while (cache->texture_count >= TEXTURE_LIVE && age > 1) {
         age /= 2;
-        rebuild_textures(cache, cache->texture_cap, cache->frame_number - age);
+        rebuild_textures(cache, cache->texture_cap, cache->frame_number - age, cache->frame_number - age);
     }
     if (cache->texture_cap == 0 || (cache->texture_count + 1) * 2 > cache->texture_cap) {
         rebuild_textures(cache, cache->texture_cap ? cache->texture_cap * 2 : TEXTURE_LIVE * 2,
-                         cache->frame_number - 0x7FFFFFFFu);
+                         cache->frame_number - 0x7FFFFFFFu, cache->frame_number - 0x7FFFFFFFu);
     }
     if (cache->texture_cap == 0) {
         return NULL;
@@ -327,6 +337,7 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips
     RS64_GL(glBindTexture)(GL_TEXTURE_2D, slot->name);
     RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
     slot->has_mips = 0;
+    slot->pack = t->ktx2 != NULL || t->hd_key[0] != '\0';
     if (t->ktx2 != NULL || t->hd_key[0] != '\0') {
         int mips = upload_ktx2(t);
         if (mips >= 0) {
@@ -362,6 +373,12 @@ static void upload_frame_textures(DrawCache *c, const Rs64GfxFrame *f) {
         }
         c->frame_texture_mips = grown_mips;
         c->frame_texture_cap = f->texture_count;
+    }
+    for (i = 0; i < f->texture_count; i++) {
+        CachedTexture *cached = find_texture(c, &f->textures[i]);
+        if (cached != NULL) {
+            cached->last_used = c->frame_number;
+        }
     }
     for (i = 0; i < f->texture_count; i++) {
         const Rs64GfxTexture *t = &f->textures[i];

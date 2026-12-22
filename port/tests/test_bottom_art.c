@@ -23,6 +23,8 @@ struct FrameRenderState gFrameRenderState;
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
+#define RS64_FIXTURES_NO_LIBC
+#include "fixtures.h"
 
 static u32 px(u8 r, u8 g, u8 b, u8 a) {
     u8 bytes[4];
@@ -33,11 +35,6 @@ static u32 px(u8 r, u8 g, u8 b, u8 a) {
     bytes[3] = a;
     __builtin_memcpy(&v, bytes, 4);
     return v;
-}
-
-static void put16(u8 *p, u16 v) {
-    p[0] = (u8)(v >> 8);
-    p[1] = (u8)v;
 }
 
 static struct gMaterialSlots materials[8];
@@ -364,14 +361,6 @@ TEST(wrap_keeps_lines_inside_the_column) {
     check(n >= 2, "the 60 characters take more than one line");
     n = lines_fit(RS64_OBJECTIVE_FONT, word, RS64_OBJECTIVE_SCALE, OBJECTIVE_COLUMN_W, 8, "one 60 character word");
     check(n >= 2, "a word wider than the column breaks");
-}
-
-static u32 be16(const u8 *p) {
-    return ((u32)p[0] << 8) | p[1];
-}
-
-static u32 be32(const u8 *p) {
-    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3];
 }
 
 static void glyph_present(int font, unsigned char c, int w, int h, const char *what) {

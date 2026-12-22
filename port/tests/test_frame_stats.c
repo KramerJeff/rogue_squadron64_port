@@ -7,10 +7,7 @@
 #define SECOND 1000000000LL
 
 #include "rs64_test.h"
-
-static int near(double a, double b, double tolerance) {
-    return fabs(a - b) <= tolerance;
-}
+#include "fixtures.h"
 
 TEST(test_steady_second) {
     Rs64FrameStats s = {-1, -1, -1, -1};

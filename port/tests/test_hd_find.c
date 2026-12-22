@@ -6,18 +6,7 @@
 #include "../src/gfx/hd_pack.h"
 
 #include "rs64_test.h"
-
-static void make_dir(char *dir, size_t size) {
-    const char *base = getenv("TMPDIR");
-    if (base == NULL) {
-        base = "/tmp";
-    }
-    snprintf(dir, size, "%s/rs64_hd_find_XXXXXX", base);
-    if (mkdtemp(dir) == NULL) {
-        fprintf(stderr, "cannot make a temp dir\n");
-        exit(1);
-    }
-}
+#include "fixtures.h"
 
 static void touch(const char *dir, const char *name) {
     char path[1024];
@@ -32,7 +21,7 @@ static void touch(const char *dir, const char *name) {
 }
 
 static void make_packs(char *save, size_t size, char *packs, size_t packs_size) {
-    make_dir(save, size);
+    make_temp_dir(save, size, "rs64_hd_find");
     snprintf(packs, packs_size, "%s/texture_packs", save);
     if (mkdir(packs, 0755) != 0) {
         fprintf(stderr, "cannot make %s\n", packs);

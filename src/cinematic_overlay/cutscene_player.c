@@ -114,8 +114,8 @@ struct CinematicVec3 {
 struct CinematicListNode {
     struct CinematicListNode *next; /* 0x00 */
     struct CinematicListNode *prev; /* 0x04 */
-    intptr_t parent;                /* 0x08: as CutsceneSceneNode */
-    intptr_t child;                 /* 0x0C */
+    struct CutsceneSceneNode *parent; /* 0x08 */
+    struct CutsceneSceneNode *child;  /* 0x0C */
     struct meshdef1 *mesh;          /* 0x10 */
     s32 unk14;                      /* 0x14 */
     s32 unk18;                      /* 0x18 */
@@ -131,7 +131,7 @@ struct CinematicDispatchLink {
 
 struct CinematicDispatchCtx {
     void *sceneHead;                     /* 0x00 */
-    intptr_t *renderLists[4];              /* 0x04 */
+    void **renderLists[4];              /* 0x04 */
     struct CinematicDispatchLink *clearRects; /* 0x14 */
     Mat4x3 cameraFrame;                   /* 0x18 */
     struct meshdef1 *rootMesh;          /* 0x48 */
@@ -350,7 +350,7 @@ u16 gCutsceneViewWidth;
 u16 gCutsceneViewHeight;
 u16 gCutsceneScreenHeight;
 u16 gCutsceneLetterboxHeight;
-intptr_t gCutsceneRenderLists[4];
+void *gCutsceneRenderLists[4];
 struct CinematicDispatchLink gCutsceneClearRectList;
 u8 D_cinematic_overlay_800B09D8[8];
 u8 gCutsceneClearRects[0x20];
@@ -965,7 +965,7 @@ void drawCutsceneFrame(struct CinematicRenderCtx *view, u8 level) {
         setClearEnabled(1);
     }
     savedList = view->drawList;
-    view->drawList = (void *)gCutsceneRenderLists[0];
+    view->drawList = gCutsceneRenderLists[0];
     view->overlayObjects = NULL;
     view->backdropObjects = rebuildActiveDisplayObjectList(gCutsceneBackdropList);
     setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
@@ -973,7 +973,7 @@ void drawCutsceneFrame(struct CinematicRenderCtx *view, u8 level) {
     initRenderStateArrays();
     setClearEnabled(0);
     view->backdropObjects = NULL;
-    p = (void **)gCutsceneRenderLists[1];
+    p = gCutsceneRenderLists[1];
     view->drawList = p;
     if (gCutsceneSkipShadowListHead != 0) {
         view->drawList = *p;
@@ -1160,7 +1160,7 @@ struct CutsceneHobView {
     void *lodDistances;
     u8 pad08[offsetof(struct MeshInstance, meshdef0) + offsetof(struct meshdef0_inner, firstChild) -
              offsetof(struct MeshInstance, lodDistances) - sizeof(void *)];
-    intptr_t firstChild;
+    struct UnkAnimHandleNode *firstChild;
 };
 
 struct CutsceneShadowView {
@@ -1291,7 +1291,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
                         get_asset_size_extra(gDataManifestSlot, gCutsceneAssetPaths[assetIdx].anim), 0x10);
                 }
             }
-            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)((struct CutsceneHobView *)gCutsceneEntries[i].hob)->firstChild,
+            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot(((struct CutsceneHobView *)gCutsceneEntries[i].hob)->firstChild,
                                                                 gCutsceneAssetAnims[assetIdx]);
             gCutsceneEntries[i].animChannel = markModelAnimChannelEntryActive(ENTRY_U32(i, 0x58), 0);
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
