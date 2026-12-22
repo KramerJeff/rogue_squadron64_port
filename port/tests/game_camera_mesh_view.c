@@ -19,7 +19,7 @@ int rs64t_named_child_node(void) {
     __builtin_memcpy(table[0].name, "glw_a", 6);
     table[1].mesh = meshB;
     __builtin_memcpy(table[1].name, "glw_b", 6);
-    entry.offs.hdr.namedEntryTables[1] = (uintptr_t)table;
+    entry.offs.hdr.namedEntryTables[1] = table;
     inst.object_entry = &entry;
     return (void *)findModelChildNodeByName(&inst, (u8 *)"glw_b") == (void *)&table[1];
 }

@@ -31,7 +31,7 @@ TEST(shield_mesh_state_reads_the_mesh_by_name) {
     src.vertex_counts[0] = 1;
     src.facegroup_pointer = &group;
     src.vertex_pointers[0] = (struct vertex *)verts;
-    instMesh.sourceMesh = (uintptr_t)&src;
+    instMesh.sourceMesh = &src;
     inst.meshdef0[0].meshdef1_pointer = &instMesh;
     __builtin_memset(&state, 0xFF, sizeof(state));
     allocateNpcMeshVertexBuffer((u8 *)&state, (u8 *)&inst);

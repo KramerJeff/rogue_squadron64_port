@@ -180,7 +180,7 @@ void initWaterSprayParticles(void) {
     __builtin_memcpy(mat.material_name, strWaterwhite1, 13);
     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
     rs_free(img);
-    remapMeshFaceMaterial((struct meshdef1 *)((struct MeshInstance *)mesh)->meshdef0[0].meshdef1_pointer->sourceMesh, texId, matId);
+    remapMeshFaceMaterial(((struct MeshInstance *)mesh)->meshdef0[0].meshdef1_pointer->sourceMesh, texId, matId);
     releaseMeshInstance((struct MeshInstance *)mesh);
     setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)strWaterwhite1, (char *)strGnrcStuffWtrsprayAnm), 12.0f, 0);
     gWaterSprayLoaded = 1;
@@ -1045,8 +1045,8 @@ void getNpcModelExtentAndCenter(u16 npc, Vec3f outStride, Vec3f outAnchor) {
 struct UnkParticleNode {
     struct UnkParticleNode *next;
     struct UnkParticleNode *prev;
-    intptr_t parent;
-    intptr_t firstChild;
+    struct UnkParticleNode *parent;
+    struct UnkParticleNode *firstChild;
     struct meshdef1 *mesh;
     f32 twoFloats0;
     f32 twoFloats1;

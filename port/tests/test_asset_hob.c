@@ -121,7 +121,7 @@ TEST(test_hob) {
           "hob_prelude0");
     m = a != NULL ? a->inner.meshdef1_pointer : NULL;
     check(o->offs.hdr.meshdef1_prelude_offsets[0] != NULL &&
-              o->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0] == (uintptr_t)m &&
+              o->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0] == m &&
               o->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[1] == 0 &&
               o->offs.hdr.meshdef1_prelude_offsets[1] == NULL,
           "hob_prelude1");
