@@ -175,7 +175,8 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_actor_debris_view.c ${RS64_ROOT}/port/tests/game_actor_radar_dish_view.c
         ${RS64_ROOT}/port/tests/game_actor_toward_view.c)
     rs64_add_game_test(test_game_save_slots)
-    rs64_add_game_test(test_game_format_text)
+    rs64_add_game_test(test_game_format_text ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_cutscene_fade ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_letter_wheel)
     rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
@@ -269,7 +270,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
@@ -608,6 +609,14 @@ if(NOT ANDROID)
     rs64_add_mission_test(level_load_then_menu "" title_screen ARGS --mission 1 --complete-mission 30
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
+    set(wide_views 16:9=854x480@@fill=1200x540)
+    rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            -DARGS=--mission@@1@@--complete-mission@@30@@--exit-at@@swipe_half)
+    rs64_add_rom_test(wide_pause SCRIPT wide_screen.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_pause -DCHECK=dim -DVIEWS=${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause.txt@@--exit-at@@pause_menu
+            "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
     add_test(NAME rs64_rejects_mission_demo
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_flag_conflict.py $<TARGET_FILE:rs64>)
     set_tests_properties(rs64_rejects_mission_demo PROPERTIES LABELS unit)

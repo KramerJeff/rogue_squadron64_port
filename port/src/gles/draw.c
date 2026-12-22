@@ -585,7 +585,7 @@ static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w, GLint
     float x1 = d->scissor[2] / 4.0f;
     int full = d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1];
 
-    if (pl->wide && d->wide && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
+    if (pl->wide && (d->wide || d->stretch) && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
         x0 = -pl->ox;
         x1 = fb_w + pl->ox;
     } else if (full) {
@@ -688,15 +688,28 @@ static u32 add_constants(DrawCache *c, u32 base, u32 *used, u32 stride, const Dr
     return *used - stride;
 }
 
-static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pl, float view_w, float fb_h, int out_h,
-                        u32 base, u32 stride) {
+static Placement across_display(const Placement *pl, float fb_w) {
+    Placement a = *pl;
+
+    a.sx = pl->out_w / fb_w;
+    a.ox = 0.0f;
+    a.px_scale = (double)pl->out_w / fb_w;
+    a.px_offset = 0.0;
+    return a;
+}
+
+static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
+                        float fb_h, int out_h, u32 base, u32 stride) {
     u32 used = base;
+    Placement across = across_display(picture, fb_w);
     u32 i;
 
     for (i = 0; i < f->draw_count; i++) {
         const Rs64GfxDraw *d = &f->draws[i];
         u32 cycle = d->othermode_h & (3u << G_MDSFT_CYCLETYPE);
         DrawState *s = &c->states[i];
+        int stretch = d->stretch && picture->wide;
+        const Placement *pl = stretch ? &across : picture;
         DrawConstants k;
         int sharp;
 
@@ -715,7 +728,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pl
         k.screen = d->screen_space ? 1 : 0;
         memcpy(k.vp_scale, d->viewport_scale, sizeof(k.vp_scale));
         memcpy(k.vp_trans, d->viewport_trans, sizeof(k.vp_trans));
-        k.fb[0] = view_w;
+        k.fb[0] = stretch ? fb_w : view_w;
         k.fb[1] = fb_h;
         k.xoff = pl->ox + d->x_shift;
         k.ymap[0] = pl->y.scale / out_h;
@@ -723,7 +736,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pl
         texture_state(c, f, d, sharp, s, &k);
         blend_state(d, cycle, s);
         depth_state(d, cycle, out_h, s);
-        scissor(d, pl, (float)(f->width != 0 ? f->width : DEFAULT_WIDTH), s->scissor);
+        scissor(d, pl, fb_w, s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
     }
     return used;
@@ -846,7 +859,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         !grow((void **)&c->staging, &c->staging_cap, base + f->draw_count * stride, 1)) {
         return;
     }
-    used = build_states(c, f, &pl, view_w, fb_h, out_h, base, stride);
+    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, base, stride);
     if (vertex_bytes != 0) {
         memcpy(c->staging, f->vertices, vertex_bytes);
     }

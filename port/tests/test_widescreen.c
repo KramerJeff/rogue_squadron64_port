@@ -50,3 +50,41 @@ TEST(test_off_changes_nothing) {
     }
     check(rs64_widescreen_x_scale(rs64_widescreen_aspect(RS64_WIDE_OFF, 2400, 1080)) == 1.0f, "off x scale is exactly 1");
 }
+
+TEST(test_stretch_register_query_clear) {
+    static int keys[8];
+    int i;
+
+    check(!rs64_widescreen_stretched(&keys[0]), "nothing is stretched at the start");
+    rs64_widescreen_stretch_set(&keys[0], 1);
+    rs64_widescreen_stretch_set(&keys[0], 1);
+    check(rs64_widescreen_stretched(&keys[0]), "a registered element is stretched");
+    check(!rs64_widescreen_stretched(&keys[1]), "another element is not");
+    check(!rs64_widescreen_stretched(NULL), "no element is not");
+    rs64_widescreen_stretch_set(&keys[0], 0);
+    check(!rs64_widescreen_stretched(&keys[0]), "one call takes a twice registered element off");
+    for (i = 0; i < 8; i++) {
+        rs64_widescreen_stretch_set(&keys[i], 1);
+        check(rs64_widescreen_stretched(&keys[i]), "a freed place is used again");
+        rs64_widescreen_stretch_set(&keys[i], 0);
+    }
+    rs64_widescreen_stretch_set(&keys[2], 1);
+    rs64_widescreen_shift_set(&keys[3], 5);
+    rs64_widescreen_shift_clear();
+    check(!rs64_widescreen_stretched(&keys[2]), "the clear forgets the stretched elements");
+    check(rs64_widescreen_shift_for(&keys[3]) == 0, "the clear forgets the shifts");
+}
+
+TEST(test_stretch_table_full) {
+    static int keys[5];
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        rs64_widescreen_stretch_set(&keys[i], 1);
+    }
+    for (i = 0; i < 4; i++) {
+        check(rs64_widescreen_stretched(&keys[i]), "a full table keeps its elements");
+    }
+    check(!rs64_widescreen_stretched(&keys[4]), "one more element is left out");
+    rs64_widescreen_shift_clear();
+}

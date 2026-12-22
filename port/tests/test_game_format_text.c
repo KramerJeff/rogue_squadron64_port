@@ -5,11 +5,15 @@
 
 #include "main/scene_slot_types.h"
 
+#include "../src/widescreen.h"
+
 #include "rs64_test.h"
 
 RS64_ZERO_STUB(insertLookupEntry);
 RS64_ZERO_STUB(requestViFlagsClear);
 RS64_ZERO_STUB(setLookupEntryActive);
+RS64_ZERO_STUB(removeLookupTableEntry);
+RS64_ZERO_STUB(requestViFlagsSet);
 
 static struct FormatMsgReply reply;
 static int reply_ready;
@@ -54,4 +58,7 @@ TEST(fade_covers_the_camera_viewport) {
     check(sprite.width_scale == 320.0f / 64.0f, "fade_covers_the_camera_viewport: width");
     check(sprite.height_scale == 240.0f / 16.0f, "fade_covers_the_camera_viewport: height");
     check(sprite.xpos == -160.0f && sprite.ypos == -120.0f, "fade_covers_the_camera_viewport: corner");
+    check(rs64_widescreen_stretched(&sprite), "fade_covers_the_camera_viewport: spans a wide display");
+    endScreenFade(NULL, &cam);
+    check(!rs64_widescreen_stretched(&sprite), "fade_covers_the_camera_viewport: the end lets the sprite go");
 }

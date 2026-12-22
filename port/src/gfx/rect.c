@@ -143,6 +143,9 @@ static void texture_rect(Rs64GfxFrame *f, const Rs64GfxState *s, const Gfx *cmd,
     if (cycle(s) == G_CYC_COPY) {
         dsdx /= 4.0f;
     }
+    if (s->draw.stretch && x0 < 1.0f) {
+        x0 = 0.0f;
+    }
     span_s = (flip ? y1 - y0 : x1 - x0) * dsdx;
     span_t = (flip ? x1 - x0 : y1 - y0) * dtdy;
     proto.screen_space = 1;

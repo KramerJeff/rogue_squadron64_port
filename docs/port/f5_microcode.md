@@ -224,8 +224,10 @@ output.
 
 ## Port-only widescreen words (0x00 `G_SPNOOP`)
 
-Natively, patched game code writes two `G_SPNOOP` words the N64 game never writes (settings Task 8, decisions.md).
+Natively, patched game code writes three `G_SPNOOP` words the N64 game never writes (settings Task 8 and FS1, decisions.md).
 `w0` 0x00575301: `w1` 1 lets the following draws use the screen beyond the 4:3 picture (full-width scissors span the
 target, fill rectangles that touch an edge reach past it), 0 stops it. `w0` 0x00575302: `w1` is a signed x shift in
-quarter N64 pixels for the following draws, 0 ends it. Both are cleared at the start of every display list, and
-`setupCameraMatrices` writes the first only while widescreen is on, so the lists at Off are unchanged.
+quarter N64 pixels for the following draws, 0 ends it. `w0` 0x00575303: `w1` 1 maps N64 x 0 to the screen width onto
+the whole target for the following draws (y unchanged), 0 stops it; `drawGlyphGrid` writes it around the black swipe and
+the full-screen fades. All three are cleared at the start of every display list and written only while widescreen is
+on, so the lists at Off are unchanged.

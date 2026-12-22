@@ -698,6 +698,7 @@ void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate) {
         sprite->zero = -100.0f;
         sprite->flags |= 0x02400003;
         sprite->ypos = -halfY;
+        rs64_widescreen_stretch_set(sprite, 1);
         insertLookupEntry(uiTable, sprite, 0U);
         setLookupEntryActive(uiTable, sprite, 1U);
     }
@@ -745,6 +746,7 @@ u8 isScreenFadeActive(void) {
 
 void endScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED) {
     if (gScreenFadeActive != NULL) {
+        rs64_widescreen_stretch_set(gScreenFadeActive->uiElement, 0);
         removeLookupTableEntry(uiTable, (struct ui_element_mk2 *)gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
         gTextureContextCount -= 1;

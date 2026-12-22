@@ -3877,6 +3877,7 @@ void startCutsceneFadeOut(struct UiLookupTable *overlayList, struct CinematicVie
         elem->ypos = -(viewport->height * 0.5f);
         elem->flags |= 0x02400003;
         elem->zero = -100.0f;
+        rs64_widescreen_stretch_set(elem, 1);
         insertLookupEntry(overlayList, elem, 0);
         setLookupEntryActive(overlayList, elem, 1);
     }
@@ -3908,6 +3909,7 @@ s32 advanceCutsceneFadeOut(void *overlayList UNUSED, void *ctx UNUSED, f32 dt) {
 
 void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx UNUSED) {
     if (gCutsceneFadeOverlay != NULL) {
+        rs64_widescreen_stretch_set(gCutsceneFadeOverlay->elem, 0);
         removeLookupTableEntry(overlayList, (struct ui_element_mk2 *)gCutsceneFadeOverlay->elem);
         gCutsceneFadeOverlay = NULL;
         if (!(gBootConfig.memoryConfig.flags & 0x80)) {

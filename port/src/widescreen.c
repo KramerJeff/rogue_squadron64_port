@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "widescreen.h"
@@ -6,6 +7,7 @@
 #define N64_WIDTH 320
 #define N64_HEIGHT 240
 #define SHIFT_SLOTS 16
+#define STRETCH_SLOTS 4
 
 typedef struct {
     const void *key;
@@ -14,6 +16,7 @@ typedef struct {
 
 static unsigned current_bits;
 static Shift shifts[SHIFT_SLOTS];
+static const void *stretched[STRETCH_SLOTS];
 
 float rs64_widescreen_x_scale(float aspect) {
     if (!(aspect > 0.0f)) {
@@ -110,6 +113,36 @@ int rs64_widescreen_shift_for(const void *key) {
     return 0;
 }
 
+void rs64_widescreen_stretch_set(const void *key, int on) {
+    int i;
+
+    if (key == NULL || on == rs64_widescreen_stretched(key)) {
+        return;
+    }
+    for (i = 0; i < STRETCH_SLOTS; i++) {
+        if (stretched[i] == (on ? NULL : key)) {
+            stretched[i] = on ? key : NULL;
+            return;
+        }
+    }
+    fprintf(stderr, "rs64: no room for another full-width element\n");
+}
+
+int rs64_widescreen_stretched(const void *key) {
+    int i;
+
+    if (key == NULL) {
+        return 0;
+    }
+    for (i = 0; i < STRETCH_SLOTS; i++) {
+        if (stretched[i] == key) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void rs64_widescreen_shift_clear(void) {
     memset(shifts, 0, sizeof(shifts));
+    memset(stretched, 0, sizeof(stretched));
 }

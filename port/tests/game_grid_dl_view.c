@@ -71,3 +71,71 @@ u32 rs64t_frame_clear_depth_image(u32 depth) {
     }
     return 0;
 }
+
+struct FaceBuckets gMaterialBuckets;
+u8 gDepthBucketStamps[0x400];
+
+u16 getTextureSlotWidth(u16 slot) {
+    (void)slot;
+    return 16;
+}
+
+u16 getTextureSlotHeight(u16 slot) {
+    (void)slot;
+    return 5;
+}
+
+Gfx *emitMaterialRenderModeDL(Gfx *gfx, s32 meshFlags, s32 flags) {
+    (void)meshFlags;
+    (void)flags;
+    return gfx;
+}
+
+static struct SubtitleNode swipe;
+
+const void *rs64t_swipe_node(void) {
+    return &swipe;
+}
+
+int rs64t_draw_swipe(u32 *words, int max) {
+    static struct DisplayListBuffer chunk;
+    static struct DisplayListBuffer *head;
+    static struct DisplayListBuffer *tail;
+    static struct FaceBucketNode *heads[4];
+    static u8 stamps[4];
+    static struct gMaterialSlots slot0;
+    static u16 glyph;
+    struct CameraSetup cam;
+    Gfx *g;
+    int n = 0;
+
+    memset(&chunk, 0, sizeof(chunk));
+    memset(&slot0, 0, sizeof(slot0));
+    memset(&swipe, 0, sizeof(swipe));
+    memset(&cam, 0, sizeof(cam));
+    head = NULL;
+    tail = NULL;
+    gDLChunkFreeList = &chunk;
+    gCurDLChunkHead = &head;
+    gCurDLChunkTail = &tail;
+    gMaterialBuckets.heads = heads;
+    gMaterialBuckets.stamps = stamps;
+    gMaterialSlots = &slot0;
+    gTextDLCount = 0;
+    gScreenWidth = 320;
+    gScreenHeight = 240;
+    cam.centerX = 160;
+    cam.centerY = 120;
+    swipe.cols = 1;
+    swipe.rows = 1;
+    swipe.glyphs = &glyph;
+    swipe.y = -120.0f;
+    swipe.scaleX = 320.0f / 14.0f;
+    swipe.scaleY = 240.0f / 5.0f;
+    drawGlyphGrid(&swipe, &cam);
+    for (g = chunk.displayList; g < gDisplayListHead && n + 2 <= max; g++) {
+        words[n++] = g->words.w0;
+        words[n++] = g->words.w1;
+    }
+    return n;
+}
