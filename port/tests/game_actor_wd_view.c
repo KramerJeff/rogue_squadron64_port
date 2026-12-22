@@ -321,3 +321,7 @@ WD_TURRET(WdTurretAimCtx, yaw, yaw);
 WD_TURRET(WdTurretAimCtx, pitch, pitch);
 WD_TURRET(WdTurretAimCtx, turnRate, turnRate);
 WD_TURRET(WdTurretAimCtx, type, type);
+
+_Static_assert(offsetof(struct WdShieldInitCtx, actor) == offsetof(struct WdShieldCtx, actor), "devastator shield init view actor");
+_Static_assert(offsetof(struct WdShieldInitCtx, state) == offsetof(struct WdShieldCtx, state), "devastator shield init view state");
+_Static_assert(offsetof(struct WdShieldInitOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator shield init owner ctx");
