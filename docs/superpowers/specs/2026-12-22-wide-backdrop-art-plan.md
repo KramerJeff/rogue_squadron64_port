@@ -81,6 +81,23 @@ two pictures: `back7` (all real) and `back1` (all generated).
 
 Not confirmed: the photographers, differences between editions, and whether larger copies exist.
 
+## What two trials showed (2026-12-22)
+
+Both ran on the PC and were judged in the game at 1200x540 with WIDESCREEN FILL. Nothing was put on the Thor.
+
+- `back7` from the real photo: the same photo, mirrored and squeezed about 7% in width. It has 337 game columns
+  of extra picture on the left and none on the right. Off centre fills both sides, with the game's picture moved
+  right 144 columns; at WIDESCREEN OFF that shows a shifted crop, which needs a game change to avoid. Centred fills
+  the left only. The join does not show at normal brightness.
+- `back1` generated: an SDXL inpainting model (6.94 GB) run from a script, about 35 s a try on 5 GB of video
+  memory. One try in 18 was good, so each picture needs ten or more tries and a person choosing. The middle stays
+  the pack upscaler's own output.
+- Reading: generate the dark Yavin pictures (`title`, `back1` to `back3`); use real photos for the bright Hoth
+  pictures (`back4` to `back7`) where they exist, since generating is untested on them.
+
+Open for the owner: whether the generated `back1` is good enough, and whether `back7` goes off centre or stays
+centred with a generated right side.
+
 ## Rules that apply
 
 - Packs and art made from the ROM stay on this machine and are never committed.
