@@ -87,6 +87,31 @@ TEST(a_zoom_keeps_the_pixel_shape) {
     zoomed(1920, 1080, 1.0f, 682.667f, 240, 1440);
 }
 
+static void flight(int out_w, int out_h, float zoom, float want_width) {
+    float width = rs64_gles_virtual_width(320, out_w, out_h, 1, zoom);
+    double scale = 0;
+    double offset = 0;
+    int s = -1;
+    int l = -1;
+
+    rs64_gles_columns(320, out_w, out_h, 1, zoom, &scale, &offset);
+    checkf(width > want_width - 0.01f && width < want_width + 0.01f, "flight %dx%d: %g columns, want %g", out_w, out_h, width,
+           want_width);
+    checkf(scale > zoom * out_h / 240.0 - 1e-3 && scale < zoom * out_h / 240.0 + 1e-3,
+           "flight %dx%d: a column is %g wide, a line %g high", out_w, out_h, scale, zoom * out_h / 240.0);
+    rs64_gles_span(-(width - 320) / 2, 320 + (width - 320) / 2, scale, offset, &s, &l);
+    checkf(s == 0 && l == out_w, "flight %dx%d: a full-width scissor covers %d+%d", out_w, out_h, s, l);
+}
+
+TEST(flight_shows_fewer_columns_under_the_zoom) {
+    flight(1920, 1080, 240.0f / 221.0f, 392.889f);
+    flight(2400, 1080, 240.0f / 221.0f, 491.111f);
+    flight(1920, 1080, 240.0f / 229.0f, 407.111f);
+    flight(2400, 1080, 240.0f / 229.0f, 508.889f);
+    flight(854, 480, 240.0f / 229.0f, 407.429f);
+    flight(1200, 540, 240.0f / 229.0f, 508.889f);
+}
+
 TEST(a_zoom_needs_widescreen) {
     double scale = 0;
     double offset = 0;

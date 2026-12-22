@@ -22,8 +22,12 @@ set(input_args "")
 if(INPUT)
     set(input_args --input "${INPUT}")
 endif()
+set(route --screen "${SCREEN}")
+if(NOT "${MISSION}" STREQUAL "")
+    set(route --mission ${MISSION} --fixed-step)
+endif()
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --render-size ${size} --screen ${SCREEN} --paint-bars
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --render-size ${size} ${route} --paint-bars
         ${input_args} --exit-at "${MILESTONE}" --screenshot "${shot}" --timeout 100
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out

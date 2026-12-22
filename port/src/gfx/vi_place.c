@@ -5,8 +5,7 @@
 
 #define NTSC_FIELD0_FIRST_LINE 35
 #define NTSC_FIRST_LINE 37
-#define LINES 240.0f
-#define SEEN_WIDTH 0.86f
+#define LINES RS64_TV_LINES
 
 int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p) {
     u32 start = (m->fldRegs[0].vStart >> 16) & 0x3FF;
@@ -31,21 +30,10 @@ int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p) {
 }
 
 float rs64_vi_place_zoom(const Rs64ViPlace *p, int out_w, int out_h, u32 area) {
-    float zoom;
-    float fit;
-
     if (!(area & RS64_AREA_ZOOM) || !p->valid || !(p->height > 0.0f) || (long long)out_w * 3 <= (long long)out_h * 4) {
         return 1.0f;
     }
-    zoom = LINES / p->height;
-    fit = (float)out_w * 3.0f / ((float)out_h * 4.0f);
-    if (!(area & RS64_AREA_FIT)) {
-        fit /= SEEN_WIDTH;
-    }
-    if (fit < zoom) {
-        zoom = fit;
-    }
-    return zoom > 1.0f ? zoom : 1.0f;
+    return rs64_area_zoom(p->height, (float)out_w * 3.0f / ((float)out_h * 4.0f), area);
 }
 
 void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, float zoom, Rs64ViOutput *o) {

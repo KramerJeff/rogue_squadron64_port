@@ -1047,7 +1047,32 @@ static int is_rgb(const u8 *p, int r, int g, int b) {
     return p[0] == r && p[1] == g && p[2] == b;
 }
 
-static void check_painted_zoom(int w, u8 area, int want_bars, const char *name) {
+static void cutscene_scene(u8 area) {
+    bordered_frame(area);
+    if (area & RS64_AREA_WIDE) {
+        screen_quad(-640, 0, 1280, 170, 0, 0, 0, 255, 0, 255);
+    }
+}
+
+static void flight_scene(u8 area) {
+    begin();
+    frame.width = 320;
+    frame.height = 224;
+    frame.vi.valid = 1;
+    frame.vi.top = 8.0f;
+    frame.vi.height = 221.0f;
+    frame.vi.first_row = 1.0f;
+    frame.vi.lines_per_row = 1.0f;
+    frame.area = area;
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    draws[0].area = area;
+    draws[0].wide = 1;
+    draws[0].scissor[2] = 319 * 4;
+    draws[0].scissor[3] = 223 * 4;
+    screen_quad(-200, 0, 520, 224, 0, 0, 0, 0, 255, 255);
+}
+
+static void check_painted_zoom(void (*scene)(u8 area), int w, u8 area, int want_bars, const char *name) {
     static u8 plain[FILL_W * ZOOM_H * 4];
     int bars = 0;
     int wrong = 0;
@@ -1055,10 +1080,7 @@ static void check_painted_zoom(int w, u8 area, int want_bars, const char *name) 
     int i;
 
     for (painted = 0; painted < 2; painted++) {
-        bordered_frame(area);
-        if (area & RS64_AREA_WIDE) {
-            screen_quad(-640, 0, 1280, 170, 0, 0, 0, 255, 0, 255);
-        }
+        scene(area);
         if (painted) {
             rs64_paint_bars();
         }
@@ -1083,11 +1105,40 @@ static void check_painted_zoom(int w, u8 area, int want_bars, const char *name) 
 }
 
 TEST(only_the_bars_a_zoom_leaves_are_painted) {
-    check_painted_zoom(ZOOM_W, 0, 1, "no zoom");
-    check_painted_zoom(ZOOM_W, RS64_AREA_ZOOM, 0, "zoom");
-    check_painted_zoom(FILL_W, RS64_AREA_ZOOM, 1, "zoom");
-    check_painted_zoom(ZOOM_W, RS64_AREA_ZOOM | RS64_AREA_FIT, 1, "fit");
-    check_painted_zoom(FILL_W, RS64_AREA_ZOOM | RS64_AREA_WIDE, 0, "wide zoom");
+    check_painted_zoom(cutscene_scene, ZOOM_W, 0, 1, "no zoom");
+    check_painted_zoom(cutscene_scene, ZOOM_W, RS64_AREA_ZOOM, 0, "zoom");
+    check_painted_zoom(cutscene_scene, FILL_W, RS64_AREA_ZOOM, 1, "zoom");
+    check_painted_zoom(cutscene_scene, ZOOM_W, RS64_AREA_ZOOM | RS64_AREA_FIT, 1, "fit");
+    check_painted_zoom(cutscene_scene, FILL_W, RS64_AREA_ZOOM | RS64_AREA_WIDE, 0, "wide zoom");
+}
+
+TEST(a_zoomed_flight_leaves_no_bar_to_paint) {
+    static const int widths[] = {155, ZOOM_W, FILL_W};
+    u32 i;
+
+    for (i = 0; i < sizeof(widths) / sizeof(widths[0]); i++) {
+        check_painted_zoom(flight_scene, widths[i], RS64_AREA_WIDE, 1, "flight without the zoom");
+        check_painted_zoom(flight_scene, widths[i], RS64_AREA_WIDE | RS64_AREA_ZOOM, 0, "flight");
+    }
+}
+
+TEST(a_trimmed_wide_picture_reaches_the_right_edge) {
+    static const int widths[] = {153, 154, 155, 156, 160};
+    u32 i;
+
+    for (i = 0; i < sizeof(widths) / sizeof(widths[0]); i++) {
+        int w = widths[i];
+
+        flight_scene(RS64_AREA_WIDE | RS64_AREA_ZOOM);
+        rs64_gles_target_init(w, ZOOM_H);
+        rs64_gles_set_widescreen(1);
+        rs64_gles_draw_frame(&frame);
+        rs64_gles_read_rgba(fill_pixels);
+        rs64_gles_set_widescreen(0);
+        rs64_gles_target_init(SIZE, SIZE);
+        checkf(blues_everywhere(w) == w * ZOOM_H, "flight at %dx%d: %d of %d pixels drawn", w, ZOOM_H, blues_everywhere(w),
+               w * ZOOM_H);
+    }
 }
 
 int main(void) {

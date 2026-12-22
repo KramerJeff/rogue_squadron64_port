@@ -8,6 +8,7 @@
 #define N64_HEIGHT 240
 #define SHIFT_SLOTS 16
 #define STRETCH_SLOTS 4
+#define STILL_WIDE 1.001f
 
 typedef struct {
     const void *key;
@@ -15,6 +16,7 @@ typedef struct {
 } Shift;
 
 static unsigned current_bits;
+static float flight_lines;
 static Shift shifts[SHIFT_SLOTS];
 static const void *stretched[STRETCH_SLOTS];
 
@@ -61,13 +63,28 @@ float rs64_widescreen_current(void) {
     return aspect;
 }
 
-float rs64_widescreen_wide_scale(void) {
-    float aspect = rs64_widescreen_current();
+void rs64_widescreen_set_flight_lines(float lines) {
+    flight_lines = lines;
+}
 
-    if (aspect <= 4.0f / 3.0f + 1e-4f) {
+static int display_is_wide(void) {
+    return rs64_widescreen_current() > 4.0f / 3.0f + 1e-4f;
+}
+
+static float visible_scale(void) {
+    float scale;
+
+    if (!display_is_wide()) {
         return 1.0f;
     }
-    return 1.0f / rs64_widescreen_x_scale(aspect);
+    scale = 1.0f / rs64_widescreen_x_scale(rs64_widescreen_current());
+    return flight_lines > 0.0f ? scale / rs64_area_zoom(flight_lines, scale, RS64_AREA_WIDE | RS64_AREA_ZOOM) : scale;
+}
+
+float rs64_widescreen_wide_scale(void) {
+    float scale = visible_scale();
+
+    return display_is_wide() && scale < STILL_WIDE ? STILL_WIDE : scale;
 }
 
 int rs64_widescreen_hud_shift(int x, int screen_width) {
@@ -77,7 +94,7 @@ int rs64_widescreen_hud_shift(int x, int screen_width) {
         return 0;
     }
     x320 = x * N64_WIDTH / screen_width;
-    return (rs64_widescreen_hud_x(x320, rs64_widescreen_current()) - x320) * screen_width / N64_WIDTH;
+    return (rs64_widescreen_hud_x(x320, visible_scale() * (4.0f / 3.0f)) - x320) * screen_width / N64_WIDTH;
 }
 
 void rs64_widescreen_shift_set(const void *key, int dx) {

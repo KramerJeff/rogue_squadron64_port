@@ -59,6 +59,13 @@ if(NOT tests MATCHES "wide_t_169[^\n]*-DSTATE=full" OR NOT tests MATCHES "wide_t
     string(APPEND problems "STATE_169 full does not change only the 16:9 test\n${tests}\n")
 endif()
 
+run_case(ok "rs64_add_wide_bars_test(t STATE full MISSION 0 MILESTONE \"mission_frame#5\")")
+file(READ ${root}/build/CTestTestfile.cmake tests)
+if(NOT tests MATCHES "wide_t_169[^\n]*-DMILESTONE=mission_frame#5[^\n]*-DMISSION=0")
+    string(APPEND problems "MISSION 0 does not reach the test\n${tests}\n")
+endif()
+run_case("wide_t: MISSION needs a value" "rs64_add_wide_bars_test(t STATE full MISSION)")
+
 run_case("LABLE" "rs64_add_test(t a.c LABLE slow)")
 run_case("t: LABEL needs a value" "rs64_add_test(t a.c LABEL)")
 run_case("t: SANITIZE needs a value" "rs64_add_test(t a.c SANITIZE LIBS m)")

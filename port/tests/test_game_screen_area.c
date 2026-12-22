@@ -73,11 +73,61 @@ TEST(each_screen_has_its_flags) {
     cutscene(0x13, 3, "boot logos");
 }
 
-TEST(the_mission_camera_is_wide_only) {
+static void flight_screen(int width, int height, int borders, int interlaced, int camera_height) {
     in_flight();
-    check(rs64_screen_area(1) == 1, "mission camera: wide");
+    gScreenWidth = width;
+    gScreenHeight = height;
+    gDisplayFullHeight = height + borders;
+    gVideoFlags[3] = interlaced;
+    gSceneViewSlots[0].cam.height = camera_height;
+}
+
+static float columns(void) {
+    return 320.0f * rs64_widescreen_wide_scale();
+}
+
+static int about(float got, float want) {
+    return got > want - 0.01f && got < want + 0.01f;
+}
+
+TEST(the_mission_camera_is_wide_and_zooms) {
+    flight_screen(320, 224, 16, 0, 224);
+    check(rs64_screen_area(1) == 3, "mission camera: wide and zoomed");
     check(rs64_screen_area(0) == 0, "another camera in flight: nothing");
-    check(rs64_screen_area(0x100) == 1, "any true value is the mission camera");
+    check(rs64_screen_area(0x100) == 3, "any true value is the mission camera");
+    flight_screen(512, 448, 16, 1, 448);
+    check(rs64_screen_area(1) == 3, "high resolution mission camera: wide and zoomed");
+    flight_screen(320, 224, 16, 0, 170);
+    check(rs64_screen_area(1) == 1, "a cutscene in a mission keeps its bars: wide only");
+    flight_screen(512, 448, 16, 1, 340);
+    check(rs64_screen_area(1) == 1, "a high resolution cutscene in a mission: wide only");
+}
+
+TEST(the_visible_width_follows_the_flight_zoom) {
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    flight_screen(320, 224, 16, 0, 224);
+    rs64_screen_area(1);
+    checkf(about(columns(), 392.889f), "low resolution: %f columns, want 392.889", columns());
+    rs64_screen_area(0);
+    checkf(about(columns(), 392.889f), "another camera in flight: %f columns, want 392.889", columns());
+    flight_screen(512, 448, 16, 1, 448);
+    rs64_screen_area(1);
+    checkf(about(columns(), 407.111f), "high resolution: %f columns, want 407.111", columns());
+    flight_screen(512, 448, 16, 1, 340);
+    rs64_screen_area(1);
+    checkf(about(columns(), 426.667f), "cutscene in a mission: %f columns, want 426.667", columns());
+    flight_screen(512, 448, 16, 1, 448);
+    rs64_screen_area(1);
+    gMenuOverlayActive = 1;
+    rs64_screen_area(0);
+    checkf(about(columns(), 426.667f), "a menu after flight: %f columns, want 426.667", columns());
+    flight_screen(512, 448, 16, 1, 448);
+    rs64_screen_area(1);
+    gCinematicActive = 1;
+    rs64_screen_area(0);
+    checkf(about(columns(), 426.667f), "a cutscene after flight: %f columns, want 426.667", columns());
+    in_flight();
+    rs64_widescreen_set_current(4.0f / 3.0f);
 }
 
 static int draw_camera(struct CameraSetup *cam, u32 *value) {
@@ -146,7 +196,7 @@ TEST(the_word_is_written_only_when_wide) {
     gSceneViewSlots[0].active = 1;
     check(draw_camera(mission, &value) == 0, "off: no area word for the mission camera");
     rs64_widescreen_set_current(16.0f / 9.0f);
-    check(draw_camera(mission, &value) == 1 && value == 1, "16:9: the mission camera is wide");
+    check(draw_camera(mission, &value) == 1 && value == 3, "16:9: the mission camera is wide and zooms");
     check(draw_camera(&other, &value) == 1 && value == 0, "16:9: another camera is not");
     gMenuOverlayActive = 1;
     check(draw_camera(&other, &value) == 1 && value == 2, "16:9: the hangar zooms");
