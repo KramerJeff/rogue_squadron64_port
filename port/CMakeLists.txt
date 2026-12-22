@@ -6,7 +6,7 @@ if(ANDROID)
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
-option(RS64_OPTIMIZE "Compile the port and the game with -O2; OFF compiles them with -O0" ON)
+option(RS64_OPTIMIZE "Compile the game with -O2 and the port with -O3; OFF compiles both with -O0" ON)
 if(RS64_OPTIMIZE)
     set(RS64_OPT_FLAGS -O2)
 else()
@@ -38,6 +38,9 @@ set(RS64_NATIVE_FLAGS
 
 set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
 list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
+if(RS64_OPTIMIZE)
+    list(TRANSFORM RS64_HOST_FLAGS REPLACE "^-O2$" "-O3")
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -428,6 +431,9 @@ add_test(NAME golden_demo
     -P ${RS64_ROOT}/port/tests/golden.cmake)
 set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1200
     LABELS boot)
+add_test(NAME build_flags
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_build_flags.py ${CMAKE_BINARY_DIR} $<IF:$<BOOL:${RS64_OPTIMIZE}>,ON,OFF>)
+set_tests_properties(build_flags PROPERTIES SKIP_RETURN_CODE 77 LABELS unit)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
 add_test(NAME perf_report_tool
