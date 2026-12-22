@@ -11,8 +11,10 @@
 RS64_ZERO_STUB(gMissionDifficulty);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(quatFromAxisAngle);
 RS64_ZERO_STUB(rotateMat34X);
 RS64_ZERO_STUB(rotateMat34Y);
+RS64_ZERO_STUB(rotateVec3ByQuat);
 RS64_ZERO_STUB(rs64t_at_st_frame);
 RS64_ZERO_STUB(rs64t_at_st_release);
 RS64_ZERO_STUB(rs64t_at_st_submit);
@@ -36,6 +38,8 @@ void rs64t_shuttle_set_msg(unsigned long *o);
 
 void rs64t_wd_vortex_hit(unsigned long *o);
 
+void rs64t_wd_debris_draw(int *o);
+
 void rs64t_toward_actor(unsigned long *o);
 
 TEST(level_helpers_read_the_actor_path_by_name) {
@@ -52,6 +56,14 @@ TEST(devastator_vortex_takes_the_hit_pointer) {
 
     rs64t_wd_vortex_hit(o);
     check(o[0] == offsetof(struct UnkSlotEvent5, hit) && o[1] == sizeof(void *), "devastator vortex reads the whole hit pointer");
+}
+
+TEST(devastator_debris_poses_its_mesh_matrix) {
+    int o[2];
+
+    rs64t_wd_debris_draw(o);
+    check(o[0], "drawing a piece of debris leaves its mesh pointers alone");
+    check(o[1], "drawing a piece of debris fills its mesh matrix");
 }
 
 TEST(shuttle_reads_script_messages_as_sent) {

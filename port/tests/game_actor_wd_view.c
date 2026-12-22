@@ -60,7 +60,12 @@ void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
 }
 
 void buildMat34FromFrame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
+    s32 i;
+
     wdFrameDst = dst;
+    for (i = 0; i < 12; i++) {
+        ((f32 *)dst)[i] = frame[i / 3][i % 3] * scale;
+    }
 }
 
 int rs64t_actor_wd_turret_draw(void) {
@@ -93,4 +98,30 @@ int rs64t_actor_wd_turret_draw(void) {
 void rs64t_wd_vortex_hit(unsigned long *o) {
     o[0] = offsetof(struct WdVortexHitMsg, hit);
     o[1] = sizeof(((struct WdVortexHitMsg *)0)->hit);
+}
+
+void rs64t_wd_debris_draw(int *o) {
+    static struct VacuumDebrisCtx ctx;
+    static struct VacuumDebrisOwner owner;
+    static struct MeshInstance mesh;
+    static struct MeshInstance before;
+    static struct VacuumDebrisSrc emitter;
+    static struct VacuumDebrisSrc particle;
+    static struct UnkRenderCtx *render[1];
+    struct VacuumDebrisMsg msg = { &emitter, &particle, 0.0f, render };
+    struct meshdef0_inner *node = &mesh.meshdef0[0];
+
+    node->parent = (struct meshdef0 *)&emitter;
+    node->firstChild = (struct meshdef0 *)&particle;
+    node->meshdef1_pointer = &mesh.meshdef1[0];
+    node->two_floats[0] = 5.0f;
+    before = mesh;
+    emitter.pos[0] = 10.0f;
+    particle.pos[0] = 1.0f;
+    ctx.mesh = (void *)&mesh;
+    ctx.baseScale = 2.0f;
+    owner.ctx = &ctx;
+    vacuumDebrisParticleHandler(&owner, 4, &msg);
+    o[0] = __builtin_memcmp(&mesh, &before, offsetof(struct MeshInstance, meshdef0[0].mtx)) == 0;
+    o[1] = node->mtx[0][0] == 22.0f;
 }
