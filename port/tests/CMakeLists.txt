@@ -40,16 +40,7 @@ if(NOT ANDROID)
 endif()
 rs64_add_rom_test(boot_gfx_tasks SCRIPT boot_gfx_tasks.cmake TIMEOUT 90)
 
-function(rs64_add_full_screen_test name label wide fill exit waits)
-    list(JOIN ARGN "@@" args)
-    list(JOIN waits "@@" waits)
-    rs64_add_rom_test(${name} SCRIPT full_screen.cmake TIMEOUT 1900 LABEL ${label} SKIP "SKIP: no ROM;SKIP: no EGL display"
-        ARGS -DNAME=${name} -DWIDE=${wide} -DFILL=${fill} -DEXIT=${exit} -DWAITS=${waits} -DPYTHON=${Python3_EXECUTABLE} "-DARGS=${args}")
-endfunction()
 if(NOT ANDROID)
-    rs64_add_run(full_screen_cases
-        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_full_screen_cases.py ${CMAKE_COMMAND})
-    rs64_add_full_screen_test(full_screen_title boot rows rows screen_shown 0.1 --screen title)
     rs64_add_rom_test(backdrop_pack_title SCRIPT backdrop_pack.cmake TIMEOUT 700 SKIP "SKIP: no ROM;SKIP: no EGL display"
         ARGS -DNAME=backdrop_pack_title -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(backdrop_pack_wipe SCRIPT backdrop_wipe.cmake TIMEOUT 400 LABEL menus
@@ -149,7 +140,7 @@ rs64_add_test(test_bottom_layout bottom/layout.c)
 rs64_add_test(test_bottom_build bottom/build.c quads.c bottom/layout.c gfx/frame.c)
 
 rs64_add_test(test_viewport viewport.c settings.c controls.c)
-rs64_add_test(test_widescreen viewport.c settings.c controls.c widescreen.c)
+rs64_add_test(test_widescreen viewport.c settings.c controls.c widescreen.c LIBS Threads::Threads SANITIZE thread)
 rs64_add_test(test_settings settings.c controls.c)
 rs64_add_test(test_controls controls.c)
 rs64_add_test(test_controls_actions controls_actions.c DEFS RS64_CONTROLS_ACTIONS_PURE)

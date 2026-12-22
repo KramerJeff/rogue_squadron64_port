@@ -79,6 +79,13 @@ class ComparePng(unittest.TestCase):
             f.write(b"adb: error")
         self.assertNotEqual(self.run_tool(self.path("a.png"), self.path("b.png")), 0)
 
+    def test_a_picture_cut_short_fails(self):
+        px = solid(4, 3, (1, 2, 3, 255))
+        write_png(self.path("a.png"), 4, 3, px)
+        write_png(self.path("b.png"), 4, 3, px[:-4])
+        self.assertEqual(self.run_tool(self.path("b.png"), self.path("a.png")), 2)
+        self.assertEqual(self.run_tool(self.path("b.png"), self.path("b.png")), 2)
+
     def test_describe_counts_colours(self):
         px = solid(4, 2, (1, 2, 3, 255))
         px[0] = 9

@@ -9,6 +9,7 @@
 #define RS64_AREA_SIDES 4u
 #define RS64_AREA_FIT 8u
 #define RS64_TV_LINES 240.0f
+#define RS64_VI_LINES 237.0f
 #define RS64_AREA_SEEN_WIDTH 0.86f
 
 static inline float rs64_area_zoom(float lines, float fit, unsigned area) {
@@ -24,7 +25,7 @@ static inline float rs64_area_zoom(float lines, float fit, unsigned area) {
 }
 
 static inline float rs64_shown_lines(int borders, int interlaced) {
-    return 237.0f - (interlaced ? borders / 2.0f : (float)borders);
+    return RS64_VI_LINES - (interlaced ? borders / 2.0f : (float)borders);
 }
 
 float rs64_widescreen_x_scale(float aspect);

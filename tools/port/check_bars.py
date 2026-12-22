@@ -87,7 +87,8 @@ def main():
     parser.add_argument("png")
     wanted = parser.add_mutually_exclusive_group()
     wanted.add_argument("--max-bar", type=int, help="pass when no bar is wider than this")
-    wanted.add_argument("--expect-bars", action="store_true", help="pass only when there is a bar")
+    wanted.add_argument("--expect-bars", nargs="?", const="any", choices=("any", "sides", "rows"),
+                        help="pass only when there is a bar: anywhere, on both sides, or at the top and the bottom")
     parser.add_argument("--max-columns", type=int, help="pass when no bar at the left or right is wider than this")
     parser.add_argument("--max-rows", type=int, help="pass when no bar at the top or bottom is higher than this")
     parser.add_argument("--bar-colour", type=colour_value, help="RRGGBB: count this exact colour instead of black")
@@ -107,8 +108,13 @@ def main():
     if lit < args.min_lit:
         print("too dark")
         return 1
-    if args.expect_bars and max(bars.values()) == 0:
-        print("no bars, but bars were expected")
+    found = {
+        "any": max(bars.values()),
+        "sides": min(bars["left"], bars["right"]),
+        "rows": min(bars["top"], bars["bottom"]),
+    }
+    if args.expect_bars and found[args.expect_bars] == 0:
+        print(f"no bars, but bars were expected ({args.expect_bars})")
         return 1
     if args.max_bar is not None and max(bars.values()) > args.max_bar:
         print(f"a bar is wider than {args.max_bar}")

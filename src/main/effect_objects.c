@@ -2303,6 +2303,10 @@ void startLevelDatCamera(s32 player, char *itemName) {
         obj->minGroundClearance = 0.3515625f;
         if (gCableCamActive == 0) {
             item = getLevelDatItemByName(itemName);
+            if (item == NULL) {
+                gMissionEventRequests |= 0x80;
+                return;
+            }
             obj->pos = item->pos;
             buildTransformMatrixFromEulerAngles(mtx->m, 0.0f, 0.0f, 0.0f);
             rotateMat34X(mtx->m, item->rot[0]);

@@ -328,6 +328,7 @@ def copy_base_entries(base, zf, entries, fmt):
             raise PackBuildError(f"{base} is {meta.get('format')}, not {fmt}")
         for key, entry in meta["entries"].items():
             if key not in entries:
+                check_backdrop(key, [entry["n64_width"], entry["n64_height"]], entry["gpu_width"], entry["gpu_height"])
                 zf.writestr(entry["ktx2"], old.read(entry["ktx2"]))
                 entries[key] = entry
 

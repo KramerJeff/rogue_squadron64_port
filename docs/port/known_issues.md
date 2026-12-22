@@ -16,6 +16,7 @@ struct layout, never seen in a run), `test` (a test fails).
 
 | Issue | Where | Seen | Found |
 |---|---|---|---|
+| A World Devastator may never fall, so level 15 may not be winnable: six partial views of `struct WdCtx` (`WdTiltCtx`, `WdFallCtx`, `WdSettleCtx`, `WdTurretSpawnCtx`, `WdInitCtx`, `WdVacuumCtx`) keep N64 padding and read or write the wrong fields with 8-byte pointers. Older than the full screen work; not confirmed in a run. Static asserts of each view against `struct WdCtx` would confirm it. | `src/main/world_devastator.c` | code | 2026-12-22 |
 | Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
 | Attach points of models are read from the wrong field. | `src/main/mesh_objects.c` about line 1425 | code | 2026-12-22 |
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
@@ -28,6 +29,12 @@ struct layout, never seen in a run), `test` (a test fails).
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
 | Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |
 
+## Memory
+
+| Issue | Where | Seen | Found |
+|---|---|---|---|
+| The coil name of the cutscene debris is allocated again after each reload of the cinematic overlay and never freed: 16 bytes of a 1 MB block each time, harmless. | `src/cinematic_overlay/cutscene_player.c` about line 2408 | code | 2026-12-22 |
+
 ## Tests
 
 | Issue | Where | Seen | Found |
@@ -35,7 +42,7 @@ struct layout, never seen in a run), `test` (a test fails).
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
-| Ten tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
+| Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 
 ## Not yet seen in the game
 

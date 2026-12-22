@@ -130,6 +130,32 @@ class BuildHdPackTest(unittest.TestCase):
             with self.assertRaises(bp.PackBuildError):
                 bp.copy_base_entries(base, None, {}, "astc4x4")
 
+    def test_a_base_pack_with_a_wrong_backdrop_size_stops_the_build(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old"), os.path.join(d, "new")
+            os.makedirs(os.path.join(old, "data", "backdrop"))
+            os.makedirs(os.path.join(new, "data"))
+            Image.new("RGBA", (640, 448)).save(os.path.join(old, "data", "backdrop", "title.png"))
+            Image.new("RGBA", (8, 8)).save(os.path.join(new, "data", "a.png"))
+            base, out = os.path.join(d, "base.zip"), os.path.join(d, "out.zip")
+            check, bp.check_backdrop = bp.check_backdrop, lambda *args: None
+            try:
+                bp.build_pack(old, base, fmt="rgba8")
+            finally:
+                bp.check_backdrop = check
+            self.assertEqual(bp.read_index(base)["data/backdrop/title"][3:], (640, 448, 640, 448))
+            bp.build_pack(new, out, fmt="rgba8", base=base)
+            with zipfile.ZipFile(base) as z:
+                meta = json.loads(z.read("manifest.json"))
+                ktx = z.read("data/backdrop/title.ktx2")
+            meta["entries"]["data/backdrop/title"]["n64_height"] = 1792
+            with zipfile.ZipFile(base, "w") as z:
+                z.writestr("manifest.json", json.dumps(meta))
+                z.writestr("data/backdrop/title.ktx2", ktx)
+            with self.assertRaisesRegex(bp.PackBuildError, "src_size"):
+                bp.build_pack(new, out, fmt="rgba8", base=base)
+
     def pack_backdrop(self, name, pixels, src_size):
         bp = self.bp
         with tempfile.TemporaryDirectory() as d:

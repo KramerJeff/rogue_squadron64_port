@@ -25,6 +25,8 @@ struct FrameRenderState gFrameRenderState;
 RS64_ZERO_STUB(sndVolume);
 
 void tickMissionModeExitFade(f32 dt);
+void tickMissionModeFailed(void);
+s32 handlePlayerKilledOrMissionEnd(s32 eventId);
 
 static struct HudState hud;
 static struct NpcContext self;
@@ -32,6 +34,10 @@ static f32 craft[6];
 
 void rs64_milestone(const char *name) {
     (void)name;
+}
+
+s32 isSpeechIdle(void) {
+    return 1;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
@@ -78,7 +84,20 @@ static Rs64BottomState latest(void) {
     return s;
 }
 
-static void run_exit(const char *what, f32 first, f32 second) {
+static void leave(void) {
+    beginMissionExitFade();
+}
+
+static void fail(void) {
+    gMissionEventRequests = 0;
+    handlePlayerKilledOrMissionEnd(2);
+    check(gMissionMode == 4, "the mission has failed");
+    tickMissionModeFailed();
+    check((gMissionEventRequests & 1) != 0, "a failed mission asks for the exit");
+    beginMissionExitFade();
+}
+
+static void run_exit(const char *what, void (*start)(void), f32 first, f32 second) {
     f32 longest = first > second ? first : second;
     f32 before = 0.0f;
     int cut = 0;
@@ -96,7 +115,7 @@ static void run_exit(const char *what, f32 first, f32 second) {
     gCurrentLevel = 0;
     rs64_bottom_capture(&hud, NULL);
     checkf(latest().in_mission == 1 && latest().exit_fade == 0.0f, "%s: the exit starts at the mission picture", what);
-    beginMissionExitFade();
+    start();
     checkf(gMissionMode == 6, "%s: the mission is in its exit mode", what);
     while (!(gMissionFlags & 0x40) && steps < 1000) {
         f32 dt = steps++ & 1 ? second : first;
@@ -117,10 +136,14 @@ static void run_exit(const char *what, f32 first, f32 second) {
 }
 
 TEST(exit_fade_is_complete_before_the_mission_loop_ends) {
-    run_exit("60 fps", 1.0f / 60.0f, 1.0f / 60.0f);
-    run_exit("30 fps", 1.0f / 30.0f, 1.0f / 30.0f);
-    run_exit("20 fps", 1.0f / 20.0f, 1.0f / 20.0f);
-    run_exit("the longest frame", 0.1f, 0.1f);
-    run_exit("uneven frames", 1.0f / 60.0f, 0.1f);
-    run_exit("uneven frames, long first", 0.1f, 1.0f / 60.0f);
+    run_exit("60 fps", leave, 1.0f / 60.0f, 1.0f / 60.0f);
+    run_exit("30 fps", leave, 1.0f / 30.0f, 1.0f / 30.0f);
+    run_exit("20 fps", leave, 1.0f / 20.0f, 1.0f / 20.0f);
+    run_exit("the longest frame", leave, 0.1f, 0.1f);
+    run_exit("uneven frames", leave, 1.0f / 60.0f, 0.1f);
+    run_exit("uneven frames, long first", leave, 0.1f, 1.0f / 60.0f);
+}
+
+TEST(a_failed_mission_ends_in_the_same_fade) {
+    run_exit("a failed mission", fail, 1.0f / 30.0f, 1.0f / 30.0f);
 }

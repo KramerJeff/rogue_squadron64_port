@@ -8,7 +8,8 @@ To use one, put the zip in `<save-dir>/texture_packs/` and turn HD TEXTURES on (
 
 ## Backdrops
 
-These full-screen pictures come from the pack, at any WIDESCREEN setting:
+With HD TEXTURES on, these full-screen pictures come from the pack at every WIDESCREEN setting, OFF included. This is
+intended; without a pack, or with HD TEXTURES off, WIDESCREEN OFF still shows the N64 pictures.
 
 | Name in the pack (`data/backdrop/...`) | Screen | N64 size | Size that fills 16:9 | Size that fills the Thor at FILL (2400x1080) |
 |---|---|---|---|---|

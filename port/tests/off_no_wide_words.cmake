@@ -4,6 +4,7 @@ set(ENV{RS64_GFX_STATS} 1)
 unset(ENV{DISPLAY})
 unset(ENV{WAYLAND_DISPLAY})
 set(ENV{EGL_PLATFORM} surfaceless)
+set(ENV{RS64_MISSION_EVENT} 300:count:1:21)
 set(shot "${WORK}/off_no_wide_words.png")
 
 function(count_words widescreen size out_var)
@@ -27,7 +28,8 @@ function(count_words widescreen size out_var)
 endfunction()
 
 foreach(route "--mission;0;--exit-at;mission_frame#1" "--screen;title;--exit-at;screen_shown"
-        "--screen;cutscene;--exit-at;screen_shown" "--mission;1;--complete-mission;30;--exit-at;swipe_half")
+        "--screen;cutscene;--exit-at;screen_shown" "--mission;1;--complete-mission;30;--exit-at;swipe_half"
+        "--mission;0;--fixed-step;--exit-at;mission_cutscene+1")
     foreach(size 640x480 854x480)
         count_words(off ${size} words ${route})
         if(words STREQUAL "skip")

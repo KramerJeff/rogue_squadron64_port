@@ -64,7 +64,7 @@ float rs64_widescreen_current(void) {
 }
 
 void rs64_widescreen_set_flight_lines(float lines) {
-    flight_lines = lines;
+    __atomic_store(&flight_lines, &lines, __ATOMIC_RELAXED);
 }
 
 static int display_is_wide(void) {
@@ -72,13 +72,15 @@ static int display_is_wide(void) {
 }
 
 static float visible_scale(void) {
+    float lines;
     float scale;
 
     if (!display_is_wide()) {
         return 1.0f;
     }
     scale = 1.0f / rs64_widescreen_x_scale(rs64_widescreen_current());
-    return flight_lines > 0.0f ? scale / rs64_area_zoom(flight_lines, scale, RS64_AREA_WIDE | RS64_AREA_ZOOM) : scale;
+    __atomic_load(&flight_lines, &lines, __ATOMIC_RELAXED);
+    return lines > 0.0f ? scale / rs64_area_zoom(lines, scale, RS64_AREA_WIDE | RS64_AREA_ZOOM) : scale;
 }
 
 float rs64_widescreen_wide_scale(void) {

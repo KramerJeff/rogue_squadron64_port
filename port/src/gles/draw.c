@@ -709,7 +709,6 @@ static u32 add_constants(DrawCache *c, u32 base, u32 *used, u32 stride, const Dr
 static Placement across_display(const Placement *pl, float fb_w) {
     Placement a = *pl;
 
-    a.wide = 1;
     a.sx = pl->out_w / fb_w;
     a.ox = 0.0f;
     a.px_scale = (double)pl->out_w / fb_w;

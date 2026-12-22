@@ -50,6 +50,13 @@ class CheckBars(unittest.TestCase):
         self.assertEqual(self.check(picture(bottom=1), "--expect-bars").returncode, 0)
         self.assertEqual(self.check(picture(), "--expect-bars").returncode, 1)
 
+    def test_expect_bars_on_named_edges(self):
+        sides, rows, box = picture(left=2, right=3), picture(top=2, bottom=3), picture(1, 1, 1, 1)
+        for pixels, edges, code in ((sides, "sides", 0), (rows, "sides", 1), (box, "sides", 0),
+                                    (sides, "rows", 1), (rows, "rows", 0), (box, "rows", 0),
+                                    (picture(left=2), "sides", 1), (picture(bottom=2), "rows", 1)):
+            self.assertEqual(self.check(pixels, "--expect-bars", edges).returncode, code, edges)
+
     def test_a_nearly_black_edge_is_a_bar_and_a_dim_one_is_not(self):
         self.assertIn("left 3 ", self.check(picture(left=3, bar=(8, 0, 8, 255))).stdout)
         self.assertIn("left 0 ", self.check(picture(left=3, bar=(0, 9, 0, 255))).stdout)

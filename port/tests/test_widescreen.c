@@ -1,4 +1,5 @@
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 
 #include "../src/present.h"
@@ -149,6 +150,37 @@ TEST(a_trimmed_picture_still_counts_as_wide) {
            "just over 4:3: the scale is %f, want a little over 1", rs64_widescreen_wide_scale());
     check(rs64_widescreen_hud_shift(300, 320) == 0 && rs64_widescreen_hud_shift(20, 320) == 0,
           "just over 4:3: the HUD stays");
+    rs64_widescreen_set_flight_lines(0.0f);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+static void *read_wide_scale(void *worst) {
+    int i;
+
+    for (i = 0; i < 20000; i++) {
+        float scale = rs64_widescreen_wide_scale();
+
+        if (!near(scale, 4.0f / 3.0f, 1e-4f) && !near(scale, 221.0f / 180.0f, 1e-4f)) {
+            *(float *)worst = scale;
+        }
+    }
+    return NULL;
+}
+
+TEST(the_graphics_thread_reads_flight_lines_while_the_game_sets_them) {
+    float worst = 0.0f;
+    pthread_t reader;
+    int i;
+
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    if (!check(pthread_create(&reader, NULL, read_wide_scale, &worst) == 0, "the reader starts")) {
+        return;
+    }
+    for (i = 0; i < 20000; i++) {
+        rs64_widescreen_set_flight_lines(i & 1 ? 221.0f : 0.0f);
+    }
+    pthread_join(reader, NULL);
+    checkf(worst == 0.0f, "the reader saw the scale %f", worst);
     rs64_widescreen_set_flight_lines(0.0f);
     rs64_widescreen_set_current(4.0f / 3.0f);
 }

@@ -280,3 +280,14 @@ TEST(cable_camera_that_runs_out_ends_the_cutscene) {
     finishLevelDatCamera(0, gCableCamItemName);
     check(gMissionEventRequests == 0x80, "a camera without a level item asks for the end of the cutscene");
 }
+
+TEST(a_cutscene_camera_without_a_level_item_ends_the_cutscene) {
+    static struct CameraObject current;
+
+    gMissionMode = 7;
+    gCableCamActive = 0;
+    gSceneViewSlots[0].camera = &current;
+    gMissionEventRequests = 0;
+    startLevelDatCamera(0, gCableCamItemName);
+    check(gMissionEventRequests == 0x80, "a camera without a level item asks for the end of the cutscene");
+}
