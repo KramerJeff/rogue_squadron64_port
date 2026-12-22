@@ -28,6 +28,14 @@ rs64_add_run(mission_cmake_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
         -DREPEAT_SCRIPT=${RS64_ROOT}/port/tests/mission_repeat.cmake
         -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
+rs64_add_run(compare_off_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_off.py)
+rs64_add_run(wide_bars_cases
+    COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE}
+        -DCHECK=${RS64_ROOT}/tools/port/check_bars.py -DBARS_SCRIPT=${RS64_ROOT}/port/tests/wide_bars.cmake
+        -DMAKE_PNG=${RS64_ROOT}/port/tests/wide_bars_picture.py -P ${RS64_ROOT}/port/tests/test_wide_bars_cmake.cmake)
+if(NOT ANDROID)
+    include(${CMAKE_CURRENT_LIST_DIR}/wide_bars_tests.cmake)
+endif()
 rs64_add_rom_test(boot_gfx_tasks SCRIPT boot_gfx_tasks.cmake TIMEOUT 90)
 
 function(rs64_add_full_screen_test name label wide exit waits)
@@ -39,11 +47,10 @@ endfunction()
 if(NOT ANDROID)
     rs64_add_run(full_screen_cases
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_full_screen_cases.py ${CMAKE_COMMAND})
-    set(SCRIPTS ${CMAKE_CURRENT_LIST_DIR}/scripts)
-    rs64_add_full_screen_test(full_screen_title boot rows title_screen "0.1;2")
-    rs64_add_full_screen_test(full_screen_cutscene boot sides level_cutscene "6;9;12" --mission 1 --cutscene)
-    rs64_add_full_screen_test(full_screen_bridge menus sides bridge "1;3;6" --input ${SCRIPTS}/to_bridge.txt)
-    rs64_add_full_screen_test(full_screen_hangar menus sides hangar "0.1;2" --input ${SCRIPTS}/to_mission.txt)
+    rs64_add_full_screen_test(full_screen_title boot rows screen_shown 0.1 --screen title)
+    foreach(screen cutscene bridge hangar)
+        rs64_add_full_screen_test(full_screen_${screen} boot none screen_shown 0.1 --screen ${screen})
+    endforeach()
 endif()
 
 rs64_add_test(test_os_thread LIBS rs64_os)
@@ -76,6 +83,8 @@ rs64_add_test(test_collider collider.c)
 rs64_add_test(test_exit_at exit_at.c)
 rs64_add_test(test_first_demo first_demo.c)
 rs64_add_test(test_mission_hooks mission_hooks.c)
+rs64_add_test(test_screens mission_hooks.c LIBS rs64_debug)
+rs64_add_run(check_bars_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_check_bars.py)
 rs64_add_test(test_app_pause app_pause.c)
 rs64_add_test(test_app_start app_start.c gfx/addr.c rdram.c DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_hand_asm hand_asm.c)
@@ -111,7 +120,7 @@ rs64_add_test(test_gfx_fast ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_gfx_f5 ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_hd_pack ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_hd_find gfx/hd_find.c)
-rs64_add_test(test_gles_draw ${GLES_NEEDS} DEFS F3DEX_GBI GL)
+rs64_add_test(test_gles_draw ${GLES_NEEDS} DEFS F3DEX_GBI LIBS rs64_debug GL)
 rs64_add_test(test_gles_msaa ${GLES_NEEDS} DEFS F3DEX_GBI GL)
 rs64_add_test(test_gles_targets ${GLES_NEEDS} DEFS F3DEX_GBI GL)
 rs64_add_test(test_gles_scale gles/scale.c)

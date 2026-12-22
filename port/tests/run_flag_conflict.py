@@ -20,7 +20,7 @@ def rejected(label, args):
 
 help_text = run(["--help"]).stdout
 for flag in ("--mission <level>", "--craft <0-8>", "--cutscene", "--cheat <code>", "--one-screen",
-             "--screenshot-bottom <file.png>"):
+             "--screenshot-bottom <file.png>", "--screen <name>", "--paint-bars"):
     if flag not in help_text:
         print(f"usage lacks {flag}: {help_text}")
         failures += 1
@@ -37,6 +37,16 @@ rejected("--cutscene without --mission", ["--cutscene"])
 rejected("a 7-character cheat", ["--cheat", "HALIFAX"])
 rejected("a fifth cheat", ["--cheat", "AAAAAAAA", "--cheat", "BBBBBBBB", "--cheat", "CCCCCCCC", "--cheat", "DDDDDDDD",
                            "--cheat", "EEEEEEEE"])
+
+rejected("an unknown --screen", ["--screen", "nowhere"])
+rejected("--screen without a name", ["--screen"])
+rejected("--screen with --mission", ["--screen", "credits", "--mission", "0"])
+rejected("--demo with --screen", ["--demo", "0", "--screen", "credits"])
+
+r = run(["--rom", missing_rom, "--paint-bars", "--screen", "credits"])
+if r.returncode != 2 or "usage:" in r.stderr:
+    print(f"valid screen flags: exit {r.returncode}: {r.stderr}")
+    failures += 1
 
 r = run(["--rom", missing_rom, "--headless", "--screenshot-bottom", "b.png"])
 if r.returncode != 2 or "usage:" in r.stderr:

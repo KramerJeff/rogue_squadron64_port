@@ -24,6 +24,7 @@ typedef struct {
 
 static Rs64GfxState state;
 static u32 op_counts[256];
+static u32 wide_words;
 static u8 op_unknown[256];
 static const ListPos *current;
 
@@ -99,6 +100,7 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
     state.draw_clean = 0;
     switch (op) {
         case OP(G_SPNOOP):
+            wide_words += (w0 >> 8) == (RS64_WIDE_MARK_AREA >> 8);
             widescreen_mark(d, w0, w1);
             f->area |= d->area;
             break;
@@ -284,6 +286,10 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
 
 u32 rs64_gfx_op_count(u32 op) {
     return op_counts[op & 0xFF];
+}
+
+u32 rs64_gfx_wide_words(void) {
+    return wide_words;
 }
 
 int rs64_gfx_op_handled(u32 op) {

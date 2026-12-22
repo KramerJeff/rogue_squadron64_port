@@ -3840,7 +3840,7 @@ f32 cinematicComputeDt(void) {
     if (dt <= 0.0f) {
         dt = 0.016666668f;
     }
-    return dt;
+    return rs64_screen_step(dt);
 }
 
 struct CinematicBackdropElem {

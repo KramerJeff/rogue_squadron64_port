@@ -560,7 +560,7 @@ f32 advanceFrameAndGetDeltaTime(void) {
     if (dt > 0.16666667f) {
         dt = 0.16666667f;
     }
-    return dt;
+    return rs64_screen_step(dt);
 }
 
 s32 getLevelHardwiredDifficulty(u8 levelId UNUSED) {

@@ -65,7 +65,7 @@ static void usage(FILE *out) {
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
                  "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n"
-                 "            [--one-screen] [--screenshot-bottom <file.png>]\n");
+                 "            [--one-screen] [--screenshot-bottom <file.png>] [--screen <name>] [--paint-bars]\n");
 #endif
 }
 
@@ -244,6 +244,9 @@ int rs64_main(int argc, char **argv) {
     int placement;
     char err[256];
     int i;
+#ifndef __ANDROID__
+    int used;
+#endif
     const char *frame_stats = getenv("RS64_FRAME_STATS");
     uintptr_t image_first;
     uintptr_t image_last;
@@ -362,6 +365,13 @@ int rs64_main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+        } else if (rs64_option_hook != NULL &&
+                   (used = rs64_option_hook(argv[i], i + 1 < argc ? argv[i + 1] : NULL)) != 0) {
+            if (used < 0) {
+                usage(stderr);
+                return 1;
+            }
+            i += used - 1;
 #endif
         } else {
             usage(stderr);
@@ -369,7 +379,9 @@ int rs64_main(int argc, char **argv) {
         }
     }
     if (rom == NULL || (headless && (window || screenshot != NULL)) || (one_screen && screenshot_bottom != NULL) ||
-        (rs64_mission_level() >= 0 && demo) || (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
+        (rs64_mission_level() >= 0 && demo) ||
+        (rs64_screen_boot() != NULL && (rs64_mission_level() >= 0 || demo)) ||
+        (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
         usage(stderr);
         return 1;
     }

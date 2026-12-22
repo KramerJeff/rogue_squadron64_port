@@ -19,6 +19,7 @@ static void print_op_stats(void) {
                     rs64_gfx_op_handled(op) ? "yes" : "no");
         }
     }
+    fprintf(stderr, "gfx: widescreen words %lu\n", (unsigned long)rs64_gfx_wide_words());
 }
 
 void rs64_gfx_run_task(OSTask *task) {

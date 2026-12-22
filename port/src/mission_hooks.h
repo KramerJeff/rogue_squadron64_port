@@ -1,6 +1,8 @@
 #ifndef RS64_MISSION_HOOKS_H
 #define RS64_MISSION_HOOKS_H
 
+#include "screen_boot.h"
+
 int rs64_complete_mission_parse(const char *arg);
 int rs64_complete_mission_due(int frame);
 void rs64_fixed_step_set(int on);

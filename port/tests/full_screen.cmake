@@ -42,5 +42,7 @@ function(shoot shape size sides)
     message(FATAL_ERROR "${NAME} was too dark to judge at ${size} on every try")
 endfunction()
 
-shoot(wide 854x480 ${WIDE})
+if(NOT WIDE STREQUAL "none")
+    shoot(wide 854x480 ${WIDE})
+endif()
 shoot(fill 1200x540 rows)

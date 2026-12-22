@@ -151,6 +151,7 @@ u8 rs64_gfx_fog_alpha(const Rs64GfxState *s, float z, float w);
 int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 u32 rs64_gfx_op_count(u32 op);
+u32 rs64_gfx_wide_words(void);
 int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p);
 float rs64_vi_place_zoom(const Rs64ViPlace *p, int out_w, int out_h, u32 area);
 void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, float zoom, Rs64ViOutput *o);

@@ -79,6 +79,10 @@ class FullScreenCases(unittest.TestCase):
     def test_sides_are_allowed_when_only_rows_count(self):
         self.check(True, 2, ONE_SIDE, ONE_SIDE, sides="rows")
 
+    def test_only_the_second_shape_is_shot_when_asked(self):
+        self.check(True, 1, ONE_SIDE, sides="none")
+        self.check(False, 1, BANDS, CLEAN, sides="none")
+
     def test_a_dark_shot_is_taken_again(self):
         for dark in (BLACK, DIM, SPECK):
             self.check(True, 3, dark, CLEAN, CLEAN)
