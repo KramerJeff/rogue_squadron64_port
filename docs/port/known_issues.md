@@ -1,0 +1,45 @@
+# Thor port: known issues
+
+Faults that are known and not fixed yet. Remove an entry in the commit that fixes it, and list the fix in
+`boot_fixes.md`. Guesses that no screen has confirmed go in `open_guesses.md`, not here.
+
+"Seen" says how the fault is known: `game` (seen in a run or a screenshot), `code` (from reading the code or the
+struct layout, never seen in a run), `test` (a test fails).
+
+## Crashes
+
+| Issue | Where | Seen | Found |
+|---|---|---|---|
+| Signal 11 between `hangar_launch` and `mission_start` at 16:9, on a thread Mesa started. Only through CTest so far; cause unknown, probably older than the blurred sides. | `full_screen_results` test | test | 2026-12-22 |
+
+## Wrong picture
+
+| Issue | Where | Seen | Found |
+|---|---|---|---|
+| Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
+| Attach points of models are read from the wrong field. | `src/main/mesh_objects.c` about line 1425 | code | 2026-12-22 |
+| The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
+| Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
+| Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
+| Corellia (level 3) shows dark square gaps in the sea. | level 3 | game | 2026-12-21 |
+| The left-to-right menu wipe shows a one-pixel line of the old picture, with or without a pack. | main menu page change | game | 2026-12-22 |
+| With a wide HD pack, the side art changes in one step during the menu wipe. | main menu page change | game | 2026-12-22 |
+| Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |
+
+## Tests
+
+| Issue | Where | Seen | Found |
+|---|---|---|---|
+| `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
+| Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
+| No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
+
+## Not yet seen in the game
+
+| What | Why it matters | Found |
+|---|---|---|
+| Subtitles in a mid-level cutscene with widescreen on. | Their line is unit-tested only. | 2026-12-22 |
+| Mid-level cutscenes of levels 4, 5, 12, 13, 16 and 17. | They use the fixed camera code but were never captured. | 2026-12-22 |
+| The snowspeeder's tow-cable cameras and the World Devastator's debris after their fixes. | Unit-tested only. | 2026-12-22 |
+| Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
+| Every full-screen change on the Thor itself. | Only seen in desktop screenshots. | 2026-12-22 |
