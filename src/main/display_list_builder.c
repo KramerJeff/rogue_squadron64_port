@@ -3569,6 +3569,7 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     s16 x; // s16, not s32: no zero-extension of baseX/baseY for loop.c to hoist out of the glyph loops
     s16 y;
     s32 rs64Shift;
+    s32 rs64Stretch;
 
     gBucketStamp++;
     if (gBucketStamp == 0) {
@@ -3619,6 +3620,12 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     if (rs64Shift != 0) {
         gDisplayListHead->words.w0 = RS64_WIDE_MARK_SHIFT;
         gDisplayListHead->words.w1 = (u32)(rs64Shift * 4);
+        gDisplayListHead++;
+    }
+    rs64Stretch = rs64_widescreen_wide_scale() > 1.0f && rs64_widescreen_stretched(node);
+    if (rs64Stretch) {
+        gDisplayListHead->words.w0 = RS64_WIDE_MARK_STRETCH;
+        gDisplayListHead->words.w1 = 1;
         gDisplayListHead++;
     }
     flags = node->flags;
@@ -3730,6 +3737,12 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     if (rs64Shift != 0) {
         DL_ENSURE_ROOM();
         gDisplayListHead->words.w0 = RS64_WIDE_MARK_SHIFT;
+        gDisplayListHead->words.w1 = 0;
+        gDisplayListHead++;
+    }
+    if (rs64Stretch) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_WIDE_MARK_STRETCH;
         gDisplayListHead->words.w1 = 0;
         gDisplayListHead++;
     }

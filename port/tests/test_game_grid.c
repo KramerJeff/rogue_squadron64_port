@@ -5,6 +5,8 @@
 
 #include "rs64_test.h"
 
+#include "../src/widescreen.h"
+
 void rs64t_grid_mesh_view(size_t *o);
 void rs64t_grid_layer_view(size_t *o);
 void rs64t_grid_raster_view(size_t *o);
@@ -12,6 +14,8 @@ void rs64t_grid_dl_view(size_t *o);
 u32 rs64t_unlit_first_word(const u8 *lods);
 u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
+const void *rs64t_swipe_node(void);
+int rs64t_draw_swipe(u32 *words, int max);
 
 #define CELL(f) offsetof(struct GridCellNode, f)
 #define FACE(f) (CELL(f) - CELL(faceLinks))
@@ -64,4 +68,64 @@ TEST(point_light_colour_is_the_word_s_top_three_bytes) {
 TEST(depth_image_is_the_depth_buffer_s_own_address) {
     check(rs64t_frame_clear_depth_image(0x11F90000u) == 0x11F90000u,
           "the depth image is the native depth buffer address, with no KSEG0 offset taken off");
+}
+
+#define SWIPE_WORDS 64
+
+static int swipe_words(u32 *words, float aspect, int stretched) {
+    int n;
+
+    rs64_widescreen_set_current(aspect);
+    rs64_widescreen_stretch_set(rs64t_swipe_node(), stretched);
+    n = rs64t_draw_swipe(words, SWIPE_WORDS);
+    rs64_widescreen_stretch_set(rs64t_swipe_node(), 0);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    return n;
+}
+
+static int find_word(const u32 *words, int n, u32 w0, int from) {
+    int i;
+
+    for (i = from; i < n; i += 2) {
+        if (words[i] == w0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int find_rect(const u32 *words, int n) {
+    int i;
+
+    for (i = 0; i < n; i += 2) {
+        if (words[i] >> 24 == 0xE4) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+TEST(stretched_grid_is_marked_when_wide) {
+    u32 words[SWIPE_WORDS];
+    int n = swipe_words(words, 16.0f / 9.0f, 1);
+    int on = find_word(words, n, RS64_WIDE_MARK_STRETCH, 0);
+    int rect = find_rect(words, n);
+    int off = on < 0 ? -1 : find_word(words, n, RS64_WIDE_MARK_STRETCH, on + 2);
+
+    check(on >= 0 && words[on + 1] == 1, "the stretch word is on before the grid");
+    check(off >= 0 && words[off + 1] == 0, "and off after it");
+    check(on < rect && rect < off, "the rectangle is between them");
+    check(rect >= 0 && ((words[rect + 1] >> 12) & 0xFFF) == 160 * 4, "the rectangle keeps its N64 x");
+}
+
+TEST(stretched_grid_is_unchanged_when_off) {
+    u32 plain[SWIPE_WORDS];
+    u32 stretched[SWIPE_WORDS];
+    int n = swipe_words(plain, 4.0f / 3.0f, 0);
+
+    check(n > 0 && find_rect(plain, n) >= 0, "the grid draws a rectangle");
+    check(swipe_words(stretched, 4.0f / 3.0f, 1) == n, "off: as many commands");
+    check(__builtin_memcmp(plain, stretched, n * sizeof(u32)) == 0, "off: the same commands");
+    check(swipe_words(stretched, 16.0f / 9.0f, 0) == n && __builtin_memcmp(plain, stretched, n * sizeof(u32)) == 0,
+          "wide: a grid that is not registered has the same commands");
 }

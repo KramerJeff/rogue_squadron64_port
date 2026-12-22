@@ -956,7 +956,12 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         }
         advanceRadarArcFadeTimer(hud->radar, *dt);
         if (hud->fade > 0.0f) {
+            f32 rs64Before = hud->fade;
+
             hud->fade -= hud->fadeRate * *dt;
+            if (rs64Before > 0.5f && hud->fade <= 0.5f) {
+                rs64_milestone("swipe_half");
+            }
             if (hud->fade <= 0.0f) {
                 hud->fade = (gHudFadeColor.a != 0) ? 0.001f : 0.0f;
             }
@@ -1122,6 +1127,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
                                                                                      : &hud->barTexIds[1];
             hud->elems[0].xscale = ctx->ui->width / 14.0f;
             hud->elems[0].yscale = ctx->ui->height / 5.0f;
+            rs64_widescreen_stretch_set(&hud->elems[0], 1);
             head = ctx->ui->uiHead;
             hud->elems[0].next = head;
             if (head != NULL) {
@@ -1877,6 +1883,8 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         if (f1 > 1.0f) {
             f1 = 1.0f;
         }
+        s->vertices[1].x = s->vertices[2].x = 0x100 * rs64_widescreen_wide_scale();
+        s->vertices[0].x = s->vertices[3].x = -s->vertices[1].x;
         s->face.vertex_colors.a = f1 * 128.0f;
         s->mini_meshdef0.next_meshdef0_pointer = *ctx->meshList;
         if (s->mini_meshdef0.next_meshdef0_pointer != NULL) {

@@ -562,6 +562,73 @@ TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
 }
 
+static u8 display[128 * SIZE * 4];
+
+static void render_display(int widescreen) {
+    rs64_gles_target_init(128, SIZE);
+    rs64_gles_set_widescreen(widescreen);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(display);
+    rs64_gles_set_widescreen(0);
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+static int reds(int row) {
+    int n = 0;
+    int x;
+
+    for (x = 0; x < 128; x++) {
+        n += display[(row * 128 + x) * 4] == 255;
+    }
+    return n;
+}
+
+static int red_at(int x, int row) {
+    return display[(row * 128 + x) * 4] == 255;
+}
+
+static void red_rect(float x0, float x1, int stretch) {
+    Rs64GfxDraw *d;
+
+    begin();
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    d->scissor[2] = SIZE * 4;
+    d->scissor[3] = SIZE * 4;
+    d->stretch = (u8)stretch;
+    screen_quad(x0, 0, x1, SIZE, 0, 0, 255, 0, 0, 255);
+}
+
+TEST(a_stretched_rectangle_spans_the_display) {
+    red_rect(0, SIZE, 1);
+    render_display(1);
+    check(red_at(0, 0) && red_at(127, 0) && red_at(0, SIZE - 1) && red_at(127, SIZE - 1),
+          "stretched: both outer columns are drawn");
+    check(reds(32) == 128, "stretched: so is every column between them");
+    red_rect(SIZE / 2, SIZE, 1);
+    render_display(1);
+    check(!red_at(63, 32) && red_at(64, 32) && red_at(127, 32), "stretched: half way is the display's middle");
+    red_rect(SIZE * 3 / 4, SIZE, 1);
+    render_display(1);
+    check(!red_at(95, 32) && red_at(96, 32), "stretched: three quarters is three quarters of the display");
+}
+
+TEST(an_unstretched_rectangle_keeps_the_picture) {
+    red_rect(0, SIZE, 0);
+    render_display(1);
+    check(!red_at(0, 32) && !red_at(127, 32) && reds(32) == 85, "not stretched: the 4:3 picture only");
+}
+
+TEST(the_stretch_mark_does_nothing_at_off) {
+    static u8 plain[sizeof(display)];
+
+    red_rect(SIZE / 4, SIZE / 2, 0);
+    render_display(0);
+    memcpy(plain, display, sizeof(display));
+    red_rect(SIZE / 4, SIZE / 2, 1);
+    render_display(0);
+    check(memcmp(plain, display, sizeof(display)) == 0, "off: the same picture with and without the mark");
+}
+
 #define MANY 100
 
 static Rs64GfxVertex many_vertices[MANY * 3];
