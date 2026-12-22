@@ -614,3 +614,8 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 ## Simplify plan, Task B3: layout checks at compile time
 
 - **B3:** 16 test functions left empty after their layout checks became `_Static_assert`s are removed, not kept as empty tests (owner ruling, 2026-12-21) — why: the facts they tested are now checked at build time, and their only remaining runtime check was the harness's no-stub guard, which checked nothing because they call no game code — cost if wrong: none; unit-tier check count drops by those 16 guards
+
+## Simplify plan, Task B5: declarative test registration
+
+- **B5:** `port/tests/rs64_tests.cmake` holds the test helpers. `rs64_add_test(<name> [sources])` builds `<name>.c` plus sources named relative to `port/src`, with `DEFS`, `LIBS`, `GL` (links `rs64_gles`, exit 77 skips), `SANITIZE <kinds>` (desktop only), `LABEL` (default `unit`), `ARGS`, `MAIN`, `DEPENDS`, `PROPERTIES` and `NO_TEST`; `rs64_add_run` registers any other command and `rs64_add_rom_test` a CMake script that boots `rs64`; an unknown word, a missing value or a missing required option stops the configure (`test_helper_cases`) — why: one line per test — cost if wrong: none, every test's command and properties and every target's flags and objects are the same as before
+- **B5:** `port/tests/rom.cmake` finds the ROM for the test scripts, and `rs64_require_rom()` is a macro because its `return()` must leave the calling script; `mission_cmake_cases` checks that each script using it only prints the skip when the ROM is absent — why: 14 scripts repeated the lookup — cost if wrong: a script would run on without its ROM

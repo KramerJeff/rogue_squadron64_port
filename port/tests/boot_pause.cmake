@@ -1,11 +1,5 @@
-set(rom "$ENV{RS64_ROM}")
-if(NOT rom)
-    set(rom "${DEFAULT_ROM}")
-endif()
-if(NOT EXISTS "${rom}")
-    message("SKIP: no ROM at ${rom}; set RS64_ROM")
-    return()
-endif()
+include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
+rs64_require_rom()
 
 function(run_title name result_frames result_time)
     set(save "${WORK}/boot_pause_${name}_save")

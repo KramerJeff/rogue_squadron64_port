@@ -1,0 +1,11 @@
+set(rom "$ENV{RS64_ROM}")
+if(NOT rom)
+    set(rom "${DEFAULT_ROM}")
+endif()
+
+macro(rs64_require_rom)
+    if(NOT EXISTS "${rom}")
+        message("SKIP: no ROM at ${rom}; set RS64_ROM")
+        return()
+    endif()
+endmacro()
