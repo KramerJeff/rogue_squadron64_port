@@ -91,6 +91,7 @@ static void start(void) {
 static void open_panel(void) {
     tap(RS64_PAD_BACK, 0);
     tap(RS64_PAD_LB, 0);
+    tap(RS64_PAD_LB, 0);
 }
 
 static void go_to(Rs64Setting s) {
@@ -236,10 +237,10 @@ TEST(lines_show_values) {
     rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_16_9);
     rs64_panel_lines(lines);
     n = strlen(lines[3]);
-    check(strcmp(lines[0], "LB [GRAPHICS] CONTROLS RB") == 0, "row 0 is the header");
+    check(strcmp(lines[0], "LB [GRAPHICS] CONTROLS LOOK RB") == 0, "row 0 is the header");
     check(strstr(lines[3], "WIDESCREEN") != NULL, "line 3 names widescreen");
     check(n == RS64_PANEL_COLUMNS && strcmp(lines[3] + n - 4, "16:9") == 0, "line 3 ends 16:9");
-    check(strcmp(lines[RS64_SET_COUNT + 2], "SELECT OR B TO CLOSE") == 0, "last row is the hint");
+    check(strcmp(lines[RS64_SET_LOOK + 2], "SELECT OR B TO CLOSE") == 0, "last row is the hint");
     check(strncmp(lines[1], "> ", 2) == 0 && strncmp(lines[2], "  ", 2) == 0, "the selected row has the marker");
 }
 
@@ -319,9 +320,40 @@ TEST(panel_place_follows_size) {
     check(big > pw, "a bigger surface gets a bigger box");
 }
 
+TEST(panel_fits_320x240) {
+    int x;
+    int y;
+    int pw;
+    int ph;
+    int i;
+    start();
+    open_panel();
+    for (i = 0; i < 3; i++) {
+        rs64_panel_place(320, 240, &x, &y, &pw, &ph);
+        check(pw == 187, "the box is 187 wide at scale 1");
+        check(x >= 0 && y >= 0 && x + pw <= 320 && y + ph <= 240, "every page fits 320x240");
+        tap(RS64_PAD_RB, 0);
+    }
+}
+
+TEST(thor_scale_is_still_4) {
+    int x;
+    int y;
+    int pw;
+    int ph;
+    int i;
+    start();
+    open_panel();
+    for (i = 0; i < 3; i++) {
+        rs64_panel_place(2400, 1080, &x, &y, &pw, &ph);
+        check(pw == 187 * 4 && ph == rs64_panel_height() * 4, "every page is drawn at scale 4 on the Thor");
+        tap(RS64_PAD_RB, 0);
+    }
+}
+
 TEST(font_has_every_label_char) {
     unsigned char rows[7];
-    const char *extra = "LB [GRAPHICS] CONTROLS RB SELECT OR B TO CLOSE RESTART > 0123456789.:-%PRESS... TO CANCEL";
+    const char *extra = "LB [GRAPHICS] CONTROLS LOOK RB SELECT OR B TO CLOSE RESTART > 0123456789.:-%PRESS... TO CANCEL";
     int i;
     int v;
     const char *p;
@@ -349,19 +381,39 @@ TEST(hidden_option_is_skipped) {
     int ph;
     int full_ph;
     start();
+    open_panel();
     rs64_panel_place(320, 240, &x, &y, &pw, &full_ph);
     rs64_panel_set_hidden(RS64_SET_ANTI_ALIASING, 1);
-    open_panel();
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_DPAD_DOWN, 0);
     check(rs64_panel_selected() == RS64_SET_WIDESCREEN, "the hidden option is skipped");
     rs64_panel_lines(lines);
     check(strstr(lines[2], "WIDESCREEN") != NULL, "the hidden option is left out of the lines");
-    check(strcmp(lines[RS64_SET_COUNT + 1], "SELECT OR B TO CLOSE") == 0, "the hint moves up a row");
+    check(strcmp(lines[RS64_SET_LOOK + 1], "SELECT OR B TO CLOSE") == 0, "the hint moves up a row");
     rs64_panel_place(320, 240, &x, &y, &pw, &ph);
     check(ph < full_ph, "the box shrinks");
     rs64_panel_set_hidden(RS64_SET_ANTI_ALIASING, 0);
     tap(RS64_PAD_B, 0);
+}
+
+TEST(graphics_page_has_no_look_rows) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    int i;
+    int s;
+    start();
+    open_panel();
+    check(rs64_panel_text(lines, &sel) == RS64_SET_LOOK + 3, "title, the graphics rows, gap and hint");
+    check(rs64_panel_height() == (RS64_SET_LOOK + 3) * 9 - 2 + 2 * RS64_PANEL_MARGIN, "the box has no room for more");
+    for (i = 1; i < RS64_PANEL_LINES; i++) {
+        for (s = RS64_SET_LOOK; s < RS64_SET_COUNT; s++) {
+            check(strstr(lines[i], rs64_settings_label((Rs64Setting)s)) == NULL, "no look row on GRAPHICS");
+        }
+    }
+    for (i = 0; i < RS64_SET_COUNT; i++) {
+        tap(RS64_PAD_DPAD_DOWN, 0);
+        check(rs64_panel_selected() < RS64_SET_LOOK, "no look row can be selected on GRAPHICS");
+    }
 }
 
 TEST(pages_switch_with_lb_rb) {
@@ -373,13 +425,31 @@ TEST(pages_switch_with_lb_rb) {
     tap(RS64_PAD_RB, 0);
     check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "RB shows controls");
     rs64_panel_lines(lines);
-    check(strcmp(lines[0], "LB GRAPHICS [CONTROLS] RB") == 0, "controls header");
+    check(strcmp(lines[0], "LB GRAPHICS [CONTROLS] LOOK RB") == 0, "controls header");
     go_ctl(4);
     tap(RS64_PAD_LB, 0);
     check(rs64_panel_page() == RS64_PANEL_PAGE_GRAPHICS, "LB shows graphics");
     check(rs64_panel_selected() == RS64_SET_FRAME_TIMES, "graphics selection kept");
     tap(RS64_PAD_RB, 0);
     check(rs64_panel_selected() == 4, "controls selection kept");
+}
+
+TEST(page_step_stops_at_the_ends) {
+    int i;
+    start();
+    open_panel();
+    tap(RS64_PAD_LB, 0);
+    check(rs64_panel_page() == 0, "LB on the first page stays there");
+    for (i = 1; i < RS64_PANEL_PAGES; i++) {
+        tap(RS64_PAD_RB, 0);
+        check(rs64_panel_page() == i, "RB moves one page right");
+    }
+    tap(RS64_PAD_RB, 0);
+    check(rs64_panel_page() == RS64_PANEL_PAGES - 1, "RB on the last page stays there");
+    for (i = RS64_PANEL_PAGES - 2; i >= 0; i--) {
+        tap(RS64_PAD_LB, 0);
+        check(rs64_panel_page() == i, "LB moves one page left");
+    }
 }
 
 TEST(controls_rows_render) {

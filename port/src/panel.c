@@ -30,8 +30,12 @@ enum {
 };
 
 _Static_assert(RS64_PANEL_CONTROL_ROWS == ROW_RESET + 1, "controls rows");
+_Static_assert(RS64_SET_LOOK + 3 <= RS64_PANEL_LINES, "graphics rows");
+_Static_assert(RS64_SET_COUNT - RS64_SET_LOOK + 4 <= RS64_PANEL_LINES, "look rows");
 
 enum { CAPTURE_TIMEOUT_MS = 5000 };
+
+static const char *const page_names[RS64_PANEL_PAGES] = {"GRAPHICS", "CONTROLS", "LOOK"};
 
 static long long default_now_ms(void) {
     struct timespec ts;
@@ -44,8 +48,7 @@ long long (*rs64_panel_now_ms)(void) = default_now_ms;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int is_open;
 static int swallow;
-static int selected;
-static int selected_controls;
+static int selection[RS64_PANEL_PAGES] = {[RS64_PANEL_PAGE_LOOK] = RS64_SET_LOOK};
 static int page;
 static int capturing;
 static int capture_button;
@@ -81,38 +84,57 @@ static int neutral(const RS64InputState *in) {
            inside(in->ry) && in->lt <= RS64_INPUT_DEAD_ZONE && in->rt <= RS64_INPUT_DEAD_ZONE;
 }
 
-static int visible_count(void) {
+static int shown(int s, int on_page) {
+    return !hidden[s] && on_page == (s >= RS64_SET_LOOK ? RS64_PANEL_PAGE_LOOK : RS64_PANEL_PAGE_GRAPHICS);
+}
+
+static int visible_count(int on_page) {
     int i;
     int n = 0;
     for (i = 0; i < RS64_SET_COUNT; i++) {
-        if (!hidden[i]) {
+        if (shown(i, on_page)) {
             n++;
         }
     }
     return n;
 }
 
-static void step_selection(int dir) {
+static void step_selection(int on_page, int dir) {
+    int *selected = &selection[on_page];
     int i;
     for (i = 0; i < RS64_SET_COUNT; i++) {
-        selected = (selected + dir + RS64_SET_COUNT) % RS64_SET_COUNT;
-        if (!hidden[selected]) {
+        *selected = (*selected + dir + RS64_SET_COUNT) % RS64_SET_COUNT;
+        if (shown(*selected, on_page)) {
             return;
         }
     }
 }
 
-static void fix_selection(void) {
-    if (hidden[selected]) {
-        step_selection(1);
+static void fix_selection(int on_page) {
+    if (hidden[selection[on_page]]) {
+        step_selection(on_page, 1);
     }
 }
 
+static void step_look(Rs64Setting s, int dir) {
+    int n = rs64_settings_values(s);
+    if (s == RS64_SET_LOOK) {
+        rs64_look_step(dir);
+    } else {
+        rs64_look_set(s, (rs64_look_value(s) + dir + n) % n);
+    }
+    changed = 1;
+}
+
 static void step_value(int dir) {
-    Rs64Setting s = (Rs64Setting)selected;
+    Rs64Setting s = (Rs64Setting)selection[page];
     int n = rs64_settings_values(s);
     int v;
-    if (n <= 0 || hidden[selected]) {
+    if (n <= 0 || hidden[s]) {
+        return;
+    }
+    if (page == RS64_PANEL_PAGE_LOOK) {
+        step_look(s, dir);
         return;
     }
     v = (rs64_settings_get(s) + dir + n) % n;
@@ -123,12 +145,13 @@ static void step_value(int dir) {
 }
 
 static void step_controls_selection(int dir) {
-    selected_controls = (selected_controls + dir + RS64_PANEL_CONTROL_ROWS) % RS64_PANEL_CONTROL_ROWS;
+    int *selected = &selection[RS64_PANEL_PAGE_CONTROLS];
+    *selected = (*selected + dir + RS64_PANEL_CONTROL_ROWS) % RS64_PANEL_CONTROL_ROWS;
 }
 
 static void step_controls_value(int dir) {
     int v;
-    switch (selected_controls) {
+    switch (selection[RS64_PANEL_PAGE_CONTROLS]) {
     case ROW_DEAD_ZONE:
         v = (rs64_controls_dead_zone_step() + dir + RS64_DEAD_ZONE_STEPS) % RS64_DEAD_ZONE_STEPS;
         rs64_controls_set_dead_zone_step(v);
@@ -147,11 +170,12 @@ static void step_controls_value(int dir) {
 }
 
 static void accept_controls(void) {
-    if (selected_controls < RS64_N64_COUNT) {
+    int selected = selection[RS64_PANEL_PAGE_CONTROLS];
+    if (selected < RS64_N64_COUNT) {
         capturing = 1;
-        capture_button = selected_controls;
+        capture_button = selected;
         capture_start = rs64_panel_now_ms();
-    } else if (selected_controls == ROW_RESET) {
+    } else if (selected == ROW_RESET) {
         rs64_controls_reset();
         changed = 1;
     } else {
@@ -182,7 +206,6 @@ enum { AFTER_PAUSE = 1 << 0, AFTER_RESUME = 1 << 1, AFTER_SAVE = 1 << 2 };
 static unsigned open_panel(void) {
     owns_pause = !rs64_game_pause_requested();
     capturing = 0;
-    fix_selection();
     __atomic_store_n(&is_open, 1, __ATOMIC_SEQ_CST);
     __atomic_store_n(&swallow, 1, __ATOMIC_SEQ_CST);
     return AFTER_PAUSE;
@@ -200,6 +223,12 @@ static unsigned close_panel(void) {
     }
     owns_pause = 0;
     return after;
+}
+
+static void step_page(int dir) {
+    if (page + dir >= 0 && page + dir < RS64_PANEL_PAGES) {
+        page += dir;
+    }
 }
 
 static void run_after(unsigned after) {
@@ -235,9 +264,9 @@ void rs64_panel_input(const RS64InputState *in) {
     } else if (pressed & (ACT_MENU | ACT_CLOSE)) {
         after = close_panel();
     } else if (pressed & ACT_PAGE_PREV) {
-        page = RS64_PANEL_PAGE_GRAPHICS;
+        step_page(-1);
     } else if (pressed & ACT_PAGE_NEXT) {
-        page = RS64_PANEL_PAGE_CONTROLS;
+        step_page(1);
     } else if (page == RS64_PANEL_PAGE_CONTROLS) {
         if (pressed & ACT_UP) {
             step_controls_selection(-1);
@@ -255,10 +284,10 @@ void rs64_panel_input(const RS64InputState *in) {
         }
     } else {
         if (pressed & ACT_UP) {
-            step_selection(-1);
+            step_selection(page, -1);
         }
         if (pressed & ACT_DOWN) {
-            step_selection(1);
+            step_selection(page, 1);
         }
         if (pressed & (ACT_RIGHT | ACT_ACCEPT)) {
             step_value(1);
@@ -283,7 +312,7 @@ int rs64_panel_swallowing(void) {
 int rs64_panel_selected(void) {
     int s;
     pthread_mutex_lock(&lock);
-    s = page == RS64_PANEL_PAGE_CONTROLS ? selected_controls : selected;
+    s = selection[page];
     pthread_mutex_unlock(&lock);
     return s;
 }
@@ -310,7 +339,9 @@ void rs64_panel_set_hidden(Rs64Setting s, int hide) {
     }
     pthread_mutex_lock(&lock);
     hidden[s] = hide != 0;
-    fix_selection();
+    fix_selection(RS64_PANEL_PAGE_GRAPHICS);
+    fix_selection(RS64_PANEL_PAGE_LOOK);
+    rs64_look_set_ready(s, !hide);
     pthread_mutex_unlock(&lock);
 }
 
@@ -320,7 +351,18 @@ static void put_row(char *line, int is_selected, const char *left, const char *r
     snprintf(line, RS64_PANEL_COLUMNS + 1, "%s%-*.*s%s", is_selected ? "> " : "  ", w, w > 0 ? w - 1 : 0, left, right);
 }
 
+static void put_title(char *line) {
+    char title[RS64_PANEL_PAGES * RS64_PANEL_COLUMNS] = "LB";
+    int i;
+    for (i = 0; i < RS64_PANEL_PAGES; i++) {
+        size_t n = strlen(title);
+        snprintf(title + n, sizeof(title) - n, i == page ? " [%s]" : " %s", page_names[i]);
+    }
+    snprintf(line, RS64_PANEL_COLUMNS + 1, "%.*s RB", RS64_PANEL_COLUMNS - 3, title);
+}
+
 static int controls_lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {
+    int selected = selection[RS64_PANEL_PAGE_CONTROLS];
     int i;
     char left[RS64_PANEL_COLUMNS + 1];
     for (i = 0; i < RS64_PANEL_CONTROL_ROWS; i++) {
@@ -346,30 +388,54 @@ static int controls_lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS
         } else {
             snprintf(left, sizeof(left), "RESET CONTROLS");
         }
-        put_row(lines[1 + i], i == selected_controls, left, right);
+        put_row(lines[1 + i], i == selected, left, right);
     }
-    *sel_line = 1 + selected_controls;
+    *sel_line = 1 + selected;
     snprintf(lines[RS64_PANEL_LINES - 1], RS64_PANEL_COLUMNS + 1, "%s",
              capturing ? "SELECT TO CANCEL" : "SELECT OR B TO CLOSE");
     return RS64_PANEL_LINES;
 }
 
+static int look_lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {
+    int selected = selection[RS64_PANEL_PAGE_LOOK];
+    int i;
+    int n = 1;
+    for (i = RS64_SET_LOOK; i < RS64_SET_COUNT; i++) {
+        Rs64Setting s = (Rs64Setting)i;
+        int v = s == RS64_SET_LOOK ? rs64_settings_get(s) : rs64_look_value(s);
+        if (!shown(i, RS64_PANEL_PAGE_LOOK)) {
+            continue;
+        }
+        put_row(lines[n], i == selected, rs64_settings_label(s), rs64_settings_value_label(s, v));
+        if (i == selected) {
+            *sel_line = n;
+        }
+        n++;
+    }
+    snprintf(lines[n], RS64_PANEL_COLUMNS + 1, "  %s", n == 2 ? "NO REMASTER EFFECTS YET" : "REMASTER USES MORE BATTERY");
+    snprintf(lines[n + 2], RS64_PANEL_COLUMNS + 1, "SELECT OR B TO CLOSE");
+    return n + 3;
+}
+
 static int lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {
+    int selected = selection[RS64_PANEL_PAGE_GRAPHICS];
     int i;
     int n = 1;
 
     memset(lines, 0, sizeof(char) * RS64_PANEL_LINES * (RS64_PANEL_COLUMNS + 1));
-    snprintf(lines[0], RS64_PANEL_COLUMNS + 1, "%s",
-             page == RS64_PANEL_PAGE_CONTROLS ? "LB GRAPHICS [CONTROLS] RB" : "LB [GRAPHICS] CONTROLS RB");
+    put_title(lines[0]);
     *sel_line = -1;
     if (page == RS64_PANEL_PAGE_CONTROLS) {
         return controls_lines_locked(lines, sel_line);
+    }
+    if (page == RS64_PANEL_PAGE_LOOK) {
+        return look_lines_locked(lines, sel_line);
     }
     for (i = 0; i < RS64_SET_COUNT; i++) {
         Rs64Setting s = (Rs64Setting)i;
         char right[RS64_PANEL_COLUMNS + 1];
         int v;
-        if (hidden[i]) {
+        if (!shown(i, RS64_PANEL_PAGE_GRAPHICS)) {
             continue;
         }
         v = rs64_settings_get(s);
@@ -396,10 +462,21 @@ static int height_for(int count) {
     return count * LINE_H - 2 + 2 * RS64_PANEL_MARGIN;
 }
 
+static int line_count(void) {
+    switch (page) {
+    case RS64_PANEL_PAGE_CONTROLS:
+        return RS64_PANEL_LINES;
+    case RS64_PANEL_PAGE_LOOK:
+        return visible_count(page) + 4;
+    default:
+        return visible_count(page) + 3;
+    }
+}
+
 int rs64_panel_height(void) {
     int n;
     pthread_mutex_lock(&lock);
-    n = page == RS64_PANEL_PAGE_CONTROLS ? RS64_PANEL_LINES : visible_count() + 3;
+    n = line_count();
     pthread_mutex_unlock(&lock);
     return height_for(n);
 }

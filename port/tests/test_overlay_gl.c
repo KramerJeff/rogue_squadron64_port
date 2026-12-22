@@ -7,6 +7,7 @@
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
 #include "../src/panel.h"
+#include "../src/png.h"
 #include "../src/window_text.h"
 
 #define W 2400
@@ -112,17 +113,20 @@ TEST(overlay_draws_the_panel_right_of_the_picture) {
     check(x >= 1920, "the panel is right of the picture");
 }
 
-TEST(settings_panel_blends_over_the_picture) {
+static void tap(u32 buttons) {
     RS64InputState in;
+    memset(&in, 0, sizeof(in));
+    in.buttons = buttons;
+    rs64_panel_input(&in);
+    memset(&in, 0, sizeof(in));
+    rs64_panel_input(&in);
+}
+
+static void check_panel(const char *what) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     int x, y, pw, ph, scale, sel, count, px, py;
     int mismatches = 0;
 
-    memset(&in, 0, sizeof(in));
-    in.buttons = RS64_PAD_BACK;
-    rs64_panel_input(&in);
-    memset(&in, 0, sizeof(in));
-    rs64_panel_input(&in);
     check(rs64_panel_open(), "the panel is open");
     draw(NULL);
     read_screen();
@@ -143,12 +147,45 @@ TEST(settings_panel_blends_over_the_picture) {
             mismatches += !ok;
         }
     }
-    printf("settings panel at %d,%d %dx%d, %d mismatched pixels\n", x, y, pw, ph, mismatches);
-    check(mismatches == 0, "the panel shows its rows over a darkened picture, pixel for pixel");
-    in.buttons = RS64_PAD_BACK;
-    rs64_panel_input(&in);
-    memset(&in, 0, sizeof(in));
-    rs64_panel_input(&in);
+    printf("%s at %d,%d %dx%d, %d mismatched pixels\n", what, x, y, pw, ph, mismatches);
+    checkf(mismatches == 0, "%s shows its rows over a darkened picture, pixel for pixel", what);
+}
+
+static void write_screen(const char *path) {
+    u8 *flipped = malloc((size_t)W * H * 4);
+    int y;
+    for (y = 0; y < H; y++) {
+        memcpy(flipped + (size_t)y * W * 4, at(0, y), (size_t)W * 4);
+    }
+    checkf(rs64_png_write(path, flipped, W, H) == 0, "%s is written", path);
+    free(flipped);
+}
+
+TEST(settings_panel_blends_over_the_picture) {
+    tap(RS64_PAD_BACK);
+    check_panel("settings panel");
+    tap(RS64_PAD_BACK);
+}
+
+TEST(look_page_pixel_for_pixel) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int s;
+    for (s = RS64_SET_LOOK + 1; s < RS64_SET_COUNT; s++) {
+        rs64_panel_set_hidden((Rs64Setting)s, 1);
+    }
+    tap(RS64_PAD_BACK);
+    tap(RS64_PAD_RB);
+    tap(RS64_PAD_RB);
+    rs64_panel_lines(lines);
+    check(strcmp(lines[2], "  NO REMASTER EFFECTS YET") == 0, "the page is LOOK, with its note");
+    check_panel("LOOK page");
+    write_screen("panel_look.png");
+    tap(RS64_PAD_LB);
+    tap(RS64_PAD_LB);
+    tap(RS64_PAD_BACK);
+    for (s = RS64_SET_LOOK + 1; s < RS64_SET_COUNT; s++) {
+        rs64_panel_set_hidden((Rs64Setting)s, 0);
+    }
 }
 
 TEST(overlay_and_panel_cost_few_draws_and_no_uploads) {

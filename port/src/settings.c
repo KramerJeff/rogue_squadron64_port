@@ -11,6 +11,7 @@ typedef struct {
     int count;
     const char *values[3];
     const char *value_labels[3];
+    int remaster;
 } SettingInfo;
 
 static const SettingInfo infos[RS64_SET_COUNT] = {
@@ -21,11 +22,17 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
+    {"look", "PRESET", 3, {"n64", "remaster", "custom"}, {"N64", "REMASTER", "CUSTOM"}},
+    {"look_bloom", "BLOOM", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_grading", "COLOUR GRADING", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_fog", "SMOOTH FOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
 };
 
 static int stored[RS64_SET_COUNT];
 static int effective[RS64_SET_COUNT];
 static int startup_values[RS64_SET_COUNT];
+static int unready[RS64_SET_COUNT];
 static unsigned generation;
 static char settings_path[1024];
 static int settings_path_set;
@@ -56,7 +63,7 @@ static void store_value(Rs64Setting s, int value) {
     int before;
     before = __atomic_load_n(&effective[s], __ATOMIC_RELAXED);
     __atomic_store_n(&stored[s], value, __ATOMIC_RELAXED);
-    __atomic_store_n(&effective[s], value, __ATOMIC_RELAXED);
+    __atomic_store_n(&effective[s], value, __ATOMIC_RELEASE);
     if (before != value) {
         __atomic_fetch_add(&generation, 1, __ATOMIC_RELEASE);
     }
@@ -108,6 +115,65 @@ const char *rs64_settings_value_label(Rs64Setting s, int value) {
 
 unsigned rs64_settings_generation(void) {
     return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
+}
+
+static int is_effect(Rs64Setting s) {
+    return valid_setting(s) && s > RS64_SET_LOOK;
+}
+
+static int is_ready(Rs64Setting s) {
+    return is_effect(s) && !__atomic_load_n(&unready[s], __ATOMIC_ACQUIRE);
+}
+
+void rs64_look_set_ready(Rs64Setting effect, int ready) {
+    if (is_effect(effect)) {
+        __atomic_store_n(&unready[effect], !ready, __ATOMIC_RELEASE);
+    }
+}
+
+int rs64_look_value(Rs64Setting effect) {
+    if (!is_ready(effect)) {
+        return 0;
+    }
+    switch (rs64_settings_get(RS64_SET_LOOK)) {
+    case RS64_LOOK_REMASTER:
+        return infos[effect].remaster;
+    case RS64_LOOK_CUSTOM:
+        return rs64_settings_get(effect);
+    default:
+        return 0;
+    }
+}
+
+void rs64_look_set(Rs64Setting effect, int value) {
+    int i;
+    if (!is_ready(effect) || !valid_value(effect, value) || value == rs64_look_value(effect)) {
+        return;
+    }
+    for (i = RS64_SET_LOOK + 1; i < RS64_SET_COUNT; i++) {
+        store_value((Rs64Setting)i, rs64_look_value((Rs64Setting)i));
+    }
+    store_value(effect, value);
+    store_value(RS64_SET_LOOK, RS64_LOOK_CUSTOM);
+}
+
+static int custom_is_empty(void) {
+    int i;
+    for (i = RS64_SET_LOOK + 1; i < RS64_SET_COUNT; i++) {
+        if (is_ready((Rs64Setting)i) && rs64_settings_get((Rs64Setting)i) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void rs64_look_step(int dir) {
+    int n = infos[RS64_SET_LOOK].count;
+    int v = (rs64_settings_get(RS64_SET_LOOK) + dir + n) % n;
+    if (v == RS64_LOOK_CUSTOM && custom_is_empty()) {
+        v = (v + dir + n) % n;
+    }
+    store_value(RS64_SET_LOOK, v);
 }
 
 void rs64_settings_reset(void) {

@@ -3,7 +3,7 @@ rs64_require_rom()
 set(save "${WORK}/settings_startup_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
-file(WRITE "${save}/settings.ini" "frame_times=on\n")
+file(WRITE "${save}/settings.ini" "frame_times=on\nlook=remaster\nlook_bloom=on\n")
 
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120
@@ -16,6 +16,9 @@ endif()
 if(NOT "${err}" MATCHES "settings: loaded ")
     message(FATAL_ERROR "the settings file was not loaded")
 endif()
+if(NOT "${err}" MATCHES "settings: look REMASTER\n")
+    message(FATAL_ERROR "look=remaster was not loaded")
+endif()
 
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --exit-at title_screen --headless --timeout 120
@@ -27,6 +30,9 @@ if(NOT result EQUAL 0)
 endif()
 if(NOT "${err}" MATCHES "settings: defaults")
     message(FATAL_ERROR "--no-settings did not give the defaults")
+endif()
+if(NOT "${err}" MATCHES "settings: look N64\n")
+    message(FATAL_ERROR "--no-settings did not give the N64 look")
 endif()
 if("${err}" MATCHES "settings: loaded ")
     message(FATAL_ERROR "--no-settings still loaded the settings file")

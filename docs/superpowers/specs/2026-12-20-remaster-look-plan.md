@@ -1,7 +1,7 @@
 # Thor port: remaster look plan
 
-Written 2026-12-20 for the owner to review. Nothing here is built. The owner answered the open questions on
-2026-12-20 (see "Owner decisions"); the plan itself is still for review. It sits after the approved polish roadmap
+Written 2026-12-20 for the owner to review. Only item 0 (full screen) and the LOOK page are
+built. The owner answered the open questions on 2026-12-20 (see "Owner decisions"); the plan itself is still for review. It sits after the approved polish roadmap
 (`2026-12-20-polish-roadmap-and-controls-design.md`); the one change to it is that item 0 replaces its "Widescreen
 menus" item.
 
@@ -10,12 +10,15 @@ Updated 2026-12-21 against the code after the simplify plan's renderer tasks (`c
 renderer gives us today", the foundation, and the items whose claims about the code were out of date or wrong, and it
 added "Before R0 starts". Also on 2026-12-21, the owner added item 0 (full screen), ranked first as milestone W0.
 
+Updated 2026-12-22: the LOOK page is built (foundation item 8), ahead of the rest of R0. The toggle moved from R0 to the
+first effect, and the plain look is called N64 everywhere (`docs/port/decisions.md`, "LOOK page").
+
 ## Owner decisions (2026-12-20)
 
 - **Faithful.** The original art direction, levels and lights, with a modern finish. No reimagined look per level.
 - **AI upscaling is fine** for the art packs, with hand cleanup on the textures that matter most.
-- **A classic / remaster toggle during play: yes.** One button swaps between the N64 look and the player's remaster
-  settings (see "Classic / remaster toggle"). A later enhancement lets the player toggle individual parts.
+- **An N64 / remaster toggle during play: yes.** One button swaps between the N64 look and the player's remaster
+  settings (see "N64 / remaster toggle"). A later enhancement lets the player toggle individual parts.
 - **Thor models:** budget for the Base, Pro and Max. The Lite (Snapdragon 865) is not a target for the remaster look;
   it keeps the N64 look and the polish roadmap's settings.
 - **The N64's highlight slip is left out of the remaster look (2026-12-21).** Highlights use the light's full colour
@@ -107,9 +110,11 @@ Built once, in milestone R0, in this order: the draw survey and goldens first, b
 2. **Remaster goldens.** Separate references (`golden_remaster_*`) that the owner accepts by eye. The N64 goldens must
    stay byte-identical with every remaster setting at its default.
 3. **The 2D boundary.** Post effects must not touch the HUD, menus' text or subtitles. Game code writes one new marker
-   word (`G_SPNOOP` `w0` 0x00575303, "2D begins") at the start of HUD and menu text drawing, handled beside
-   the two widescreen words in `interp.c`. Draws before it are the scene; draws after it are the 2D layer. Without the
-   marker (screens not yet tagged), the whole frame is treated as 2D and gets no effects, which is the safe failure.
+   word (`G_SPNOOP` `w0` 0x00575304, "2D begins"; 0x00575303 is full screen's "stretch") at the start of HUD and menu
+   text drawing, handled beside the three widescreen words in `interp.c`. Every 0x005753xx word counts as a widescreen
+   word there and `compare_off.py` fails on any at OFF, so write it only when the look is on. Draws before it are the
+   scene; draws after it are the 2D layer. Without the marker (screens not yet tagged), the whole frame is treated as 2D
+   and gets no effects, which is the safe failure.
 4. **Scene target and post chain.** `draw_into` in `draw.c` splits its draw list at the marker: the 3D goes to an
    offscreen target, MSAA resolves there, one post pass runs (bloom, grade, tonemap, fog extras), then the 2D is drawn
    on top. At the defaults this path is skipped entirely. The target's depth is a texture, for the items that read it.
@@ -127,10 +132,10 @@ Built once, in milestone R0, in this order: the draw survey and goldens first, b
 7. **More room in the shader builder.** Fragment source is built in a 4,096-byte buffer; per-pixel lighting will not
    fit. New effects are extra fields in the shader key, absent at the defaults, so the N64 shaders stay the same text.
    Remaster shaders are compiled before they are first needed, or the toggle and new effects will hitch.
-8. **A LOOK page in the settings panel**, after GRAPHICS and CONTROLS: a preset row (N64, REMASTER, CUSTOM) and one row
-   per effect. N64 is the default. The classic / remaster toggle (below) flips between N64 and this page's choice.
-   Settings need a page of their own to belong to (today every one shows on GRAPHICS), and three page names do not fit
-   the panel's 28-column title line.
+8. **A LOOK page in the settings panel** (built 2026-12-22, its effect rows hidden), after GRAPHICS and CONTROLS: a
+   preset row (N64, REMASTER, CUSTOM) and one row per effect. N64 is the default. The N64 / remaster toggle
+   (below) flips between N64 and this page's choice. The panel is now 30 columns wide so the three page names fit.
+   Effects read `rs64_look_value`.
 
 ## The items
 
@@ -146,7 +151,7 @@ does the black swipe at the end of a level. One of the first enhancements to bui
 - **Player sees:** with WIDESCREEN at 16:9 or FILL, no black bars on any screen: boot logos, legal screen, title and
   menus, briefing, hangar, opening crawls, cutscenes, the ending, results and credits. The end-of-level swipe covers the
   whole display. At OFF everything stays as on the N64.
-- **Setting:** it follows WIDESCREEN, not the LOOK page or the classic / remaster toggle.
+- **Setting:** it follows WIDESCREEN, not the LOOK page or the N64 / remaster toggle.
 - **What is wrong today** (level 0's cutscene, the hangar, title and boot logo captured at the Thor's 20:9 shape on
   2026-12-21; the rest read from the code):
   - `setupCameraMatrices` marks only the mission camera (`gSceneViewSlots[0].cam`) as allowed to use the sides, so every
@@ -431,8 +436,8 @@ Fill (2400x1080) and thermal throttling.
 | Milestone | Contents | Owner sees |
 |---|---|---|
 | W0 Full screen | Item 0 | No black bars on any screen at 16:9 and FILL, and a swipe that covers the display. |
-| R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the classic / remaster toggle, the texture memory cap | Nothing changes yet; the LOOK page and toggle exist. Proves the defaults are untouched. |
-| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog | The first clearly "remastered" picture, cheaply. |
+| R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page (built), the texture memory cap | Nothing changes yet; the LOOK page exists. Proves the defaults are untouched. |
+| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply. |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted. |
 | R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack. |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at. |
@@ -445,10 +450,10 @@ R3's tools can start any time after R0 in parallel, since the art takes longest.
 start before the polish roadmap's Picture item (mipmaps and filtering), because it changes how textures are sampled;
 ideally the whole polish roadmap lands first, as agreed.
 
-## Classic / remaster toggle
+## N64 / remaster toggle
 
 - **What the player gets:** one press swaps the whole picture between the N64 look and their remaster settings, in
-  flight, menus and cutscenes, with no pause or reload. Pressing it again swaps back. A short label (`CLASSIC` or
+  flight, menus and cutscenes, with no pause or reload. Pressing it again swaps back. A short label (`N64` or
   `REMASTER`) shows for a second in the corner.
 - **Input:** a new bindable action on the Controls page (`LOOK TOGGLE`), not an N64 button. It defaults to **Y**, which
   the Controls design leaves unbound, so the N64 controls are unchanged. It can be rebound or cleared like any row.
@@ -456,14 +461,14 @@ ideally the whole polish roadmap lands first, as agreed.
   action.
 - **Rules:** the toggle changes only drawing, like every setting here. It does not save a new preset: it flips between
   N64 and the LOOK page's current choice. If the LOOK page is set to N64, the toggle swaps to the REMASTER preset.
-- **Built in:** R0 (the switch itself, with the LOOK page) and grows with each milestone. The swap must be instant, so
-  every remaster resource (targets, shaders, pack textures, LUTs) stays loaded while the toggle is on classic.
+- **Built in:** R1, with the first effect (owner ruling, 2026-12-22), and grows with each milestone. The swap must be
+  instant, so every remaster resource (targets, shaders, pack textures, LUTs) stays loaded while the toggle is on N64.
   Swapping pack textures live is new work: today HD TEXTURES takes effect only at startup, and a frame's textures are
   chosen on the RCP thread. The toggle must pick one look per frame there, or a frame can mix both.
 - **Later enhancement: toggle individual parts.** The player picks which effects the button swaps (for example only
   the art pack, to compare old and new textures, or only lighting). A list of tick boxes on the LOOK page. Not in the
   first version.
-- **Tests (written first):** the toggle swaps and swaps back with byte-identical N64 frames on the classic side;
+- **Tests (written first):** the toggle swaps and swaps back with byte-identical N64 frames on the N64 side;
   unbound means no effect; scripted input never presses it; the label shows and clears.
 
 ## Thor models: what could struggle
@@ -491,7 +496,7 @@ These struggle on every model, since the GPU and cooling are identical:
 |---|---|---|
 | A full 4x art pack with normal maps resident | Android and its services use roughly 3 to 4 GB; a full pack plus normal maps could take 1 to 2 GB of the shared memory the GPU and the game also need | A texture memory cap, chosen by RAM at startup: Base keeps the most-used textures at 4x and the rest at 2x |
 | Suspend and resume (lid close) | With less free memory, Android is more likely to kill the paused app in the background, and resuming would mean a fresh boot | Release remaster resources on suspend and reload on resume; test lid close with REMASTER on |
-| Classic / remaster toggle | Keeping both looks loaded costs memory | Pack textures stay loaded (needed for an instant swap); render targets are small (about 150 MB at 1920x1080 with shadows) |
+| N64 / remaster toggle | Keeping both looks loaded costs memory | Pack textures stay loaded (needed for an instant swap); render targets are small (about 150 MB at 1920x1080 with shadows) |
 | Storage for packs | 128 GB holds a pack of a few GB easily, but emulators and other games compete for space | Packs stay ASTC and compressed in the zip |
 
 ### Pro (12 GB, 256 GB)
