@@ -29,17 +29,15 @@ s16  getFontTextHeight(u16, u16);
 s16  getFontLineHeight(u16);
 void setFontUseTexturesA(u16, u8);
 s16 getTextLineStartX(s16);
-struct UnkInitOnceStruct;
+struct TypewriterText;
 u8   isTextCrossFadeActive(s8 *);
-u8   isTypewriterIdle(struct UnkInitOnceStruct *);
+u8   isTypewriterIdle(struct TypewriterText *);
 
 /* Definitions in main/font_and_player_anim.c. */
 struct TextCrossFade;
-struct TypewriterText;
 struct ui_element_mk2;
 struct UnkAnimChannelRef;
 struct UnkAnimChannelCount;
-struct UnkInitOnceStruct;
 struct TextCrossFade * createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y);
 u8 crossFadeToText(struct TextCrossFade *fade, char *text);
 void updateTextCrossFade(struct TextCrossFade *fade, f32 alphaScale, f32 dt);
@@ -51,6 +49,6 @@ struct ui_element_mk2 * getCrossFadeCurrentElement(struct UnkAnimChannelRef *fad
 struct ui_element_mk2 * getCrossFadePreviousElement(struct UnkAnimChannelRef *fade);
 s32 identityReturnArg(s32 value);
 s32 getTypewriterCursor(struct UnkAnimChannelCount *tw);
-void startTypewriterScroll(struct UnkInitOnceStruct *tw);
+void startTypewriterScroll(struct TypewriterText *tw);
 
 #endif

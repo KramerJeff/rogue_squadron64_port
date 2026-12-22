@@ -64,7 +64,7 @@ struct meshdef0 {
 struct meshdef1 {
     struct meshdef1 *next_meshdef1_pointer; /* 0x00 */
     struct meshdef1 *prev_meshdef1_pointer; /* 0x04 */
-    uintptr_t sourceMesh;
+    struct meshdef1 *sourceMesh;
     u32 flags;                              /* 0x0C */
     uintptr_t unk10;
     u32 vertex_counts[2];                   /* 0x14 */
@@ -90,9 +90,11 @@ struct meshdef0_prelude {
 struct meshdef1_prelude {
     u16 meshdef0_count;             /* 0x0 */
     u16 meshdef1_count;             /* 0x2 */
-    uintptr_t meshdef1_offsets_mostly[1];
+    struct meshdef1 *meshdef1_offsets_mostly[1];
     uintptr_t zero_word;
 }; // size variable
+
+struct ObjCollShape;
 
 struct object_entry {
     char object_name[16];                                 /* 0x00 */
@@ -101,7 +103,7 @@ struct object_entry {
     union {
         struct {
             struct meshdef1_prelude *meshdef1_prelude_offsets[4]; /* 0x18 */
-            uintptr_t namedEntryTables[3];
+            void *namedEntryTables[3];
         } hdr;
         struct meshdef1_prelude *lod_scan[5]; /* 0x18: the LOD walk reads one past the four preludes */
     } offs;
@@ -109,7 +111,7 @@ struct object_entry {
     u16 ashort;                                           /* 0x38 */
     u16 bshort;                                           /* 0x3A */
     f32 afloat_list[7];                                   /* 0x3C */
-    uintptr_t header_end_offset;
+    struct ObjCollShape *header_end_offset;
     f32 bfloat_list[6];                                   /* 0x5C */
 }; // size 0x74
 

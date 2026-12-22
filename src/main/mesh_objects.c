@@ -239,7 +239,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             hob->objects[i].ashort = 1;
             hob->objects[i].bshort = 0;
             *(u32 *)&hob->objects[i].afloat_list[0] = gFrameCounter;
-            excl = (struct UnkMeshExcludeEntry *)hob->objects[i].offs.hdr.namedEntryTables[1];
+            excl = hob->objects[i].offs.hdr.namedEntryTables[1];
             if (hob->objects[i].meshdef0_prelude_offset != NULL) {
                 pre0 = hob->objects[i].meshdef0_prelude_offset;
                 if (*(u32 *)pre0 != 0x10001) {
@@ -253,13 +253,13 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                     for (j = 0; j < pre1->meshdef0_count; j++, k++) {
                         while (pre1->meshdef1_offsets_mostly[k] != 0) {
                             if (lod > 0) {
-                                ((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k])->next_meshdef1_pointer = NULL;
-                                meshdef1_offset_convert((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], (u32)base, (u32)origBase, (u32)remap, (u32)excl);
+                                pre1->meshdef1_offsets_mostly[k]->next_meshdef1_pointer = NULL;
+                                meshdef1_offset_convert(pre1->meshdef1_offsets_mostly[k], (u32)base, (u32)origBase, (u32)remap, (u32)excl);
                                 if (animColors != NULL) {
-                                    applyMeshdef1AnimColors((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], animColors);
+                                    applyMeshdef1AnimColors(pre1->meshdef1_offsets_mostly[k], animColors);
                                 }
                                 if (matFlags != 0) {
-                                    setMeshdef1ListFlags((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], matFlags, 0);
+                                    setMeshdef1ListFlags(pre1->meshdef1_offsets_mostly[k], matFlags, 0);
                                 }
                             }
                             k++;
@@ -307,7 +307,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                         k = 0;
                         for (j = 0; j < pre1->meshdef0_count; j++, k++) {
                             while (pre1->meshdef1_offsets_mostly[k] != 0) {
-                                processMeshdef1ForLod((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], 0, 0);
+                                processMeshdef1ForLod(pre1->meshdef1_offsets_mostly[k], 0, 0);
                                 k++;
                             }
                         }
@@ -375,7 +375,7 @@ struct MeshInstance *instantiateHobObjectByName(char *name) {
     struct meshdef1 *m;
     struct meshdef1 *prev;
     void *tmp;
-    uintptr_t *offs;
+    struct meshdef1 **offs;
     u32 flags;
     u8 *p;
     u8 *e;
@@ -506,7 +506,7 @@ struct MeshInstance *instantiateNamedMeshInstance(char *name) {
         idx = hobObjectListItems[idx].nextIndex;
     }
     if (idx != 0xFFFF) {
-        src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
+        src = hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
         inst = rs_malloc(((u32 *)src)[-1] + offsetof(struct MeshInstance, meshdef1), 0);
         m = inst->meshdef1;
         zmemcpy(m, src, ((u32 *)src)[-1]);
@@ -596,7 +596,7 @@ static inline void releaseFlaggedObjectMeshes(struct object_entry *e) {
         if (prelude == NULL) {
             break;
         }
-        offs = (struct meshdef1 **)prelude->meshdef1_offsets_mostly;
+        offs = prelude->meshdef1_offsets_mostly;
         for (n = prelude->meshdef0_count; n > 0; n--) {
             while ((m = *offs) != NULL) {
                 if (m->flags & 0x10) {
@@ -705,7 +705,7 @@ struct UnkRenderCtx {
 // a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
 static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32 lod) {
     void *tmp;
-    uintptr_t *offs;
+    struct meshdef1 **offs;
     struct meshdef1 *m;
     struct meshdef1 *prev;
     struct meshdef0_inner *n;
@@ -936,7 +936,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, char *name, s32 idx, 
     f32 *in;
     s32 i;
 
-    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
+    node = inst->object_entry->offs.hdr.namedEntryTables[2];
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
             if (node->name[i] != name[i] || node->name[i] == 0) {
@@ -998,7 +998,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
     s32 i UB_INIT(0);
     s32 count;
 
-    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
+    node = inst->object_entry->offs.hdr.namedEntryTables[2];
     count = 0;
     if (name == NULL) {
         for (count = *entryIndex; count > 0; count--) {
@@ -1270,7 +1270,7 @@ struct UnkHmtOwner {
 
 void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
     struct MeshInstance *mi = (struct MeshInstance *)inst;
-    struct UnkHmtMaterialName *entry = (struct UnkHmtMaterialName *)mi->object_entry->offs.hdr.namedEntryTables[0];
+    struct UnkHmtMaterialName *entry = mi->object_entry->offs.hdr.namedEntryTables[0];
     s32 i;
 
     if (entry == NULL) {

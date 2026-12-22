@@ -65,7 +65,8 @@ struct AssetRequest {
     u16      unk0A;                /* 0x0A */
     u32      dmaSlot;              /* 0x0C */
     z_stream stream;               /* 0x10 */
-    uintptr_t loadState[11];       /* 0x48 buffers and counters of a read, see struct asset_load */
+    u8      *buf;
+    uintptr_t loadState[10];
 }; // size = 0x74
 
 s32   submitDmaSlot(u8*, u8*, s32);

@@ -284,7 +284,7 @@ s32 queueAssetRequest(struct ServiceMessage *msg) {
     case 2:
         gAssetRequestRing[slot].type = msg->flagtype.as_struct.type;
         gAssetRequestRing[slot].flags = 0;
-        gAssetRequestRing[slot].loadState[0] = 0;
+        gAssetRequestRing[slot].buf = NULL;
     default:
         break;
     }
@@ -579,7 +579,7 @@ void mainEventQueueWorker(OSId *workerId) {
             case 2:
                 ret = processAssetLoadStep(&loadResult);
                 if ((u8)ret == 1) {
-                    rs_free((void *)ev->loadState[0]);
+                    rs_free(ev->buf);
                     ev->msg->next->result = loadResult;
                 }
                 break;

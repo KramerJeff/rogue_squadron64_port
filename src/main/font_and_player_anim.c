@@ -1203,17 +1203,7 @@ s32 getTypewriterCursor(struct UnkAnimChannelCount *tw) {
     return tw->cursor;
 }
 
-/* TypewriterText seen as far as its state bytes (revealTimer is the f32 at 0x30, stored as a zero word). */
-struct UnkInitOnceStruct {
-    u8 pad000[0x30];
-    s32 revealTimer;
-    u8 pad034[0x420];
-    u8 scrolling;
-    u8 doneReported;
-    u8 active;
-};
-
-void startTypewriterScroll(struct UnkInitOnceStruct *tw) {
+void startTypewriterScroll(struct TypewriterText *tw) {
     if (tw->scrolling == 0) {
         tw->active = 0;
         tw->scrolling = 1;
@@ -1221,8 +1211,8 @@ void startTypewriterScroll(struct UnkInitOnceStruct *tw) {
     }
 }
 
-u8 isTypewriterIdle(struct UnkInitOnceStruct *tw) {
-    return (*(u32 *)&tw->scrolling & 0xFF00FF00) == 0;
+u8 isTypewriterIdle(struct TypewriterText *tw) {
+    return tw->scrolling == 0 && tw->active == 0;
 }
 
 u16 getGlyphTextureIdS(u16 fontId, u8 c) {

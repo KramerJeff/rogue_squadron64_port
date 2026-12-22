@@ -2,7 +2,7 @@
 
 The port names struct fields that the decomp still reads by raw offset. The decomp takes them back batch by batch
 (simplify plan, decision 4). Offsets below are the N64 ones. Each batch kept every game object identical natively
-(`tools/port/compare_game_objects.py`).
+(`tools/port/compare_game_objects.py`), except where a batch says otherwise.
 
 ## Batch 1 (Task A3, 2026-12-21)
 
@@ -112,3 +112,67 @@ gone: `initTankDroidObject` reads `NpcContext.ctx`.
 - `struct MenuModelObject` names the `struct MeshInstance` fields in place of its pads: `object_entry` 0x00,
   `lodDistances` 0x04, `flags` 0x08, `currentLod` 0x0A, `id` 0x0B, `link` 0x0C, `parent` 0x14, `firstChild` 0x18,
   `mesh` 0x1C, `twoFloats` 0x20, `mat` 0x28.
+
+## Batch 2 (Task A4, 2026-12-21)
+
+Fields that held a pointer as an integer (`s32` in the decomp, `intptr_t` or `uintptr_t` in the port) now have the
+pointer's type. Offsets do not move.
+
+### `include/hob.h`
+
+| Struct | Offset | Field |
+|---|---|---|
+| `meshdef1` | 0x08 | `struct meshdef1 *sourceMesh` |
+| `meshdef1_prelude` | 0x04 | `struct meshdef1 *meshdef1_offsets_mostly[1]` |
+| `object_entry` | 0x28 | `void *namedEntryTables[3]` (`UnkHmtMaterialName`, `UnkMeshExcludeEntry`, `UnkHmtTexNode`) |
+| `object_entry` | 0x58 | `struct ObjCollShape *header_end_offset` |
+
+`meshdef1_prelude.zero_word` stays an integer: it is the list's end mark. The local `offs` of
+`instantiateHobObjectByName` and `rebuildMeshInstanceNodesInline` is a `struct meshdef1 **`.
+
+### `include/main/asset_dma_manifest.h`
+
+`AssetRequest.loadState[11]` at 0x48 is `u8 *buf` at 0x48 and `loadState[10]` at 0x4C.
+
+### Inline meshes (views of `meshdef0_inner`, `meshdef1` and `facegroup`)
+
+| Struct | File | Fields |
+|---|---|---|
+| `UnkSfxRoot` | `src/main/debris_npcs.c` | `struct meshdef0 *parent`, `*firstChild`; `struct meshdef1 *nextMeshdef1`, `*prevMeshdef1`, `*sourceMesh`; `void *meshdef1Unk10`, `*vertexPointer1`; `struct facegroup *nextFacegroup`, `*prevFacegroup` |
+| `ShadowHob` | `src/menu_overlay/hangar_scene.c` | `struct meshdef0 *nextMeshdef0`, `*prevMeshdef0`, `*parent`, `*firstChild`; `struct meshdef1 *meshdef1Next`, `*meshdef1Prev`, `*sourceMesh`; `void *meshdef1Unk10`; `Vec3f *vertexPtr1`; `struct facegroup *facegroupNext`, `*facegroupPrev` |
+| `UnkParticleNode` | `src/main/explosion_effects.c` | `struct UnkParticleNode *parent`, `*firstChild` |
+| `ParticleEmitter` | `src/main/npc_spawn_groups.c` | `struct meshdef0 *w88`, `*w8C`; `struct meshdef1 *wCC`, `*wD0`, `*wD4`; `void *wDC`, `*padF0[2]` |
+| `TerrainRenderNode` | `src/main/terrain_grid_raster.c` | `struct meshdef0 *unk08`, `*unk0C`; `struct meshdef1 *unk50`, `*unk54`, `*unkB0`; `void *unk5C`, `*unkB8`; `struct vertex *unk70`, `*unk74`, `*unkCC`, `*unkD0` |
+
+### `src/cinematic_overlay/cutscene_player.c`
+
+- `CinematicListNode`: `struct CutsceneSceneNode *parent` (0x08), `*child` (0x0C).
+- `CinematicDispatchCtx`: `void **renderLists[4]` (0x04), pointing at `void *gCutsceneRenderLists[4]`.
+- `CutsceneHobView.firstChild` is a `struct UnkAnimHandleNode *`.
+
+### `src/menu_overlay/menu_screens.c`
+
+- `MenuSaveSlot`: `struct account_data *account` (0x0C).
+- `MenuCameraSetup`: `void *scene` (0x00), `void *lights` (0x04), `struct ui_element_mk2 *late` (0x08), `*early` (0x0C).
+- `MenuListNode`: `struct MenuListNode *parent` (0x08), `*child` (0x0C).
+- `MenuDispatchCtx`: `void **renderLists[4]` (0x04), pointing at `void *gConcertHallGlowListHeads[4]`.
+- `ScreenWipeState`: `struct TextureContext *oldImage` (0x04), `*newImage` (0x08); `startScreenWipe` takes the same types.
+- `runConcertHallScreen`: the local `saved` that keeps `gMenuCameraSetup.scene` over the first pass is a `void *`.
+- `CreditsStateHeader` and `CreditsLineBuffers` are gone: `allocCreditsState`, `allocCreditsLineBuffers` and
+  `freeCreditsLineBuffers` use `struct CreditsState` (`cursor` and `textStart` are `u8 *`, `scrollY` is an `f32`), and
+  the state is allocated with `sizeof` (0x64 on the N64).
+- `runEraseAccountConfirm` blanks the slot through `MenuSaveSlot.name`, not through offset 0x10.
+- `MenuTitleView` and `MenuViewRowCounts` are gone: `setPendingMenuTitle(struct MenuView *, char *)` and
+  `resetMenuElementInputState(struct MenuView *)` use `struct MenuView`.
+- `BackdropCraftState.glow` (0x18) is a `struct GlowNode`, in place of a `u8` and 0x37 bytes of padding.
+- `runMissionResultsScreen`: the local `saved` is a `void *`.
+- `setupMenuData`, menu 11: the song name's row points at `char gConcertHallSongTitle[0x20]`, not at a string literal
+  that is then written over.
+
+### `src/main/font_and_player_anim.c`
+
+- `UnkInitOnceStruct` is gone: `startTypewriterScroll` and `isTypewriterIdle` take a `struct TypewriterText *`, and
+  `isTypewriterIdle` tests `scrolling` and `active` by name.
+
+The items from the Concert Hall `saved` on are fixes or go with them: `menu_screens.c` and `font_and_player_anim.c` are
+the objects this batch changes natively.

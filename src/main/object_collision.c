@@ -78,7 +78,7 @@ s32 collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *
 
     curNode = 0;
     m = obj->meshdef0[0].mtx;
-    for (shape = (struct ObjCollShape *)obj->object_entry->header_end_offset; shape->node != 0xFF; shape++) {
+    for (shape = obj->object_entry->header_end_offset; shape->node != 0xFF; shape++) {
         if (shape->node != curNode) {
             curNode = shape->node;
             m = objNodeWorldMatrix(&obj->meshdef0[curNode], bufs);
@@ -249,7 +249,7 @@ s32 collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *
             out->volume = a[0] * a[1] * a[2];
         found:
             out->part = 0;
-            names = (struct ObjNamedNode *)obj->object_entry->offs.hdr.namedEntryTables[0];
+            names = obj->object_entry->offs.hdr.namedEntryTables[0];
             if (names != NULL) {
                 while (names->name[0] != 0) {
                     if (names->node == curNode) {
