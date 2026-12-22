@@ -614,3 +614,11 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 ## Simplify plan, Task B3: layout checks at compile time
 
 - **B3:** 16 test functions left empty after their layout checks became `_Static_assert`s are removed, not kept as empty tests (owner ruling, 2026-12-21) — why: the facts they tested are now checked at build time, and their only remaining runtime check was the harness's no-stub guard, which checked nothing because they call no game code — cost if wrong: none; unit-tier check count drops by those 16 guards
+
+## Simplify plan, Task D5: build flags for port code
+
+- **D5:** port code is built at `-O3`, except four thin files that have never had an `-O` flag (`android/sdl_main.c`, `android/jni_bridge.c`, `android/bottom_surface.c` and `main_exe.c`) and that `build_flags` does not check; game code stays at `-O2` with its flags unchanged, and CTest `build_flags` checks both — why: on the Thor (demo 0 to mission frame 300, 4 runs per build) the audio mixer fell from a median 0.43 to 0.35 ms per frame, with the other stages inside the run-to-run spread — cost if wrong: about 1% more binary
+- **D5:** port code keeps `-ffp-contract=off` at `-O3` — why: arm64 has fused multiply-add, which rounds once where the N64 rounds twice — cost if wrong: none
+- **D5:** no thin LTO — why: on the Thor it changed no stage beyond the run-to-run spread except about 0.02 to 0.03 ms of audio, and on Android it makes the link longer — cost if wrong: 0.02 ms per frame
+- **D5:** no `-mcpu` — why: `-mcpu=cortex-x3+nosve` made the mixer slower on the Thor (0.43 to 0.49 ms) and changed no other stage beyond the spread, and that build needs Armv9 instructions other arm64 phones may lack. Plain `cortex-x3` would also allow SVE, which the Thor's kernel does not report — cost if wrong: none
+- **D5:** game code keeps `-fno-builtin` — why: `-ffreestanding` already implies it, so dropping it gives the same 157 objects and `memcpy` is still called; inlining it would need `-ffreestanding` dropped too, which the plan rules out — cost if wrong: none
