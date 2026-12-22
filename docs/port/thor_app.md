@@ -395,9 +395,9 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 
 ## Controls
 
-The settings panel (Select) has a second page for the controls. RB opens it from the Graphics page and LB goes back.
+The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
-1. Press Select to open the panel, then RB to reach CONTROLS.
+1. Press Select to open the panel, then RB or LB to reach CONTROLS.
 2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another N64 button, the two swap, so every N64 button always has an input.
@@ -406,3 +406,14 @@ The settings panel (Select) has a second page for the controls. RB opens it from
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
 Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+
+## Look
+
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.
+
+### Owner check (LOOK page)
+
+1. Open the panel (Select) and press RB until LOOK is in brackets.
+2. Press right on PRESET to show REMASTER, then close the panel with B.
+3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
+4. The picture should be the same at N64 and REMASTER.

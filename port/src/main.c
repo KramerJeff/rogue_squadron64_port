@@ -427,6 +427,11 @@ int rs64_main(int argc, char **argv) {
     if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
         open_hd_pack(hd_pack, save_dir);
     }
+    rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_GRADING, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
+    fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }

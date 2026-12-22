@@ -618,6 +618,7 @@ if(NOT ANDROID)
     rs64_add_mission_test(level_load_then_menu "" title_screen ARGS --mission 1 --complete-mission 30
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
+    rs64_add_rom_test(look_n64_same_picture SCRIPT look_n64_same_picture.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
