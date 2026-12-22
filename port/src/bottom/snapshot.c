@@ -20,8 +20,9 @@ void rs64_bottom_capture(void *hud, void *radar) {
     next.art_version = rs64_bottom_art_version();
     pthread_mutex_lock(&lock);
     if (next.paused && current.in_mission) {
-        if (!current.paused) {
+        if (!current.paused || current.exit_fade != next.exit_fade) {
             current.paused = 1;
+            current.exit_fade = next.exit_fade;
             current.sequence++;
         }
     } else if (memcmp(&next, &current, offsetof(Rs64BottomState, sequence)) != 0) {

@@ -23,6 +23,7 @@ typedef struct {
     float heading_x, heading_z;
     float map_u, map_v;
     float hud_opacity;
+    float exit_fade;
     u16 image_ids[RS64_IMAGE_COUNT];
     u32 art_version;
     u32 sequence;

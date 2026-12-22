@@ -240,6 +240,9 @@ if(NOT ANDROID)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
+    rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
+        ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_game_exit_fade PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_art ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_art PRIVATE Threads::Threads)
     target_compile_options(test_bottom_art_objects PRIVATE -fsanitize=thread)
@@ -617,6 +620,12 @@ if(NOT ANDROID)
         ARGS -DNAME=wide_pause -DCHECK=dim -DVIEWS=${wide_views} -DPYTHON=${Python3_EXECUTABLE}
             -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause.txt@@--exit-at@@pause_menu
             "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
+    rs64_add_rom_test(bottom_exit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_exit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=mission_complete
+            -DARGS=--mission@@1@@--complete-mission@@30)
+    rs64_add_rom_test(bottom_exit_quit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_exit_quit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=pause_menu
+            -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause_abort.txt)
     add_test(NAME rs64_rejects_mission_demo
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_flag_conflict.py $<TARGET_FILE:rs64>)
     set_tests_properties(rs64_rejects_mission_demo PROPERTIES LABELS unit)
