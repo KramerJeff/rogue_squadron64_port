@@ -2,7 +2,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/rs64_tests.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/difftest.cmake)
 
 set(STUBS ${CMAKE_CURRENT_LIST_DIR}/lifecycle_stubs.c)
-set(GFX gfx/interp.c gfx/addr.c gfx/frame.c gfx/geometry.c gfx/tmem.c gfx/texture.c gfx/hd_pack.c gfx/rect.c rdram.c)
+set(GFX gfx/interp.c gfx/addr.c gfx/frame.c gfx/geometry.c gfx/tmem.c gfx/texture.c gfx/hd_pack.c gfx/rect.c rdram.c widescreen.c)
 set(GLES_NEEDS perf.c gfx/hd_pack.c gfx/vi_place.c)
 set(OVERLAY overlay.c font.c settings.c controls.c viewport.c)
 set(TEXT window_text.c quads.c gfx/frame.c panel.c ${STUBS} ${OVERLAY})
@@ -17,6 +17,8 @@ endif()
 rs64_add_test(test_rs64_test)
 rs64_add_run(compare_check_counts_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_check_counts.py)
+rs64_add_run(backdrop_pack_check COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_LIST_DIR}/test_backdrop_pack.py)
+rs64_add_run(build_hd_pack_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_build_hd_pack.py)
 rs64_add_test(test_fp_helpers)
 rs64_add_run(test_helper_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DHELPERS=${RS64_ROOT}/port/tests
@@ -48,6 +50,10 @@ if(NOT ANDROID)
     rs64_add_run(full_screen_cases
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_full_screen_cases.py ${CMAKE_COMMAND})
     rs64_add_full_screen_test(full_screen_title boot rows rows screen_shown 0.1 --screen title)
+    rs64_add_rom_test(backdrop_pack_title SCRIPT backdrop_pack.cmake TIMEOUT 700 SKIP "SKIP: no ROM;SKIP: no EGL display"
+        ARGS -DNAME=backdrop_pack_title -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(backdrop_pack_wipe SCRIPT backdrop_wipe.cmake TIMEOUT 400 LABEL menus
+        SKIP "SKIP: no ROM;SKIP: no EGL display" ARGS -DNAME=backdrop_pack_wipe -DPYTHON=${Python3_EXECUTABLE})
 endif()
 
 if(NOT ANDROID)
@@ -121,6 +127,7 @@ rs64_add_test(test_gfx_rect ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_gfx_fast ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_gfx_f5 ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_hd_pack ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
+rs64_add_test(test_gfx_backdrop ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_hd_find gfx/hd_find.c)
 rs64_add_test(test_gles_draw ${GLES_NEEDS} DEFS F3DEX_GBI LIBS rs64_debug GL)
 rs64_add_test(test_gles_msaa ${GLES_NEEDS} DEFS F3DEX_GBI GL)

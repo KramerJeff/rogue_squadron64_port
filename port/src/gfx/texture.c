@@ -276,6 +276,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     u16 tag_w = 0;
     u16 tag_h = 0;
     u32 id = rs64_gfx_tmem_tag_id(t->tmem, &tag_w, &tag_h);
+    const Rs64GfxPicturePart *part;
     Rs64HdPackMeta meta;
     u8 wrap_flags[4];
     u16 logical_dims[2];
@@ -292,6 +293,16 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     wrap_flags[3] = (t->cmt & G_TX_MIRROR) != 0;
     logical_dims[0] = tag_w != 0 ? tag_w : (meta.n64_width != 0 ? meta.n64_width : (u16)w);
     logical_dims[1] = tag_h != 0 ? tag_h : (meta.n64_height != 0 ? meta.n64_height : (u16)h);
+    part = rs64_gfx_tmem_tag_part(t->tmem, NULL);
+    if (part != NULL) {
+        if (meta.n64_width < part->width || meta.n64_height != part->height) {
+            return -1;
+        }
+        wrap_flags[0] = wrap_flags[1] = 1;
+        wrap_flags[2] = wrap_flags[3] = 0;
+        logical_dims[0] = meta.n64_width;
+        logical_dims[1] = meta.n64_height;
+    }
     key = rs64_hash_combine(0x9E3779B97F4A7C15ull, ((u64)rs64_hd_pack_generation() << 32) | id);
     key = rs64_hash_bytes(key, wrap_flags, sizeof(wrap_flags));
     key = rs64_hash_bytes(key, logical_dims, sizeof(logical_dims));
@@ -445,6 +456,44 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     return r;
 }
 
+int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxPictureView *out) {
+    const Rs64GfxPicturePart *part;
+    const Rs64GfxTexture *t;
+    u16 tile_width = 0;
+
+    if (texture < 0 || (u32)texture >= f->texture_count || f->textures[texture].hd_key[0] == '\0') {
+        return 0;
+    }
+    part = rs64_gfx_tmem_tag_part(rs64_gfx_tile(tile)->tmem, &tile_width);
+    if (part == NULL) {
+        return 0;
+    }
+    t = &f->textures[texture];
+    out->side = (t->n64_width - part->width) / 2.0f;
+    out->tile_width = tile_width;
+    out->first = part->x == 0;
+    out->last = part->x + tile_width >= part->width;
+    return 1;
+}
+
+void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
+    const Rs64GfxPicturePart *part;
+    const Rs64GfxTexture *t;
+
+    d->texture[unit] = tile >= 0 ? rs64_gfx_texture_for_tile(f, tile) : -1;
+    d->tile[unit] = tile >= 0 ? *rs64_gfx_tile(tile) : (Rs64GfxTile){0};
+    d->picture_s[unit] = d->picture_t[unit] = 0.0f;
+    if (d->texture[unit] < 0 || f->textures[d->texture[unit]].hd_key[0] == '\0') {
+        return;
+    }
+    part = rs64_gfx_tmem_tag_part(d->tile[unit].tmem, NULL);
+    if (part != NULL) {
+        t = &f->textures[d->texture[unit]];
+        d->picture_s[unit] = part->x + (t->n64_width - part->width) / 2.0f;
+        d->picture_t[unit] = part->y;
+    }
+}
+
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {
     static u32 last_epoch;
     static u32 last_mode;
@@ -465,8 +514,6 @@ void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {
     n = !s->texture_on ? 0 : (mode & (3u << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE ? 2 : 1;
     s->draw.texture_count = n;
     for (i = 0; i < 2; i++) {
-        int tile = (s->texture_tile + i) & 7;
-        s->draw.texture[i] = i < n ? rs64_gfx_texture_for_tile(f, tile) : -1;
-        s->draw.tile[i] = i < n ? *rs64_gfx_tile(tile) : (Rs64GfxTile){0};
+        rs64_gfx_bind_unit(f, &s->draw, i, i < n ? (s->texture_tile + i) & 7 : -1);
     }
 }

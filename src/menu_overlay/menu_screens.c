@@ -3574,6 +3574,9 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
     columns = wipe->oldImage->uiElement->tileCols;
     finished = 0;
     updateScreenWipeMesh((struct ScreenWipeState *)wipe);
+    if (wipe->progress < 3.625f && wipe->progress + dt * 10.5f >= 3.625f) {
+        rs64_milestone("wipe_moving");
+    }
     wipe->progress += dt * 10.5f;
     switch (wipe->direction) {
     case 0:

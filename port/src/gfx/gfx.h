@@ -35,6 +35,17 @@ typedef struct {
     u64 key;
 } Rs64GfxTexture;
 
+typedef struct {
+    u16 x, y;
+    u16 width, height;
+} Rs64GfxPicturePart;
+
+typedef struct {
+    float side;
+    u16 tile_width;
+    u8 first, last;
+} Rs64GfxPictureView;
+
 typedef struct Rs64GfxDraw {
     u32 othermode_h, othermode_l;
     u32 combine_hi, combine_lo;
@@ -48,6 +59,7 @@ typedef struct Rs64GfxDraw {
     int texture_count;
     int texture[2];
     Rs64GfxTile tile[2];
+    float picture_s[2], picture_t[2];
     int screen_space;
     u8 st_in_texels;
     u32 texture_scale_s, texture_scale_t;
@@ -115,6 +127,7 @@ int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
 const Rs64GfxTile *rs64_gfx_tile(int tile);
 const u8 *rs64_gfx_tmem(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
+const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height);
@@ -139,6 +152,8 @@ typedef struct {
 } Rs64GfxImage;
 
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
+void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile);
+int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxPictureView *out);
 void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);

@@ -517,6 +517,52 @@ TEST(hd_ktx2_uv_scaling) {
     check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
 }
 
+TEST(a_picture_part_is_drawn_from_its_offset) {
+    static const struct {
+        float s, t;
+        u8 rgb[3];
+        const char *what;
+    } parts[] = {
+        {0, 0, {255, 0, 0}, "picture part: no offset"},
+        {5, 1, {0, 255, 0}, "picture part: moved right"},
+        {1, 5, {0, 0, 255}, "picture part: moved down"},
+    };
+    static u8 quarters[8 * 8 * 4];
+    u32 i;
+    int x;
+    int y;
+
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 8; x++) {
+            u8 *c = &quarters[(y * 8 + x) * 4];
+            c[0] = x < 4 && y < 4 ? 255 : 0;
+            c[1] = x >= 4 && y < 4 ? 255 : 0;
+            c[2] = y >= 4 ? 255 : 0;
+            c[3] = 255;
+        }
+    }
+    for (i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        Rs64GfxDraw *d;
+        begin();
+        memset(&textures[0], 0, sizeof(textures[0]));
+        textures[0].width = textures[0].height = 8;
+        textures[0].clamp_s = textures[0].clamp_t = 1;
+        textures[0].rgba = (u32 *)quarters;
+        textures[0].key = 0x9A47;
+        frame.texture_count = 1;
+        d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+                 (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+        d->texture_count = 1;
+        d->texture[0] = 0;
+        d->st_in_texels = 1;
+        d->picture_s[0] = parts[i].s;
+        d->picture_t[0] = parts[i].t;
+        screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+        render();
+        check(near_rgb(pixel(32, 32), parts[i].rgb[0], parts[i].rgb[1], parts[i].rgb[2], 0), parts[i].what);
+    }
+}
+
 TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 2 * 24 + 4;
@@ -984,6 +1030,88 @@ TEST(a_stretched_draw_spans_a_zoomed_picture_with_black_sides) {
 
 TEST(a_stretched_draw_spans_a_zoomed_picture_with_trimmed_sides) {
     check_stretch_under_zoom(ZOOM_W);
+}
+
+#define PICTURE_SIDE 80
+#define PICTURE_BANDS 10
+
+static void picture_tile(int stretch, float x0, float y0, float x1, float y1) {
+    Rs64GfxDraw *d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+                          (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+
+    d->area = frame.area;
+    d->wide = 1;
+    d->stretch = (u8)stretch;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    d->picture_s[0] = PICTURE_SIDE + x0;
+    d->picture_t[0] = y0;
+    screen_quad(x0, y0, x1, y1, x1 - x0, y1 - y0, 255, 255, 255, 255);
+}
+
+static void check_picture_under_zoom(int w, int stretch) {
+    static u8 bands[PICTURE_BANDS * 2 * 4];
+    float side = stretch ? 0 : PICTURE_SIDE;
+    double scale;
+    double offset;
+    int wrong = 0;
+    int i;
+    int x;
+
+    for (i = 0; i < PICTURE_BANDS * 2; i++) {
+        bands[i * 4] = (u8)(i % PICTURE_BANDS * 20 + 20);
+        bands[i * 4 + 1] = i < PICTURE_BANDS ? 0 : 255;
+        bands[i * 4 + 3] = 255;
+    }
+    bordered_frame(RS64_AREA_ZOOM);
+    frame.draw_count = frame.vertex_count = 0;
+    memset(draws, 0, sizeof(draws));
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = PICTURE_BANDS;
+    textures[0].height = 2;
+    textures[0].n64_width = 640 + 2 * PICTURE_SIDE;
+    textures[0].n64_height = 170;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].rgba = (u32 *)bands;
+    textures[0].key = 0x9A48;
+    frame.texture_count = 1;
+    for (i = 0; i < 2; i++) {
+        picture_tile(stretch, -side, i * 85.0f, 320, i * 85.0f + 85);
+        picture_tile(stretch, 320, i * 85.0f, 640 + side, i * 85.0f + 85);
+    }
+    rs64_gles_columns(640, w, ZOOM_H, 1, rs64_vi_place_zoom(&frame.vi, w, ZOOM_H, RS64_AREA_ZOOM), &scale, &offset);
+    if (stretch) {
+        scale = w / 640.0;
+        offset = 0;
+    }
+    rs64_gles_target_init(w, ZOOM_H);
+    rs64_gles_set_widescreen(1);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(fill_pixels);
+    rs64_gles_set_widescreen(0);
+    rs64_gles_target_init(SIZE, SIZE);
+    for (x = 0; x < w; x++) {
+        double place = ((x + 0.5 - offset) / scale + PICTURE_SIDE) * PICTURE_BANDS / (640 + 2 * PICTURE_SIDE);
+        int band = (int)place;
+        if (place - band < 0.05 || place - band > 0.95) {
+            continue;
+        }
+        for (i = 0; i < 2; i++) {
+            const u8 *p = &fill_pixels[((i ? 80 : 28) * w + x) * 4];
+            wrong += p[0] != band * 20 + 20 || p[1] != i * 255;
+        }
+    }
+    checkf(wrong == 0, "picture tiles under a zoom, %d wide, stretch %d: %d spots show another part", w, stretch, wrong);
+}
+
+TEST(picture_tiles_keep_their_parts_under_a_zoom) {
+    int stretch;
+
+    for (stretch = 0; stretch < 2; stretch++) {
+        check_picture_under_zoom(ZOOM_W, stretch);
+        check_picture_under_zoom(FILL_W, stretch);
+    }
 }
 
 static void render_wide_bars(u8 *out, int painted) {

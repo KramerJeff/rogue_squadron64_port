@@ -464,8 +464,8 @@ static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
         }
         k->tc[i][0] = ms / w;
         k->tc[i][1] = mt / h;
-        k->tc[i][2] = (centre - tile->uls / 4.0f) / w;
-        k->tc[i][3] = (centre - tile->ult / 4.0f) / h;
+        k->tc[i][2] = (centre + d->picture_s[i] - tile->uls / 4.0f) / w;
+        k->tc[i][3] = (centre + d->picture_t[i] - tile->ult / 4.0f) / h;
     }
 }
 

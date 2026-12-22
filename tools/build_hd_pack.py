@@ -57,6 +57,11 @@ class PackBuildError(Exception):
     pass
 
 
+BACKDROP_SIZES = {"title": (512, 448), "credits": (640, 300), "music": (512, 300), "team": (512, 300)}
+BACKDROP_SIZES.update({f"back{i}": (512, 448) for i in range(1, 8)})
+BACKDROP_SIZES.update({f"planet_{i}": (640, 128) for i in range(4)})
+
+
 def mip_count(w, h):
     return int(math.floor(math.log2(max(w, h)))) + 1
 
@@ -295,6 +300,21 @@ def asset_key(png_rel):
     return png_rel[:-4]
 
 
+def check_backdrop(key, src_size, w, h):
+    original = BACKDROP_SIZES.get(key[len("data/backdrop/"):]) if key.startswith("data/backdrop/") else None
+    if original is None:
+        return
+    valid = isinstance(src_size, (list, tuple)) and len(src_size) == 2 and all(type(n) is int and n > 0 for n in src_size)
+    if not valid:
+        raise PackBuildError(f"{key}: manifest.json must give its src_size in N64 pixels, such as {list(original)}")
+    if src_size[1] != original[1]:
+        raise PackBuildError(f"{key}: src_size height {src_size[1]} must be {original[1]}, the original's")
+    if src_size[0] < original[0]:
+        raise PackBuildError(f"{key}: src_size width {src_size[0]} is narrower than the original's {original[0]}")
+    if abs(w * src_size[1] / h - src_size[0]) > 1:
+        raise PackBuildError(f"{key}: src_size {src_size[0]}x{src_size[1]} does not have the shape of its {w}x{h} pixels")
+
+
 def cache_key(src_bytes, fmt, quality):
     h = hashlib.sha1(src_bytes)
     h.update(f"|{fmt}|{quality if fmt == 'astc4x4' else '-'}|v2".encode())
@@ -334,6 +354,8 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
         png_path = os.path.join(src_dir, *rel.split("/"))
         with open(png_path, "rb") as f:
             src_bytes = f.read()
+        with Image.open(png_path) as im:
+            check_backdrop(asset_key(rel), meta.get("src_size"), *im.size)
         ck = cache_key(src_bytes, fmt, quality)
         cpath = os.path.join(cache_dir, ck + ".ktx2") if cache_dir else None
         if cpath and os.path.isfile(cpath):

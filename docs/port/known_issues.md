@@ -10,7 +10,7 @@ struct layout, never seen in a run), `test` (a test fails).
 
 | Issue | Where | Seen | Found |
 |---|---|---|---|
-| Signal 11 between `hangar_launch` and `mission_start` at 16:9, on a thread Mesa started. Only through CTest so far; cause unknown, probably older than the blurred sides. | `full_screen_results` test | test | 2026-12-22 |
+| Signal 11 between `hangar_launch` and `mission_start` at 16:9, on a thread Mesa started. Seen in a CTest run of a results-screen test on an unmerged branch; not seen again in 30 runs with and without that branch's change. Cause unknown. | results-screen test at 16:9 | test | 2026-12-22 |
 
 ## Wrong picture
 
@@ -22,8 +22,10 @@ struct layout, never seen in a run), `test` (a test fails).
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
 | Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
 | Corellia (level 3) shows dark square gaps in the sea. | level 3 | game | 2026-12-21 |
-| The left-to-right menu wipe shows a one-pixel line of the old picture, with or without a pack. | main menu page change | game | 2026-12-22 |
-| With a wide HD pack, the side art changes in one step during the menu wipe. | main menu page change | game | 2026-12-22 |
+| The menu wipe shows a one-pixel line of the old picture behind the moving band, in either direction, with or without a pack. | main menu page change | game | 2026-12-22 |
+| With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. | main menu page change | game | 2026-12-22 |
+| Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
+| A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
 | Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |
 
 ## Tests
@@ -33,6 +35,7 @@ struct layout, never seen in a run), `test` (a test fails).
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
+| Ten tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 
 ## Not yet seen in the game
 
@@ -43,3 +46,4 @@ struct layout, never seen in a run), `test` (a test fails).
 | The snowspeeder's tow-cable cameras and the World Devastator's debris after their fixes. | Unit-tested only. | 2026-12-22 |
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
 | Every full-screen change on the Thor itself. | Only seen in desktop screenshots. | 2026-12-22 |
+| How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |
