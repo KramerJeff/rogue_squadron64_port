@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ \"$route\" = \"$ROUTE\" ] || exit 8
+[ \"$route$RS64_MISSION_EVENT\" = \"$ROUTE\" ] || exit 8
 [ \"$PICTURE\" = noegl ] && exit 77
 [ \"$PICTURE\" = crash ] && exit 1
 echo 'settings: loaded x' >&2
@@ -26,11 +26,13 @@ set(problems "")
 function(run_case picture state columns rows want)
     set(ENV{PICTURE} ${picture})
     set(ENV{ROUTE} "--screen t")
-    if(NOT "${ARGN}" STREQUAL "")
-        set(ENV{ROUTE} "--mission ${ARGN} fixed")
+    set(route ${ARGN})
+    list(POP_FRONT route mission event)
+    if(ARGC GREATER 5)
+        set(ENV{ROUTE} "--mission ${mission} fixed${event}")
     endif()
     execute_process(COMMAND ${CMAKE_COMMAND} -DRS64=${root}/rs64 -DDEFAULT_ROM=${root}/rom.z64 -DWORK=${root} -DNAME=t
-        -DSHAPE=fill -DSCREEN=t -DMILESTONE=m -DSTATE=${state} -DCOLUMNS=${columns} -DROWS=${rows} -DMISSION=${ARGN} -DMIN_LIT=0.01 -DPYTHON=${PYTHON}
+        -DSHAPE=fill -DSCREEN=t -DMILESTONE=m -DSTATE=${state} -DCOLUMNS=${columns} -DROWS=${rows} -DMISSION=${mission} -DEVENT=${event} -DMIN_LIT=0.01 -DPYTHON=${PYTHON}
         -DCHECK=${CHECK} -P ${BARS_SCRIPT}
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(rc EQUAL 0)
@@ -52,6 +54,7 @@ run_case(black bars 2 2 fail)
 run_case(none full 2 2 pass)
 run_case(none full 0 0 pass)
 run_case(none full 2 2 pass 0)
+run_case(none full 2 2 pass 0 300:count:1:21)
 run_case(painted full 2 2 fail 0)
 run_case(painted full 2 2 fail)
 run_case(painted full ANY ANY fail)

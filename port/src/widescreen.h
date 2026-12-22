@@ -40,5 +40,8 @@ void rs64_widescreen_stretch_set(const void *key, int on);
 int rs64_widescreen_stretched(const void *key);
 void rs64_widescreen_shift_clear(void);
 unsigned rs64_screen_area(int mission_camera);
+float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
+int rs64_cutscene_cells(int n64_cells);
+float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
 
 #endif

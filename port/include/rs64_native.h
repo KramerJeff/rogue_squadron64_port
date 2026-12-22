@@ -87,6 +87,18 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_WIDE_MARK_AREA 0x00575301u
 #define RS64_WIDE_MARK_SHIFT 0x00575302u
 #define RS64_WIDE_MARK_STRETCH 0x00575303u
+#define RS64_CUTSCENE_FOV 49.330357f
+#define RS64_CUTSCENE_FULL_FOV 62.354587f
+static inline int rs64_cutscene_height(int full) {
+    return full * 170 / 224;
+}
+static inline float rs64_n64_view(float fov, int *height) {
+    if (fov != RS64_CUTSCENE_FULL_FOV) {
+        return fov;
+    }
+    *height = rs64_cutscene_height(*height);
+    return RS64_CUTSCENE_FOV;
+}
 float rs64_widescreen_x_scale(float aspect);
 float rs64_widescreen_current(void);
 float rs64_widescreen_wide_scale(void);
@@ -97,5 +109,8 @@ void rs64_widescreen_stretch_set(const void *key, int on);
 int rs64_widescreen_stretched(const void *key);
 void rs64_widescreen_shift_clear(void);
 unsigned rs64_screen_area(int mission_camera);
+float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
+int rs64_cutscene_cells(int n64_cells);
+float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
 
 #endif

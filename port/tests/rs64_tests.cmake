@@ -73,9 +73,9 @@ endfunction()
 
 function(rs64_add_wide_bars_test screen)
     set(name wide_${screen})
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "STATE;STATE_169;STATE_FILL;ROUTE;MILESTONE;INPUT;LABEL;MIN_LIT;BLACK_COLUMNS;BLACK_ROWS;MISSION" "")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "STATE;STATE_169;STATE_FILL;ROUTE;MILESTONE;INPUT;LABEL;MIN_LIT;BLACK_COLUMNS;BLACK_ROWS;MISSION;EVENT" "")
     rs64_reject_unknown_arguments()
-    rs64_check_arguments("STATE;STATE_169;STATE_FILL;ROUTE;MILESTONE;INPUT;LABEL;MIN_LIT;BLACK_COLUMNS;BLACK_ROWS;MISSION" "STATE")
+    rs64_check_arguments("STATE;STATE_169;STATE_FILL;ROUTE;MILESTONE;INPUT;LABEL;MIN_LIT;BLACK_COLUMNS;BLACK_ROWS;MISSION;EVENT" "STATE")
     foreach(shape 169 FILL)
         if(NOT ARG_STATE_${shape})
             set(ARG_STATE_${shape} ${ARG_STATE})
@@ -113,7 +113,7 @@ function(rs64_add_wide_bars_test screen)
         rs64_add_rom_test(${name}_${shape} SCRIPT wide_bars.cmake TIMEOUT 120 LABEL ${ARG_LABEL}
             SKIP "SKIP: no ROM;SKIP: no EGL display"
             ARGS -DNAME=${name}_${shape} -DSHAPE=${shape} -DSCREEN=${ARG_ROUTE} -DMILESTONE=${ARG_MILESTONE}
-                -DINPUT=${ARG_INPUT} -DMISSION=${ARG_MISSION} -DSTATE=${ARG_STATE_${column}} -DMIN_LIT=${ARG_MIN_LIT}
+                -DINPUT=${ARG_INPUT} -DMISSION=${ARG_MISSION} -DEVENT=${ARG_EVENT} -DSTATE=${ARG_STATE_${column}} -DMIN_LIT=${ARG_MIN_LIT}
                 -DCOLUMNS=${ARG_BLACK_COLUMNS} -DROWS=${ARG_BLACK_ROWS}
                 -DPYTHON=${Python3_EXECUTABLE} -DCHECK=${RS64_ROOT}/tools/port/check_bars.py)
     endforeach()

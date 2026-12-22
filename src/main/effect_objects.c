@@ -186,6 +186,8 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
     f32 f;
     f32 *q;
     s32 i;
+    s32 height;
+    f32 fov;
 
     node = &gSceneViewSlots[obj->playerIndex];
     cur = node->camera;
@@ -198,9 +200,11 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
         }
     } else {
         if (obj == cur) {
-            buf[10] = (f32)(-node->cam.width) * 0.5 * (240.0 / node->cam.height);
-            buf[11] = (f32)(-node->cam.height) * 0.5 * (240.0 / node->cam.height);
-            f = (node->cam.fov + 2.0f) * 0.5f * 3.1415927f / 180.0f;
+            height = node->cam.height;
+            fov = rs64_n64_view(node->cam.fov, &height);
+            buf[10] = (f32)(-node->cam.width) * 0.5 * (240.0 / height);
+            buf[11] = (f32)(-height) * 0.5 * (240.0 / height);
+            f = (fov + 2.0f) * 0.5f * 3.1415927f / 180.0f;
             f = sinf(f) / cosf(f);
             buf[12] = 120.0f / f;
             f = node->cam.nearPlane + node->cam.nearPlane;

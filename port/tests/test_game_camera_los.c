@@ -9,7 +9,6 @@
 RS64_ZERO_STUB(buildTransformMatrixFromEulerAngles);
 RS64_ZERO_STUB(createNpcReference);
 RS64_ZERO_STUB(mat3x4Multiply);
-RS64_ZERO_STUB(normalizeVec3IfNonZero);
 RS64_ZERO_STUB(resetHudInstancesAndUnbindNpcs);
 RS64_ZERO_STUB(D_main_bss_80138926);
 RS64_ZERO_STUB(buildRotationMatrixFromEulerAngles);
@@ -18,7 +17,6 @@ RS64_ZERO_STUB(extractPosAndAnglesFromTransform);
 RS64_ZERO_STUB(gGameSettings);
 RS64_ZERO_STUB(gMissionPaused);
 RS64_ZERO_STUB(gPauseRequested);
-RS64_ZERO_STUB(raycastTerrain);
 RS64_ZERO_STUB(resetAudioListenerPosition);
 RS64_ZERO_STUB(scaleVec3ByScalar);
 
@@ -68,6 +66,75 @@ s32 findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *start,
 
 void *getNpcFrame(u16 idx) {
     return occluderFrame;
+}
+
+static f32 ground = -1.0e9f;
+static f32 rays[16][3];
+static int ray_count;
+
+s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
+    int i;
+
+    (void)ignored;
+    for (i = 0; i < 3; i++) {
+        rays[ray_count % 16][i] = pos[i] + dir[i];
+        out[i] = pos[i] + dir[i];
+    }
+    ray_count++;
+    if (pos[1] + dir[1] >= ground) {
+        return 0;
+    }
+    out[1] = ground;
+    return 1;
+}
+
+void normalizeVec3IfNonZero(Vec3f v) {
+    normalize_vector(v);
+}
+
+void addScaledVec3ToVec3(Vec3f out, Vec3f base, f32 scale, Vec3f dir) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        out[i] = base[i] + dir[i] * scale;
+    }
+}
+
+static void track_low(struct CameraObject *cam, s32 height, f32 fov) {
+    struct SceneViewSlot *slot = &gSceneViewSlots[0];
+    s32 i;
+
+    __builtin_memset(slot, 0, sizeof(*slot));
+    __builtin_memset(cam, 0, sizeof(*cam));
+    __builtin_memset(rays, 0, sizeof(rays));
+    ray_count = 0;
+    slot->cam.width = 320;
+    slot->cam.height = height;
+    slot->cam.fov = fov;
+    slot->cam.nearPlane = 0.1171875f;
+    slot->camera = cam;
+    for (i = 0; i < 3; i++) {
+        cam->mtx.m[i][i] = 1.0f;
+    }
+    cam->minGroundClearance = -1000.0f;
+    ground = -0.075f;
+    keepCameraAboveTerrain(cam);
+}
+
+TEST(a_full_height_cutscene_camera_clears_the_ground_as_on_the_n64) {
+    static struct CameraObject n64;
+    static struct CameraObject full;
+    f32 n64_rays[16][3];
+    int n64_count;
+
+    track_low(&n64, 170, RS64_CUTSCENE_FOV);
+    __builtin_memcpy(n64_rays, rays, sizeof(rays));
+    n64_count = ray_count;
+    track_low(&full, 224, RS64_CUTSCENE_FULL_FOV);
+    check(n64_count == 3 && ray_count == n64_count, "three corners are tried");
+    check(__builtin_memcmp(n64_rays, rays, sizeof(rays)) == 0, "wide: the camera tries the N64's corners");
+    check(__builtin_memcmp(&n64.pos, &full.pos, sizeof(n64.pos)) == 0, "wide: the camera ends up where the N64's does");
+    ground = -1.0e9f;
 }
 
 TEST(view_matrix_lands_in_the_camera_matrix) {

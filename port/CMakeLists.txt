@@ -178,6 +178,9 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_cutscene_fade ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_cutscene_debris ${RS64_ROOT}/port/src/rdram.c)
+    set_target_properties(test_game_cutscene_debris test_game_cutscene_debris_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_options(test_game_cutscene_debris PRIVATE -pie)
     rs64_add_game_test(test_game_letter_wheel)
     rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
@@ -195,7 +198,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c
         ${RS64_ROOT}/port/tests/game_hit_query_view.c ${RS64_ROOT}/port/tests/game_hit_answer_view.c)
     rs64_add_game_test(test_game_hangar)
-    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -269,12 +272,13 @@ if(NOT ANDROID)
     target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
     target_compile_options(test_game_player_render_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
-    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_mission_cutscene ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c

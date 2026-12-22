@@ -6,7 +6,7 @@
 
 struct NpcContext;
 struct UnkMotionNpc;
-struct UnkDebrisBurstOwner;
+struct PgCtx;
 struct UnkSpawnedNpcOwner;
 
 void initWaterSprayParticles(void);
@@ -37,7 +37,7 @@ void buildNpcAnchoredCameraEffectTransformWrapper(u16, void *, f32);
 u16  spawnWaterSprayNpc(u16, f32 *);
 void spawnWaterSprayDebrisAndBurst(f32 *, f32, f32, f32, f32, f32);
 void pickNpcCameraFacingEffectPoint(u16, s32, f32);
-void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *, u8);
+void spawnDebrisBurstFromTemplate(struct PgCtx *, u8);
 void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *);
 
 #endif

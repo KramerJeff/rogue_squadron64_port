@@ -26,6 +26,10 @@ set(route --screen "${SCREEN}")
 if(NOT "${MISSION}" STREQUAL "")
     set(route --mission ${MISSION} --fixed-step)
 endif()
+unset(ENV{RS64_MISSION_EVENT})
+if(EVENT)
+    set(ENV{RS64_MISSION_EVENT} "${EVENT}")
+endif()
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --render-size ${size} ${route} --paint-bars
         ${input_args} --exit-at "${MILESTONE}" --screenshot "${shot}" --timeout 100

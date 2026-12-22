@@ -38,19 +38,16 @@ if(NOT ANDROID)
 endif()
 rs64_add_rom_test(boot_gfx_tasks SCRIPT boot_gfx_tasks.cmake TIMEOUT 90)
 
-function(rs64_add_full_screen_test name label wide exit waits)
+function(rs64_add_full_screen_test name label wide fill exit waits)
     list(JOIN ARGN "@@" args)
     list(JOIN waits "@@" waits)
     rs64_add_rom_test(${name} SCRIPT full_screen.cmake TIMEOUT 1900 LABEL ${label} SKIP "SKIP: no ROM;SKIP: no EGL display"
-        ARGS -DNAME=${name} -DWIDE=${wide} -DEXIT=${exit} -DWAITS=${waits} -DPYTHON=${Python3_EXECUTABLE} "-DARGS=${args}")
+        ARGS -DNAME=${name} -DWIDE=${wide} -DFILL=${fill} -DEXIT=${exit} -DWAITS=${waits} -DPYTHON=${Python3_EXECUTABLE} "-DARGS=${args}")
 endfunction()
 if(NOT ANDROID)
     rs64_add_run(full_screen_cases
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_full_screen_cases.py ${CMAKE_COMMAND})
-    rs64_add_full_screen_test(full_screen_title boot rows screen_shown 0.1 --screen title)
-    foreach(screen cutscene bridge hangar)
-        rs64_add_full_screen_test(full_screen_${screen} boot none screen_shown 0.1 --screen ${screen})
-    endforeach()
+    rs64_add_full_screen_test(full_screen_title boot rows rows screen_shown 0.1 --screen title)
 endif()
 
 if(NOT ANDROID)

@@ -810,7 +810,7 @@ void setupCutsceneLevel(u32 level, u8 type UNUSED) {
     gFogStartFraction = 0.9f;
     D_main_bss_80136FAC = 5.0f;
     setFogEnabled(1);
-    loadLevelAssets(cutsceneLevelMaxGridCells[level]);
+    loadLevelAssets(rs64_cutscene_cells(cutsceneLevelMaxGridCells[level]));
     setTerrainViewDistanceRange(16.0f, 24.0f);
     setTerrainViewDistanceScale(1.4117647f);
     gTerrainRenderNpcSlot = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
@@ -2353,6 +2353,7 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
     f32 a;
     f32 b;
     u16 i;
+    static char *coilName;
 
     col = cutsceneEffectColor;
     p.source = 0xFFFF;
@@ -2403,7 +2404,11 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             ctx = findCutsceneNpcByName("b_pwrtran_hi", &iter, &idx);
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
-                p.name = "cb_trns8";
+                if (coilName == NULL) {
+                    coilName = rs64_low_alloc(sizeof("cb_trns8"));
+                    rs_strcpy(coilName, "cb_trns8");
+                }
+                p.name = coilName;
                 p.pos.y -= 6.0f;
                 spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
                 spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);

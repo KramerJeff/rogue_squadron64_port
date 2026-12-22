@@ -140,7 +140,7 @@ static const Screen screens[] = {
     {"concert hall", 512, 90, 1, RS64_AREA_ZOOM | RS64_AREA_FIT, 147.0f, 1.2f, 4.0f / 3.0f, 240.0f / 147.0f},
     {"title", 512, 16, 1, RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
     {"boot logo", 640, 8, 0, RS64_AREA_WIDE | RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
-    {"mission cutscene", 320, 8, 0, RS64_AREA_WIDE, 221.0f, 1.0f, 1.0f, 1.0f},
+    {"wide without a zoom", 320, 8, 0, RS64_AREA_WIDE, 221.0f, 1.0f, 1.0f, 1.0f},
     {"mission", 320, 8, 0, RS64_AREA_WIDE | RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
     {"hi-res mission", 512, 8, 1, RS64_AREA_WIDE | RS64_AREA_ZOOM, 229.0f, 240.0f / 229.0f, 240.0f / 229.0f, 240.0f / 229.0f},
     {"legal", 640, 0, 1, 0, 237.0f, 1.0f, 1.0f, 1.0f},

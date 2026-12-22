@@ -741,17 +741,25 @@ static u8 sphereInViewFrustum(void *camera, void *mat, void *center, f32 radius,
 }
 #undef cam
 
-u8 isSphereInViewFrustum(void *camera, void *mat, void *center, f32 radius, f32 *outDepth) {
-    f32 wide = 1.0f;
+f32 rs64CameraAspect(void *camera) {
+    ViewCullCamera *cam = camera;
 
-    if (camera == (void *)&gSceneViewSlots[0].cam) {
-        wide = rs64_widescreen_wide_scale();
-    }
-    return sphereInViewFrustum(camera, mat, center, radius, outDepth, wide);
+    return (f32)cam->width / (f32)cam->height * ((f32)(u32)gDisplayFullHeight / (f32)gScreenWidth) * gViewAspectScale;
+}
+
+u8 isSphereInViewFrustum(void *camera, void *mat, void *center, f32 radius, f32 *outDepth) {
+    return sphereInViewFrustum(camera, mat, center, radius, outDepth,
+                               rs64_camera_wide_scale(camera == (void *)&gSceneViewSlots[0].cam, rs64CameraAspect(camera)));
 }
 
 u8 isSphereInViewFrustumN64(void *camera, void *mat, void *center, f32 radius, f32 *outDepth) {
-    return sphereInViewFrustum(camera, mat, center, radius, outDepth, 1.0f);
+    ViewCullCamera n64 = *(ViewCullCamera *)camera;
+
+    n64.fov = rs64_n64_view(n64.fov, &n64.height);
+    if (mat == NULL) {
+        mat = (void *)((ViewCullCamera *)camera)->viewMtx;
+    }
+    return sphereInViewFrustum(&n64, mat, center, radius, outDepth, 1.0f);
 }
 
 f32 floatModulo(f32 value, f32 divisor) {
