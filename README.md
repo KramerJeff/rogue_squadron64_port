@@ -63,7 +63,7 @@ SDL2 is optional: without it `rs64` runs headless only. The Android build also n
    cmake --build build/native
    ```
    This compiles every `src/**/*.c` with clang and `-DTARGET_NATIVE` into the `rs64_game` object library, the port
-   code in `port/src/`, and links `build/native/rs64`. The port and the game code build at `-O2` with
+   code in `port/src/`, and links `build/native/rs64`. The game code builds at `-O2` and the port at `-O3`, both with
    `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with `-DRS64_OPTIMIZE=OFF` for an `-O0` build to
    debug.
 
@@ -189,7 +189,7 @@ the full routine.
 | `src/<segment>/<name>.c` | Game code, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. |
 | `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
 | `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). |
-| `port/src/` | The port: libultra stand-ins (`os/`), the renderer (`gfx/`, `gles/`), audio (`audio/`), the bottom screen (`bottom/`), asset converters (`assets/`), Android glue (`android/`). |
+| `port/src/` | The port: libultra stand-ins (`os/`), the renderer (`gfx/`, `gles/`), audio (`audio/`), the bottom screen (`bottom/`), asset converters (`assets/`), Android glue (`android/`), debug-only audio capture and PNG reader (`debug/`). |
 | `port/include/` | Headers that come before the game's on the include path. |
 | `port/tests/` | CTest programs, CMake test scripts and input scripts. |
 | `port/android/` | The Android app. |

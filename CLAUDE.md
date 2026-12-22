@@ -92,8 +92,9 @@ python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/un
 
 - The build compiles every `src/**/*.c` with clang and `-DTARGET_NATIVE` into the `rs64_game` object library, and
   links `build/native/rs64`. Game tests (`port/tests/test_game_*.c`) compile or `#include` the game files from `src/`.
-- The port and the game code build at `-O2` with `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with
-  `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug. Game code keeps `-ffreestanding`; port code is built without it.
+- The game code builds at `-O2` and the port at `-O3`, both with `-ffp-contract=off
+  -fno-delete-null-pointer-checks`; configure with `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug. Game code keeps
+  `-ffreestanding`; port code is built without it.
 - Which native tests to run (owner decision, 2026-12-17). Every test carries one CTest label: `unit` (under about
   2 s; the set runs in about 16 s), `slow` (long difftests and audio replays), `boot` (boot, title, audio, golden)
   or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`
@@ -168,7 +169,8 @@ current pairing port each session (`adb connect <ip>:<port>`). The app is descri
   (`port/src/overlay_sections/<overlay>.h`, forced in by `port/CMakeLists.txt`).
 - `include/<segment>/<file>.h`: per-file prototypes. Game-wide types and globals are in `include/*.h`.
 - `port/src/`: the port (libultra stand-ins in `os/`, renderer in `gfx/` and `gles/`, audio in `audio/`, the bottom
-  screen in `bottom/`, asset converters in `assets/`, Android glue in `android/`). `port/include/`: headers that
+  screen in `bottom/`, asset converters in `assets/`, Android glue in `android/`, debug-only audio capture and PNG
+  reader in `debug/`). `port/include/`: headers that
   come before `include/` on the include path (`rs64_native.h`, fixed-width `PR/ultratypes.h`, `fp_asm_helpers.h`).
   Every game object and game test gets `rs64_game_prelude.h` through `-include` (`stddef.h`, `stdint.h`,
   `rs64_native.h`, `fp_asm_helpers.h`), so game files do not include those themselves (CTest `game_prelude_only`).

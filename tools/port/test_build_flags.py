@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 GAME = "/rs64_game.dir/"
-PORT = re.compile(r"/rs64_(os|gfx|gles|audio|port|io|io_app)\.dir/")
+PORT = re.compile(r"/rs64_(os|gfx|gles|audio|port|io|io_app|debug)\.dir/")
 POINTER_FLAG = "-fno-delete-null-pointer-checks"
 PORT_FLAGS = [POINTER_FLAG]
 GAME_FLAGS = [POINTER_FLAG, "-ffreestanding", "-fno-builtin"]
