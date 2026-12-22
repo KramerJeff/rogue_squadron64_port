@@ -2,12 +2,13 @@
 
 Written 2026-12-20 for the owner to review. Nothing here is built. The owner answered the open questions on
 2026-12-20 (see "Owner decisions"); the plan itself is still for review. It sits after the approved polish roadmap
-(`2026-12-20-polish-roadmap-and-controls-design.md`) and changes nothing in it.
+(`2026-12-20-polish-roadmap-and-controls-design.md`); the one change to it is that item 0 replaces its "Widescreen
+menus" item.
 
 Updated 2026-12-21 against the code after the simplify plan's renderer tasks (`claude/simplify-integration`,
-7694900e). The items, their ranking and the milestones are unchanged. What changed: the rules on game code, "What the
-renderer gives us today", the foundation, and the items whose claims about the code were out of date or wrong.
-"Before R0 starts" is new.
+7694900e). That update kept the items, their ranking and the milestones. It changed the rules on game code, "What the
+renderer gives us today", the foundation, and the items whose claims about the code were out of date or wrong, and it
+added "Before R0 starts". Also on 2026-12-21, the owner added item 0 (full screen), ranked first as milestone W0.
 
 ## Owner decisions (2026-12-20)
 
@@ -19,6 +20,8 @@ renderer gives us today", the foundation, and the items whose claims about the c
   it keeps the N64 look and the polish roadmap's settings.
 - **The N64's highlight slip is left out of the remaster look (2026-12-21).** Highlights use the light's full colour
   there. The N64 look keeps the slip (see item 5).
+- **Full screen comes first (2026-12-21).** Every screen that is not gameplay fills the display, and so does the
+  end-of-level swipe (item 0).
 
 ## Intent
 
@@ -31,8 +34,9 @@ maps and shadows.
 
 - Every effect is a setting. The default is the N64 look. At the defaults, display lists, goldens and input scripts
   are unchanged.
-- Only drawing changes. Never game logic, timing, spawning or what the game culls. Effects that need the game's help
-  get it through port-only marker words written by game code, like the widescreen `G_SPNOOP` words.
+- Only drawing changes. Never game logic, timing, spawning or what the game culls (except widening the cull, for
+  drawing only, where widescreen shows more: item 0). Effects that need the game's help get it through port-only marker
+  words written by game code, like the widescreen `G_SPNOOP` words.
 - Game code in `src/` and `include/` is edited in place, as small as the fix needs (`CLAUDE.md`). Prefer port-only code
   in `port/`: every changed game line can conflict when merging from the decomp.
 - Each milestone below is its own project: own branch, design if large, plan, tests written first.
@@ -78,6 +82,8 @@ maps and shadows.
   `docs/port/perf_baseline.md`). GPU headroom at full resolution is likely large but **not measured**.
 
 ## Before R0 starts
+
+Steps 1 and 2 are also all that W0 (item 0) waits for.
 
 1. The simplify plan's last tasks (A4, A5, B5, D5, E5) are merged, and the owner has checked that build on the Thor.
 2. The N64 goldens exist. No reference images are in the port's checkouts, so the five golden tests skip and nothing
@@ -129,6 +135,61 @@ Built once, in milestone R0, in this order: the draw survey and goldens first, b
 Sizes: **S** one plan of a few tasks; **M** one plan of six to ten tasks; **L** its own design and a long plan; **XL**
 several plans, or a large amount of art. GPU costs are estimates for the Thor's Adreno at 1920x1080 on the top screen,
 to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D and gets only item 11.
+
+### 0. Full screen everywhere
+
+Owner request, 2026-12-21: every screen that is not gameplay fills the display, cutscenes and intros included, and so
+does the black swipe at the end of a level. One of the first enhancements to build.
+
+- **Player sees:** with WIDESCREEN at 16:9 or FILL, no black bars on any screen: boot logos, legal screen, title and
+  menus, briefing, hangar, opening crawls, cutscenes, the ending, results and credits. The end-of-level swipe covers the
+  whole display. At OFF everything stays as on the N64.
+- **Setting:** it follows WIDESCREEN, not the LOOK page or the classic / remaster toggle.
+- **What is wrong today** (level 0's cutscene, the hangar, title and boot logo captured at the Thor's 20:9 shape on
+  2026-12-21; the rest read from the code):
+  - `setupCameraMatrices` marks only the mission camera (`gSceneViewSlots[0].cam`) as allowed to use the sides, so every
+    other screen gets black sides (guess 122).
+  - Many screens also have black bars above and below, because the game sets a shorter picture with borders (`viTop`,
+    `viBottom`). The width of the picture inside the bars, compared with its height:
+
+    | Screen | Picture | Shape |
+    |---|---|---|
+    | Level cutscenes (`initCutsceneVideo`), hangar, briefing | 170 of 240 lines, or 340 of 480 | 1.88 |
+    | Opening crawls, credits | 640x300 of 480 lines | 2.13 |
+    | Concert hall | 512x300 of 480 lines | 2.13 |
+    | Title and main menu, results | 512x448 of 480 lines | 1.43 |
+    | Boot logos | 224 of 240 lines | 1.43 |
+    | Legal screen | 640x480 | 1.33 |
+
+    16:9 is 1.78 and the Thor's whole screen is 2.22.
+  - The swipe (`hud->fade` in `hud_and_pause_menu.c` message 4, started by `tickMissionModeExitFade`) is a black HUD
+    element exactly as wide as the N64 picture, so in widescreen it never reaches the sides. It is drawn as glyphs, and
+    `drawTextGlyphRect` cuts glyphs off at x 0, so a larger scale alone does not fix it.
+- **Fix, in this order:**
+  1. **The swipe.** It covers the full display and travels its full width in the same time.
+  2. **3D screens** (cutscenes, hangar, briefing, crawls): enlarge the picture until its lines fill the height, which
+     removes the top and bottom bars, and let the 3D use the sides. At 16:9 a 1.88 picture loses about 3% on each side.
+     Text and subtitles keep their proportions and must stay inside the display.
+  3. **Flat colour screens** (boot logos, legal screen): the background colour runs to the edges; the logo keeps its
+     shape.
+  4. **Picture backdrops.** The 2.13 ones are enlarged to cover: at FILL that trims about 2% off the top and bottom, at
+     16:9 about 8% off each side. The 1.43 ones (title, main menu, results) cannot be: covering FILL would cut off about
+     a third of the picture. They need a wider picture (see the open question).
+- **Never stretch** a picture, logo or text out of shape.
+- **Data:** wider backdrops for the title, main menu and results, if the owner picks that. Built from the ROM's art, so
+  they stay in a local pack.
+- **Game code changes:** small. More cameras marked for the sides, with the culling widened for the same cameras
+  (`isSphereInViewFrustum`), and the swipe. Before widening a cutscene or menu caller, check that it only decides what is
+  drawn; any that decides game behaviour keeps the N64 cone, as in Settings Task 8.
+- **Thor cost:** small, to be measured: more pixels in cutscenes and menus, which are lighter than flight.
+- **Risk:** medium. Cutscenes were staged for the narrow picture: a craft may wait, appear or vanish just outside it.
+  Every cutscene is watched at FILL; a shot that shows this gets its own narrower limit.
+- **Tests (written first):** at OFF, display lists and pictures are unchanged; for each screen in the list, no black
+  columns or rows at 16:9 and FILL where the scene is not black; the swipe's black edge reaches both sides; text stays
+  inside the display.
+- **Size:** M. It needs nothing from R0.
+- **Open question for the owner:** what fills the sides of the title, main menu and results? Recommended: a wider version
+  of each picture in the art pack, and a dark, blurred copy of the picture's edges when no pack is loaded.
 
 ### 1. Bloom on lasers, explosions and engines
 
@@ -343,6 +404,7 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 | Rank | Item | Value | Effort | Why here |
 |---|---|---|---|---|
+| 0 | Full screen everywhere (0) | High | M | Owner's pick to go first; it needs nothing from R0. |
 | 1 | Bloom (1) + HDR and tonemap (2) | High | M | The single biggest "modern" signal in a space-combat game, and almost no data needed. |
 | 2 | Colour grading (3) | High | S | Cheapest big change; sets the remaster's mood. |
 | 3 | Per-pixel fog and height fog (4) | Medium | M | Removes the most visible N64 artefact on big terrain; low risk. |
@@ -360,12 +422,14 @@ to be measured with the frame-time overlay. The bottom screen (1240x1080) is 2D 
 
 ## Proposed order and milestones
 
-Each milestone ends with an owner check on the Thor (frame-time overlay on, REMASTER preset, a mission flown by hand)
-and with its remaster goldens accepted by eye. Total GPU budget for the REMASTER preset: 6 ms over today's drawing at
-1920x1080, so 60 fps holds with room for Fill (2400x1080) and thermal throttling.
+W0 ends with an owner check on the Thor of every screen at FILL. Each milestone from R0 on ends with an owner check on
+the Thor (frame-time overlay on, REMASTER preset, a mission flown by hand) and with its remaster goldens accepted by
+eye. Total GPU budget for the REMASTER preset: 6 ms over today's drawing at 1920x1080, so 60 fps holds with room for
+Fill (2400x1080) and thermal throttling.
 
 | Milestone | Contents | Owner sees |
 |---|---|---|
+| W0 Full screen | Item 0 | No black bars on any screen at 16:9 and FILL, and a swipe that covers the display. |
 | R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the classic / remaster toggle, the texture memory cap | Nothing changes yet; the LOOK page and toggle exist. Proves the defaults are untouched. |
 | R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog | The first clearly "remastered" picture, cheaply. |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted. |
@@ -373,9 +437,12 @@ and with its remaster goldens accepted by eye. Total GPU budget for the REMASTER
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at. |
 | R5 Shadows | Player craft shadow, then all sun shadows | The finishing touch, once everything under it is stable. |
 
-R3's tools can start any time after R0 in parallel, since the art takes longest. Nothing here should start before the
-polish roadmap's Picture item (mipmaps and filtering), because it changes how textures are sampled; ideally the whole
-polish roadmap lands first, as agreed.
+W0 can start as soon as steps 1 and 2 of "Before R0 starts" are done; it does not wait for the polish roadmap, R0 or
+GPU measurements.
+
+R3's tools can start any time after R0 in parallel, since the art takes longest. Apart from W0, nothing here should
+start before the polish roadmap's Picture item (mipmaps and filtering), because it changes how textures are sampled;
+ideally the whole polish roadmap lands first, as agreed.
 
 ## Classic / remaster toggle
 

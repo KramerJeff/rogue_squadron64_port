@@ -35,6 +35,7 @@ This lifts the port design's "no enhancements beyond widescreen and 60 fps" rule
    and frame pacing for the Thor's 120 Hz panel.
 5. **Widescreen menus**: first the hangar and briefing 3D scenes use the sides, then extend or fill the 4:3
    backdrops. Moving menu text to the edges is left for later.
+   Replaced by the remaster plan's item 0 (owner, 2026-12-21).
 6. **Bottom screen**: the game's logo outside missions, then live medal targets.
 7. **Save states**: last, as their own project.
 
