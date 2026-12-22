@@ -25,6 +25,8 @@
 #define INDEX_MAX (64u << 20)
 #define INDEX_HEADER_SIZE 16u
 #define INDEX_ENTRY_SIZE 32u
+#define DRAWN_SLOTS 16384u
+#define DRAWN_GONE 1u
 static const u8 ktx2_magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
 
 static u16 rd16(const u8 *p) {
@@ -157,6 +159,8 @@ static Snapshot *current;
 static PackFile *files;
 static u32 last_gen;
 static u32 file_reads;
+static u64 drawn[DRAWN_SLOTS];
+static u32 drawn_count;
 static volatile int g_astc_supported = 1;
 
 void rs64_hd_pack_set_astc_supported(int supported) {
@@ -543,6 +547,66 @@ u32 rs64_hd_pack_generation(void) {
 
 u32 rs64_hd_pack_file_reads(void) {
     return __atomic_load_n(&file_reads, __ATOMIC_RELAXED);
+}
+
+static u64 *drawn_at(u64 key) {
+    u32 slot = (u32)key & (DRAWN_SLOTS - 1);
+    u32 i;
+
+    for (i = 0; i < DRAWN_SLOTS; i++) {
+        u64 at = __atomic_load_n(&drawn[slot], __ATOMIC_RELAXED);
+        if (at == key) {
+            return &drawn[slot];
+        }
+        if (at == 0) {
+            return NULL;
+        }
+        slot = (slot + 1) & (DRAWN_SLOTS - 1);
+    }
+    return NULL;
+}
+
+int rs64_hd_pack_is_drawn(u64 key) {
+    return drawn_at(key) != NULL;
+}
+
+void rs64_hd_pack_mark_drawn(u64 key) {
+    u32 slot = (u32)key & (DRAWN_SLOTS - 1);
+    u32 i;
+
+    if (drawn_at(key) != NULL) {
+        return;
+    }
+    for (i = 0; i < DRAWN_SLOTS; i++) {
+        u64 at = __atomic_load_n(&drawn[slot], __ATOMIC_RELAXED);
+        if (at <= DRAWN_GONE) {
+            drawn_count += at == 0;
+            __atomic_store_n(&drawn[slot], key, __ATOMIC_RELAXED);
+            return;
+        }
+        slot = (slot + 1) & (DRAWN_SLOTS - 1);
+    }
+}
+
+void rs64_hd_pack_forget_drawn(u64 key) {
+    u64 *at = drawn_at(key);
+
+    if (at != NULL) {
+        __atomic_compare_exchange_n(at, &key, DRAWN_GONE, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+    }
+}
+
+int rs64_hd_pack_trim_drawn(void) {
+    u32 i;
+
+    if (drawn_count < DRAWN_SLOTS / 2) {
+        return 0;
+    }
+    for (i = 0; i < DRAWN_SLOTS; i++) {
+        __atomic_store_n(&drawn[i], 0, __ATOMIC_RELAXED);
+    }
+    drawn_count = 0;
+    return 1;
 }
 
 u32 rs64_hd_pack_find(const char *key) {

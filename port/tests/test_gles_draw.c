@@ -646,6 +646,100 @@ static unsigned long long frame_counter(enum Rs64PerfCounter c, unsigned long lo
     return n;
 }
 
+static Rs64GfxTexture many[1200];
+
+static void add_textures(u64 first, u32 count, int pack) {
+    static u8 texel[4] = {255, 255, 255, 255};
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        Rs64GfxTexture *t = &many[frame.texture_count++];
+        memset(t, 0, sizeof(*t));
+        t->key = first + i;
+        t->width = t->height = 1;
+        t->rgba = (u32 *)texel;
+        if (pack) {
+            snprintf(t->hd_key, sizeof(t->hd_key), "none");
+            rs64_hd_pack_mark_drawn(first + i);
+        }
+    }
+}
+
+static void show_textures(u64 first, u32 count, int pack) {
+    begin();
+    frame.textures = many;
+    add_textures(first, count, pack);
+    rs64_gles_draw_frame(&frame);
+}
+
+static void old_pack_textures_and_a_nearly_full_cache(u64 old) {
+    int i;
+
+    rs64_gles_draw_forget();
+    show_textures(old, 10, 1);
+    for (i = 0; i < 3700; i++) {
+        show_textures(0, 0, 0);
+    }
+    show_textures(old + 0x10000, 900, 0);
+    for (i = 0; i < 300; i++) {
+        show_textures(0, 0, 0);
+    }
+}
+
+static u32 still_drawn(u64 first, u32 count) {
+    u32 n = 0;
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        n += rs64_hd_pack_is_drawn(first + i) != 0;
+    }
+    return n;
+}
+
+TEST(a_full_cache_drops_n64_textures_before_pack_ones) {
+    const u64 old = 0x100000;
+    const u64 fresh = 0x200000;
+    int i;
+
+    show_textures(old, 100, 1);
+    for (i = 0; i < 300; i++) {
+        show_textures(0, 0, 0);
+    }
+    show_textures(0x300000, 900, 0);
+    for (i = 0; i < 300; i++) {
+        show_textures(0, 0, 0);
+    }
+    show_textures(0x400000, 900, 0);
+    check(still_drawn(old, 100) == 100, "pack textures outlive N64 ones");
+    for (i = 0; i < 300; i++) {
+        show_textures(0, 0, 0);
+    }
+    show_textures(fresh, 1000, 1);
+    check(still_drawn(old, 100) == 0, "too many pack textures: the ones not on screen go, and are marked as gone");
+    check(still_drawn(fresh, 1000) == 1000, "the ones on screen stay");
+}
+
+TEST(pack_textures_not_seen_for_long_are_dropped) {
+    const u64 old = 0x500000;
+
+    old_pack_textures_and_a_nearly_full_cache(old);
+    check(still_drawn(old, 10) == 10, "they stay while there is room");
+    show_textures(0x600000, 200, 0);
+    check(still_drawn(old, 10) == 0, "pack textures from an old level go");
+}
+
+TEST(a_frame_keeps_the_cached_textures_it_uses) {
+    const u64 old = 0x700000;
+
+    old_pack_textures_and_a_nearly_full_cache(old);
+    begin();
+    frame.textures = many;
+    add_textures(0x800000, 200, 0);
+    add_textures(old, 10, 1);
+    rs64_gles_draw_frame(&frame);
+    check(still_drawn(old, 10) == 10, "new textures do not push out old ones later in the same frame");
+}
+
 TEST(hundred_draws_one_state_few_gl_calls) {
     unsigned long long programs = 0;
     unsigned long long calls;

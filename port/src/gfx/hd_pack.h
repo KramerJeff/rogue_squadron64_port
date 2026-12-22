@@ -50,6 +50,11 @@ int rs64_hd_pack_load_id(u32 id, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u
 int rs64_hd_pack_load(const char *key, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h);
 u32 rs64_hd_pack_file_reads(void);
 
+int rs64_hd_pack_is_drawn(u64 key);
+void rs64_hd_pack_mark_drawn(u64 key);
+void rs64_hd_pack_forget_drawn(u64 key);
+int rs64_hd_pack_trim_drawn(void);
+
 u32 rs64_gfx_tmem_tag_id(u16 tmem_word, u16 *out_w, u16 *out_h);
 
 int rs64_hd_find(const char *cli, const char *env, const char *save_dir, char *out, size_t n);
