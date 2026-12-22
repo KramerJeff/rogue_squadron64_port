@@ -31,3 +31,29 @@ int rs64t_mesh_entry_scale(void) {
     entry.afloat = 2.5f;
     return getNpcContextFloatAt34((struct UnkFloatAt34 **)&p) == 2.5f;
 }
+
+int rs64t_attach_point_table(void) {
+    static struct object_entry entry;
+    static struct MeshInstance inst;
+    static u8 table[8 + 36 + 8 + 72 + 8];
+    struct UnkNameTreeCursor cursor;
+    s32 idx = -1;
+    int ok;
+
+    __builtin_memcpy(table, "tpt0", 5);
+    table[7] = 1;
+    __builtin_memcpy(table + 44, "spt1", 5);
+    table[51] = 2;
+    entry.offs.hdr.namedEntryTables[2] = table;
+    inst.object_entry = &entry;
+    ok = readFirstAttachPoint((struct UnkNameTreeOwner *)&inst, &cursor) == 1 && __builtin_strcmp(cursor.name, "tpt0") == 0 && cursor.count == 1;
+    ok = ok && readNextAttachPoint(&cursor) == 1 && __builtin_strcmp(cursor.name, "spt1") == 0 && cursor.count == 2;
+    ok = ok && readNextAttachPoint(&cursor) == 0;
+    ok = ok && findAttachPointByName((struct UnkNameTreeOwner *)&inst, (u8 *)"spt1", &idx) == 2 && idx == 1;
+    ok = ok && getAttachPointEntry((struct UnkNameTreeOwner *)&inst, (u8 *)"spt1", 1) == table + 52 + 36;
+    return ok;
+}
+
+char *rs_strcpy(char *dst, char *src) {
+    return __builtin_strcpy(dst, src);
+}
