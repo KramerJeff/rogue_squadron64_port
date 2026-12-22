@@ -62,6 +62,17 @@ TEST(mission_mode) {
     }
 }
 
+TEST(hi_res_mission_mode) {
+    int i;
+    init(512, 448, 8, 8, 1, 0);
+    for (i = 0; i < 4; i++) {
+        check(gViModes[i].fldRegs[0].vStart == ((43u << 16) | 501), "hi-res mission: field 0 vStart 43..501");
+        check(gViModes[i].fldRegs[1].vStart == ((45u << 16) | 503), "hi-res mission: field 1 vStart 45..503");
+        check(gViModes[i].comRegs.width == 512, "hi-res mission: VI width 512");
+        check(gViModes[i].fldRegs[0].origin == 1024, "hi-res mission: origin one row down");
+    }
+}
+
 TEST(blanking_keeps_the_first_line) {
     init(512, 448, 16, 16, 1, 1);
     swapBufferWithViMode();

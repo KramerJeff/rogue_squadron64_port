@@ -12,6 +12,11 @@ SLACK = 0.015
 SEAM = 24
 DIMMED = 0.7
 HUD_FREE = 14
+TV_LINES = 240
+FLIGHT_LINES = 229
+LIT_SHARE = 0.5
+HUD_PIXELS = 3
+HUD_COLUMNS = 1.5
 
 
 def load(path):
@@ -69,7 +74,78 @@ def check_dim(path, plain):
         raise SystemExit(f"{path}: the sides are not dimmed")
 
 
+def is_red(p):
+    return p[0] > 150 and p[1] < 60 and p[2] < 60
+
+
+def is_green(p):
+    return p[1] > p[0] + 40 and p[1] > p[2] + 40
+
+
+def hud_box(image, x0, x1, y0, y1, wanted):
+    width, _, pixels, _ = image
+    hits = [(x, y) for y in range(y0, y1) for x in range(x0, x1) if wanted(pixels[(y * width + x) * 4:(y * width + x) * 4 + 3])]
+    columns = [x for x in range(x0, x1) if sum(h[0] == x for h in hits) >= HUD_PIXELS]
+    rows = [y for y in range(y0, y1) if sum(h[1] == y for h in hits) >= HUD_PIXELS]
+    if not columns or not rows:
+        return None
+    return min(columns), min(rows), max(columns), max(rows)
+
+
+def hud_boxes(path, image):
+    width, height = image[:2]
+    boxes = {
+        "radar": hud_box(image, width * 2 // 3, width, 0, height // 2, is_red),
+        "lives": hud_box(image, 0, width // 4, 0, height // 3, is_green),
+        "weapon": hud_box(image, 0, width // 4, height * 2 // 3, height, is_green),
+    }
+    for name, box in boxes.items():
+        if box is None:
+            raise SystemExit(f"{path}: no {name} on screen")
+    return boxes
+
+
+def side_margins(image, boxes, zoom):
+    width, height = image[:2]
+    column = height / TV_LINES * zoom
+    return {name: (width - 1 - box[2] if name == "radar" else box[0]) / column for name, box in boxes.items()}
+
+
+def dark_edges(image):
+    width, height, pixels, _ = image
+    edges = {
+        "top": [(x, 0) for x in range(width)],
+        "bottom": [(x, height - 1) for x in range(width)],
+        "left": [(0, y) for y in range(height)],
+        "right": [(width - 1, y) for y in range(height)],
+    }
+    return [name for name, spots in edges.items()
+            if sum(max(pixels[(y * width + x) * 4:(y * width + x) * 4 + 3]) > BLACK for x, y in spots) < LIT_SHARE * len(spots)]
+
+
+def check_flight(off_path, paths):
+    off = load(off_path)
+    want = side_margins(off, hud_boxes(off_path, off), 1.0)
+    for path in paths:
+        image = load(path)
+        width, height = image[:2]
+        dark = dark_edges(image)
+        if dark:
+            raise SystemExit(f"{path}: black at the {' and '.join(dark)}")
+        boxes = hud_boxes(path, image)
+        got = side_margins(image, boxes, TV_LINES / FLIGHT_LINES)
+        print(f"{path}: HUD columns from the side", {name: f"{got[name]:.1f}, off {want[name]:.1f}" for name in got})
+        for name, box in boxes.items():
+            if box[0] < 1 or box[1] < 1 or box[2] > width - 2 or box[3] > height - 2:
+                raise SystemExit(f"{path}: the {name} is cut off")
+            if abs(got[name] - want[name]) > HUD_COLUMNS:
+                raise SystemExit(f"{path}: the {name} is not as near its corner as at off")
+
+
 def main(argv):
+    if argv[0] == "flight":
+        check_flight(argv[1], argv[2:])
+        return
     if argv[0] == "dim":
         for path, plain in zip(argv[1::2], argv[2::2], strict=True):
             check_dim(path, plain)

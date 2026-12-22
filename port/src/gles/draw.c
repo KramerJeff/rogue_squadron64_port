@@ -587,7 +587,7 @@ static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w, GLint
     float x1 = d->scissor[2] / 4.0f;
     int full = d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1];
 
-    if (pl->wide && (d->wide || d->stretch) && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
+    if ((pl->wide || pl->stretches) && (d->wide || d->stretch) && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
         x0 = -pl->ox;
         x1 = fb_w + pl->ox;
     } else if (full) {

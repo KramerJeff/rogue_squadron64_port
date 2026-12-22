@@ -1,6 +1,8 @@
 #include <PR/ultratypes.h>
 
 #include "levels.h"
+#include "main/display_list_builder.h"
+#include "main/scene_slots.h"
 #include "widescreen.h"
 
 #define FILL_HEIGHT RS64_AREA_ZOOM
@@ -32,9 +34,25 @@ static const u8 menu_areas[MENU_SCREENS] = {
     [CONCERT_HALL] = FIT_BOTH,
 };
 
+static int in_mission_cutscene(void) {
+    return gSceneViewSlots[0].cam.height < (s32)gScreenHeight;
+}
+
+static unsigned flight_area(void) {
+    if (in_mission_cutscene()) {
+        rs64_widescreen_set_flight_lines(0.0f);
+        return RS64_AREA_WIDE;
+    }
+    rs64_widescreen_set_flight_lines(rs64_shown_lines(gDisplayFullHeight - (s32)gScreenHeight, gVideoFlags[3]));
+    return RS64_AREA_WIDE | RS64_AREA_ZOOM;
+}
+
 unsigned rs64_screen_area(int mission_camera) {
     if (mission_camera) {
-        return RS64_AREA_WIDE;
+        return flight_area();
+    }
+    if (gMenuOverlayActive || gCinematicActive) {
+        rs64_widescreen_set_flight_lines(0.0f);
     }
     if (gMenuOverlayActive) {
         return gMenuOverlayScreen < MENU_SCREENS ? menu_areas[gMenuOverlayScreen] : 0;

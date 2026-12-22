@@ -983,6 +983,39 @@ TEST(a_stretched_draw_spans_a_zoomed_picture_with_trimmed_sides) {
     check_stretch_under_zoom(ZOOM_W);
 }
 
+TEST(a_trimmed_wide_picture_reaches_the_right_edge) {
+    static const int widths[] = {153, 154, 155, 156, 160};
+    u32 i;
+
+    for (i = 0; i < sizeof(widths) / sizeof(widths[0]); i++) {
+        int w = widths[i];
+
+        begin();
+        frame.width = 320;
+        frame.height = 224;
+        frame.vi.valid = 1;
+        frame.vi.top = 8.0f;
+        frame.vi.height = 221.0f;
+        frame.vi.first_row = 1.0f;
+        frame.vi.lines_per_row = 1.0f;
+        frame.area = RS64_AREA_WIDE | RS64_AREA_ZOOM;
+        draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+        draws[0].area = RS64_AREA_WIDE | RS64_AREA_ZOOM;
+        draws[0].wide = 1;
+        draws[0].scissor[2] = 319 * 4;
+        draws[0].scissor[3] = 223 * 4;
+        screen_quad(-100, 0, 420, 224, 0, 0, 0, 0, 255, 255);
+        rs64_gles_target_init(w, ZOOM_H);
+        rs64_gles_set_widescreen(1);
+        rs64_gles_draw_frame(&frame);
+        rs64_gles_read_rgba(fill_pixels);
+        rs64_gles_set_widescreen(0);
+        rs64_gles_target_init(SIZE, SIZE);
+        checkf(blues_everywhere(w) == w * ZOOM_H, "flight at %dx%d: %d of %d pixels drawn", w, ZOOM_H, blues_everywhere(w),
+               w * ZOOM_H);
+    }
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 

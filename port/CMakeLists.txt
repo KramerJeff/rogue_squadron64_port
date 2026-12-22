@@ -614,6 +614,9 @@ if(NOT ANDROID)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
             -DARGS=--mission@@1@@--complete-mission@@30@@--exit-at@@swipe_half)
+    rs64_add_rom_test(wide_flight SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_flight -DCHECK=flight -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            "-DARGS=--mission@@0@@--exit-at@@mission_frame#5")
     rs64_add_rom_test(wide_pause SCRIPT wide_screen.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=wide_pause -DCHECK=dim -DVIEWS=${wide_views} -DPYTHON=${Python3_EXECUTABLE}
             -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause.txt@@--exit-at@@pause_menu

@@ -140,7 +140,9 @@ static const Screen screens[] = {
     {"concert hall", 512, 90, 1, RS64_AREA_ZOOM | RS64_AREA_FIT, 147.0f, 1.2f, 4.0f / 3.0f, 240.0f / 147.0f},
     {"title", 512, 16, 1, RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
     {"boot logo", 640, 8, 0, RS64_AREA_WIDE | RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
-    {"mission", 320, 8, 0, RS64_AREA_WIDE, 221.0f, 1.0f, 1.0f, 1.0f},
+    {"mission cutscene", 320, 8, 0, RS64_AREA_WIDE, 221.0f, 1.0f, 1.0f, 1.0f},
+    {"mission", 320, 8, 0, RS64_AREA_WIDE | RS64_AREA_ZOOM, 221.0f, 240.0f / 221.0f, 240.0f / 221.0f, 240.0f / 221.0f},
+    {"hi-res mission", 512, 8, 1, RS64_AREA_WIDE | RS64_AREA_ZOOM, 229.0f, 240.0f / 229.0f, 240.0f / 229.0f, 240.0f / 229.0f},
     {"legal", 640, 0, 1, 0, 237.0f, 1.0f, 1.0f, 1.0f},
 };
 
@@ -229,4 +231,35 @@ TEST(a_blanked_mode_does_not_zoom) {
     p.height = 167.0f;
     p.valid = 0;
     check(rs64_vi_place_zoom(&p, 1920, 1080, RS64_AREA_ZOOM) == 1.0f, "no placement: no zoom");
+}
+
+static void check_flight_rows(const Screen *s, int w, int h) {
+    Rs64ViPlace p = screen_place(s);
+    Rs64ViOutput plain;
+    Rs64ViOutput o;
+    float z = rs64_vi_place_zoom(&p, w, h, s->area);
+
+    rs64_vi_place_output(&p, h, 1.0f, &plain);
+    rs64_vi_place_output(&p, h, z, &o);
+    checkf(plain.top > 0.0f && plain.bottom < h, "%s %dx%d: rows %f to %f without the zoom", s->name, w, h, plain.top,
+           plain.bottom);
+    checkf(near(o.top, 0.0f, 1e-2f) && near(o.bottom, h, 1e-2f), "%s %dx%d: rows %f to %f, want the whole height", s->name,
+           w, h, o.top, o.bottom);
+    checkf(near(p.height, rs64_shown_lines((int)s->border * 2, (int)s->interlaced), 1e-3f),
+           "%s: the game is told %f lines, the VI shows %f", s->name,
+           rs64_shown_lines((int)s->border * 2, (int)s->interlaced), p.height);
+}
+
+TEST(flight_fills_the_height) {
+    u32 i;
+    int seen = 0;
+
+    for (i = 0; i < sizeof(screens) / sizeof(screens[0]); i++) {
+        if (strstr(screens[i].name, "mission") != NULL && (screens[i].area & RS64_AREA_ZOOM)) {
+            check_flight_rows(&screens[i], 1920, 1080);
+            check_flight_rows(&screens[i], 2400, 1080);
+            seen++;
+        }
+    }
+    check(seen == 2, "both flight modes are checked");
 }
