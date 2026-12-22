@@ -633,3 +633,8 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 - **D5:** no thin LTO — why: on the Thor it changed no stage beyond the run-to-run spread except about 0.02 to 0.03 ms of audio, and on Android it makes the link longer — cost if wrong: 0.02 ms per frame
 - **D5:** no `-mcpu` — why: `-mcpu=cortex-x3+nosve` made the mixer slower on the Thor (0.43 to 0.49 ms) and changed no other stage beyond the spread, and that build needs Armv9 instructions other arm64 phones may lack. Plain `cortex-x3` would also allow SVE, which the Thor's kernel does not report — cost if wrong: none
 - **D5:** game code keeps `-fno-builtin` — why: `-ffreestanding` already implies it, so dropping it gives the same 157 objects and `memcpy` is still called; inlining it would need `-ffreestanding` dropped too, which the plan rules out — cost if wrong: none
+
+## Simplify plan, Task A5: merge rehearsal
+
+- **A5:** the rehearsal merged decomp `master` 67625853 in 0.27 s with 0 conflicts and 0 files changed; both its parents were already here. Conflict handling was **not** exercised — why: the decomp had no new work — cost if wrong: the first merge with real game changes may find problems in the routine
+- **A5:** `docs/port/decomp_merge.txt` records the merged commit, a hash of `symbol_files/`, and the decomp's renames; CTest `decomp_renames` reads it without git — why: git refuses this checkout inside WSL — cost if wrong: it cannot see a skipped record step after a merge that only renames files, or renames of struct fields, types, locals and names not in `symbol_files/`; it fails if the port ever edits `symbol_files/`, or reuses an old decomp name of 4 or more characters in `src/` or `include/`

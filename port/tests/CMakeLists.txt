@@ -191,3 +191,8 @@ else()
         COMMAND ${Python3_EXECUTABLE} -c "import sys; print('SKIP: needs N64Recomp'); sys.exit(77)"
         PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+
+rs64_add_run(decomp_renames
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/decomp_renames.py ${RS64_ROOT})
+rs64_add_run(decomp_renames_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_decomp_renames.py)
