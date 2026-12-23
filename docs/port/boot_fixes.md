@@ -939,3 +939,19 @@ each pair as one 32-bit word. The shadow template does the reverse: it holds two
 Seen in pictures of the same frame before and after: shadows of the X-wing, the snowspeeder, wingmen, rebel troops and
 an AT-ST; the player's shadow at Far and Max, and steady over 8 drawn frames at 60 fps on levels 0 and 18. Not seen in
 a picture: shadows of AT-ATs, AT-PTs, trains, the Falcon and cutscene craft.
+
+## Black triangles beside the horizon (2026-12-23)
+
+Reported by the owner on level 2: a small black triangle at the left of the wide picture while the ship rolls.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/sky.c` | `addSkyHorizonScreenRects` first adds one rectangle over the whole view, before its own two | the frame is cleared only by these rectangles, and the sky and the ground are then drawn over them. The two rectangles follow three points of the sky's edge, 25 degrees apart, and meet at the middle one. That edge is a curve, so in a rolled, inverted or wide picture parts under it lay outside both. Looking down by more than 60 degrees there were no rectangles at all. What nothing draws keeps the last picture inside the 4:3 part, and is black at the wide sides, which the renderer blanks each frame | `test_game_camera` (`sky_and_fill_cover_the_picture_at_every_roll_and_pitch`: 5472 views each at 4:3 low-res and high-res, 16:9 and 20:9, 8 failures before), `wide_horizon_169`, `wide_horizon_fill` (level 3, mission frame 360: 145 and 3590 pixels not drawn before) |
+| `src/main/sky.c` | `linkVisibleSkySectors` links all eight parts of the sky with widescreen on, and from a pitch of 41 degrees instead of 44 without | below that pitch it links five of the eight. A picture corner that looks past the top of the sky needs the others, and showed a hole (levels 0 and 10 at 20:9, pitch 40 degrees, rolled). With widescreen off the view is a little wider than 4:3 (1.43 low-res, 1.38 high-res), so a corner gets there from 42 degrees | the same `test_game_camera` case |
+
+The rectangle is drawn before the sky, so it cannot cover the sky, the ground or an object. With widescreen off it
+stops one column and one row short, where the 3D view ends: the last column stays as the N64 draws it (guess 80).
+With widescreen off the filled places showed parts of the picture before; they now have the level's haze colour.
+
+Level 10 is the exception: the game turns the frame clear off there, so the rectangles do nothing, and only the eight
+parts of its closed sky fill the picture.
