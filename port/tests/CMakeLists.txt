@@ -145,6 +145,7 @@ if(SDL2_FOUND)
 endif()
 rs64_add_test(test_bottom_surface perf.c ${PRESENT} bottom/snapshot.c DEFS F3DEX_GBI)
 rs64_add_test(test_bottom_placement bottom/placement.c)
+rs64_add_run(bottom_window_flags COMMAND ${CMAKE_COMMAND} -DROOT=${RS64_ROOT} -P ${CMAKE_CURRENT_LIST_DIR}/bottom_window_flags.cmake)
 rs64_add_test(test_bottom_layout bottom/layout.c)
 rs64_add_test(test_bottom_build bottom/build.c quads.c bottom/layout.c gfx/frame.c)
 
