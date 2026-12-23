@@ -75,6 +75,17 @@ TEST(each_screen_has_its_flags) {
     cutscene(0x13, 3, "boot logos");
 }
 
+TEST(the_boot_logos_are_told_apart) {
+    in_flight();
+    check(!rs64_boot_logos_showing(), "not in flight");
+    cutscene(0x13, 3, "boot logos");
+    check(rs64_boot_logos_showing(), "in the boot logos");
+    gCinematicActive = 0;
+    check(!rs64_boot_logos_showing(), "not once their cutscene is over");
+    cutscene(1, 3, "level 1 cutscene");
+    check(!rs64_boot_logos_showing(), "not in another cutscene");
+}
+
 static void flight_screen(int width, int height, int borders, int interlaced, int camera_height) {
     in_flight();
     gScreenWidth = width;

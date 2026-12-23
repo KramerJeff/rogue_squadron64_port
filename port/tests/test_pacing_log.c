@@ -308,6 +308,33 @@ TEST(a_stuck_write_does_not_hold_up_the_present_side) {
     check(strstr(total(), "130 frames, ") != NULL && strstr(last, "4:130, even 100.0%") != NULL, last);
 }
 
+static void late_write(const char *line) {
+    int i;
+
+    write_line(line);
+    for (i = 0; lines == 1 && i < 10; i++) {
+        frame(0);
+        clock_ns += 4 * PERIOD;
+    }
+}
+
+TEST(pictures_stored_after_a_loss_come_after_the_break) {
+    Rs64PacingSource late = source;
+    int i;
+
+    begin(0);
+    late.write = late_write;
+    rs64_pacing_log_start(&late);
+    reading = 0;
+    for (i = 0; i < 3000; i++) {
+        frame(0);
+        clock_ns += 4 * PERIOD;
+    }
+    rs64_pacing_log_drain();
+    check(strstr(total(), "even 100.0%") != NULL && strstr(last, "worst 33.3 ms") != NULL, last);
+    check(strstr(last, "breaks 1 ") != NULL, last);
+}
+
 TEST(a_reader_far_behind_costs_a_break_and_nothing_else) {
     int i;
 

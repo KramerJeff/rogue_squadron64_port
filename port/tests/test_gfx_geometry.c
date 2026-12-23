@@ -846,3 +846,26 @@ TEST(fog_reaches_the_triangle_generator) {
     v = vertex_at(f, 1512, 2512);
     check(v != NULL && v->a == 157, "fog trigen: the far corner");
 }
+
+TEST(only_the_triangle_generator_marks_terrain) {
+    Rs64GfxFrame *f = &frame;
+    TestCell grid = cell(grid_heights(32), grid_colours(33), 0);
+    TestCell flat = cell(grid_heights(35), grid_colours(36), 2);
+    Gfx *list, *p;
+
+    begin(&p, 34, &list);
+    gSPClearGeometryMode(p++, 0xFFFFFFFF);
+    colours(&p, four_colours(30), 4);
+    vertices(&p, square(31), 4);
+    tri(&p, 0, 1, 2, 0);
+    trigen(&p, &grid, 32);
+    trigen(&p, &flat, 32);
+    tri(&p, 0, 1, 2, 0);
+    gSPEndDisplayList(p++);
+    run(list, f);
+    check(f->errors == 0 && f->draw_count == 3, "terrain mark: a model, two tiles in one draw, a model");
+    if (f->draw_count == 3) {
+        check(!f->draws[0].terrain && !f->draws[2].terrain, "terrain mark: models have none");
+        check(f->draws[1].terrain && f->draws[1].vertex_count == 102, "terrain mark: a grid and a flat tile have it");
+    }
+}

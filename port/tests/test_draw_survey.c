@@ -6,6 +6,7 @@
 #include <PR/mbi.h>
 
 #include "../src/debug/draw_survey.h"
+#include "../src/gfx/mips.h"
 #include "../src/gles/gles.h"
 
 #include "rs64_test.h"
@@ -51,10 +52,13 @@ static void triangle(float w0, float w1, float w2) {
 }
 
 static Rs64GfxDraw *world(void) {
+    Gfx cc = gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA);
     Rs64GfxDraw *d = &draws[frame.draw_count++];
 
     d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
     d->othermode_l = Z_CMP | Z_UPD;
+    d->combine_hi = cc.words.w0 & 0xFFFFFF;
+    d->combine_lo = cc.words.w1;
     d->texture_count = 1;
     d->texture[0] = 0;
     d->texture[1] = -1;
@@ -71,7 +75,9 @@ static void expect(const Rs64GfxDraw *d, int want, const char *what) {
     int got = class_of(d);
 
     checkf(got == want, "%s is %s, not %s", what, rs64_draw_class_name(got), rs64_draw_class_name(want));
-    checkf(rs64_draw_sharp(got) == (want == RS64_DRAW_WORLD || want == RS64_DRAW_WORLD_FLAT), "%s: sharp or not", what);
+    checkf((rs64_gfx_mips_for(&frame, d, 0) != 0) ==
+               (want == RS64_DRAW_WORLD || want == RS64_DRAW_WORLD_FLAT || want == RS64_DRAW_GROUND),
+           "%s: filtered or not", what);
 }
 
 TEST(a_depth_tested_textured_triangle_is_the_world) {
@@ -124,7 +130,6 @@ TEST(other_passes_are_their_own_class) {
     d = world();
     check(rs64_draw_class(&frame, d, 0, RS64_PASS_OVER, 1) == RS64_DRAW_OVERLAY, "the text over the window");
     check(rs64_draw_class(&frame, d, 0, RS64_PASS_TARGET, 1) == RS64_DRAW_BOTTOM, "the bottom screen");
-    check(!rs64_draw_sharp(RS64_DRAW_OVERLAY) && !rs64_draw_sharp(RS64_DRAW_BOTTOM), "neither is touched");
 }
 
 TEST(a_flat_projection_is_told_apart) {
@@ -157,15 +162,13 @@ TEST(shapes_are_told_apart) {
 
     begin();
     d = world();
-    check(rs64_draw_shape(&frame, d) == RS64_SHAPE_TRIANGLES, "model triangles");
-    d->st_in_texels = 1;
-    check(rs64_draw_shape(&frame, d) == RS64_SHAPE_TERRAIN, "a grid from the triangle generator");
-    frame.vertex_count = d->first_vertex;
-    d->vertex_count = 0;
-    triangle(9, 9, 9);
-    check(rs64_draw_shape(&frame, d) == RS64_SHAPE_SPRITE, "a card that faces the camera");
+    check(rs64_draw_shape(d) == RS64_SHAPE_TRIANGLES, "model triangles");
+    d->st_in_texels = d->terrain = 1;
+    check(rs64_draw_shape(d) == RS64_SHAPE_TERRAIN, "a grid from the triangle generator");
+    d->terrain = 0;
+    check(rs64_draw_shape(d) == RS64_SHAPE_SPRITE, "a card that faces the camera");
     d->screen_space = 1;
-    check(rs64_draw_shape(&frame, d) == RS64_SHAPE_RECT, "a rectangle");
+    check(rs64_draw_shape(d) == RS64_SHAPE_RECT, "a rectangle");
 }
 
 TEST(a_frame_is_counted_by_class_and_texture) {
@@ -218,9 +221,9 @@ TEST(the_report_names_each_texture) {
     n = fread(text, 1, sizeof(text) - 1, f);
     text[n] = '\0';
     fclose(f);
-    check(strstr(text, "survey total: world draws 3 triangles 3 textures 1 sharp yes\n") != NULL, text);
+    check(strstr(text, "survey total: world draws 3 triangles 3 textures 1 sharp yes additive 0\n") != NULL, text);
     check(strstr(text, "survey texture: world triangles unit 0 32x64 clamp/mirror key 0000000000000064 draws 3 triangles 3 "
-                       "frames 2 last yes\n") != NULL,
+                       "frames 2 last yes additive 0 order 1-1\n") != NULL,
           text);
 }
 
@@ -264,8 +267,8 @@ TEST(ground_without_a_depth_test_has_its_own_class) {
 
     begin();
     d = world();
-    d->st_in_texels = 1;
-    expect(d, RS64_DRAW_WORLD, "ground with a depth test");
+    d->st_in_texels = d->terrain = 1;
+    expect(d, RS64_DRAW_GROUND, "ground with a depth test");
     d->othermode_l = 0;
     expect(d, RS64_DRAW_GROUND, "ground without a depth test");
     check(rs64_draw_class(&frame, d, 0, RS64_PASS_TOP, 0) == RS64_DRAW_GROUND, "also before the first depth-tested draw");
@@ -297,7 +300,7 @@ TEST(ground_that_another_rule_leaves_out_says_so) {
 
     begin();
     d = world();
-    d->st_in_texels = 1;
+    d->st_in_texels = d->terrain = 1;
     d->othermode_l = G_AC_DITHER;
     expect(d, RS64_DRAW_CUTOUT, "cut-out ground");
     d->othermode_l = 0;
@@ -306,5 +309,69 @@ TEST(ground_that_another_rule_leaves_out_says_so) {
     d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
     snprintf(textures[0].hd_key, sizeof(textures[0].hd_key), "pack/ground");
     expect(d, RS64_DRAW_PACK, "ground from a pack");
-    check(rs64_draw_shape(&frame, d) == RS64_SHAPE_TERRAIN, "the texture's row still says terrain");
+    check(rs64_draw_shape(d) == RS64_SHAPE_TERRAIN, "the texture's row still says terrain");
+}
+
+static const char *report(void) {
+    static char text[4096];
+    FILE *f = tmpfile();
+    size_t n = 0;
+
+    if (check(f != NULL, "a temporary file")) {
+        rs64_survey_report(&survey, f);
+        rewind(f);
+        n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+    }
+    text[n] = '\0';
+    return text;
+}
+
+TEST(additive_draws_and_the_order_are_told) {
+    Rs64GfxDraw *d;
+    const char *text;
+
+    begin();
+    world();
+    d = world();
+    d->othermode_l |= FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1);
+    d->texture[0] = 1;
+    d = world();
+    d->othermode_l |= FORCE_BL | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA);
+    d->texture[0] = 1;
+    memset(&survey, 0, sizeof(survey));
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    text = report();
+    check(strstr(text, "survey total: world draws 3 triangles 3 textures 2 sharp yes additive 1\n") != NULL, text);
+    check(strstr(text, "key 0000000000000064 draws 1 triangles 1 frames 1 last yes additive 0 order 1-1\n") != NULL, text);
+    check(strstr(text, "key 0000000000000065 draws 2 triangles 2 frames 1 last yes additive 1 order 2-3\n") != NULL, text);
+}
+
+TEST(the_cost_of_the_mips_is_told) {
+    Rs64GfxDraw *d;
+    const char *text;
+
+    begin();
+    world();
+    world();
+    d = world();
+    d->othermode_l |= G_AC_THRESHOLD;
+    d = world();
+    d->texture[0] = 1;
+    memset(&survey, 0, sizeof(survey));
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    frame.draw_count = 1;
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TARGET);
+    text = report();
+    check(strstr(text, "survey mips: 2 textures, 5464 bytes more, 1 also drawn without; last picture 1, 2732 bytes\n") != NULL, text);
+}
+
+TEST(the_boot_logos_are_not_filtered) {
+    begin();
+    world();
+    frame.boot_logos = 1;
+    memset(&survey, 0, sizeof(survey));
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    check(strstr(report(), "world draws 1 triangles 1 textures 1 sharp no additive 0\n") != NULL, report());
 }

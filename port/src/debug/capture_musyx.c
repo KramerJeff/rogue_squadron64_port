@@ -56,5 +56,6 @@ void rs64_debug_install(void) {
 #endif
     rs64_audio_init_hook = audio_started;
     rs64_draw_survey_from_env();
+    rs64_sharp_textures_from_env();
     rs64_pacing_log_from_env();
 }

@@ -465,7 +465,7 @@ pacing 60 s: 1800 frames, panel 120.0 Hz, callbacks 120.0 Hz, refreshes per fram
 
 **Is the line usable?** Do not decide anything from it, and measure again, if any of these is true:
 
-- It does not end in `(display times)`. `(swap times)` are only when the game handed pictures over, and even motion can read uneven or the reverse. A mixed ending, such as `(1790 display times, 10 swap times)`, is fine while the others are under 1 in 100.
+- It does not end in `(display times)`. `(swap times)` are only when the game handed pictures over, and even motion can read uneven or the reverse. A mixed ending, such as `(1790 display times, 10 swap times)`, always comes with `breaks`, so measure again then too.
 - Neither `panel` nor `callbacks` matches the screen's setting (within 1 Hz). With a panel at 120 read as 60, a 3/5 pattern turns into a random mix of 1, 2 and 3.
 - It says `rate changes`. Android switched the panel while you flew. Each rate is then listed by itself (`at 60 Hz 2:900 at 120 Hz 4:900`) and `even` is worked out within each, so even motion still reads as even, but a steady minute is better proof. If it happens every time, use the rule below on each rate's own list.
 - It starts with less than `pacing 60 s:` (the first five cover 10 to 50 seconds), or it says `breaks`.
@@ -477,7 +477,8 @@ If the Thor only ever gives `(swap times)` or a wrong rate, the log cannot decid
 | | Ideal | The fault the fix cures | Slow frames, leave them out |
 |---|---|---|---|
 | 120 Hz | 4 | 3 and 5 | 6 or more |
-| 60 Hz | 2 | 1 and 3, when there are both | 3 or more, when there are no 1s |
+| 60 Hz, 1s at least 1 in 100 | 2 | 1 and 3 | 4 or more |
+| 60 Hz, fewer 1s or none | 2 | none | 3 or more |
 
 Slow frames are ones the game or the renderer did not finish in time. The pacing fix would not cure them; if they are over 1 in 100, that is a separate problem to report. Leave them out, then:
 

@@ -6,6 +6,7 @@
 #include "../os/os_internal.h"
 #include "../present.h"
 #include "../perf.h"
+#include "../widescreen.h"
 
 static int stats = -1;
 static unsigned long task_count;
@@ -34,6 +35,7 @@ void rs64_gfx_run_task(OSTask *task) {
     task_count++;
     rs64_gfx_task_begin();
     rs64_gfx_frame_reset(&frame);
+    frame.boot_logos = (u8)rs64_boot_logos_showing();
     rs64_perf_begin(RS64_PERF_INTERPRET);
     rs64_gfx_interpret(list, &frame);
     rs64_perf_end(RS64_PERF_INTERPRET);

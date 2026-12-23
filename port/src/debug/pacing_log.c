@@ -14,6 +14,7 @@ typedef struct {
     int late;
     int window;
     int has_id;
+    int after_loss;
     Rs64PacingId id;
     long long now_ns;
     long long paused_ns;
@@ -55,9 +56,10 @@ static unsigned long long frame_number;
 static int broken;
 static long long paused_ns;
 
-static void store(const Event *e) {
+static void store(Event *e) {
     unsigned at = __atomic_load_n(&tail, __ATOMIC_RELAXED);
 
+    e->after_loss = __atomic_exchange_n(&dropped, 0, __ATOMIC_ACQ_REL);
     for (;;) {
         Slot *s = &slots[at % EVENTS];
         int ahead = (int)(__atomic_load_n(&s->turn, __ATOMIC_ACQUIRE) - at);
@@ -236,6 +238,9 @@ int rs64_pacing_log_drain(void) {
 
     while (take(&e)) {
         count++;
+        if (e.after_loss) {
+            lose();
+        }
         if (e.kind == RS64_SHOW_ASKED) {
             ask(&e);
         } else if (e.kind == RS64_SHOW_LOST) {
@@ -243,9 +248,6 @@ int rs64_pacing_log_drain(void) {
         } else {
             show(&e);
         }
-    }
-    if (__atomic_exchange_n(&dropped, 0, __ATOMIC_ACQUIRE)) {
-        lose();
     }
     return count;
 }

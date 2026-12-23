@@ -26,6 +26,7 @@ static Rs64GfxTexture textures[1];
 static Rs64GfxFrame frame;
 static Rs64GfxFrame text;
 static u8 pixels[W * H * 4];
+static u8 stripes[64 * 64 * 4];
 static u8 texels[2 * 2 * 4] = {200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255, 200, 40, 60, 255};
 
 void rs64_gfx_texture_epoch_bump(void) {
@@ -160,6 +161,48 @@ TEST(context_loss_rebuilds_the_picture) {
     check(rs64_gles_target_init(W, H) == 0, "the picture's target is rebuilt in the new context");
     draw_and_read("second context");
     check(glGetError() == GL_NO_ERROR, "no GL error in the new context");
+}
+
+static void ground_frame(void) {
+    static const float square[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+    int i;
+
+    textured_frame();
+    textures[0].width = textures[0].height = 64;
+    textures[0].rgba = (u32 *)stripes;
+    textures[0].key = 0x5E1F;
+    textures[0].clamp_s = textures[0].clamp_t = 0;
+    draws[0].othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    draws[0].screen_space = 0;
+    draws[0].terrain = 1;
+    draws[0].viewport_scale[0] = draws[0].viewport_trans[0] = W / 2;
+    draws[0].viewport_scale[1] = draws[0].viewport_trans[1] = H / 2;
+    draws[0].vertex_count = frame.vertex_count = 0;
+    for (i = 0; i < 6; i++) {
+        corner(square[i][0], square[i][1], (square[i][0] + 1) * W * 2, (square[i][1] + 1) * H * 2);
+    }
+}
+
+TEST(context_loss_rebuilds_the_mips) {
+    static u8 first[W * H * 4];
+    int i;
+
+    for (i = 0; i < 64 * 64; i++) {
+        memset(&stripes[i * 4], i % 4 < 2 ? 255 : 0, 3);
+        stripes[i * 4 + 3] = 255;
+    }
+    rs64_gles_set_sharp_textures(1);
+    ground_frame();
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(first);
+    checkf(abs(first[(H / 2 * W + W / 2) * 4] - 128) < 8, "mips: distant stripes are grey, not %d", first[(H / 2 * W + W / 2) * 4]);
+    rs64_gles_context_lost();
+    check(new_context() && rs64_gles_target_init(W, H) == 0, "mips: another context");
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(pixels);
+    check(memcmp(first, pixels, sizeof(first)) == 0, "mips: the same picture in the new context");
+    check(glGetError() == GL_NO_ERROR, "mips: no GL error");
+    rs64_gles_set_sharp_textures(0);
 }
 
 int main(void) {

@@ -100,3 +100,7 @@ void rs64_fit_screen_wipe(float m[4][3]) {
     m[1][1] = WIPE_ROW;
     m[3][0] = m[3][1] = 0.0f;
 }
+
+int rs64_boot_logos_showing(void) {
+    return gCinematicActive && gCurrentLevel == LEVEL_LOGO;
+}

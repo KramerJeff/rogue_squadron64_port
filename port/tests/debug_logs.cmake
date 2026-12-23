@@ -26,7 +26,7 @@ function(watch name out_err out_hash)
     set(${out_hash} ${hash} PARENT_SCOPE)
 endfunction()
 
-watch(plain plain plain_hash --unset=RS64_DRAW_SURVEY --unset=RS64_PACING_LOG)
+watch(plain plain plain_hash --unset=RS64_DRAW_SURVEY --unset=RS64_PACING_LOG --unset=RS64_SHARP_TEXTURES)
 if(plain STREQUAL "skip")
     message("SKIP: no EGL display")
     return()
@@ -34,11 +34,12 @@ endif()
 if("${plain}" MATCHES "(survey|pacing)[^\n]*:")
     message(FATAL_ERROR "a run that asked for no log printed ${CMAKE_MATCH_0}")
 endif()
-watch(logged logged logged_hash RS64_DRAW_SURVEY=1 RS64_PACING_LOG=1)
+watch(logged logged logged_hash --unset=RS64_SHARP_TEXTURES RS64_DRAW_SURVEY=1 RS64_PACING_LOG=1)
 foreach(want
         "survey: frame [0-9]+ top, draws/triangles/textures:[^\n]* world [0-9]+/[0-9]+/[0-9]+"
-        "survey total: world draws [0-9]+ triangles [0-9]+ textures [0-9]+ sharp yes\n"
-        "survey total: ground draws [0-9]+ triangles [0-9]+ textures [0-9]+ sharp no\n"
+        "survey total: world draws [0-9]+ triangles [0-9]+ textures [0-9]+ sharp yes additive [0-9]+\n"
+        "survey total: ground draws [0-9]+ triangles [0-9]+ textures [0-9]+ sharp yes additive [0-9]+\n"
+        "survey mips: [1-9][0-9]* textures, [1-9][0-9]* bytes more, [0-9]+ also drawn without; last picture [1-9][0-9]*, [1-9][0-9]* bytes\n"
         "survey texture: world [a-z]+ unit 0 [0-9]+x[0-9]+ [a-z]+/[a-z]+ key [0-9a-f]+ draws [0-9]+"
         "pacing total: [1-9][0-9]* frames, panel unknown, callbacks unknown, counted as 60 Hz, refreshes per frame [0-9]+\\+?:[^\n]*, even [0-9.]+%, hold changes [0-9]+, worst [0-9.]+ ms, late [0-9]+, delay [0-9.]+ ms worst [0-9.]+ ms[^\n]* \\(draw times\\)\n")
     if(NOT "${logged}" MATCHES "${want}")
@@ -48,4 +49,8 @@ endforeach()
 if(NOT plain_hash STREQUAL logged_hash)
     message(FATAL_ERROR "the logs changed the picture")
 endif()
-message(STATUS "both logs print, and the picture is the same")
+watch(sharp sharp sharp_hash --unset=RS64_DRAW_SURVEY --unset=RS64_PACING_LOG RS64_SHARP_TEXTURES=1)
+if(plain_hash STREQUAL sharp_hash)
+    message(FATAL_ERROR "RS64_SHARP_TEXTURES=1 changed nothing")
+endif()
+message(STATUS "both logs print and keep the picture, and sharp textures change it")
