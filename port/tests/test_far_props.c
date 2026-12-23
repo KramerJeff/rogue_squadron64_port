@@ -1,0 +1,536 @@
+#include "rs64_game_prelude.h"
+#include "common.h"
+#include "dat.h"
+#include "game_settings.h"
+#include "levels.h"
+#include "npc_common.h"
+#include "player.h"
+#include "main/craft_npc_spawning.h"
+#include "main/dat_file_loading.h"
+#include "main/main_heap.h"
+#include "main/math_vec_trig.h"
+#include "main/mesh_objects.h"
+#include "main/npc_slots.h"
+#include "main/scene_slot_types.h"
+#include "main/terrain_grid_raster.h"
+#include "mission_overlay/npc_actor_helpers.h"
+#include "mission_overlay/object_context_pool.h"
+
+#include "../src/draw_distance.h"
+#include "../src/far_props.h"
+#include "../src/settings.h"
+
+#include "rs64_test.h"
+
+#define LOW_CAMERA_REACH 29.1f
+#define N64_FAR 38.0f
+#define PARTS 4
+#define GRID 60
+#define NODES 400
+#define ITEM_WORDS 0x40
+#define ITEM_Z 50.0f
+#define FAR_AWAY -1000.0f
+#define LEAVE_FRAMES 30
+
+RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
+RS64_ZERO_STUB(destroyObjectOwnedNpcSlot);
+RS64_ZERO_STUB(initActorGun);
+RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(releaseMeshGlows);
+RS64_ZERO_STUB(setObjectDetailLevel);
+RS64_ZERO_STUB(updateActorTargetSelection);
+RS64_ZERO_STUB(resetMeshFrameStamp);
+
+struct SceneViewSlot gSceneViewSlots[1];
+struct GameSettings gGameSettings;
+struct player_struct gPlayers[1];
+u8 gMenuOverlayActive;
+u16 gMenuOverlayScreen;
+u8 gCinematicActive;
+s32 gCutsceneFrame;
+enum Level gCurrentLevel;
+u32 gMissionFlags;
+u32 gMissionMode;
+u32 gFrameCounter;
+u32 gScreenWidth = 0x200;
+u32 gScreenHeight = 0x154;
+s32 gDisplayFullHeight = 0x180;
+f32 gViewAspectScale = 5.0f / 3.0f;
+u8 gVideoFlags[16];
+s32 gMissionDifficulty;
+u16 gMeshInstanceIdFreeTop;
+u8 gMeshInstanceIdFreeList[0x80];
+u16 gNpcCategoryHeads[0x20];
+u8 gTurretFireEnabled[8];
+s32 gObjectiveCounts[0x80];
+u8 gObjectiveBooleans[0x80];
+u16 gDoublyLinkedNodePool12FreeHead;
+struct hmp_related_linked_list *gDoublyLinkedNodePool12;
+extern struct hobObjectListItem hobObjectListItems[];
+extern u16 hobObjectHashMap[25];
+extern u16 numHobObjectsLoaded;
+extern u16 gVisibilityBucketEvenCount;
+extern u16 gVisibilityBucketOddCount;
+extern u8 gMeshInstancePoolFreeCount;
+extern s32 gNpcNextOpenSlot;
+
+static const char *const model_names[] = {"prop",       "prop_dst",   "i_gtu_hi", "i_gtu_hi_dst", "i_mtu_hi",  "megaturret",
+                                          "megaturdst", "r_tur_hi",   "r_tur_dst", "b_ttu_hi",     "b_ttu_dst", "b_lrsp",
+                                          "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst"};
+#define MODELS (int)(sizeof(model_names) / sizeof(model_names[0]))
+
+struct part_name {
+    u8 name[9];
+    u8 index;
+};
+
+static struct part_name part_names[] = {{"top_tran", 1}, {"barrel_t", 2}, {"rohr_tra", 3}, {"barrels", 3}, {"dish", 2}, {"rot_a", 1}, {"", 0}};
+static struct meshdef0 bones[PARTS];
+static struct {
+    struct meshdef0_prelude list;
+    struct meshdef0_prelude_entry more[PARTS - 1];
+} skeleton;
+static struct {
+    struct meshdef1_prelude list;
+    struct meshdef1 *more[PARTS * 2];
+} detail;
+static struct meshdef1 source;
+static struct object_entry models[MODELS];
+static struct hmp_related_linked_list nodes[NODES];
+static u16 heads[GRID * GRID];
+static u32 items[NODES][ITEM_WORDS];
+static struct CameraObject scene_camera;
+static struct ActorObject actor;
+static int draw_step;
+static int rands;
+static int blocks;
+
+int rs64_settings_get(Rs64Setting s) {
+    return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
+
+u16 rand(void) {
+    rands++;
+    return 0;
+}
+
+static u8 arena[0x400000] __attribute__((aligned(16)));
+static u32 arena_used;
+
+void *rs_malloc(u32 size, u16 flags) {
+    void *at = arena + arena_used;
+
+    (void)flags;
+    arena_used += (size + 15) & ~15u;
+    if (arena_used > sizeof(arena)) {
+        __builtin_trap();
+    }
+    __builtin_memset(at, 0, size);
+    blocks++;
+    return at;
+}
+
+void rs_free(void *block) {
+    blocks -= block != NULL;
+}
+
+u32 getTotalFreeHeapSize(void) {
+    return 0x1000000;
+}
+
+s32 createMeshGlows(struct GlowNode *glow, struct MeshInstance *mesh) {
+    (void)mesh;
+    rand();
+    glow->glowType = 0xFF;
+    return 0;
+}
+
+s32 setNpcHealth(struct ActorObject *object, s32 *health, void *item) {
+    (void)object;
+    (void)item;
+    return health[gMissionDifficulty];
+}
+
+s32 createAndInitObject(struct ActorObject **out, s32 extra, struct NpcContext *npc,
+                        void (*init)(struct NpcContext *, void *, struct UnkObjectSpawnData *), struct UnkObjectSpawnData *spawn) {
+    (void)extra;
+    *out = &actor;
+    init(npc, NULL, spawn);
+    return 1;
+}
+
+s32 initActorRenderDescriptorIfUninit(struct ActorObject *object, u8 destroyed, struct UnkActorRenderDesc *item, u8 save,
+                                      struct ObjectiveCallArgs *objective) {
+    (void)object;
+    (void)save;
+    (void)objective;
+    if (!destroyed) {
+        insertDatItemIntoGrid(item, (f32 *)((u8 *)item + 0x10));
+    }
+    return 1;
+}
+
+static void name_model(int i) {
+    int sum = 0;
+    const char *p;
+    int at;
+
+    __builtin_memset(&models[i], 0, sizeof(models[i]));
+    __builtin_strncpy(models[i].object_name, model_names[i], sizeof(models[i].object_name));
+    models[i].meshdef0 = bones;
+    models[i].meshdef0_prelude_offset = &skeleton.list;
+    models[i].offs.hdr.meshdef1_prelude_offsets[0] = &detail.list;
+    models[i].offs.hdr.meshdef1_prelude_offsets[1] = &detail.list;
+    models[i].offs.hdr.namedEntryTables[0] = part_names;
+    models[i].afloat = 0.5f;
+    models[i].ashort = 1;
+    models[i].bshort = 1;
+    models[i].afloat_list[2] = 2.0f + i * 0.1f;
+    for (p = model_names[i]; *p != 0; p++) {
+        sum += *p;
+    }
+    at = numHobObjectsLoaded;
+    numHobObjectsLoaded = hobObjectListItems[at].nextIndex;
+    hobObjectListItems[at].object_entry = &models[i];
+    hobObjectListItems[at].nextIndex = hobObjectHashMap[sum % 25];
+    hobObjectHashMap[sum % 25] = at;
+}
+
+static void build_models(void) {
+    static const u32 links[PARTS] = {2 << 6, 1 << 12 | 3 << 6, 2 << 12 | 4 << 6, 3 << 12};
+    int i;
+    int k;
+
+    __builtin_memset(bones, 0, sizeof(bones));
+    for (i = 0; i < PARTS; i++) {
+        bones[i].flags = i == 0 ? 0 : 15;
+        for (k = 0; k < 3; k++) {
+            bones[i].somevector0[k] = 0.25f * (i + k);
+            bones[i].somevector1[k] = 1.0f + 0.125f * i;
+            bones[i].somevector2[k] = 0.5f * i - 0.25f * k;
+        }
+        bones[i].somequat0[0] = 0.8f;
+        bones[i].somequat0[2] = 0.6f;
+        meshdef0_offset_convert(&bones[i], 0, 0, 0, 0);
+        skeleton.list.ents[i].flags = links[i];
+        skeleton.list.ents[i].meshdef0_offset = &bones[i];
+        detail.list.meshdef1_offsets_mostly[i * 2] = &source;
+        detail.list.meshdef1_offsets_mostly[i * 2 + 1] = NULL;
+    }
+    skeleton.list.meshdef0_count = PARTS;
+    skeleton.list.meshdef1_count = PARTS;
+    detail.list.meshdef0_count = PARTS;
+    detail.list.meshdef1_count = PARTS;
+    initMeshObjectTables();
+    for (i = 0; i < MODELS; i++) {
+        name_model(i);
+    }
+}
+
+static struct SceneViewCamera *view(void) {
+    return &gSceneViewSlots[0].cam;
+}
+
+static void set_step(int step) {
+    draw_step = step;
+    rs64_mission_cells(2048);
+    rs64_draw_ratio(LOW_CAMERA_REACH);
+    view()->farPlane = rs64_long_far(N64_FAR);
+}
+
+static void mission(int step) {
+    int i;
+
+    rs64_far_props_end();
+    arena_used = 0;
+    __builtin_memset(gSceneViewSlots, 0, sizeof(gSceneViewSlots));
+    __builtin_memset(gPlayers, 0, sizeof(gPlayers));
+    __builtin_memset(gObjectiveBooleans, 0, sizeof(gObjectiveBooleans));
+    __builtin_memset(gObjectiveCounts, 0, sizeof(gObjectiveCounts));
+    __builtin_memset(items, 0, sizeof(items));
+    view()->width = 0x200;
+    view()->height = 0x154;
+    view()->fov = 45.0f;
+    view()->nearPlane = 0.1171875f;
+    for (i = 0; i < 3; i++) {
+        ((f32 (*)[3])&view()->mtx)[i][i] = 1.0f;
+    }
+    gSceneViewSlots[0].camera = &scene_camera;
+    gGameSettings.expansionPakPresent = 1;
+    gMissionDifficulty = 1;
+    gFrameCounter = 1;
+    build_models();
+    initNpcSlotList();
+    allocNpcContextArrays();
+    for (i = 0; i < 0x20; i++) {
+        gNpcCategoryHeads[i] = allocateNpcSlot(NULL);
+    }
+    gDoublyLinkedNodePool12 = nodes;
+    for (i = 0; i < NODES; i++) {
+        nodes[i].next = i + 1 < NODES ? i + 1 : 0xFFFF;
+    }
+    gDoublyLinkedNodePool12FreeHead = 0;
+    __builtin_memset(heads, 0xFF, sizeof(heads));
+    gLevelDat.cellHeads = heads;
+    gLevelDat.originX = -120.0f;
+    gLevelDat.originZ = -120.0f;
+    gLevelDat.width = GRID;
+    gLevelDat.depth = GRID;
+    set_step(step);
+}
+
+static u32 *add_item(int i, int type, f32 x, f32 z) {
+    u32 *item = items[i];
+    f32 *f = (f32 *)item;
+
+    *(u16 *)item = type;
+    f[4] = x;
+    f[5] = 1.0f;
+    f[6] = z;
+    f[7] = 10.0f;
+    f[8] = 35.0f;
+    f[9] = 5.0f;
+    f[10] = 1.0f;
+    f[11] = type == DAT_TYPE_0_RADAR_DISH || type == DAT_TYPE_0_POWER_UP ? 1.0f : 1.5f;
+    f[12] = type == DAT_TYPE_0_RADAR_DISH || type == DAT_TYPE_0_POWER_UP ? 1.0f : 1.25f;
+    item[0x5C / 4] = RS64_U32(model_names[0]);
+    item[0x6C / 4 + 1] = 10;
+    insertDatItemIntoGrid(item, f + 4);
+    return item;
+}
+
+static int drawn(const struct MeshInstance **first) {
+    const struct meshdef0_inner *at = (const void *)view()->scene;
+    int count = 0;
+
+    for (; at != NULL; at = (const void *)at->next_meshdef0_pointer) {
+        if (count++ == 0 && first != NULL) {
+            *first = (const void *)((const u8 *)at - offsetof(struct MeshInstance, meshdef0));
+        }
+    }
+    return count;
+}
+
+static int stand_ins(void) {
+    static const f32 eye[3];
+
+    view()->scene = NULL;
+    rs64_far_props(view(), eye);
+    return drawn(NULL);
+}
+
+static int whole_frame(f32 player_z, int *stood_in, const struct MeshInstance **model) {
+    struct NpcRenderMsg draw = {(struct UnkRenderCtx *)view(), 0, NULL};
+    f32 dt = 1.0f / 30.0f;
+
+    gPlayers[0].inner.frame.v.pos[2] = player_z;
+    gFrameCounter++;
+    slotDispatcherIter(0, 3, &dt);
+    updateActiveGridCellState(getPlayerPosition(0));
+    *stood_in = stand_ins();
+    slotDispatcherIter(0, 4, &draw);
+    return drawn(model);
+}
+
+static const int still_types[] = {DAT_UNKNOWN_00,
+                                  DAT_TYPE_0_52,
+                                  DAT_TYPE_0_GENERIC_BUILDING,
+                                  DAT_TYPE_0_IMPERIAL_TRAIN_PILLAR,
+                                  DAT_TYPE_0_REBEL_TRAIN_PILLAR,
+                                  DAT_TYPE_0_IMPERIAL_PLATFORM,
+                                  DAT_TYPE_0_4B,
+                                  DAT_TYPE_0_EXHAUST_PORT,
+                                  DAT_TYPE_0_GUN_TURRET,
+                                  DAT_TYPE_0_MISSLE_TURRET,
+                                  DAT_TYPE_0_MEGA_TURRENT,
+                                  DAT_TYPE_0_REBEL_TURRET,
+                                  DAT_TYPE_0_TALORAAN_TURRET,
+                                  DAT_TYPE_0_RADAR_DISH,
+                                  DAT_TYPE_0_POWER_UP};
+#define STILL_TYPES (int)(sizeof(still_types) / sizeof(still_types[0]))
+
+static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_PROBE_DROID, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
+                                  DAT_TYPE_0_ATPT,        DAT_TYPE_0_SHUTTLE,     DAT_TYPE_0_SHIELD,  DAT_TYPE_0_TANK_DROID,
+                                  DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_IMPERIAL_TROOPER,
+                                  DAT_TYPE_0_21,          DAT_TYPE_0_POWER_GENERATOR};
+
+TEST(still_things_get_a_stand_in_and_others_do_not) {
+    int i;
+
+    for (i = 0; i < STILL_TYPES; i++) {
+        mission(RS64_DIST_FAR);
+        add_item(0, still_types[i], 0.0f, ITEM_Z);
+        checkf(stand_ins() == 1, "type 0x%02X waiting at %.0f is drawn", still_types[i], ITEM_Z);
+    }
+    for (i = 0; i < (int)(sizeof(other_types) / sizeof(other_types[0])); i++) {
+        mission(RS64_DIST_FAR);
+        add_item(0, other_types[i], 0.0f, ITEM_Z);
+        checkf(stand_ins() == 0, "type 0x%02X is left out", other_types[i]);
+    }
+}
+
+TEST(at_n64_nothing_is_drawn_or_made) {
+    int before;
+
+    mission(RS64_DIST_N64);
+    add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, 30.0f);
+    before = blocks;
+    check(stand_ins() == 0 && blocks == before, "n64: no model and no copy");
+}
+
+TEST(the_condition_and_the_far_plane_decide) {
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    item = add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, ITEM_Z);
+    item[0x60 / 4] = 5;
+    check(stand_ins() == 0, "not while its condition is not met");
+    gObjectiveBooleans[4] = 1;
+    check(stand_ins() == 1, "from when it is");
+    mission(RS64_DIST_FAR);
+    add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, 70.0f);
+    check(stand_ins() == 0, "far: not at 70");
+    set_step(RS64_DIST_MAX);
+    check(stand_ins() == 1, "max: at 70");
+}
+
+TEST(copies_go_when_the_view_is_no_longer_long) {
+    int before;
+
+    mission(RS64_DIST_FAR);
+    before = blocks;
+    add_item(0, DAT_TYPE_0_GUN_TURRET, 0.0f, ITEM_Z);
+    stand_ins();
+    check(blocks == before + 1, "one copy");
+    stand_ins();
+    check(blocks == before + 1, "kept, not made again");
+    set_step(RS64_DIST_N64);
+    check(stand_ins() == 0 && blocks == before, "n64: the copy is freed");
+    set_step(RS64_DIST_FAR);
+    stand_ins();
+    rs64_far_props_end();
+    check(blocks == before, "the end of a mission frees it");
+}
+
+static void same_place(const struct MeshInstance *was, const struct MeshInstance *now, int type, int frame) {
+    int parts = type == DAT_TYPE_0_POWER_UP ? 1 : PARTS;
+    int i;
+    int k;
+
+    checkf(was->object_entry == now->object_entry, "type 0x%02X, frame %d: %s, not %s", type, frame, now->object_entry->object_name,
+           was->object_entry->object_name);
+    checkf(was->currentLod == now->currentLod, "type 0x%02X, frame %d: the same detail", type, frame);
+    for (i = 0; i < parts; i++) {
+        for (k = 0; k < 12; k++) {
+            f32 a = was->meshdef0[i].mtx[k / 3][k % 3];
+            f32 b = now->meshdef0[i].mtx[k / 3][k % 3];
+
+            checkf(a - b < 0.001f && b - a < 0.001f, "type 0x%02X, frame %d: part %d moves from %f to %f", type, frame, i, a, b);
+        }
+    }
+}
+
+static struct {
+    struct MeshInstance mesh;
+    struct meshdef0_inner more[PARTS];
+} first_model;
+
+static void crosses(int type, int health, int wreck) {
+    const struct MeshInstance *model = NULL;
+    u32 *item;
+    int stood_in;
+    int real = 0;
+    int back = 0;
+    int i;
+
+    mission(RS64_DIST_FAR);
+    item = add_item(0, type, 0.0f, ITEM_Z);
+    if (type == DAT_TYPE_0_GENERIC_BUILDING || type == DAT_TYPE_0_GUN_TURRET || health <= 0) {
+        item[0x6C / 4 + 1] = health;
+        item[0x90 / 4] = wreck;
+    }
+    checkf(whole_frame(0.0f, &stood_in, &model) == 1 && stood_in == 1, "type 0x%02X: the stand-in is drawn first", type);
+    if (model == NULL) {
+        return;
+    }
+    __builtin_memcpy(&first_model, model, offsetof(struct MeshInstance, meshdef0) + PARTS * sizeof(struct meshdef0_inner));
+    for (i = 0; i < LEAVE_FRAMES; i++) {
+        checkf(whole_frame(i == 0 ? 20.0f : 0.0f, &stood_in, &model) == 1, "type 0x%02X, frame %d: exactly one model", type, i);
+        same_place(&first_model.mesh, model, type, i);
+        real += !stood_in;
+        back += stood_in;
+    }
+    checkf(real > 0 && back > 0, "type 0x%02X: real for %d frames, a stand-in for %d", type, real, back);
+}
+
+TEST(a_stand_in_and_the_real_thing_change_places_unseen) {
+    int i;
+
+    for (i = 0; i < STILL_TYPES; i++) {
+        crosses(still_types[i], 10, 0);
+    }
+}
+
+TEST(wrecks_come_back_as_wrecks) {
+    int wreck;
+    int i;
+
+    for (wreck = 0; wreck <= 4; wreck++) {
+        crosses(DAT_TYPE_0_GENERIC_BUILDING, 0, wreck);
+    }
+    for (i = 0; i < STILL_TYPES; i++) {
+        if (still_types[i] == DAT_TYPE_0_GUN_TURRET || still_types[i] == DAT_TYPE_0_MISSLE_TURRET || still_types[i] == DAT_TYPE_0_MEGA_TURRENT ||
+            still_types[i] == DAT_TYPE_0_REBEL_TURRET || still_types[i] == DAT_TYPE_0_TALORAAN_TURRET) {
+            crosses(still_types[i], 0, 0);
+        }
+    }
+}
+
+TEST(a_building_that_leaves_no_wreck_is_not_drawn) {
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    item = add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, ITEM_Z);
+    item[0x6C / 4 + 1] = 0;
+    item[0x90 / 4] = 5;
+    check(stand_ins() == 0, "nothing stands there");
+}
+
+TEST(a_stand_in_changes_nothing_the_game_reads) {
+    static u32 items_before[NODES][ITEM_WORDS];
+    static struct hmp_related_linked_list nodes_before[NODES];
+    int slots;
+    int pooled;
+    int i;
+
+    mission(RS64_DIST_MAX);
+    for (i = 0; i < STILL_TYPES; i++) {
+        add_item(i, still_types[i], i * 2.0f - 14.0f, ITEM_Z);
+    }
+    __builtin_memcpy(items_before, items, sizeof(items));
+    __builtin_memcpy(nodes_before, nodes, sizeof(nodes));
+    slots = gNpcNextOpenSlot;
+    pooled = gMeshInstancePoolFreeCount;
+    rands = 0;
+    check(stand_ins() == STILL_TYPES, "all are drawn");
+    check(rands == 0, "no random number is drawn");
+    check(gNpcNextOpenSlot == slots, "no object is made");
+    check(gMeshInstancePoolFreeCount == pooled, "the game's model pool is left alone");
+    check(gVisibilityBucketEvenCount == 0 && gVisibilityBucketOddCount == 0, "so are the odd and even frames");
+    check(__builtin_memcmp(items_before, items, sizeof(items)) == 0, "the items are unchanged");
+    check(__builtin_memcmp(nodes_before, nodes, sizeof(nodes)) == 0, "so is the grid");
+}
+
+TEST(a_crowd_keeps_to_its_share_of_the_tables) {
+    const struct meshdef0_inner *at;
+    int i;
+
+    mission(RS64_DIST_MAX);
+    for (i = 0; i < 300; i++) {
+        add_item(i, DAT_UNKNOWN_00, 0.0f, 65.0f - i * 0.2f);
+    }
+    checkf(stand_ins() == 256 / PARTS, "%d stand-ins of %d parts", drawn(NULL), PARTS);
+    for (at = (const void *)view()->scene; at != NULL; at = (const void *)at->next_meshdef0_pointer) {
+        checkf(at->mtx[3][2] < 65.0f - 235 * 0.2f, "the nearest are kept, not the one at %f", at->mtx[3][2]);
+    }
+}

@@ -9,6 +9,7 @@
 #include "main/scene_slot_types.h"
 
 #include "../src/draw_distance.h"
+#include "../src/far_props.h"
 #include "../src/settings.h"
 #include "../src/widescreen.h"
 
@@ -17,6 +18,7 @@
 #define LOW_CAMERA_REACH 29.1f
 #define N64_FAR 38.0f
 #define DROID_GROWTH 0.02f
+#define WALKER_PARTS 3
 
 void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
 void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
@@ -42,6 +44,7 @@ u8 D_main_bss_80139C90[0x800];
 static struct CameraObject scene_camera;
 static jmp_buf posing;
 static int stop_at_ray;
+static int hidden;
 static int rays;
 static int rands;
 static int draw_step;
@@ -64,7 +67,30 @@ s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
     if (stop_at_ray) {
         longjmp(posing, 1);
     }
-    return 0;
+    return hidden;
+}
+
+struct meshdef0 rs64t_far_parts[WALKER_PARTS];
+
+static struct meshdef0_prelude *walker_parts(void) {
+    static struct {
+        struct meshdef0_prelude list;
+        struct meshdef0_prelude_entry more[WALKER_PARTS - 1];
+    } parts;
+    int i;
+    int k;
+
+    for (i = 0; i < WALKER_PARTS; i++) {
+        rs64t_far_parts[i].flags = 1;
+        for (k = 0; k < 3; k++) {
+            rs64t_far_parts[i].somevector0[k] = 1.0f + 0.5f * i + 0.25f * k;
+        }
+        meshdef0_offset_convert(&rs64t_far_parts[i], 0, 0, 0, 0);
+        parts.list.ents[i].meshdef0_offset = &rs64t_far_parts[i];
+    }
+    parts.list.meshdef0_count = WALKER_PARTS;
+    parts.list.meshdef1_count = WALKER_PARTS;
+    return &parts.list;
 }
 
 static struct SceneViewCamera *look(int step) {
@@ -110,15 +136,19 @@ TEST(a_shadow_draws_random_numbers_only_in_the_n64_view) {
 }
 
 static int walker_poses(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), int step, f32 z) {
-    static struct MeshInstance mesh;
+    static struct {
+        struct MeshInstance mesh;
+        struct meshdef0_inner more[WALKER_PARTS];
+    } model;
     static struct object_entry entry;
 
-    __builtin_memset(&mesh, 0, sizeof(mesh));
-    mesh.object_entry = &entry;
+    __builtin_memset(&model, 0, sizeof(model));
+    entry.meshdef0_prelude_offset = walker_parts();
+    model.mesh.object_entry = &entry;
     rays = 0;
     stop_at_ray = 1;
     if (setjmp(posing) == 0) {
-        draw((struct UnkRenderCtx *)look(step), &mesh, 0.0f, z);
+        draw((struct UnkRenderCtx *)look(step), &model.mesh, 0.0f, z);
     }
     stop_at_ray = 0;
     return rays;
@@ -139,8 +169,6 @@ TEST(walkers_are_posed_only_in_the_n64_view) {
     walker(rs64t_far_at_at_draw, "AT-AT");
 }
 
-#define WALKER_PARTS 3
-
 struct walker {
     struct MeshInstance mesh;
     struct meshdef0_inner more[WALKER_PARTS];
@@ -155,7 +183,6 @@ static int walker_drawn(void (*draw)(struct UnkRenderCtx *, struct MeshInstance 
         struct meshdef1_prelude list;
         struct meshdef1 *ends[WALKER_PARTS];
     } detail;
-    static struct meshdef0_prelude parts;
     static struct object_entry entry;
     struct MeshInstance *mesh = &walker_model.mesh;
     struct walker before;
@@ -165,12 +192,10 @@ static int walker_drawn(void (*draw)(struct UnkRenderCtx *, struct MeshInstance 
     __builtin_memset(&walker_model, 0, sizeof(walker_model));
     __builtin_memset(&detail, 0, sizeof(detail));
     __builtin_memset(&entry, 0, sizeof(entry));
-    parts.meshdef0_count = WALKER_PARTS;
-    parts.meshdef1_count = WALKER_PARTS;
     detail.list.meshdef0_count = WALKER_PARTS;
     detail.list.meshdef1_count = 1;
     detail.list.meshdef1_offsets_mostly[0] = &source;
-    entry.meshdef0_prelude_offset = &parts;
+    entry.meshdef0_prelude_offset = walker_parts();
     entry.offs.lod_scan[0] = &detail.list;
     entry.offs.lod_scan[1] = &detail.list;
     mesh->object_entry = &entry;
@@ -215,6 +240,48 @@ TEST(walkers_outside_the_n64_view_are_drawn_without_being_posed) {
     far_walker(rs64t_far_at_st_draw, "AT-ST");
     far_walker(rs64t_far_at_pt_draw, "AT-PT");
     far_walker(rs64t_far_at_at_draw, "AT-AT");
+}
+
+static void hidden_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), const char *name) {
+    static struct object_entry entry;
+    struct meshdef0_inner *part = &walker_model.mesh.meshdef0[1];
+    f32 once[4][3];
+    f32 stored[4][3];
+    int i;
+
+    __builtin_memset(&walker_model, 0, sizeof(walker_model));
+    entry.meshdef0_prelude_offset = walker_parts();
+    walker_model.mesh.object_entry = &entry;
+    __builtin_memcpy(part->mtx, rs64t_far_parts[1].inner.mtx, sizeof(part->mtx));
+    hidden = 1;
+    for (i = 0; i < 5; i++) {
+        gFrameCounter++;
+        draw((struct UnkRenderCtx *)look(RS64_DIST_FAR), &walker_model.mesh, 0.0f, 30.0f);
+        if (i == 0) {
+            __builtin_memcpy(once, part->mtx, sizeof(once));
+        }
+    }
+    hidden = 0;
+    __builtin_memcpy(stored, part->mtx, sizeof(stored));
+    checkf(__builtin_memcmp(once, stored, sizeof(once)) != 0, "an %s hidden by a hill turns further each frame, as on the N64", name);
+    gFrameCounter++;
+    draw((struct UnkRenderCtx *)look(RS64_DIST_FAR), &walker_model.mesh, 0.0f, 45.0f);
+    checkf(__builtin_memcmp(part->mtx, stored, sizeof(stored)) == 0, "a far %s keeps the part the game reads", name);
+    rs64_swap_far_turns();
+    for (i = 0; i < 12; i++) {
+        f32 off = part->mtx[i / 3][i % 3] - once[i / 3][i % 3];
+
+        checkf(off < 0.0001f && off > -0.0001f, "a far %s is drawn with one turn, not five: %d is off by %f", name, i, off);
+    }
+    rs64_swap_far_turns();
+    checkf(__builtin_memcmp(part->mtx, stored, sizeof(stored)) == 0, "the %s gets its own part back after the picture", name);
+    rs64_far_props(look(RS64_DIST_N64), (const f32[3]){0.0f, 0.0f, 0.0f});
+}
+
+TEST(a_far_walker_is_not_drawn_with_a_twisted_head_or_gun) {
+    hidden_walker(rs64t_far_at_st_draw, "AT-ST");
+    hidden_walker(rs64t_far_at_pt_draw, "AT-PT");
+    hidden_walker(rs64t_far_at_at_draw, "AT-AT");
 }
 
 struct droid {

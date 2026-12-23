@@ -1,5 +1,7 @@
 #include "mission_overlay/npc_at_st.c"
 
+extern struct meshdef0 rs64t_far_parts[];
+
 void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z) {
     static struct AtStActor actor;
     struct AtStDrawMsg draw;
@@ -13,6 +15,11 @@ void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh
     actor.radius = 1.0f;
     actor.scale = 1.0f;
     actor.mesh = (void *)mesh;
+    actor.head = (void *)&mesh->meshdef0[1];
+    actor.chin = (void *)&mesh->meshdef0[2];
+    actor.chinPart = (void *)&rs64t_far_parts[2];
+    actor.headPitch = 12.0f;
+    actor.headYaw = 40.0f;
     draw.render = camera;
     self.ctx = (void *)&actor;
     npcAtStUpdate(&self, 4, &draw);

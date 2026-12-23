@@ -19,6 +19,7 @@ struct Rs64MissionState {
     unsigned mesh;
     unsigned parts;
     unsigned mission;
+    unsigned waiting;
 };
 
 struct Rs64MissionState rs64_mission_state_read(void);

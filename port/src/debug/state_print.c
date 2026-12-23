@@ -3,10 +3,13 @@
 #include <unistd.h>
 
 #include "rs64_game_prelude.h"
+#include "dat.h"
 #include "level_objectives.h"
 #include "main/craft_npc_spawning.h"
+#include "main/dat_file_loading.h"
 #include "main/mesh_objects.h"
 #include "main/npc_slots.h"
+#include "main/terrain_grid_raster.h"
 #include "mission_overlay/mission_flow.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_state.h"
@@ -20,6 +23,11 @@
 #define HASH_START 2166136261u
 #define HASH_STEP 16777619u
 #define ITEM_HEALTH 0x6C
+#define ITEM_PLACE 0x10
+#define ITEM_PLACE_SIZE 0x24
+#define ITEM_HEALTH_SIZE 0x10
+#define NO_NODE 0xFFFF
+#define LEVEL_ITEM 3
 #define SLOW_CYCLE 5
 
 extern struct NpcContext *gNpcContextArray;
@@ -28,6 +36,7 @@ extern s32 gNpcNextOpenSlot;
 extern u32 rngSeed;
 extern s32 gMissionDifficulty;
 extern OSContPad *gBoundControllerPads;
+extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 
 static FILE *out;
 static int slow_ms;
@@ -95,8 +104,34 @@ static unsigned hash_mission(unsigned h) {
     return hash(h, &gMissionState.completedObjectiveFlags, sizeof(gMissionState.completedObjectiveFlags));
 }
 
+static unsigned hash_waiting(unsigned h) {
+    int cells = gLevelDat.cellHeads == NULL ? 0 : gLevelDat.width * gLevelDat.depth;
+    int cell;
+    u16 node;
+
+    for (cell = 0; cell < cells; cell++) {
+        for (node = gLevelDat.cellHeads[cell]; node != NO_NODE; node = gDoublyLinkedNodePool12[node].next) {
+            const unsigned char *item = RS64_P32(gDoublyLinkedNodePool12[node].payload);
+            const struct dat_item_header *head = (const void *)item;
+
+            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM) {
+                continue;
+            }
+            h = hash(h, &cell, sizeof(cell));
+            h = hash(h, &head->subtype, sizeof(head->subtype));
+            h = hash(h, &head->npcSlot, sizeof(head->npcSlot));
+            h = hash(h, item + ITEM_PLACE, sizeof(Vec3f));
+            if (head->item_size >= ITEM_HEALTH + ITEM_HEALTH_SIZE) {
+                h = hash(h, item + ITEM_PLACE, ITEM_PLACE_SIZE);
+                h = hash(h, item + ITEM_HEALTH, ITEM_HEALTH_SIZE);
+            }
+        }
+    }
+    return h;
+}
+
 struct Rs64MissionState rs64_mission_state_read(void) {
-    struct Rs64MissionState now = {0, 0, 0, rngSeed, 0, HASH_START, HASH_START, HASH_START, HASH_START};
+    struct Rs64MissionState now = {0, 0, 0, rngSeed, 0, HASH_START, HASH_START, HASH_START, HASH_START, HASH_START};
     unsigned char is_free[NPC_POOL] = {0};
     int i;
 
@@ -106,6 +141,7 @@ struct Rs64MissionState rs64_mission_state_read(void) {
         now.stick_y = gBoundControllerPads[0].stick_y;
     }
     now.mission = hash_mission(now.mission);
+    now.waiting = hash_waiting(now.waiting);
     now.state = hash(now.state, &gPlayers[0].inner.currentHealth, sizeof(gPlayers[0].inner.currentHealth));
     for (i = 0; i <= gNpcNextOpenSlot; i++) {
         is_free[gNpcContextArrayPtrs[i] - gNpcContextArray] = 1;
@@ -132,8 +168,9 @@ struct Rs64MissionState rs64_mission_state_read(void) {
 static void mission_step(int frame) {
     struct Rs64MissionState now = rs64_mission_state_read();
 
-    fprintf(out, "%d pad %04x %d %d seed %08x objects %d state %08x mesh %08x parts %08x mission %08x\n", frame, now.button,
-            now.stick_x, now.stick_y, now.seed, now.objects, now.state, now.mesh, now.parts, now.mission);
+    fprintf(out, "%d pad %04x %d %d seed %08x objects %d state %08x mesh %08x parts %08x mission %08x waiting %08x\n", frame, now.button,
+            now.stick_x, now.stick_y, now.seed, now.objects, now.state, now.mesh, now.parts, now.mission,
+            now.waiting);
     if (slow_ms > 0) {
         usleep((useconds_t)(slow_ms * (frame % SLOW_CYCLE)) * 1000);
     }

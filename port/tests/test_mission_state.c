@@ -2,8 +2,11 @@
 #include <string.h>
 
 #include "rs64_game_prelude.h"
+#include "dat.h"
+#include "main/dat_file_loading.h"
 #include "main/mesh_objects.h"
 #include "main/npc_slots.h"
+#include "main/terrain_grid_raster.h"
 #include "mission_overlay/object_context_pool.h"
 #include "player.h"
 
@@ -31,6 +34,8 @@ u8 gObjectiveBooleans[0x80];
 f32 gObjectiveTimers[8];
 struct mission_stats missionStats;
 struct MissionState gMissionState;
+struct LevelDat gLevelDat;
+struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 void (*rs64_mission_step_hook)(int frame);
 
 static struct NpcContext npcs[0xC0];
@@ -211,6 +216,34 @@ TEST(a_turned_barrel_shows_in_the_parts_hash_only) {
     model.mesh.meshdef0[1].mtx[0][1] = 0.5f;
     changes(was, 0, 0, "a turned barrel");
     check(rs64_mission_state_read().parts != was.parts, "a turned barrel: parts hash");
+}
+
+TEST(an_item_waiting_in_the_grid_shows_in_the_waiting_hash_only) {
+    static u16 heads[4] = {0xFFFF, 0xFFFF, 0, 0xFFFF};
+    static struct hmp_related_linked_list node;
+    static u32 waiting[0x20];
+    struct Rs64MissionState was;
+
+    scene();
+    node.next = 0xFFFF;
+    node.kind = 3;
+    node.payload = (u32)(uintptr_t)waiting;
+    waiting[2] = sizeof(waiting);
+    gDoublyLinkedNodePool12 = &node;
+    gLevelDat.cellHeads = heads;
+    gLevelDat.width = 2;
+    gLevelDat.depth = 2;
+    was = rs64_mission_state_read();
+    waiting[0x6C / 4 + 1] = 5;
+    changes(was, 0, 0, "a waiting item's health");
+    check(rs64_mission_state_read().waiting != was.waiting, "a waiting item's health: waiting hash");
+    was = rs64_mission_state_read();
+    waiting[0x10 / 4] = 5;
+    check(rs64_mission_state_read().waiting != was.waiting, "a waiting item's place: waiting hash");
+    was = rs64_mission_state_read();
+    heads[2] = 0xFFFF;
+    check(rs64_mission_state_read().waiting != was.waiting, "an item that leaves: waiting hash");
+    gLevelDat.cellHeads = NULL;
 }
 
 TEST(the_pad_the_game_read_is_reported) {
