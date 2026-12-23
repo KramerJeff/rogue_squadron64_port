@@ -16,6 +16,7 @@ typedef enum {
     RS64_N64_CD,
     RS64_N64_CL,
     RS64_N64_CR,
+    RS64_N64_PAGE,
     RS64_N64_COUNT
 } Rs64N64Button;
 

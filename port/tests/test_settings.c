@@ -269,8 +269,8 @@ TEST(texture_filter_defaults_to_n64) {
     check(rs64_settings_values(RS64_SET_TEXTURE_FILTER) == 2, "it has two values");
     check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_N64), "N64") == 0, "N64 label");
     check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP), "SHARP") == 0, "SHARP label");
-    check(RS64_SET_MENU_ART + 1 == RS64_SET_TEXTURE_FILTER && RS64_SET_TEXTURE_FILTER + 1 == RS64_SET_LOOK,
-          "it follows MENU ART and is the last row before the LOOK page");
+    check(RS64_SET_MENU_ART + 1 == RS64_SET_TEXTURE_FILTER && RS64_SET_TEXTURE_FILTER + 1 == RS64_SET_MEDAL_PAGE,
+          "it follows MENU ART and comes before MEDAL PAGE");
 }
 
 TEST(texture_filter_file_values) {
@@ -304,6 +304,75 @@ TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
         checkf(strstr(text, older[i]) != NULL, "saving keeps %s", older[i]);
     }
     check(strstr(text, "texture_filter=sharp\n") != NULL, "the file gains texture_filter=sharp");
+    rs64_settings_reset();
+}
+
+TEST(medal_page_defaults_to_on) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "the medal page starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_MEDAL_PAGE), "MEDAL PAGE") == 0, "the row is MEDAL PAGE");
+    check(rs64_settings_values(RS64_SET_MEDAL_PAGE) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON), "ON") == 0, "ON label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF), "OFF") == 0, "OFF label");
+    check(RS64_SET_MEDAL_PAGE + 1 == RS64_SET_LOOK, "it is the last row before the LOOK page");
+}
+
+TEST(medal_page_file_values) {
+    char text[2048];
+    check(load_text("medal_page=off\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF,
+          "medal_page=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "medal_page=off\n") != NULL, "it is saved by name");
+    check(load_text("medal_page=on\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "medal_page=on loads");
+    check(load_text("medal_page=maybe\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON,
+          "an unknown value means ON");
+    rs64_settings_reset();
+}
+
+static const char *const old_file =
+    "resolution=n64\nanti_aliasing=4x\nwidescreen=fill\nframe_rate=60\ndraw_distance=far\nhd_textures=on\n"
+    "frame_times=on\nmenu_art=original\ntexture_filter=sharp\nlook=remaster\nlook_bloom=on\nlook_hdr=off\n"
+    "look_grading=on\nlook_fog=off\n";
+
+static void check_every_line_kept(const char *file, const char *text) {
+    char line[128];
+    while (*file != 0) {
+        size_t n = strcspn(file, "\n") + 1;
+        snprintf(line, sizeof line, "%.*s", (int)n, file);
+        checkf(strstr(text, line) != NULL, "saving keeps %s", line);
+        file += n;
+    }
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_page_keys) {
+    static const char *const binds =
+        "bind_a=pad_x\nbind_b=pad_b\nbind_z=pad_lt\nbind_l=pad_lb\nbind_r=pad_rt\nbind_start=pad_start\n"
+        "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n"
+        "stick_dead_zone=1\nstick_response=smooth\ninvert_y=on\n";
+    char file[1024];
+    char text[2048];
+    snprintf(file, sizeof file, "%s%s", old_file, binds);
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "a file without the key means ON");
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_RB, "a file without the binding means RB");
+    saved_text(text, sizeof text);
+    check_every_line_kept(file, text);
+    check(strstr(text, "medal_page=on\n") != NULL && strstr(text, "bind_page=pad_rb\n") != NULL, "the file gains both keys");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_that_uses_rb_keeps_it) {
+    static const char *const binds =
+        "bind_a=pad_rb\nbind_b=pad_a\nbind_z=pad_lt\nbind_l=pad_b\nbind_r=pad_rt\nbind_start=pad_start\n"
+        "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n";
+    char text[2048];
+    check(load_text(binds) == 1, "the older file loads");
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes the input the others left over");
+    saved_text(text, sizeof text);
+    check_every_line_kept(binds, text);
+    check(load_text(text) == 1 && rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB &&
+              rs64_controls_binding(RS64_N64_A) == RS64_SRC_RB,
+          "the saved file gives the same layout");
     rs64_settings_reset();
 }
 

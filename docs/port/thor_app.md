@@ -400,14 +400,14 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
 1. Press Select to open the panel, then RB or LB to reach CONTROLS.
-2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page; it does nothing until that page is built), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
-4. If that input already drives another N64 button, the two swap, so every N64 button always has an input.
+4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
-6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, 24%, LINEAR, OFF.
+6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, 24%, LINEAR, OFF.
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
-Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
 
 ## Menu art
 
@@ -424,7 +424,7 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and 
 
 ## Texture filter
 
-The GRAPHICS page's last row, TEXTURE FILTER (N64 or SHARP; `texture_filter=n64|sharp` in `settings.ini`), chooses how the game's own textures are drawn in the distance. N64, the default, draws exactly as before. SHARP gives the ground, ships and buildings smaller copies of their textures, so they shimmer less far away. Close up they look the same. Menus, text, the HUD, the sky, cut-outs such as grates, the boot logos, the bottom screen and an HD pack's own textures do not change.
+The GRAPHICS page's TEXTURE FILTER row (N64 or SHARP; `texture_filter=n64|sharp` in `settings.ini`), chooses how the game's own textures are drawn in the distance. N64, the default, draws exactly as before. SHARP gives the ground, ships and buildings smaller copies of their textures, so they shimmer less far away. Close up they look the same. Menus, text, the HUD, the sky, cut-outs such as grates, the boot logos, the bottom screen and an HD pack's own textures do not change.
 
 It needs no restart: the game's next picture uses it, so it shows as soon as the panel closes. A `settings.ini` from an older build has no such line and means N64; the line is added the next time a change in the panel is saved, and the other settings stay as they were. An unknown value means N64.
 
@@ -436,6 +436,10 @@ The numbers to look for are in open guess 160.
 2. Set TEXTURE FILTER to SHARP and fly the same three again.
 3. With SHARP the far ground should shimmer less, with no grid of lines between its tiles and no blur at a shallow angle. AVG should read the same as it did at N64 on the same scene, above all in level 3's opening (a 30 fps mission reads about 33 ms either way, so a small cost will not show here).
 4. Close the app, start it again: TEXTURE FILTER should still be SHARP.
+
+## Medal page
+
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. It will turn the bottom screen's second page on or off; until that page is built it changes nothing.
 
 ## Look
 

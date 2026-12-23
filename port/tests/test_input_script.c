@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/bottom/page.h"
 #include "../src/input/input.h"
 #include "../src/input/script.h"
 
@@ -158,6 +159,22 @@ TEST(a_read_while_waiting_does_not_count) {
     rs64_script_milestone("title_screen");
     rs64_script_consumed();
     expect_polls(2, A_BUTTON, 0, 0, "a read of the waiting poll does not count");
+}
+
+TEST(page_switches_the_bottom_page_and_takes_no_time) {
+    int before;
+    rs64_bottom_page_allow(1);
+    before = rs64_bottom_page();
+    load_ok("idle 2\npage\nidle 2\npage\n");
+    expect_polls(2, 0, 0, 0, "idle before the page");
+    check(rs64_bottom_page() == before, "not switched before its line");
+    expect_polls(1, 0, 0, 0, "first poll of the next line");
+    check(rs64_bottom_page() != before, "switched once");
+    expect_polls(1, 0, 0, 0, "second poll");
+    check(rs64_bottom_page() != before && !rs64_script_done(), "not switched again yet");
+    expect_polls(1, 0, 0, 0, "last page");
+    check(rs64_bottom_page() == before && rs64_script_done(), "switched back at the end");
+    load_fails("page 2\n", "line 1: too many arguments");
 }
 
 TEST(bad_scripts) {

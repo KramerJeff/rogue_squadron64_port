@@ -4,7 +4,7 @@
 #include "input/input.h"
 #include "settings.h"
 
-#define RS64_PANEL_CONTROL_ROWS 14
+#define RS64_PANEL_CONTROL_ROWS 15
 #define RS64_PANEL_LINES (RS64_PANEL_CONTROL_ROWS + 4)
 #define RS64_PANEL_COLUMNS 30
 #define RS64_PANEL_MARGIN 4

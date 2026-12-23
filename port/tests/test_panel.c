@@ -182,12 +182,12 @@ TEST(held_select_does_not_reopen) {
 TEST(down_wraps) {
     start();
     open_panel();
-    go_to(RS64_SET_TEXTURE_FILTER);
-    check(rs64_panel_selected() == 8, "reached row 8");
+    go_to(RS64_SET_MEDAL_PAGE);
+    check(rs64_panel_selected() == 9, "reached row 9");
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == 0, "down from row 8 wraps to row 0");
+    check(rs64_panel_selected() == 0, "down from row 9 wraps to row 0");
     tap(0, RS64_KEY_UP);
-    check(rs64_panel_selected() == 8, "up from row 0 wraps to row 8");
+    check(rs64_panel_selected() == 9, "up from row 0 wraps to row 9");
     tap(0, RS64_KEY_DOWN);
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
@@ -290,6 +290,40 @@ TEST(texture_filter_row_applies_at_once) {
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "left gives N64 back");
     go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(medal_page_row_is_on_and_turns_off) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_MEDAL_PAGE);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[10], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
+    check(sel == 10, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF, "right gives OFF at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[10], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "left gives ON back");
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(page_button_row_captures_and_swaps) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    start();
+    open_controls();
+    go_ctl(RS64_N64_PAGE);
+    rs64_panel_lines(lines);
+    check(strcmp(lines[11], "> BOTTOM PAGE               RB") == 0, "the row follows C-RIGHT and shows RB");
+    tap(RS64_PAD_A, 0);
+    tap(RS64_PAD_LB, 0);
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes LB");
+    check(rs64_controls_binding(RS64_N64_L) == RS64_SRC_RB, "L takes RB");
+    check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "the capture press does not step the panel page");
     tap(RS64_PAD_B, 0);
 }
 
@@ -503,12 +537,12 @@ TEST(controls_rows_render) {
     check(n >= 2 && strcmp(lines[3] + n - 2, "LT") == 0, "the Z row ends in LT");
     n = strlen(lines[10]);
     check(n >= 7 && strcmp(lines[10] + n - 7, "R-RIGHT") == 0, "the C-RIGHT row ends in R-RIGHT");
-    n = strlen(lines[11]);
-    check(strstr(lines[11], "STICK DEAD ZONE") != NULL && strcmp(lines[11] + n - 3, "24%") == 0,
+    n = strlen(lines[12]);
+    check(strstr(lines[12], "STICK DEAD ZONE") != NULL && strcmp(lines[12] + n - 3, "24%") == 0,
           "the dead zone row ends in 24%");
-    check(strstr(lines[12], "LINEAR") != NULL, "response row");
-    check(strstr(lines[13], "OFF") != NULL, "invert row");
-    check(strstr(lines[14], "RESET CONTROLS") != NULL, "reset row");
+    check(strstr(lines[13], "LINEAR") != NULL, "response row");
+    check(strstr(lines[14], "OFF") != NULL, "invert row");
+    check(strstr(lines[15], "RESET CONTROLS") != NULL, "reset row");
     for (i = 0; i < RS64_PANEL_LINES; i++) {
         check(strlen(lines[i]) <= RS64_PANEL_COLUMNS, "no line is longer than the box");
         for (p = lines[i]; *p; p++) {

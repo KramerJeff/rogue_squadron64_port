@@ -566,6 +566,15 @@ Rulings that rest on a guess nothing has confirmed yet are listed in `open_guess
 - **Controls:** the panel calls the action-name hook (`rs64_controls_action_fn`) while it holds its mutex, when it builds the lines — why: the lines are built in one pass and the hook only reads the game's layout array — cost if wrong: a hook that takes a lock the game thread holds while calling the panel would deadlock; the current hook takes none
 - **Controls (page header and 28 columns replaced by "LOOK page" below):** the capture value reads `PRESS...` instead of the spec's `PRESS A BUTTON`, and the page header reads `LB [GRAPHICS] CONTROLS RB` or `LB GRAPHICS [CONTROLS] RB` instead of `< GRAPHICS   CONTROLS >` with the current page highlighted — why: `PRESS A BUTTON` would cut longer rows such as `C-RIGHT SECONDARY` to fit 28 columns, and the footer says SELECT TO CANCEL; the panel colours whole lines only, so brackets mark the page and the header names the buttons — cost if wrong: a player may find the shorter prompt or the bracket marker less clear
 
+## Bottom page button and MEDAL PAGE
+
+- **Bottom page (owner ruling, 2026-12-23):** RB switches the bottom screen's page and can be rebound on CONTROLS (row BOTTOM PAGE, `bind_page` in `settings.ini`); on desktop Tab does the same and is fixed. The medal page setting is ON by default. The radar, shields, lives and weapon do not go back to the top screen on page 2
+- **Bottom page:** the button is an eleventh entry in the bindings that sets no N64 button, so swap, capture, saving and RESET CONTROLS are the same code. A `settings.ini` that already uses RB keeps it, and BOTTOM PAGE gets the input the others left over — cost if wrong: that player finds the page on another button
+- **Bottom page:** it acts on the press edge, and not while the settings panel is open or before every input is let go after it closes (`rs64_input_map`). The page is kept between missions but not between runs (`bottom/page.c`)
+- **Bottom page:** the button does nothing until `rs64_bottom_page_allow(1)`, which nothing calls yet. The code that draws page 2 must call it, with 0 on levels 19 and 20, in demos and outside missions — why: the page must not change unseen — cost if wrong: none
+- **MEDAL PAGE:** last row of GRAPHICS, ON or OFF (`medal_page=on|off`). OFF puts the player back on the flight page. No key, or an unknown value, means ON
+- **Bottom page (tests):** the input script word `page` presses the button once and takes no time; it follows the setting and `rs64_bottom_page_allow` like the real one
+
 ## LOOK page
 
 - **LOOK (owner ruling, 2026-12-22):** the page is built before the polish roadmap's Picture item, as an exception for the page only; no drawing code may read its values yet, and the rest of the remaster plan's R0 keeps its order — why: the page never touches texture sampling, which is what that order protects — cost if wrong: none, the page changes no picture
