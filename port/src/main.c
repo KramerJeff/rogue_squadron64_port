@@ -13,6 +13,7 @@
 
 #include "gfx/gfx.h"
 #include "gfx/hd_pack.h"
+#include "os/host_clock.h"
 #include "os/os_internal.h"
 #include "os/si.h"
 #include "frame_rate.h"
@@ -55,11 +56,7 @@ static double resume_after = -1;
 static int draw_distance = -1;
 
 static void sleep_seconds(double seconds) {
-    struct timespec wait;
-    wait.tv_sec = (time_t)seconds;
-    wait.tv_nsec = (long)((seconds - (double)wait.tv_sec) * 1e9);
-    while (nanosleep(&wait, &wait) != 0) {
-    }
+    rs64_host_sleep_until_ns(rs64_host_now_ns() + (long long)(seconds * 1e9));
 }
 
 static void usage(FILE *out) {
@@ -273,6 +270,9 @@ int rs64_main(int argc, char **argv) {
     int used;
 #endif
     const char *frame_stats = getenv("RS64_FRAME_STATS");
+#ifndef __ANDROID__
+    const char *clock_speed = getenv("RS64_CLOCK_SPEED");
+#endif
     uintptr_t image_first;
     uintptr_t image_last;
     rs64_controls_action_fn = rs64_controls_game_action;
@@ -420,6 +420,10 @@ int rs64_main(int argc, char **argv) {
         usage(stderr);
         return 1;
     }
+    if (clock_speed != NULL && !rs64_host_clock_set_speed(clock_speed)) {
+        fprintf(stderr, "rs64: RS64_CLOCK_SPEED must be a whole number from 1 to 16, not '%s'\n", clock_speed);
+        return 1;
+    }
 #endif
     if (rs64_rom_load(rom, err, sizeof(err)) != 0) {
         return rs64_app_rom_failed(app, err);
@@ -494,7 +498,7 @@ int rs64_main(int argc, char **argv) {
     rs64_audio_sink_open(audio || mode == RS64_PRESENT_WINDOW ? RS64_SINK_SDL : RS64_SINK_NULL, audio_dump);
     rs64_vi_swap_hook = swapped;
     rs64_gfx_task_hook = rs64_gfx_run_task;
-    if (mode == RS64_PRESENT_WINDOW && !rs64_fixed_step()) {
+    if (mode == RS64_PRESENT_WINDOW && !rs64_fixed_step() && rs64_host_clock_speed() == 1) {
         rs64_vi_display_pacing(1);
         rs64_present_pace(rs64_choreographer_start() ? NULL : rs64_vi_display_frame);
     }

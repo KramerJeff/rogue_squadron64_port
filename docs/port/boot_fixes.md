@@ -959,3 +959,19 @@ With widescreen off the filled places showed parts of the picture before; they n
 
 Level 10 is the exception: the game turns the frame clear off there, so the rectangles do nothing, and only the eight
 parts of its closed sky fill the picture.
+
+## Audio task still running at an audio restart (2026-12-23)
+
+Seen once in a full test run with the fast clock: `mission_roundtrip` crashed in `recycleSampleStreamBlock` shortly
+after `save_loaded`. The fault is older than the fast clock: with every audio task held back 40 ms, the game crashed at
+normal speed at the same address.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/audio/musyx_hw.c` | `stop_synth` lets a synth frame that is under way end (it takes the frame's mutex), then waits for the frame's sample load and audio task, before the sound buffers are freed (`finish_last_frame`) | `applyVideoConfig` stops the sound, rebuilds the whole heap and starts the sound again. A frame counts its blocks as done before it waits for the mixer, which runs on its own thread, so with a late task the sound was stopped in the middle of a frame, and the frame and the mixer went on using memory that was already in use again | `boot_audio_slow` (4 of 4 runs crashed or hung before) |
+
+## Exit pictures counted queued frames (2026-12-23)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/present.c` | the three frames drawn before an exit picture are counted only from frames asked for after the milestone | frames already waiting for the present thread counted too, so on a busy machine a held screen was sometimes caught one frame before it stood still, and two equal runs gave different pictures (`look_n64_same_picture` failed at normal speed in a full run) | `test_present_lifecycle` (`exit_counts_only_frames_asked_for_after_it`) |

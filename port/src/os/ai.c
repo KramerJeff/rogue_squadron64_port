@@ -1,6 +1,7 @@
 #include <pthread.h>
 #include <time.h>
 
+#include "host_clock.h"
 #include "os_internal.h"
 #include <PR/os_ai.h>
 #include <PR/rcp.h>
@@ -36,11 +37,13 @@ static void add_seconds(struct timespec *t, double s) {
 }
 
 static void real_now(struct timespec *t) {
-    clock_gettime(CLOCK_MONOTONIC, t);
+    long long ns = rs64_host_now_ns();
+    t->tv_sec = (time_t)(ns / 1000000000LL);
+    t->tv_nsec = (long)(ns % 1000000000LL);
 }
 
 static void real_sleep_until(const struct timespec *t) {
-    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, t, NULL);
+    rs64_host_sleep_until_ns((long long)t->tv_sec * 1000000000LL + t->tv_nsec);
 }
 
 static void (*ai_now)(struct timespec *t) = real_now;

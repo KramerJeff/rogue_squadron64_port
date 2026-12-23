@@ -695,6 +695,7 @@ it.
 | File | What it gives |
 |---|---|
 | `capture.c`, `capture_musyx.c` | `RS64_AUDIO_CAPTURE`: records audio tasks for the replay check; also adds the debug options |
+| `audio_slow.c` | `RS64_AUDIO_SLOW`: hold every audio task back |
 | `screens.c` | `--screen <name>`: boot straight to one menu screen or cutscene and hold it |
 | `bars.c` | `--paint-bars`: paint the widescreen side bars magenta |
 | `draw_survey.c`, `draw_survey_run.c` | `RS64_DRAW_SURVEY`: what kinds of draws make up each picture |

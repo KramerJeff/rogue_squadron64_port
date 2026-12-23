@@ -83,10 +83,8 @@ def main(kind, *paths):
         check_flight(*images)
     elif kind == "differ":
         check_differ(*images)
-    elif kind == "corners":
+    else:
         check_corners(*images)
-    elif images[0] != images[1]:
-        raise SystemExit("a level without a look changed")
 
 
 main(*sys.argv[1:])

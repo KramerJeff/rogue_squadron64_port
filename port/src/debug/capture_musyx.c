@@ -35,6 +35,7 @@ static void capture_regions(const OSTask *task, RS64CaptureList *list) {
 
 static void audio_started(void) {
     rs64_audio_capture_install(capture_regions);
+    rs64_audio_slow_install();
 }
 
 #ifndef __ANDROID__

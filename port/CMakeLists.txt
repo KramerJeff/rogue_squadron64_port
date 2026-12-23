@@ -702,3 +702,8 @@ add_test(NAME test_labels
     COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBIN=${CMAKE_BINARY_DIR}
     -P ${RS64_ROOT}/port/tests/test_labels.cmake)
 set_tests_properties(test_labels PROPERTIES LABELS unit)
+if(NOT ANDROID)
+    rs64_speed_up_game_tests(8 REAL_TIME title_rate boot_pause boot_audio mission_app_pause
+        bottom_medals bottom_page_state golden_bottom
+        debug_logs look_n64_same_picture texture_filter)
+endif()

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 
@@ -17,6 +18,13 @@ def rejected(label, args):
         print(f"{label}: exit {r.returncode}: {r.stderr}")
         failures += 1
 
+
+for speed in ("0", "17", "x", ""):
+    r = subprocess.run([rs64, "--rom", missing_rom], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "RS64_CLOCK_SPEED": speed})
+    if r.returncode != 1 or "RS64_CLOCK_SPEED must be" not in r.stderr:
+        print(f"RS64_CLOCK_SPEED={speed!r}: exit {r.returncode}: {r.stderr}")
+        failures += 1
 
 help_text = run(["--help"]).stdout
 for flag in ("--mission <level>", "--craft <0-8>", "--cutscene", "--cheat <code>", "--one-screen",
