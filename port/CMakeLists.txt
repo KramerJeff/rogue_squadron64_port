@@ -203,7 +203,11 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/src/mission_overlay/npc_actor_helpers.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_far_view ${RS64_ROOT}/port/tests/game_far_at_st_view.c ${RS64_ROOT}/port/tests/game_far_at_pt_view.c ${RS64_ROOT}/port/tests/game_far_at_at_view.c
         ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/object_collision.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
-        ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+        ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_far_props ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c
+        ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c ${RS64_ROOT}/src/main/npc_slots.c
+        ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
+        ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -295,7 +299,7 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c

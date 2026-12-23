@@ -94,6 +94,14 @@ static void stays_n64(const char *what) {
     }
 }
 
+TEST(a_new_level_starts_at_the_n64_distance) {
+    flight(RS64_DIST_MAX);
+    rs64_draw_ratio(REACH_4_3);
+    check(rs64_long_view(), "max is a long view");
+    rs64_mission_cells(N64_CELLS);
+    check(!rs64_long_view(), "not before the new level's first ground");
+}
+
 TEST(the_n64_step_changes_nothing) {
     flight(RS64_DIST_N64);
     stays_n64("n64");

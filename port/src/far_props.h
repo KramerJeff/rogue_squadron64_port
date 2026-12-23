@@ -1,0 +1,9 @@
+#ifndef RS64_FAR_PROPS_H
+#define RS64_FAR_PROPS_H
+
+void rs64_far_props(void *view, const float *eye);
+void rs64_far_props_end(void);
+void rs64_far_turn(void *mesh, void *part, const float *pivot, float pitch, float yaw, int yaw_at_pivot);
+void rs64_swap_far_turns(void);
+
+#endif

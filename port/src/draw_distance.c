@@ -33,6 +33,7 @@ static float step_ratio(void) {
 }
 
 int rs64_mission_cells(int n64_cells) {
+    ratio = 1.0f;
     cells = rs64_settings_get(RS64_SET_DRAW_DISTANCE) == RS64_DIST_N64 ? n64_cells : LONG_CELLS;
     return cells;
 }

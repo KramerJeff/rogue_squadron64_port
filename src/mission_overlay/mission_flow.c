@@ -432,6 +432,7 @@ void runMissionLoop(void) {
                 cam->meshdef1.facegroup_pointer = NULL;
                 resetMeshFrameStamp(&cam->meshdef1);
                 args.meshPair = &cam->meshdef1;
+                rs64_far_props(&cam->cam, cam->camera->mtx.m[3]);
                 slotDispatcherIter(gNpcCategoryHeads[3], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[4], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[1], 4, &args);
@@ -484,7 +485,9 @@ void runMissionLoop(void) {
             gBlackFramesLeft--;
         } else {
             setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
+            rs64_swap_far_turns();
             renderSceneViewSlots();
+            rs64_swap_far_turns();
         }
         gFrameCounter++;
         drawFrameProfilerBars();
@@ -863,6 +866,7 @@ void endMissionCleanup(void) {
     teardownAudioListenerNode();
     silenceAndFreeSndData();
     freeAnimationPhasePool();
+    rs64_far_props_end();
     freeAllHobFiles();
     freeNpcSlotArray();
     freeLevelDatBuffers();
