@@ -144,6 +144,7 @@ s32 gWaterBlendCountMax = 0;
 u32 D_main_8009DEC4[3] = { 0x00000000, 0x03C0E821, 0x8FBE0020 };
 
 extern f32 gWaterWaveAmplitudeWorld;
+extern u16 gMaxVisibleTerrainCells;
 
 s32 isCraftAvailableByIdx(s32);
 f32 sinf(f32);
@@ -202,8 +203,8 @@ void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
         } while (i < terrain->width * terrain->height);
     }
     if (n > 0) {
-        gWaterBlendBufs[0] = rs_malloc(n * 25, 0);
-        gWaterBlendBufs[1] = rs_malloc(n * 25, 0);
+        gWaterBlendBufs[0] = rs_malloc(gMaxVisibleTerrainCells * 25, 0);
+        gWaterBlendBufs[1] = rs_malloc(gMaxVisibleTerrainCells * 25, 0);
     }
     zmemcpy(&gWaterTerrain, terrain, sizeof(struct hmp_context));
     gWaterTerrain.tile_indices = gWaterTileIndices;
@@ -340,7 +341,7 @@ void applyWaterTileHeights(SelCell *cell, void *face UNUSED, s32 level UNUSED, s
         return;
     }
     dst = gWaterBlendBufs[gWaterBufferIndex] + (gWaterBlendCount * 0x19);
-    terrainHeights = (s8 *)((GridTileEnt *)gLevelTerrain.tiles)[gLevelTerrain.tile_indices[cell->x + (cell->z * gLevelTerrain.width)] & 0x1FFF].heights;
+    terrainHeights = (s8 *)((GridTileEnt *)gLevelTerrain.tiles)[gLevelTerrain.tile_indices[rs64_shore_tile(cell->x, cell->z, gLevelTerrain.width, gLevelTerrain.height)] & 0x1FFF].heights;
     waterHeights = gWaterTiles[gWaterBufferIndex].tiles[((cell->z & 1) * 2) + (cell->x & 1)].heights;
 
     do {

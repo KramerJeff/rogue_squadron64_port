@@ -16,6 +16,8 @@
 #define REACH_20_9 37.3f
 #define CUTSCENE_FLAG 4u
 #define HUD_HIDDEN_FLAG 0x100u
+#define N64_CELLS 2048
+#define LONG_CELLS 5120
 
 enum Level gCurrentLevel;
 unsigned char gCinematicActive;
@@ -26,6 +28,7 @@ static void flight(int step) {
     gCinematicActive = 0;
     gMissionFlags = 0;
     rs64_settings_set(RS64_SET_DRAW_DISTANCE, step);
+    rs64_mission_cells(N64_CELLS);
 }
 
 static float n64_far_plane(float d) {
@@ -131,4 +134,23 @@ TEST(the_game_gets_the_n64_far_plane_back) {
         check(rs64_n64_far(93.75f) == 93.75f, "another camera's far plane is left alone");
         check(rs64_n64_far(26.0f) == 26.0f, "an n64 far plane is left alone");
     }
+}
+
+TEST(a_longer_distance_loads_more_ground_cells) {
+    flight(RS64_DIST_N64);
+    check(rs64_mission_cells(N64_CELLS) == N64_CELLS, "n64: the N64's cells");
+    flight(RS64_DIST_FAR);
+    check(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "far: more cells");
+    flight(RS64_DIST_MAX);
+    check(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "max: more cells");
+}
+
+TEST(max_in_a_level_loaded_at_n64_waits_for_the_next_level) {
+    flight(RS64_DIST_N64);
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
+    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "far fits the N64's cells");
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_MAX);
+    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "max draws as far for now");
+    rs64_mission_cells(N64_CELLS);
+    check(rs64_draw_ratio(REACH_4_3) == 2.0f, "and is whole after the next load");
 }

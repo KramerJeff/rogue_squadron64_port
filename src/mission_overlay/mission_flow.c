@@ -206,7 +206,7 @@ void initMission(void) {
         }
     }
     loadWeaponsHobObjects();
-    loadLevelAssets(getLevelExpansionMemoryBudget());
+    loadLevelAssets(rs64_mission_cells(getLevelExpansionMemoryBudget()));
     gTerrainRenderNpcSlot = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
     for (i = 0; i < 1; i++) {
         crafts[i] = gGameSettings.vehicleId;

@@ -6,6 +6,7 @@
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
 #include "../src/draw_distance.h"
+#include "../src/draw_room.h"
 #include "../src/screen_boot.h"
 
 #define RS64_BE8(i) ((i) ^ 3)

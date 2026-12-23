@@ -44,6 +44,12 @@ int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
 }
 
+__attribute__((constructor)) static void load_a_level_at_max(void) {
+    draw_step = RS64_DIST_MAX;
+    rs64_mission_cells(2048);
+    draw_step = RS64_DIST_N64;
+}
+
 int rs64t_sky_links_meshes(void);
 int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most);
 extern float rs64t_cloud_far;
