@@ -232,7 +232,8 @@ Never stretch a picture, logo or text. The original stays pixel-exact in the mid
 ## Remaster look
 
 **Status: for review; partly done.** Written 2026-12-20 for the owner, updated 2026-12-21 and 2026-12-22. The owner
-answered its open questions (below) but has not approved the plan as a whole. Built so far: full screen everywhere
+answered its open questions (below) but has not approved the plan as a whole; on 2026-12-23 they approved a first
+version of [colour grading](#3-colour-grading), with bloom next. Built so far: full screen everywhere
 (milestone W0) and the LOOK page of the settings panel, with its effect rows hidden. No remaster effect exists yet:
 the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset.
 
@@ -411,6 +412,31 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
   PNGs in the repository: they are new art, not ROM data. **Game code changes:** none.
 - **Thor cost:** under 0.2 ms (fused with tonemap). **Risk:** low technically; the risk is taste. The owner picks
   each look. **Size:** S for the code; the LUTs are an afternoon per level.
+
+**First version: approved (owner, 2026-12-23); not built.** Colour grading goes first and bloom second. Where this
+differs from the text above and from the foundation's steps 3 and 4, this wins:
+
+- **Scope:** Mos Eisley (level 0) and Hoth (level 18), in flight and in cutscenes. Every other level, the menus, the
+  HUD, the pause menu and subtitles keep their colours. Film grain, vignette and bloom are not in it.
+- **Looks:** the owner chose them from pictures. Each is a few numbers put through one formula in the shader, not a
+  LUT. For each channel `c`: `v = c^gamma`, then `o = v + (v*v*(3-2v) - v) * contrast`. With
+  `luma = 0.2126 r + 0.7152 g + 0.0722 b` of `o`, the tint is `mix(shadow, light, smoothstep(0.1, 0.8, luma))`, pulled
+  back to 1 by `sky * smoothstep(-0.05, 0.2, blue - red)` of the original colour. The result is
+  `clamp((luma + (o - luma) * saturation) * tint)`.
+
+  | Level | contrast | saturation | gamma | shadow | light | sky |
+  |---|---|---|---|---|---|---|
+  | 0 Mos Eisley (choice B) | 0.385 | 1.09 | 1.045 | 1.02, 0.97, 0.93 | 1.07, 1.0, 0.88 | 0.95 |
+  | 18 Hoth (choice C) | 0.28 | 0.72 | 0.98 | 0.90, 0.99, 1.06 | 0.955, 1.01, 1.02 | 0 |
+
+- **Approach:** the game writes a "scene ends" word (`w0` 0x00575402, `w1` the level + 1) only while grading is on.
+  The last one in a frame counts. There the renderer copies the picture to a texture, draws it back graded, and goes
+  on with the 2D in the same target, so depth and anti-aliasing carry on. Bloom can use the same place.
+- **Not chosen:** a separate scene target with the 2D drawn over it (more code, and the 2D would need its own depth),
+  and grading the finished picture (it would colour the HUD).
+- **Toggle:** LOOK TOGGLE on Y, as described under [N64 / remaster toggle](#n64--remaster-toggle), without the
+  live swap of pack textures.
+- **Before bloom:** the GPU time of the grading pass is measured on the Thor.
 
 #### 4. Per-pixel fog and height fog
 
