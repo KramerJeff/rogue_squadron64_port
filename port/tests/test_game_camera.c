@@ -9,6 +9,7 @@
 #include "../src/settings.h"
 #include "../src/widescreen.h"
 
+#include "game_camera_sky.h"
 #include "rs64_test.h"
 
 extern u8 gCinematicActive;
@@ -117,6 +118,31 @@ TEST(env_map_uvs_are_words_with_u_high) {
 
 TEST(sky_links_its_meshes_by_their_scene_nodes) {
     check(rs64t_sky_links_meshes(), "sky links the dome and its bodies by their scene nodes");
+}
+
+#define LOW_RES_VIEW (320.0f / 224.0f)
+#define HIGH_RES_VIEW (464.0f / 448.0f * 4.0f / 3.0f)
+
+static void check_sky(const char *shape, float view_aspect, float aspect) {
+    struct SkyMisses n;
+
+    rs64_widescreen_set_current(aspect);
+    n = rs64t_sky_misses(view_aspect, rs64_widescreen_wide_scale());
+    checkf(n.fill == 0, "%s: %d points under the sky are not filled (%d views)", shape, n.fill, n.views);
+    checkf(n.sector == 0, "%s: %d points of sky have no sky (%d views)", shape, n.sector, n.views);
+    checkf(n.over_room == 0, "%s: %d views use more rectangles than there is room for", shape, n.over_room);
+    rs64_widescreen_set_current(0.0f);
+}
+
+TEST(sky_and_fill_cover_the_picture_at_every_roll_and_pitch) {
+    check_sky("4:3 low", LOW_RES_VIEW, 4.0f / 3.0f);
+    check_sky("4:3 high", HIGH_RES_VIEW, 4.0f / 3.0f);
+    check_sky("16:9", LOW_RES_VIEW, 16.0f / 9.0f);
+    check_sky("1200x540", LOW_RES_VIEW, 1200.0f / 540.0f);
+}
+
+TEST(sky_fill_leaves_the_n64_edge_column_beside_the_sky) {
+    check(rs64t_sky_fill_leaves_the_n64_edge(), "at 4:3 the last column is filled under the horizon only");
 }
 
 u32 gScreenWidth;

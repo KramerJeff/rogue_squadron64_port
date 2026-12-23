@@ -2,7 +2,7 @@
 // level/sky_<n> dome, splits it into 8 sector meshes plus 8 horizon-band meshes (loadSkyHorizonHob), adds the sun or
 // moon bodies and, on one level, the tl_clouds cloud layers (loadTopCloudsAsset). Each frame it places all of them
 // around the camera, links the visible sectors (linkVisibleSkySectors), scrolls the cloud layers
-// (updateCloudLayers) and adds two screen rects split along the horizon line (addSkyHorizonScreenRects).
+// (updateCloudLayers) and adds three screen rects, two of them split along the horizon line (addSkyHorizonScreenRects).
 // State: struct SkyState. Also holds allocAllInitialNpcSlots.
 #include "common.h"
 #include "PR/os.h"
@@ -586,7 +586,7 @@ void linkVisibleSkySectors(f32 *frame, struct SkySectorState *state) {
     s32 center;
     struct SkySector *seg;
 
-    if (0.7f < fabsfAsm(frame[4])) {
+    if (0.66f < fabsfAsm(frame[4]) || rs64_widescreen_wide_scale() > 1.0f) {
         first = 0;
         last = 7;
     } else {
@@ -674,6 +674,12 @@ void addSkyHorizonScreenRects(struct SkyDrawCtx *ctx, struct SkyState *walker, f
     s32 xa;
     s32 xb;
 
+    i = rs64_widescreen_wide_scale() > 1.0f ? 1 : 2;
+    r = &ctx->clip->rects[ctx->clip->count++];
+    r->x0 = 0;
+    r->x1 = ctx->cam->width - i;
+    r->y0 = ctx->cam->centerY - ctx->cam->height / 2;
+    r->y1 = r->y0 + ctx->cam->height - i;
     marginY = (u16)(getScreenHeight() / 30);
     marginX = (u16)(getScreenWidth() / 20);
     /* f1: radius, then half the field of view; f2: horizontal length, then the cotangent */

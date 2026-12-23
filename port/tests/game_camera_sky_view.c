@@ -4,6 +4,8 @@
 
 #include "main/scene_slot_types.h"
 
+#include "game_camera_sky.h"
+
 u16 getScreenWidth(void) {
     return 320;
 }
@@ -60,6 +62,159 @@ int rs64t_sky_links_meshes(void) {
     ok &= list.head != NULL && (void *)list.head->next == (void *)&body.meshdef0[0];
     ok &= body.meshdef0[0].mtx[0][0] != 0.0f || body.meshdef0[0].mtx[1][0] != 0.0f || body.meshdef0[0].mtx[2][0] != 0.0f;
     return ok;
+}
+
+struct SkyPlace {
+    f32 maxX;
+    f32 maxY;
+    f32 horizonY;
+    f32 pitchDivisor;
+    f32 eyeY;
+};
+
+static const struct SkyPlace sky_places[] = {
+    {0.996094f, -0.152344f, -2.0f, 2.0f, -4.1f},
+    {0.996094f, -0.152344f, 0.0f, 3.0f, 3.25f},
+    {1.0f, -0.148438f, 4.0f, 2.0f, -7.0f},
+    {0.996094f, -0.152344f, 4.0f, 3.0f, 7.8f},
+};
+
+static const f32 sky_pitches[] = {-80.0f, -61.0f, -59.0f, -44.0f, -43.0f, -42.5f, -42.0f, -36.0f, -28.0f, -20.0f, -10.0f, 0.0f,
+                                  10.0f,  20.0f,  30.0f,  44.0f,  59.0f,  61.0f,  80.0f};
+
+#define SKY_W 512
+#define SKY_H 448
+#define SKY_FOV 65.0f
+#define SKY_RECT_ROOM ((int)(sizeof(((struct SceneViewSlot *)0)->buf) / sizeof(struct SkyRect)))
+#define SKY_STEP 8
+
+static struct SkyState sky_state;
+static struct SkyRect sky_rects[16];
+static struct SkyRectList sky_clip;
+static struct CameraObject sky_eye;
+static struct SceneViewCamera sky_cam;
+
+static void run_sky(const struct SkyPlace *p, f32 yaw, f32 pitch, f32 roll) {
+    static struct MeshInstance mesh;
+    struct SkyObjectList list = {NULL};
+    struct SkyNpc npc;
+    void *msg[6];
+    f32 cr = cosf(roll), sr = sinf(roll), cp = cosf(pitch), sp = sinf(pitch), cy = cosf(yaw), sy = sinf(yaw);
+    f32 right[3] = {cy, 0.0f, -sy};
+    f32 down[3] = {-sy * sp, cp, -cy * sp};
+    f32 ahead[3] = {sy * cp, sp, cy * cp};
+    int i;
+
+    __builtin_memset(&mesh, 0, sizeof(mesh));
+    __builtin_memset(&sky_state, 0, sizeof(sky_state));
+    __builtin_memset(&sky_cam, 0, sizeof(sky_cam));
+    for (i = 0; i < 3; i++) {
+        sky_eye.mtx.m[i][0] = right[i] * cr + down[i] * sr;
+        sky_eye.mtx.m[i][1] = down[i] * cr - right[i] * sr;
+        sky_eye.mtx.m[i][2] = ahead[i];
+    }
+    sky_eye.mtx.m[3][0] = 95.0f;
+    sky_eye.mtx.m[3][1] = p->eyeY;
+    sky_eye.mtx.m[3][2] = 9.0f;
+    mat3x3InverseInto(sky_cam.mtx.m, sky_eye.mtx.m);
+    sky_cam.width = SKY_W;
+    sky_cam.height = SKY_H;
+    sky_cam.centerX = SKY_W / 2;
+    sky_cam.centerY = SKY_H / 2;
+    sky_cam.fov = SKY_FOV;
+    sky_cam.farPlane = 33.0f;
+    gSceneViewSlots[0].camera = &sky_eye;
+    sky_state.mesh = &mesh;
+    sky_state.meshMaxX = p->maxX;
+    sky_state.meshMaxY = p->maxY;
+    sky_state.horizonY = p->horizonY;
+    sky_state.pitchDivisor = p->pitchDivisor;
+    sky_clip.count = 0;
+    sky_clip.rects = sky_rects;
+    msg[0] = &sky_cam;
+    msg[1] = &list;
+    msg[2] = msg[3] = msg[4] = NULL;
+    msg[5] = &sky_clip;
+    npc.walker = &sky_state;
+    skyNpcHandler((struct NpcContext *)&npc, 4, msg);
+}
+
+static int sky_filled(int x, int y, int wide) {
+    int i;
+
+    for (i = 0; i < sky_clip.count; i++) {
+        const struct SkyRect *r = &sky_rects[i];
+        int from = wide && r->x0 <= 1 ? -SKY_W * 8 : r->x0;
+        int to = wide && r->x1 >= SKY_W - 1 ? SKY_W * 8 : r->x1;
+
+        if (x >= from && x <= to && y >= r->y0 && y <= r->y1) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int sky_sector_drawn(f32 east, f32 north) {
+    const struct SkySectorState *state = (const struct SkySectorState *)&sky_state;
+    const struct SkySector *want = &state->segments[(s32)(atan2Approx(east, north) / 0.7853982f) & 7];
+    const struct SkySector *s;
+    int guard = 0;
+
+    for (s = state->mesh->list; s != NULL && guard < 32; s = s->next, guard++) {
+        if (s == want) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+struct SkyMisses rs64t_sky_misses(f32 view_aspect, f32 wide_scale) {
+    struct SkyMisses n = {0, 0, 0, 0};
+    f32 tall = sinf(SKY_FOV * 0.008726646f) / cosf(SKY_FOV * 0.008726646f);
+    int wide = wide_scale > 1.0f;
+    int reach = (int)(SKY_W / 2 * wide_scale);
+    int last = wide ? 0 : 1;
+    int place;
+    int i;
+    int roll;
+    int x;
+    int y;
+
+    for (place = 0; place < (int)(sizeof(sky_places) / sizeof(sky_places[0])); place++) {
+        const struct SkyPlace *p = &sky_places[place];
+        f32 dome = p->eyeY / p->pitchDivisor + p->horizonY;
+        f32 rim = (dome + p->maxY * 18.0f - p->eyeY) / (p->maxX * 18.0f);
+
+        for (i = 0; i < (int)(sizeof(sky_pitches) / sizeof(sky_pitches[0])); i++) {
+            for (roll = -180; roll < 180; roll += 5) {
+                run_sky(p, (roll * 7 + i * 31) * 0.017453293f, sky_pitches[i] * 0.017453293f, roll * 0.017453293f);
+                n.views++;
+                n.over_room += sky_clip.count > SKY_RECT_ROOM;
+                for (y = 0; y < SKY_H - last; y += SKY_STEP - 1) {
+                    for (x = SKY_W / 2 - reach; x < SKY_W / 2 + reach - last; x += SKY_STEP - 1) {
+                        f32 ray[3] = {(x - SKY_W / 2) / (SKY_W / 2.0f) * tall * view_aspect, (y - SKY_H / 2) / (SKY_H / 2.0f) * tall, 1.0f};
+                        f32 d[3];
+                        int k;
+
+                        for (k = 0; k < 3; k++) {
+                            d[k] = sky_eye.mtx.m[k][0] * ray[0] + sky_eye.mtx.m[k][1] * ray[1] + sky_eye.mtx.m[k][2] * ray[2];
+                        }
+                        if (d[1] > rim * sqrtfAsm(d[0] * d[0] + d[2] * d[2])) {
+                            n.fill += !sky_filled(x, y, wide);
+                        } else {
+                            n.sector += !sky_sector_drawn(d[0], d[2]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return n;
+}
+
+int rs64t_sky_fill_leaves_the_n64_edge(void) {
+    run_sky(&sky_places[0], 0.0f, 0.0f, 0.0f);
+    return !sky_filled(SKY_W - 1, 8, 0) && sky_filled(SKY_W - 1, SKY_H - 1, 0) && sky_filled(SKY_W - 2, 8, 0);
 }
 
 static unsigned int cloud_seed;
