@@ -123,6 +123,14 @@ static void measure_period_locked(long long d) {
     }
 }
 
+long long rs64_vi_display_period(void) {
+    long long ns;
+    pthread_mutex_lock(&vi_lock);
+    ns = display_period_ns;
+    pthread_mutex_unlock(&vi_lock);
+    return ns;
+}
+
 static int pace_locked(long long t) {
     long long pd = display_period_ns > 0 ? display_period_ns : PERIOD_NS;
     long long n = (PERIOD_NS + pd / 2) / pd;

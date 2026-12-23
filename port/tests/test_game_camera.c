@@ -48,6 +48,7 @@ int rs64t_sky_links_meshes(void);
 int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most);
 extern float rs64t_cloud_far;
 int rs64t_named_child_node(void);
+int rs64t_attach_point_table(void);
 int rs64t_env_map_frees_rest_positions(void);
 int rs64t_env_map_reads_a_high_model(void);
 int rs64t_cutscene_wing_fold(void);
@@ -179,6 +180,7 @@ TEST(a_longer_far_plane_keeps_the_random_sequence) {
 
 TEST(named_child_node_is_found_in_the_object_table) {
     check(rs64t_named_child_node(), "named child node comes from the object entry's named mesh table");
+    check(rs64t_attach_point_table(), "attach points come from the object entry's third named table");
 }
 
 TEST(env_map_model_is_a_mesh_by_name) {

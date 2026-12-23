@@ -95,8 +95,10 @@ build/native/rs64 --rom rogue_squadron.z64
   1240x1080 bottom screen at exit, also with `--headless`.
 - `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with `handled yes|no`.
   `RS64_OS_TRACE=1` prints every thread switch. `RS64_MISSION_STATE=<file>` writes the pad, random seed, object count
-  and state hashes of every mission frame, to compare two builds with `cmp` (use `--fixed-step`). A crash prints the
-  signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`.
+  and state hashes of every mission frame, to compare two builds with `cmp` (use `--fixed-step`). `RS64_DRAW_SURVEY=1`
+  prints what kind of draws make up each picture (`paint` also colours them) and `RS64_PACING_LOG=1` how evenly pictures
+  are shown. `RS64_SHARP_TEXTURES=1` filters distant ground and models more smoothly (off by default). A crash prints
+  the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`.
 
 ---
 

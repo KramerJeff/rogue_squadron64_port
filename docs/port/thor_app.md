@@ -395,9 +395,9 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 
 ## Controls
 
-The settings panel (Select) has a second page for the controls. RB opens it from the Graphics page and LB goes back.
+The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
-1. Press Select to open the panel, then RB to reach CONTROLS.
+1. Press Select to open the panel, then RB or LB to reach CONTROLS.
 2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another N64 button, the two swap, so every N64 button always has an input.
@@ -406,3 +406,93 @@ The settings panel (Select) has a second page for the controls. RB opens it from
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
 Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+
+## Menu art
+
+The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+
+### Owner check (menu art)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and ORIGINAL (decisions.md, "Owner check on the Thor").
+
+1. With WIDESCREEN at FILL and HD TEXTURES on, open the panel (Select) on the main menu and set MENU ART to ORIGINAL.
+2. Close the panel with B: the sides should be black and the middle unchanged.
+3. Change menu pages a few times: no lines should show in the wipe.
+4. Set WIDE again: the sides should come back.
+
+## Look
+
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.
+
+### Owner check (LOOK page)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there. The steps below were not reported one by one.
+
+1. Open the panel (Select) and press RB until LOOK is in brackets.
+2. Press right on PRESET to show REMASTER, then close the panel with B.
+3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
+4. The picture should be the same at N64 and REMASTER.
+
+## Pacing log
+
+A separate build of the app that logs when each picture reaches the screen. It plays the same as the normal app. Never share it or keep it installed: it is for measuring. Build it from the branch the installed app came from: an older one lacks newer settings and can drop them from `settings.ini`.
+
+### Owner check (pacing, at 60 and at 120 Hz)
+
+1. Build and install it over the normal app. The save and the ROM copy stay, as long as you build in the folder whose `build\rs64_app\debug.keystore` signed the installed app; if Android refuses the update, copy that file over and build again, never uninstall. From PowerShell in that folder, with `$adb` and `ANDROID_SERIAL` set as in "Install and first run":
+
+   ```
+   powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -PacingLog -Install
+   ```
+
+   The app is `build\rs64_app\pacing\rs64-pacing.apk`; the normal `rs64.apk` is left alone.
+2. Set the Thor's screen to 60 Hz in Android's display settings, close the app and open it again.
+3. In the settings panel leave FRAME RATE at 30. Start level 0 and fly for at least 80 seconds without pausing, opening the panel or closing the lid.
+4. While still flying, or straight after, save the log:
+
+   ```
+   & $adb logcat -d -s rs64-pacing > pacing_60.txt
+   ```
+
+5. Clear it with `& $adb logcat -c`, set the screen to 120 Hz, open the app again, fly the same way and save `pacing_120.txt`.
+6. Put the normal app back: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`.
+
+The same lines are in `files/logs/last_run.log`. The one to read is the last `pacing 60 s:` line from the flight:
+
+```
+pacing 60 s: 1800 frames, panel 120.0 Hz, callbacks 120.0 Hz, refreshes per frame 3:450 4:900 5:450, even 50.0%, hold changes 1200, worst 41.7 ms, late 900, delay 21.0 ms worst 30.0 ms (display times)
+```
+
+**Is the line usable?** Do not decide anything from it, and measure again, if any of these is true:
+
+- It does not end in `(display times)`. `(swap times)` are only when the game handed pictures over, and even motion can read uneven or the reverse. A mixed ending, such as `(1790 display times, 10 swap times)`, always comes with `breaks`, so measure again then too.
+- Neither `panel` nor `callbacks` matches the screen's setting (within 1 Hz). With a panel at 120 read as 60, a 3/5 pattern turns into a random mix of 1, 2 and 3.
+- It says `rate changes`. Android switched the panel while you flew. Each rate is then listed by itself (`at 60 Hz 2:900 at 120 Hz 4:900`) and `even` is worked out within each, so even motion still reads as even, but a steady minute is better proof. If it happens every time, use the rule below on each rate's own list.
+- It starts with less than `pacing 60 s:` (the first five cover 10 to 50 seconds), or it says `breaks`.
+
+If the Thor only ever gives `(swap times)` or a wrong rate, the log cannot decide it.
+
+**Does the pacing fix (B2 to B4) go ahead?** Look only at the list after `refreshes per frame`:
+
+| | Ideal | The fault the fix cures | Slow frames, leave them out |
+|---|---|---|---|
+| 120 Hz | 4 | 3 and 5 | 6 or more |
+| 60 Hz, 1s at least 1 in 100 | 2 | 1 and 3 | 4 or more |
+| 60 Hz, fewer 1s or none | 2 | none | 3 or more |
+
+Slow frames are ones the game or the renderer did not finish in time. The pacing fix would not cure them; if they are over 1 in 100, that is a separate problem to report. Leave them out, then:
+
+- 99% or more of the rest at the ideal count: motion is already even, so stop. B2 to B4 are not needed.
+- Under 99%: go ahead with B2 to B4.
+
+One uneven line at either 60 or 120 Hz is enough to go ahead. In the example, 900 of 1800 are at 4, so it is 50%: go ahead.
+
+**The rest of the line**
+
+- `refreshes per frame 3:450` means 450 pictures stayed up for 3 refreshes each.
+- `even` is the share of pictures with the commonest count. It includes slow frames.
+- `hold changes` is how often a picture stayed up for a different time than the one before. Close to the number of frames means a repeating pattern such as 3, 5, 3, 5.
+- `worst` is the longest a picture stayed up. A level load inside the minute gives one long hold here.
+- `late` counts pictures finished after their retrace. At 60 fps it is close to every frame, which is normal there.
+- `delay` is the time from the game handing over a picture to the screen showing it. If it keeps growing from line to line, pictures are queueing up.
+- `never shown` and `breaks` appear only when a picture was dropped, when the app paused, or when the log fell far behind.

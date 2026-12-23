@@ -8,10 +8,22 @@
 
 #include "rs64_test.h"
 
+RS64_ZERO_STUB(computeAttachPointTransform);
+RS64_ZERO_STUB(createAndInitObject);
+RS64_ZERO_STUB(findMeshInstanceNodeByName);
+RS64_ZERO_STUB(getActorTargetSlot);
 RS64_ZERO_STUB(gMissionDifficulty);
+RS64_ZERO_STUB(gNpcCategoryHeads);
+RS64_ZERO_STUB(gParticleSprites);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
+RS64_ZERO_STUB(isPendingChildNpcActive);
+RS64_ZERO_STUB(isTerrainCellBlockedAtWorldXz);
+RS64_ZERO_STUB(linkNpcIntoChain);
+RS64_ZERO_STUB(mat3x3InverseInto);
+RS64_ZERO_STUB(orthonormalizeFrame);
 RS64_ZERO_STUB(quatFromAxisAngle);
+RS64_ZERO_STUB(quatFromAxisAngleSafe);
 RS64_ZERO_STUB(randomDirectionInCone);
 RS64_ZERO_STUB(rotateMat34X);
 RS64_ZERO_STUB(rotateMat34Y);
@@ -19,15 +31,23 @@ RS64_ZERO_STUB(rotateVec3ByQuat);
 RS64_ZERO_STUB(rs64t_at_st_frame);
 RS64_ZERO_STUB(rs64t_at_st_release);
 RS64_ZERO_STUB(rs64t_at_st_submit);
+RS64_ZERO_STUB(rs64_smoke_ramp);
+RS64_ZERO_STUB(sampleTerrainHeightAtWorldXz);
 RS64_ZERO_STUB(scaleVec3ByRandomRange);
 RS64_ZERO_STUB(setEffectIntensity);
+RS64_ZERO_STUB(slerpQuaternions);
+RS64_ZERO_STUB(slotDispatcherIter);
+RS64_ZERO_STUB(sndAddEmitter);
 RS64_ZERO_STUB(spawnDebris1Npc);
 RS64_ZERO_STUB(spawnExplosionSprite);
+RS64_ZERO_STUB(spawnParticleEmitter);
 RS64_ZERO_STUB(submitMeshInstanceIfVisible);
+RS64_ZERO_STUB(transformVec3ByMat34);
 
 #define SUB offsetof(struct UnkType1Actor, sub)
 
 int rs64t_actor_wd_turret_draw(void);
+int rs64t_wd_turret_aim_actor(void);
 int rs64t_actor_radar_dish_pose(void);
 
 int rs64t_actor_pg_health_init(void);
@@ -44,6 +64,13 @@ void rs64t_shuttle_set_msg(unsigned long *o);
 void rs64t_wd_vortex_hit(unsigned long *o);
 
 void rs64t_wd_debris_draw(int *o);
+void rs64t_wd_tilt(int *o);
+void rs64t_wd_fall(int *o);
+void rs64t_wd_vacuum_timer(int *o);
+void rs64t_wd_init(int *o);
+void rs64t_wd_turret_list(int *o);
+void rs64t_wd_turret_spawn_msg(int *o);
+void rs64t_wd_turret_shots(int *o);
 
 void rs64t_toward_actor(unsigned long *o);
 
@@ -69,6 +96,63 @@ TEST(devastator_debris_poses_its_mesh_matrix) {
     rs64t_wd_debris_draw(o);
     check(o[0], "drawing a piece of debris leaves its mesh pointers alone");
     check(o[1], "drawing a piece of debris fills its mesh matrix");
+}
+
+TEST(devastator_tilt_sees_the_dead_parts) {
+    int o[2];
+
+    rs64t_wd_tilt(o);
+    check(o[0], "three dead parts start the collapse where the handler reads it");
+    check(o[1], "the tilt leaves the dead-part count alone");
+}
+
+TEST(devastator_fall_lands_through_its_context) {
+    int o[6];
+
+    rs64t_wd_fall(o);
+    check(o[0], "a fallen devastator goes to state 3");
+    check(o[1], "a fallen devastator starts settling at full height");
+    check(o[2], "a fallen devastator destroys its part NPCs");
+    check(o[3], "a fallen devastator kills its turrets");
+    check(o[4], "the fall leaves the mesh, template and object pointers alone");
+    check(o[5], "the landing dust is placed from the devastator's own NPC slot");
+}
+
+TEST(devastator_vacuum_and_init_use_the_context) {
+    int o[4];
+
+    rs64t_wd_vacuum_timer(o);
+    check(o[0], "the vacuum counts its own timer down");
+    rs64t_wd_init(o);
+    check(o[0], "init resets the state");
+    check(o[1], "init resets the vacuum timer");
+    check(o[2], "init resets the collapse and the dead parts and raises the shield");
+    check(o[3], "init leaves the turret count and the pointers alone");
+}
+
+TEST(devastator_spawns_its_turrets_from_the_attach_points) {
+    int o[4];
+
+    rs64t_wd_turret_list(o);
+    check(o[0], "every turret attach point spawns a turret and no other point does");
+    check(o[1], "each attach point name picks its turret type");
+    check(o[2], "the turret slots and the shield generator slot are kept");
+    rs64t_wd_turret_spawn_msg(o);
+    check(o[0], "a turret takes its type from the spawn message");
+    check(o[1], "a turret takes its level item and its frame from the spawn message");
+    check(o[2], "a turret takes its scale from the spawn message");
+    check(o[3], "a turret takes its parent slot from the spawn message");
+}
+
+TEST(devastator_turret_shots_use_the_turret_context) {
+    int o[5];
+
+    rs64t_wd_turret_shots(o);
+    check(o[0], "a twin shot resets the recoil and leaves the mount matrix alone");
+    check(o[1], "a twin shot takes its shot size from the turret's type");
+    check(o[2], "a guided shot counts its shots and its muzzle");
+    check(o[3], "a guided shot leaves the radius and the turn rate alone");
+    check(o[4], "a guided shot takes its shot size from the turret's type");
 }
 
 TEST(shuttle_reads_script_messages_as_sent) {
@@ -122,6 +206,7 @@ TEST(segment_hits_keep_their_n64_size) {
 
 TEST(devastator_turret_draws_through_its_context) {
     check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
+    check(rs64t_wd_turret_aim_actor(), "devastator turret aims through its own actor");
 }
 
 TEST(generators_and_dishes_use_their_own_context) {

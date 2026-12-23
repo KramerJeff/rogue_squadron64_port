@@ -1425,7 +1425,7 @@ struct UnkNameTreeCursor {
 };
 
 struct UnkNameTreeOwnerInner {
-    u8 pad00[0x30];
+    u8 pad00[offsetof(struct object_entry, offs.hdr.namedEntryTables[2])];
     struct UnkNameTreeNode *attachPoints;
 };
 

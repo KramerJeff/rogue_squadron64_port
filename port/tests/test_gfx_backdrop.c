@@ -31,7 +31,7 @@ static void le(u8 *p, u64 v, int bytes) {
     }
 }
 
-static void open_pack(const char *key, u16 n64_w, u16 n64_h) {
+static void open_pack_as(const char *key, u16 n64_w, u16 n64_h, u32 format) {
     static const char name[] = "index.bin";
     u8 index[256] = {0};
     u8 lfh[30] = {0};
@@ -49,7 +49,7 @@ static void open_pack(const char *key, u16 n64_w, u16 n64_h) {
     le(index + 12, key_len + 1, 4);
     le(index + 24, 4, 4);
     le(index + 32, key_len, 4);
-    le(index + 36, RS64_VK_FORMAT_R8G8B8A8_UNORM, 4);
+    le(index + 36, format, 4);
     le(index + 40, n64_w * 2, 2);
     le(index + 42, n64_h * 2, 2);
     le(index + 44, n64_w, 2);
@@ -78,6 +78,10 @@ static void open_pack(const char *key, u16 n64_w, u16 n64_h) {
     *strrchr(path, '/') = '\0';
     rmdir(path);
     rs64_gfx_texture_tags_enable(1);
+}
+
+static void open_pack(const char *key, u16 n64_w, u16 n64_h) {
+    open_pack_as(key, n64_w, n64_h, RS64_VK_FORMAT_R8G8B8A8_UNORM);
 }
 
 static Gfx *load_tile(Gfx *p, const char *name, u32 index) {
@@ -172,6 +176,7 @@ static void close_pack(void) {
     rs64_gfx_clear_texture_tags();
     rs64_hd_pack_close();
     rs64_gfx_texture_tags_enable(0);
+    rs64_widescreen_set_original_art(0);
     rs64_widescreen_set_current(4.0f / 3.0f);
 }
 
@@ -264,6 +269,12 @@ static void expect_offset(const char *what, u32 draw, float s, float t) {
            what, d->picture_s[0], d->picture_t[0], s, t);
 }
 
+static void expect_fit(const char *what, float s, float t) {
+    const Rs64GfxDraw *d = &frame.draws[0];
+    checkf(near(d->picture_fit_s[0], s, 1e-5) && near(d->picture_fit_t[0], t, 1e-5), "%s: fitted by %.5f, %.5f, not %.5f, %.5f",
+           what, d->picture_fit_s[0], d->picture_fit_t[0], s, t);
+}
+
 TEST(triangles_draw_their_part_of_the_pack_picture) {
     Gfx *list = (Gfx *)arena(1);
     Gfx *p;
@@ -277,6 +288,7 @@ TEST(triangles_draw_their_part_of_the_pack_picture) {
     check(is_pack_picture(), "a triangle binds the pack's picture");
     expect_offset("triangle", 0, 144 + 192, 64);
     checkf(frame.vertices[1].s == 0x1000, "triangle: the vertex keeps its own s, not %.2f", frame.vertices[1].s);
+    expect_fit("triangle", 64.0f / 63.0f, 32.0f / 31.0f);
     close_pack();
 }
 
@@ -292,6 +304,7 @@ TEST(triangles_without_a_pack_picture_start_at_zero) {
     run(list);
     check(frame.draw_count == 1 && !is_pack_picture(), "the original tile is drawn");
     expect_offset("original tile", 0, 0, 0);
+    expect_fit("original tile", 0, 0);
     close_pack();
 }
 
@@ -315,4 +328,106 @@ TEST(sprites_and_plain_fills_after_a_picture) {
     expect_offset("sprite", 0, 64, 32);
     expect_offset("fill", 1, 0, 0);
     close_pack();
+}
+
+static void check_cut(const char *what, int crop_x, int width, int n64_width) {
+    const Rs64GfxTexture *t = &frame.textures[frame.draws[0].texture[0]];
+    checkf(t->crop_x == crop_x && t->width == width && t->n64_width == n64_width,
+           "%s: %d columns from %d for %d, not %d from %d for %d", what, t->width, t->crop_x, t->n64_width, width, crop_x,
+           n64_width);
+}
+
+TEST(original_art_shows_only_the_middle) {
+    static const float shapes[] = {16.0f / 9.0f, 2400.0f / 1080.0f};
+    u64 wide_key;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        open_pack("data/backdrop/title", 800, PICTURE_H);
+        rs64_widescreen_set_current(shapes[i]);
+        draw_tile("title", 0, 0, 0, 1.0f);
+        check_cut("wide", 0, 1600, 800);
+        wide_key = frame.textures[0].key;
+        rs64_widescreen_set_original_art(1);
+        draw_tile("title", 0, 0, 0, 1.0f);
+        check(is_pack_picture(), "original: still the pack's picture");
+        check_cut("original", 288, 1024, PICTURE_W);
+        check(frame.textures[0].key != wide_key, "original: the renderer keeps it apart from the wide one");
+        expect_rect("original, first column", 0, 64, 0, 64, 0);
+        check(frame.draws[0].wide, "original: the scissor is that of a picture with no wide art");
+        draw_tile("title", COLUMNS - 1, 448, 0, 1.0f);
+        expect_rect("original, last column", 448, 512, 448, 512, 0);
+        rs64_widescreen_set_original_art(0);
+        draw_tile("title", 0, 0, 0, 1.0f);
+        check(frame.textures[0].key == wide_key, "wide again: the first picture comes back");
+        close_pack();
+    }
+}
+
+TEST(original_art_changes_nothing_at_off) {
+    open_pack("data/backdrop/title", 800, PICTURE_H);
+    rs64_widescreen_set_original_art(1);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    check_cut("off", 0, 1600, 800);
+    expect_rect("off, first column", 0, 64, 144, 208, 0);
+    close_pack();
+}
+
+TEST(original_art_changes_nothing_without_wide_art) {
+    u64 key;
+
+    open_pack("data/backdrop/title", PICTURE_W, PICTURE_H);
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    key = frame.textures[0].key;
+    rs64_widescreen_set_original_art(1);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    check(frame.textures[0].key == key, "a picture of the original's width is the same texture");
+    check_cut("not wide", 0, 1024, PICTURE_W);
+    close_pack();
+}
+
+TEST(original_art_that_cannot_be_cut_still_has_no_sides) {
+    open_pack_as("data/backdrop/title", PICTURE_W + 2, PICTURE_H, RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK);
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    rs64_widescreen_set_original_art(1);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    check_cut("side inside a block", 0, 1028, PICTURE_W + 2);
+    expect_rect("side inside a block, first column", 0, 64, 1, 65, 0);
+    draw_tile("title", COLUMNS - 1, 448, 0, 1.0f);
+    expect_rect("side inside a block, last column", 448, 512, 449, 513, 0);
+    close_pack();
+    open_pack_as("data/backdrop/title", PICTURE_W + 4, PICTURE_H, RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK);
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    rs64_widescreen_set_original_art(1);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    check_cut("side of one block", 4, 1024, PICTURE_W);
+    close_pack();
+}
+
+TEST(original_art_in_the_wipe_matches_a_picture_with_no_wide_art) {
+    Rs64GfxDraw draws[2];
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        Gfx *list = (Gfx *)arena(1);
+        Gfx *p;
+
+        open_pack("data/backdrop/title", i ? PICTURE_W : 800, PICTURE_H);
+        rs64_widescreen_set_current(16.0f / 9.0f);
+        rs64_widescreen_set_original_art(!i);
+        p = load_tile(list + 1, "title", 2 * COLUMNS + 3);
+        p = begin_mesh(p);
+        triangle(&p);
+        gSPEndDisplayList(p++);
+        run(list);
+        check(is_pack_picture(), "the wipe's triangle binds the pack's picture");
+        expect_offset("wipe", 0, 192, 64);
+        expect_fit("wipe", 64.0f / 63.0f, 32.0f / 31.0f);
+        draws[i] = frame.draws[0];
+        close_pack();
+    }
+    check(draws[0].wide == draws[1].wide && draws[0].picture_s[0] == draws[1].picture_s[0] &&
+              draws[0].picture_fit_s[0] == draws[1].picture_fit_s[0],
+          "both wipes draw the same part the same way");
 }

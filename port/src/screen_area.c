@@ -2,6 +2,7 @@
 
 #include "levels.h"
 #include "main/display_list_builder.h"
+#include "gfx/hd_pack.h"
 #include "widescreen.h"
 
 #define FILL_HEIGHT RS64_AREA_ZOOM
@@ -11,6 +12,8 @@
 #define LOGO_ASPECT (4.0f / 3.0f)
 #define LOGO_FLIGHT_FRAME 107
 #define LOGO_NO_GROUND 0.1f
+#define WIPE_COLUMN (5.0f / 14.0f)
+#define WIPE_ROW (1.0f / 7.0f)
 
 enum {
     HANGAR = 0,
@@ -87,4 +90,17 @@ float rs64_terrain_wide_scale(int mission_camera, float picture_aspect) {
         return LOGO_NO_GROUND;
     }
     return mission_camera || scale < cutscene_reach ? scale : cutscene_reach;
+}
+
+void rs64_fit_screen_wipe(float m[4][3]) {
+    if (rs64_widescreen_wide_scale() <= 1.0f && !rs64_hd_pack_is_open()) {
+        return;
+    }
+    m[0][0] = WIPE_COLUMN;
+    m[1][1] = WIPE_ROW;
+    m[3][0] = m[3][1] = 0.0f;
+}
+
+int rs64_boot_logos_showing(void) {
+    return gCinematicActive && gCurrentLevel == LEVEL_LOGO;
 }

@@ -33,6 +33,8 @@ int rs64_widescreen_hud_x(int n64_x, float aspect);
 void rs64_widescreen_set_current(float aspect);
 float rs64_widescreen_current(void);
 float rs64_widescreen_wide_scale(void);
+void rs64_widescreen_set_original_art(int on);
+int rs64_widescreen_original_art(void);
 void rs64_widescreen_set_flight_lines(float lines);
 int rs64_widescreen_hud_shift(int x, int screen_width);
 void rs64_widescreen_shift_set(const void *key, int dx);
@@ -44,5 +46,7 @@ unsigned rs64_screen_area(int mission_camera);
 float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
 int rs64_cutscene_cells(int n64_cells);
 float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
+void rs64_fit_screen_wipe(float m[4][3]);
+int rs64_boot_logos_showing(void);
 
 #endif

@@ -45,6 +45,10 @@ u16 rand(void) {
     return next_rand;
 }
 
+int rs64_wipe_direction(int picked) {
+    return picked;
+}
+
 static int guard_intact(const u8 *p, u32 size) {
     u32 i;
     for (i = 0; i < GUARD; i++) {

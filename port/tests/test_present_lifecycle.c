@@ -9,6 +9,7 @@
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
 #include "../src/present.h"
+#include "../src/present_events.h"
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -194,6 +195,45 @@ TEST(drawn_again_after_restore) {
     rs64_present_surface_restored();
     submit_and_show();
     check(wait_presented_above(shown, 1000), "restore: frames are shown again");
+}
+
+static int events[32];
+static int event_count;
+
+static void note_event(int event) {
+    int at = __atomic_fetch_add(&event_count, 1, __ATOMIC_SEQ_CST);
+
+    if (at < 32) {
+        store(&events[at], event);
+    }
+}
+
+TEST(the_show_hook_follows_each_frame) {
+    int answer = 7;
+    int tries;
+
+    check(rs64_present_show_hook == NULL, "show hook: NULL until debug code sets it");
+    store(&event_count, 0);
+    rs64_present_run(note_thread, &answer);
+    rs64_present_show_hook = note_event;
+    submit_and_show();
+    rs64_present_run(note_thread, &answer);
+    submit_and_show();
+    rs64_present_run(note_thread, &answer);
+    check(load(&event_count) == 4, "show hook: two events for each frame");
+    check(load(&events[0]) == RS64_SHOW_ASKED && load(&events[1]) == RS64_SHOW_NO_WINDOW,
+          "show hook: the game asks, then the frame is out, without a window");
+    check(load(&events[2]) == RS64_SHOW_ASKED && load(&events[3]) == RS64_SHOW_NO_WINDOW, "show hook: and again");
+    rs64_present_surface_lost();
+    submit_and_show();
+    check(load(&event_count) == 6 && load(&events[4]) == RS64_SHOW_ASKED && load(&events[5]) == RS64_SHOW_LOST,
+          "show hook: a frame asked for while the surface is lost is lost");
+    rs64_present_show_hook = NULL;
+    rs64_present_surface_restored();
+    for (tries = 0; tries < 100 && rs64_present_run(note_thread, &answer) != answer; tries++) {
+        sleep_ms(1);
+    }
+    check(tries < 100, "show hook: the present thread has the surface back");
 }
 
 static int submits_done;

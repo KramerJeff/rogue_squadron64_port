@@ -532,6 +532,7 @@ one late final wakeup (decisions.md, 3c audio clock).
 | File | What | Status |
 |---|---|---|
 | `port/tests/test_os_ai.c` | the buffer-rate, drift, event and length cases checked wall-clock windows a few ms wide, narrower than scheduler delays under load | fixed: `rs64_ai_set_clock` (`port/src/os/ai.c`) lets the test drive a fake clock; the deadlines must chain exactly when every wakeup is 5 ms late, an underrun must restart from the time the buffer is queued, and one real-clock case only checks that 6 long buffers never finish early or take twice as long; 0 of 50 failures under each load above |
+| `port/tests/test_os_ai.c` | the one real-clock case kept an upper bound of twice the expected time, which a busy machine broke in a full `ctest -j4` run on 2026-12-22 (1045.8 ms for 418.0) | fixed: the real clock is checked only for finishing early (`real_clock_never_finishes_early`). What the upper bound was for is proved without timing: on the fake clock every buffer waits once for the end of the last (`every_buffer_waits_for_its_end`) and ends at the exact time (`deadlines_chain_despite_late_wakeups`), and with the real clock the end time asked for lies between two readings taken around it (`real_clock_gives_the_end_time`). A case is stopped as hung after 60 s, not 5. With 600 busy loops on 12 cores, 4 at a time: 0 of 40 runs failed, 1 of 40 with the old test; held still for 1.5 s mid-run: 0 of 3 against 3 of 3. Devices that never wait, run at half or double speed, restart from the wakeup, read another clock or sleep too long all fail |
 
 ### Code first met when flying by hand (Task 3)
 
@@ -847,3 +848,66 @@ picture shape, widescreen off included.
 round up to a multiple of 60), and
 `60:camera:Camera_Gen` starts the named `level.dat` camera. Every 60 mission frames it prints how many degrees the
 cutscene camera is off its target.
+
+## Lines in the menu wipe (2026-12-22)
+
+The owner saw several vertical lines on the Thor (16:9, HD textures on) during the transition after START. On the
+desktop at 1920x1080 a wipe from right to left (the game picks the direction at random) showed a line of the old
+picture, one or two pixels wide, at one tile column after another, and a strip four pixels wide at the right edge.
+The owner saw the fixed wipe on the Thor on 2026-12-22 (START transition, 16:9, HD textures on, build aa5a8022):
+"everything there looks good".
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c`, `port/src/screen_area.c` | `rs64_fit_screen_wipe` puts the wipe's mesh on the backdrop's tiles to within 0.01 pixel, with widescreen on or a pack open | the game's own scale and offset (0.35664, -0.00168) make each column 63.91 pixels wide instead of 64 and end the last one at 511.34 instead of 512. The gap is less than one N64 pixel but up to two pixels at 1920x1080, and the old picture showed through it | `test_game_screen_area` (`the_wipe_lies_on_the_backdrop_tiles`), `backdrop_pack_wipe` (it forces the direction with `RS64_WIPE_DIRECTION=right_to_left` or `left_to_right`, command-line `rs64` only; the lines show only from right to left) |
+| `port/src/gfx/texture.c`, `port/src/gles/draw.c` | triangles that draw a tile of a pack picture show the whole tile, as its rectangle does (`picture_fit_s`, `picture_fit_t`) | the game scales a triangle's texture coordinates to 63 of a tile's 64 texels, half a texel in from each side; in the pack's sharper picture that moved the art and left a seam at each tile edge | `test_gfx_backdrop`, `test_gles_draw` (`picture_tiles_drawn_as_triangles_match_the_rectangles`) |
+| `port/src/gles/draw.c` | with widescreen on, the scissor does not cut the last column of the 4:3 picture off those triangles; it still keeps them off the sides, because the mesh runs past the picture | the backdrop's rectangles already reached that column, so the wipe left the old picture there | `test_gles_draw` (`picture_triangles_reach_the_last_column`, `picture_triangles_stay_off_the_sides`, `picture_triangles_cover_the_columns_of_the_rectangles`) |
+
+## World Devastator collapse (2026-12-22)
+
+Found by reading the code in a review; no run had reached it. A World Devastator whose parts were destroyed never
+fell, so level 15 could not be won.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/world_devastator.c` | the tilt, fall, settle, vacuum and init views of `struct WdCtx` (`WdTiltCtx`, `WdFallCtx`, `WdSettleCtx`, `WdVacuumCtx`, `WdInitCtx`, `WdInitOwner`) size their padding from `offsetof(struct WdCtx, ...)`; the turret-list view (`WdTurretSpawnCtx`), defined before `WdCtx`, repeats its two sound nodes instead | their padding stood for 4-byte pointers and N64 sound nodes (each node is 12 bytes larger natively). The tilt read the dead-part count from the high half of a part's health (0, or 0xFFFF once that health is negative; no case matches either) and wrote `collapsing` 12 bytes below the byte the handler reads, so the handler never left state 1. The fall and the settle read the object, the scale, the part NPCs, the state and the turret list from wrong places; the turret spawner wrote its turret count, turret list and shield generator slot at wrong places; the vacuum kept its timer and force fields at wrong places; init wrote the state and the vacuum timer at wrong places | `test_game_actor` (`devastator_tilt_sees_the_dead_parts`, `devastator_fall_lands_through_its_context`, `devastator_vacuum_and_init_use_the_context`), static asserts in `game_actor_wd_view.c` |
+| `src/main/world_devastator.c` | the turret aim view (`WdTurretAimCtx`) sizes its padding from `offsetof(struct WdTurretInitCtx, ...)`, the view of `struct WdTurretCtx` that declares every field and is defined before it | its padding stood for 4-byte pointers: natively `aimOrientNpcTowardTarget` took the turret's level item for its actor and read the scale, the angles, the turn rate and the type from wrong places, so a World Devastator's turrets could not have aimed (none spawned then, see the next section) | `test_game_actor` (`devastator_turret_draws_through_its_context`: 1 failure before), 6 static asserts failed before |
+
+Every view of `struct WdCtx` is now held to it by static asserts in `port/tests/game_actor_wd_view.c`. The vortex
+view was already right, because it declares its three pointers and stops before the sound nodes.
+
+Seen in a run of level 15 with a debug edit that was not kept: three parts of the first World Devastator were marked
+dead at its 120th update. Before the fix it stayed in state 1 for the next 780 updates. After the fix it went to
+state 2 within 30 updates, fell from height 5.68 to the ground at 8.18 and settled in state 3. The parts were not
+shot off by a player; that is still to be seen (`known_issues.md`).
+
+## World Devastator turrets (2026-12-22)
+
+Found by a review that read the code. A run of level 15 confirmed it: the World Devastator spawned 0 turrets.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/mesh_objects.c` | `UnkNameTreeOwnerInner` finds the attach-point table at `offs.hdr.namedEntryTables[2]` of `struct object_entry` | the 0x30 bytes of padding are right only with 4-byte pointers; natively `readFirstAttachPoint`, `findAttachPointByName` and `getAttachPointEntry` read `meshdef1_prelude_offsets[2]`, so a model had no attach points to list. `readFirstAttachPoint` is used only by the World Devastator; `findAttachPointByName` only by the glow lights (`addMeshGlowsAtAttachPoint`); `getAttachPointEntry` has no caller | `test_game_camera` (1 failure before) |
+| `src/main/world_devastator.c` | `spawnWorldDevastatorTurrets` builds the attach point's tag from its first three bytes | it read the name as a 32-bit word and compared it with big-endian tags, so no name matched on a little-endian CPU | `test_game_actor` (`devastator_spawns_its_turrets_from_the_attach_points`: 3 failures before) |
+| `src/main/world_devastator.c` | the turret handler reads its spawn message at the offsets of `struct WdTurretSpawn` | the message starts with a pointer, so the N64 offsets 4, 0x34, 0x38 and 0x3A are 8, 0x38, 0x3C and 0x3E natively; the type was read from the scale and the model name stayed NULL | `test_game_actor` (same test: crash before) |
+| `src/main/world_devastator.c` | the two shot views (`WdTurretShotCtx`, `WdGuidedShotCtx`) size their padding from `offsetof(struct WdTurretInitCtx, ...)`, which moved above them; their owners and the debris owner find `ctx` through `struct NpcContext` | a shot wrote its recoil into the turret's mount matrix and took the low half of `yaw` for its type; a guided shot counted its shots in the radius and its muzzle in the turn rate | `test_game_actor` (`devastator_turret_shots_use_the_turret_context`), 5 static asserts failed before |
+
+Seen in a run of level 15 with debug prints that were not kept, the player's craft flying straight on with no input,
+for 2400 mission frames: the World Devastator spawned 26 turrets (4 of type 0, 10 of type 1, 7 of type 2, 2 of type 3,
+3 of type 4); turrets of every type aimed (yaw and pitch within their limits) and fired, 242 shots in all; the
+player was shot down once and respawned; no crash. In a second run three parts were marked dead by a debug edit: the
+World Devastator went to state 2, fell, sent the kill message to its 26 turrets and settled in state 3, with no
+crash for the 1100 frames after; a second World Devastator with 26 turrets appeared later in that run.
+
+Not seen: a turret or a shot in a picture, a turret destroyed by the player, a part shot off by the player, the tilt
+before the fall, and the level being won (`known_issues.md`).
+
+## Water levels: missing sea and broken ground (2026-12-22)
+
+On the levels with water (2, 3, 4 and 15: the only ones whose `level.dat` sets a water height) parts of the sea were
+missing and the ground had hard dark shapes.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/grid_layer.c` | `SelCell`, the water code's view of a grid cell, has the cell's two list links, like `LblCell` and `GridVariantSrc` beside it | its padding was right only with 4-byte pointers: natively `applyWaterTileHeights` wrote the heights pointer at 0x48 instead of 0x50, over the cell's side and spacing. The renderer refused the tile, and the cell stayed broken when it was used again for land | `test_game_grid` (`a_sea_cell_takes_the_water_heights`, `a_shore_cell_takes_land_below_the_water_level_and_waves_above`, `grid_cell_views_line_up`: 9 failures before) |
+| `src/main/terrain_grid_raster.c` | the terrain debug view (bit 27 of the settings flags, which no code sets; it is not the WOISTHAN cheat) writes its corner colours through `GridMesh.litColors` | it used the N64 offsets 0x54 to 0xB6; natively the first ones are inside the heights pointer | `test_game_grid` (`debug_view_colours_the_corners_of_flat_cells`: 10 failures before) |

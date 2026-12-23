@@ -16,12 +16,15 @@ u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
 const void *rs64t_swipe_node(void);
 int rs64t_draw_swipe(u32 *words, int max);
+const void *rs64t_water_heights(int tile, int shore);
+void rs64t_build_one_cell(void *cell, int cheat);
+void applyWaterTileHeights(void *cell, void *face, s32 level, s32 flags);
 
 #define CELL(f) offsetof(struct GridCellNode, f)
 #define FACE(f) (CELL(f) - CELL(faceLinks))
 
 TEST(grid_cell_views_line_up) {
-    size_t mesh[6], layer[6], raster[4], dl[8];
+    size_t mesh[6], layer[15], raster[5], dl[8];
     rs64t_grid_mesh_view(mesh);
     rs64t_grid_layer_view(layer);
     rs64t_grid_raster_view(raster);
@@ -38,10 +41,20 @@ TEST(grid_cell_views_line_up) {
     check(layer[3] == CELL(u.s.flags), "water cell flags");
     check(layer[4] == CELL(litColors), "LblCell colours");
     check(layer[5] == CELL(u.s.flags), "LblCell flags");
+    check(layer[6] == CELL(col), "LblCell x");
+    check(layer[7] == CELL(heights), "LblCell heights");
+    check(layer[8] == CELL(colors), "LblCell colours pointer");
+    check(layer[9] == CELL(u.normalBlocks[0]), "SelCell first normal block");
+    check(layer[10] == CELL(u.normalBlocks[4]), "SelCell last normal block");
+    check(layer[11] == CELL(u.s.flags), "SelCell flags");
+    check(layer[12] == CELL(col), "SelCell x");
+    check(layer[13] == CELL(row), "SelCell z");
+    check(layer[14] == CELL(heights), "SelCell heights");
     check(raster[0] == CELL(facePos), "GridFace position");
     check(raster[1] == CELL(unk30), "GridFace lod");
     check(raster[2] == CELL(unk36), "GridFace blend");
     check(raster[3] == CELL(u.s.flags), "GridMesh flags");
+    check(raster[4] == CELL(litColors), "GridMesh lit colours");
     check(dl[0] == FACE(facePos), "UnlitMat position");
     check(dl[1] == FACE(unk30), "UnlitMat lod");
     check(dl[2] == FACE(unk36), "UnlitMat blend");
@@ -50,6 +63,82 @@ TEST(grid_cell_views_line_up) {
     check(dl[5] == FACE(colors), "UnlitMat colours");
     check(dl[6] == FACE(materialId), "UnlitMat material");
     check(dl[7] == FACE(unk4E), "UnlitMat flags");
+}
+
+static struct GridCellNode test_cell(u16 flags) {
+    struct GridCellNode cell;
+
+    __builtin_memset(&cell, 0x5A, sizeof(cell));
+    cell.u.s.flags = flags;
+    cell.unk40 = 5;
+    cell.unk42 = 0x80;
+    return cell;
+}
+
+static void check_only_heights_changed(struct GridCellNode *cell, const struct GridCellNode *before, const char *kind) {
+    checkf(cell->unk40 == 5, "%s: the cell keeps its side, got %d", kind, cell->unk40);
+    checkf(cell->unk42 == 0x80, "%s: the cell keeps its spacing, got %d", kind, cell->unk42);
+    cell->heights = before->heights;
+    __builtin_memcpy(cell->u.normalBlocks, before->u.normalBlocks, 5 * sizeof(u16));
+    checkf(__builtin_memcmp(cell, before, sizeof(*cell)) == 0, "%s: only the heights and normals change", kind);
+}
+
+TEST(a_sea_cell_takes_the_water_heights) {
+    const void *water = rs64t_water_heights(3, 0);
+    struct GridCellNode before = test_cell(0x40);
+    struct GridCellNode cell;
+
+    before.col = 1;
+    before.row = 1;
+    cell = before;
+    applyWaterTileHeights(&cell, NULL, 0, 0);
+    check(cell.heights == water, "the cell points at its water tile");
+    check_only_heights_changed(&cell, &before, "sea");
+}
+
+TEST(a_shore_cell_takes_land_below_the_water_level_and_waves_above) {
+    const void *blend = rs64t_water_heights(0, 1);
+    struct GridCellNode before = test_cell(0x80);
+    struct GridCellNode cell;
+    const s8 *h = blend;
+
+    before.col = 0;
+    before.row = 0;
+    cell = before;
+    applyWaterTileHeights(&cell, NULL, 0, 0);
+    check(cell.heights == blend, "the cell points at the blended heights");
+    check(h[0] == 0 && h[9] == 9, "land under the level stays");
+    check(h[10] == 110 && h[24] == 124, "the rest is water");
+    check_only_heights_changed(&cell, &before, "shore");
+}
+
+static void check_debug_colours(u16 flags, const u8 *want) {
+    static struct hmp_related_linked_list link;
+    struct GridCellNode before = test_cell(flags);
+    struct GridCellNode cell;
+    int i;
+
+    link.next = 0xFFFF;
+    gDoublyLinkedNodePool12 = &link;
+    before.linkNode = 0;
+    cell = before;
+    rs64t_build_one_cell(&cell, 1);
+    check(cell.heights == before.heights, "the debug view keeps the heights");
+    check(cell.materialId == before.materialId, "and the material");
+    for (i = 0; i < 4; i++) {
+        static const int corners[4] = {0, 4, 20, 24};
+        const u8 *lit = (const u8 *)&cell.litColors[corners[i]];
+
+        checkf(__builtin_memcmp(lit, want + 3 * i, 3) == 0, "flags %d corner %d: got %02x %02x %02x", flags, i, lit[0], lit[1], lit[2]);
+    }
+}
+
+TEST(debug_view_colours_the_corners_of_flat_cells) {
+    static const u8 flat[12] = {255, 255, 255, 0, 0, 0, 255, 255, 0, 255, 0, 255};
+    static const u8 half[12] = {0x5A, 0, 0, 0, 0x5A, 0, 0, 0x5A, 0, 0x5A, 0, 0};
+
+    check_debug_colours(4, flat);
+    check_debug_colours(8, half);
 }
 
 TEST(flat_form_needs_the_four_corner_levels) {

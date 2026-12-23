@@ -1970,6 +1970,7 @@ void runMainMenu(u8 port, u8 flags) {
         if (state == 2) {
             buildScaleMat34(preview->mesh->node.mtx, 0.35664f, 0.14275f, 1.0f);
             translateMat34(preview->mesh->node.mtx, -0.00168f, -0.00081f, 2.41421f);
+            rs64_fit_screen_wipe(preview->mesh->node.mtx);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
                 if ((preview->mesh->node.next_meshdef0_pointer = gMenuCameraSetup.scene) != NULL) {
@@ -6796,7 +6797,7 @@ struct ScreenWipeState {
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
 void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, struct TextureContext *oldImage, struct TextureContext *newImage) {
-    wipe->direction = rand() & 1;
+    wipe->direction = rs64_wipe_direction(rand() & 1);
     wipe->progress = 0;
     wipe->oldImage = oldImage;
     wipe->newImage = newImage;

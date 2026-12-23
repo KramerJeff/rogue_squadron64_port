@@ -31,6 +31,7 @@ typedef struct {
     u32 *rgba;
     u8 *ktx2;
     u32 ktx2_size;
+    u16 crop_x;
     char hd_key[128];
     u64 key;
 } Rs64GfxTexture;
@@ -60,8 +61,10 @@ typedef struct Rs64GfxDraw {
     int texture[2];
     Rs64GfxTile tile[2];
     float picture_s[2], picture_t[2];
+    float picture_fit_s[2], picture_fit_t[2];
     int screen_space;
     u8 st_in_texels;
+    u8 terrain;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;
@@ -98,10 +101,12 @@ typedef struct Rs64GfxFrame {
     u32 hd_new;
     u8 hd_all;
     u8 hd_begun;
+    u8 original_art;
+    u8 boot_logos;
     u8 area;
     Rs64ViPlace vi;
     const void *open_state;
-    u8 open_texels;
+    u8 open_terrain;
 } Rs64GfxFrame;
 
 typedef struct {
@@ -158,7 +163,7 @@ void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
-Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 st_in_texels);
+Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 terrain);
 int rs64_gfx_inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op);
 int rs64_gfx_slot_clip(int slot, float out[4]);
 void rs64_gfx_projection_scale(float *sx, float *sy);

@@ -7,5 +7,6 @@ int main(int argc, char **argv) {
     rs64_debug_install();
     rs64_mission_event_install();
     rs64_mission_state_install();
+    rs64_wipe_direction_install();
     return rs64_main(argc, argv);
 }

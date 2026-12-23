@@ -14,11 +14,14 @@ EARLIEST, LATEST = 0.125, 8.875
 PROGRESS = (EARLIEST, 1.5, FIRST, MILESTONE, LAST, 6.75, LATEST)
 
 
-def wipe(width, height, wide, progress, direction, corner=False):
+def wipe(width, height, wide, progress, direction, corner=False, gap=0.0, black_sides=False):
     pixels = bytearray()
     for y in range(height):
         for x in range(width):
             column, row = bp.picture_place(x, y, width, height, wide)
+            if black_sides and not (bp.WIPE_WIDTH - bp.ORIGINAL) / 2 <= column < (bp.WIPE_WIDTH + bp.ORIGINAL) / 2:
+                pixels += bytes((0, 0, 0, 255))
+                continue
             place = (column - (bp.WIPE_WIDTH - bp.ORIGINAL) / 2) / COLUMN
             along = place if direction == 0 else COLUMNS - place
             if progress - 2 < along < 0 and progress < 1:
@@ -26,6 +29,8 @@ def wipe(width, height, wide, progress, direction, corner=False):
             along = min(max(along, 0.0), COLUMNS - 0.001)
             new = min(max(progress - along, 0.0), 1.0)
             tile = math.floor(progress - 1)
+            if tile - gap <= along < tile:
+                new = 0.0
             if corner and tile - 1 <= math.floor(along) <= tile + 1 and new > 0:
                 column, row = column % COLUMN, row % 32
             pixels += bytes((round(255 * new), min(max(round(255 * column / bp.WIPE_WIDTH), 0), 255),
@@ -50,10 +55,23 @@ class WipeFaultsTest(unittest.TestCase):
             with self.subTest(shape=shape, progress=progress, direction=direction):
                 self.assertIn("part", bp.wipe_faults(wipe(*shape, progress, direction, corner=True), shape[2]))
 
+    def test_a_line_of_the_old_picture_fails(self):
+        for shape in ((160, 120, False), (213, 120, True)):
+            for direction in (0, 1):
+                with self.subTest(shape=shape, direction=direction):
+                    self.assertIn("line", bp.wipe_faults(wipe(*shape, LAST, direction, gap=4 / COLUMN), shape[2]))
+
     def test_a_still_page_fails(self):
         for progress in (0.0, 9.0):
             with self.subTest(progress=progress):
                 self.assertEqual(bp.wipe_faults(wipe(*SHAPES[0], progress, 0), False), ["band"])
+
+    def test_lit_sides_fail_only_when_they_should_be_black(self):
+        shape = SHAPES[1]
+        lit = wipe(*shape, MILESTONE, 1)
+        self.assertEqual(bp.wipe_faults(lit, True), [])
+        self.assertEqual(bp.wipe_faults(lit, True, black_sides=True), ["side"])
+        self.assertEqual(bp.wipe_faults(wipe(*shape, MILESTONE, 1, black_sides=True), True, black_sides=True), [])
 
 
 if __name__ == "__main__":

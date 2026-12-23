@@ -201,6 +201,7 @@ TEST(f5_texrect_from_vertex) {
     }
     d = &f->draws[0];
     check(d->vertex_count == 6 && d->st_in_texels && d->texture_count == 1, "sprite: textured quad");
+    check(!d->terrain, "sprite: not terrain");
     bounds(f, d, &x0, &y0, &x1, &y1);
     check(near((x0 + x1) / 2, 100, 0.01f) && near((y0 + y1) / 2, 50, 0.01f), "sprite: centred on the vertex");
     check(near(x1 - x0, 512, 0.01f) && near(y1 - y0, 256, 0.01f), "sprite: width and height as given");

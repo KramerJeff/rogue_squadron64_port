@@ -16,20 +16,18 @@ struct layout, never seen in a run), `test` (a test fails).
 
 | Issue | Where | Seen | Found |
 |---|---|---|---|
-| A World Devastator may never fall, so level 15 may not be winnable: six partial views of `struct WdCtx` (`WdTiltCtx`, `WdFallCtx`, `WdSettleCtx`, `WdTurretSpawnCtx`, `WdInitCtx`, `WdVacuumCtx`) keep N64 padding and read or write the wrong fields with 8-byte pointers. Older than the full screen work; not confirmed in a run. Static asserts of each view against `struct WdCtx` would confirm it. | `src/main/world_devastator.c` | code | 2026-12-22 |
 | Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
 | Attach points of models are read from the wrong field. | `src/main/mesh_objects.c` about line 1425 | code | 2026-12-22 |
 | A probe droid is drawn at its plain size outside the N64 view and steps up slightly in size when it enters it. Its drawn growth is also its hit size, kept on the N64 view so hits match. Visible at the sides of a wide picture, and mid-picture at the N64's far distance once Far or Max is used. A smooth version would need the drawn size split from the hit size. Accepted for now by the owner. | `src/main/mesh_objects.c`, `selectMeshLodAndSubmitForRender` | code | 2026-12-22 |
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
-| Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
-| Corellia (level 3) shows dark square gaps in the sea, and later in land that reuses the same ground cells; Far and Max show more of them. Cause: `struct SelCell` has no room for the two 8-byte face links, so `applyWaterTileHeights` writes the water heights 8 bytes too early, over the cell's side and spacing (`unk40`, `unk42`), and the renderer drops the tile (about 38 a frame, at N64 too). Trying the layout of `LblCell` in a scratch copy removed every error and gap and left the mission state the same; not applied yet. Level 2's missing water below may have the same cause (a guess). | `src/main/grid_layer.c`, `struct SelCell` | game | 2026-12-22 |
-| The menu wipe shows a one-pixel line of the old picture behind the moving band, in either direction, with or without a pack. | main menu page change | game | 2026-12-22 |
-| With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. | main menu page change | game | 2026-12-22 |
-| Several vertical lines show during the transition animation after START is chosen on the menu. Reported by the owner; cause not yet looked into. Several lines, so probably not the one-pixel line of the menu wipe above; a guess is gaps between the backdrop's tile columns, which the wipe draws as triangles. | START on the menu | owner | 2026-12-22 |
+| With no HD pack, and widescreen off or on a display that is 4:3 or narrower, the menu wipe shows a line of the old picture one or two pixels wide behind the moving band when it moves from right to left. With widescreen on a wider display, or with a pack, it is fixed (`boot_fixes.md`, "Lines in the menu wipe"); this case was left because nothing may change there. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
+| With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. With MENU ART at ORIGINAL there is no side art, so no step. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
+| With widescreen on and no HD pack, the menu wipe's moving band shows 63 of each tile's 64 texels, so a step of up to half a texel can show at tile edges while it moves. It is not the old picture. | the same wipe | code | 2026-12-22 |
+| With anti-aliasing and widescreen on, the column at each edge of the 4:3 picture can keep some of the old picture until its tile changes, when the edge falls inside a pixel. Not at 1920x1080 or 2400x1080. | the same wipe, `scissor` in `port/src/gles/draw.c` | code | 2026-12-22 |
 | Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
-| Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |
+| Shore cells drawn past the map edge take their land heights from a wrong tile: `applyWaterTileHeights` indexes the map with the position outside it. The N64 code does the same. | `src/main/grid_layer.c` | code | 2026-12-22 |
 
 ## Memory
 
@@ -54,6 +52,9 @@ struct layout, never seen in a run), `test` (a test fails).
 | Subtitles in a mid-level cutscene with widescreen on. | Their line is unit-tested only. | 2026-12-22 |
 | Mid-level cutscenes of levels 4, 5, 12, 13, 16 and 17. | They use the fixed camera code but were never captured. | 2026-12-22 |
 | The snowspeeder's tow-cable cameras and the World Devastator's debris after their fixes. | Unit-tested only. | 2026-12-22 |
+| A World Devastator falling after a player shoots its parts off (level 15), and the tilt before it falls. | Seen only with three parts marked dead by a debug edit; the tilt and the win were not seen. | 2026-12-22 |
+| A World Devastator's turrets on screen (level 15). | Their spawning, aiming and firing were seen only as log lines of a run; no picture shows them, and no player has shot one. | 2026-12-22 |
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
-| Every full-screen change on the Thor itself. | Only seen in desktop screenshots. | 2026-12-22 |
+| The full-screen changes on the Thor itself, other than the menu wipe and the wide pack backdrops, which the owner saw there on 2026-12-22. | Only seen in desktop screenshots. | 2026-12-22 |
+| MENU ART changed in the open panel during a run. | The switch between two frames is unit-tested, and each value is tested in the game from its start; input scripts cannot open the panel. The owner has not yet said whether this was tried on the Thor. | 2026-12-22 |
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |

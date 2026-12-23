@@ -1,3 +1,4 @@
+#include <GLES3/gl3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -563,6 +564,76 @@ TEST(a_picture_part_is_drawn_from_its_offset) {
     }
 }
 
+#define BAR_COLUMNS 16
+#define BAR_ROWS 8
+#define BAR_ZOOM 4
+
+static void bars_draw(int triangles, int column) {
+    Rs64GfxDraw *d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+                          (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    float x0 = column * SIZE / 2.0f;
+    float x1 = x0 + SIZE / 2.0f;
+
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->picture_s[0] = column * BAR_COLUMNS / 2;
+    if (!triangles) {
+        d->st_in_texels = 1;
+        screen_quad(x0, 0, x1, SIZE, BAR_COLUMNS / 2, BAR_ROWS, 255, 255, 255, 255);
+        return;
+    }
+    d->picture_fit_s[0] = (BAR_COLUMNS / 2) / (BAR_COLUMNS / 2 - 1.0f);
+    d->picture_fit_t[0] = BAR_ROWS / (BAR_ROWS - 1.0f);
+    d->texture_scale_s = (BAR_COLUMNS / 2 - 1) * 32 * 65536 / 0x1000;
+    d->texture_scale_t = (BAR_ROWS - 1) * 32 * 65536 / 0x1000;
+    d->viewport_scale[1] = -SIZE / 2;
+    x0 = x0 * 2 / SIZE - 1;
+    x1 = x1 * 2 / SIZE - 1;
+    corner(x0, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(x1, 1, 0, 0x1000, 0, 255, 255, 255, 255);
+    corner(x1, -1, 0, 0x1000, 0x1000, 255, 255, 255, 255);
+    corner(x0, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(x1, -1, 0, 0x1000, 0x1000, 255, 255, 255, 255);
+    corner(x0, -1, 0, 0, 0x1000, 255, 255, 255, 255);
+}
+
+TEST(picture_tiles_drawn_as_triangles_match_the_rectangles) {
+    static u8 bars[BAR_COLUMNS * BAR_ZOOM * BAR_ROWS * BAR_ZOOM * 4];
+    static u8 rectangles[SIZE * SIZE * 4];
+    int wrong = 0;
+    int pass;
+    u32 i;
+
+    for (i = 0; i < sizeof(bars) / 4; i++) {
+        bars[i * 4] = (u8)(i % (BAR_COLUMNS * BAR_ZOOM) * 4);
+        bars[i * 4 + 1] = (u8)(i / (BAR_COLUMNS * BAR_ZOOM) * 8);
+        bars[i * 4 + 3] = 255;
+    }
+    for (pass = 0; pass < 2; pass++) {
+        begin();
+        memset(&textures[0], 0, sizeof(textures[0]));
+        textures[0].width = BAR_COLUMNS * BAR_ZOOM;
+        textures[0].height = BAR_ROWS * BAR_ZOOM;
+        textures[0].n64_width = BAR_COLUMNS;
+        textures[0].n64_height = BAR_ROWS;
+        textures[0].clamp_s = textures[0].clamp_t = 1;
+        textures[0].rgba = (u32 *)bars;
+        textures[0].key = 0x9A49;
+        frame.texture_count = 1;
+        bars_draw(pass, 0);
+        bars_draw(pass, 1);
+        render();
+        if (pass == 0) {
+            memcpy(rectangles, pixels, sizeof(rectangles));
+        }
+    }
+    for (i = 0; i < sizeof(pixels); i++) {
+        wrong += abs(pixels[i] - rectangles[i]) > 1;
+    }
+    checkf(wrong == 0, "picture tiles as triangles: %d values differ from the same tiles as rectangles", wrong);
+}
+
 TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 2 * 24 + 4;
@@ -610,6 +681,173 @@ TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     textures[0].ktx2 = NULL;
 
     check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
+}
+
+#define CUT_WIDE 64
+#define CUT_WIDTH 32
+#define CUT_ROWS 16
+#define CUT_LEVELS 4
+
+static u8 *cut_ktx(int width, int first, int astc, int levels, u32 *size) {
+    static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+    u32 at = 80 + 24 * (u32)levels + 4;
+    u8 *ktx = calloc(1, 0x4000);
+    int level;
+
+    memcpy(ktx, magic, 12);
+    wr32(ktx + 12, astc ? RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK : RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 16, 1);
+    wr32(ktx + 20, (u32)width);
+    wr32(ktx + 24, CUT_ROWS);
+    wr32(ktx + 36, 1);
+    wr32(ktx + 40, (u32)levels);
+    for (level = 0; level < levels; level++) {
+        int unit = astc ? 4 : 1;
+        int columns = ((width >> level) + unit - 1) / unit;
+        int rows = ((CUT_ROWS >> level) + unit - 1) / unit;
+        u32 start = at;
+        int x;
+        int y;
+
+        for (y = 0; y < rows; y++) {
+            for (x = 0; x < columns; x++) {
+                int column = (first >> level) / unit + x;
+                int shade = (column * 37 + y * 11 + level * 60) & 0xFF;
+                if (astc) {
+                    static const u8 plain[8] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+                    memcpy(ktx + at, plain, 8);
+                    ktx[at + 8] = ktx[at + 9] = (u8)shade;
+                    ktx[at + 10] = ktx[at + 11] = (u8)(255 - shade);
+                    ktx[at + 14] = ktx[at + 15] = 255;
+                    at += 16;
+                } else {
+                    ktx[at] = (u8)shade;
+                    ktx[at + 1] = (u8)(255 - shade);
+                    ktx[at + 3] = 255;
+                    at += 4;
+                }
+            }
+        }
+        wr64(ktx + 80 + level * 24, start);
+        wr64(ktx + 88 + level * 24, at - start);
+        wr64(ktx + 96 + level * 24, at - start);
+    }
+    *size = at;
+    return ktx;
+}
+
+typedef struct {
+    int stored, first, astc, levels;
+    int width, crop_x, n64_width, picture_s;
+    u32 key;
+} CutPicture;
+
+static void show_picture(const CutPicture *p, float shown) {
+    u32 size;
+    u8 *ktx = cut_ktx(p->stored, p->first, p->astc, p->levels, &size);
+    Rs64GfxDraw *d;
+
+    begin();
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = (u16)p->width;
+    textures[0].height = CUT_ROWS;
+    textures[0].n64_width = (u16)p->n64_width;
+    textures[0].n64_height = CUT_ROWS;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].crop_x = (u16)p->crop_x;
+    textures[0].ktx2 = ktx;
+    textures[0].ktx2_size = size;
+    textures[0].key = p->key;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    d->picture_s[0] = (float)p->picture_s;
+    screen_quad(0, 0, shown, shown / 2, CUT_WIDTH, CUT_ROWS, 255, 255, 255, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+}
+
+static void cut_picture(int cut, int astc, float shown, int side, int levels) {
+    CutPicture p = {CUT_WIDTH, side, astc, levels, CUT_WIDTH, 0, CUT_WIDTH, 0, 0};
+
+    if (cut) {
+        p.stored += 2 * side;
+        p.first = 0;
+        p.crop_x = side;
+    }
+    p.key = 0xC07000 + (u32)(cut + astc * 2 + side * 4 + levels * 0x1000);
+    show_picture(&p, shown);
+}
+
+static int astc_works(void) {
+    const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+    return extensions != NULL && strstr(extensions, "GL_KHR_texture_compression_astc_ldr") != NULL;
+}
+
+TEST(a_cut_picture_is_the_picture_without_its_sides) {
+    static const float sizes[] = {64, 41, 20, 11, 6};
+    static u8 want[sizeof(pixels)];
+    int with_astc = astc_works();
+    int astc;
+    int i;
+
+    for (astc = 0; astc <= with_astc; astc++) {
+        for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+            cut_picture(0, astc, sizes[i], CUT_WIDE, CUT_LEVELS);
+            memcpy(want, pixels, sizeof(want));
+            check(want[1] != want[0] || want[2] != 0, "the picture is drawn");
+            cut_picture(1, astc, sizes[i], CUT_WIDE, CUT_LEVELS);
+            checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s at %.0f pixels: cut and stored alone are the same",
+                   astc ? "ASTC" : "RGBA", sizes[i]);
+        }
+    }
+    printf("ASTC pictures %s\n", with_astc ? "checked" : "not supported here, skipped");
+}
+
+TEST(a_cut_picture_uses_only_the_levels_that_split_cleanly) {
+    static const float sizes[] = {32, 16, 8, 4};
+    static const int sides[] = {2, 8};
+    static u8 want[sizeof(pixels)];
+    int with_astc = astc_works();
+    int astc;
+    int i;
+
+    for (astc = 0; astc <= with_astc; astc++) {
+        for (i = 0; i < 4; i++) {
+            cut_picture(0, astc, sizes[i], sides[astc], 2);
+            memcpy(want, pixels, sizeof(want));
+            cut_picture(1, astc, sizes[i], sides[astc], CUT_LEVELS);
+            checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s at %.0f pixels: only the two clean levels are used",
+                   astc ? "ASTC" : "RGBA", sizes[i]);
+        }
+    }
+}
+
+TEST(a_picture_that_cannot_be_cut_as_its_index_says_shows_its_middle) {
+    static const struct {
+        const char *what;
+        CutPicture cut, whole;
+    } cases[] = {
+        {"narrower than the index says", {80, 0, 0, 4, 32, 64, 32, 8, 0xC17001}, {80, 0, 0, 4, 80, 0, 160, 72, 0xC17002}},
+        {"wider than the index says", {96, 0, 0, 4, 32, 8, 32, 0, 0xC17003}, {96, 0, 0, 4, 96, 0, 48, 8, 0xC17004}},
+        {"ASTC whose side is inside a block", {36, 0, 1, 1, 32, 2, 32, 0, 0xC17005}, {36, 0, 1, 1, 36, 0, 36, 2, 0xC17006}},
+    };
+    static u8 want[sizeof(pixels)];
+    int count = astc_works() ? 3 : 2;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        show_picture(&cases[i].whole, 40);
+        memcpy(want, pixels, sizeof(want));
+        check(want[0] != 255 || want[1] != 255, "the whole picture is drawn");
+        show_picture(&cases[i].cut, 40);
+        checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s: the middle of the whole picture shows, not %d,%d,%d",
+               cases[i].what, pixel(4, 4)[0], pixel(4, 4)[1], pixel(4, 4)[2]);
+    }
 }
 
 static u8 display[128 * SIZE * 4];
@@ -1114,6 +1352,36 @@ TEST(picture_tiles_keep_their_parts_under_a_zoom) {
     }
 }
 
+static int hook_passes[8];
+static int hook_calls;
+static const Rs64GfxFrame *hook_frame;
+
+static void note_frame(const Rs64GfxFrame *f, int pass) {
+    hook_frame = f;
+    hook_passes[hook_calls++ % 8] = pass;
+}
+
+TEST(the_frame_hook_sees_each_pass) {
+    Rs64GlesTarget *target = rs64_gles_target_create(SIZE, SIZE);
+
+    check(rs64_gles_frame_hook == NULL, "frame hook: NULL until debug code sets it");
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    hook_calls = 0;
+    render();
+    check(hook_calls == 0, "frame hook: not set, not called");
+    rs64_gles_frame_hook = note_frame;
+    render();
+    rs64_gles_draw_frame_to(target, &frame);
+    rs64_gles_draw_frame_over(&frame, SIZE, SIZE);
+    rs64_gles_frame_hook = NULL;
+    check(hook_calls == 3 && hook_frame == &frame, "frame hook: once for each picture drawn");
+    check(hook_passes[0] == RS64_PASS_TOP && hook_passes[1] == RS64_PASS_TARGET && hook_passes[2] == RS64_PASS_OVER,
+          "frame hook: the top screen, a target such as the bottom screen, and what is drawn over the window");
+    rs64_gles_target_destroy(target);
+}
+
 static void render_wide_bars(u8 *out, int painted) {
     begin();
     frame.width = 64;
@@ -1296,4 +1564,83 @@ TEST(a_wide_draw_reaches_the_last_column) {
         checkf(near_rgb(zoom_pixel(0, 54), 0, 255, 0, 0), "area %d: the left column is drawn", area);
         checkf(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 255, 0, 0), "area %d: the right column is drawn", area);
     }
+}
+
+static void picture_quad(u8 area, int picture, float lines, int rectangle) {
+    static u8 blue[4 * 4] = {0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255};
+    Rs64GfxDraw *d;
+
+    bordered_frame(area);
+    frame.vi.height = lines;
+    frame.draw_count = frame.vertex_count = 0;
+    memset(draws, 0, sizeof(draws));
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = textures[0].height = 2;
+    textures[0].n64_width = 640;
+    textures[0].n64_height = 170;
+    textures[0].rgba = (u32 *)blue;
+    textures[0].key = 0x9A4A;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->area = area;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->picture_fit_s[0] = d->picture_fit_t[0] = picture;
+    d->viewport_scale[0] = 640;
+    d->viewport_trans[0] = 320;
+    d->viewport_scale[1] = d->viewport_trans[1] = 85;
+    d->scissor[2] = 639 * 4;
+    d->scissor[3] = 170 * 4;
+    if (rectangle) {
+        d->wide = 1;
+        screen_quad(0, 0, 640, 170, 0, 255, 255, 255, 255, 255);
+    } else {
+        clip_quad(0, 255, 255, 255);
+    }
+    render_zoom(ZOOM_W, ZOOM_H, 1);
+}
+
+TEST(picture_triangles_reach_the_last_column) {
+    int picture;
+
+    for (picture = 0; picture < 2; picture++) {
+        picture_quad(RS64_AREA_ZOOM | RS64_AREA_FIT, picture, 170.0f, 0);
+        check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles: the middle is drawn");
+        check(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 0, picture ? 255 : 0, 0), "picture triangles: the last column");
+    }
+}
+
+TEST(picture_triangles_stay_off_the_sides) {
+    picture_quad(0, 1, 170.0f, 0);
+    check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles with sides: the middle is drawn");
+    check(near_rgb(zoom_pixel(4, 54), 0, 0, 0, 0), "picture triangles with sides: the left side is black");
+    check(near_rgb(zoom_pixel(ZOOM_W - 5, 54), 0, 0, 0, 0), "picture triangles with sides: the right side is black");
+}
+
+TEST(picture_triangles_cover_the_columns_of_the_rectangles) {
+    static u8 rectangle[ZOOM_W];
+    int with_sides = 0;
+    int height;
+    int triangles;
+    int x;
+
+    for (height = 181; height <= 205; height++) {
+        int wrong = 0;
+
+        for (triangles = 0; triangles < 2; triangles++) {
+            picture_quad(RS64_AREA_ZOOM | RS64_AREA_FIT, 1, (float)height, !triangles);
+            for (x = 0; x < ZOOM_W; x++) {
+                u8 drawn = zoom_pixel(x, 54)[2] > 127;
+
+                if (triangles) {
+                    wrong += drawn != rectangle[x];
+                } else {
+                    rectangle[x] = drawn;
+                }
+            }
+        }
+        with_sides += rectangle[0] == 0 && rectangle[ZOOM_W / 2];
+        checkf(wrong == 0, "picture of %d lines: %d columns differ from the rectangle's", height, wrong);
+    }
+    check(with_sides > 4, "several of the pictures have sides");
 }

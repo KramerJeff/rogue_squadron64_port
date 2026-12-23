@@ -169,25 +169,26 @@ Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
     return d;
 }
 
-Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 st_in_texels) {
+Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 terrain) {
     Rs64GfxDraw *d;
 
-    if (s->draw_clean && f->open_state == s && f->open_texels == st_in_texels) {
+    if (s->draw_clean && f->open_state == s && f->open_terrain == terrain) {
         d = &f->draws[f->draw_count - 1];
         if (d->first_vertex + d->vertex_count == f->vertex_count) {
             return d;
         }
     }
-    if (s->draw.st_in_texels == st_in_texels) {
+    if (!terrain) {
         d = rs64_gfx_open_draw(f, &s->draw);
     } else {
         Rs64GfxDraw proto = s->draw;
-        proto.st_in_texels = st_in_texels;
+        proto.st_in_texels = 1;
+        proto.terrain = 1;
         d = rs64_gfx_open_draw(f, &proto);
     }
     s->draw_clean = 1;
     f->open_state = s;
-    f->open_texels = st_in_texels;
+    f->open_terrain = terrain;
     return d;
 }
 
@@ -236,7 +237,7 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
     int i;
 
     rs64_gfx_bind_textures(f, s);
-    d = rs64_gfx_open_state_draw(f, s, s->draw.st_in_texels);
+    d = rs64_gfx_open_state_draw(f, s, 0);
     v = rs64_gfx_frame_add_vertices(f, 3);
 
     for (i = 0; i < 3; i++) {
