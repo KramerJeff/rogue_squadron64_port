@@ -251,5 +251,5 @@ rs64_add_run(decomp_renames
 rs64_add_run(decomp_renames_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_decomp_renames.py)
 if(NOT ANDROID)
-    rs64_speed_up_game_tests(8 REAL_TIME backdrop_pack_original)
+    rs64_speed_up_game_tests(8)
 endif()

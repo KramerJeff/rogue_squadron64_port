@@ -657,6 +657,9 @@ if(NOT ANDROID)
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
     rs64_add_rom_test(look_n64_same_picture SCRIPT look_n64_same_picture.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    foreach(screen crawl cutscene logo_end)
+        rs64_add_rom_test(held_${screen} SCRIPT held_screen.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)" ARGS -DSCREEN=${screen})
+    endforeach()
     rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
@@ -704,6 +707,5 @@ add_test(NAME test_labels
 set_tests_properties(test_labels PROPERTIES LABELS unit)
 if(NOT ANDROID)
     rs64_speed_up_game_tests(8 REAL_TIME title_rate boot_pause boot_audio mission_app_pause
-        bottom_medals bottom_page_state golden_bottom
-        debug_logs look_n64_same_picture texture_filter)
+        bottom_medals bottom_page_state golden_bottom)
 endif()
