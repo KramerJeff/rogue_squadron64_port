@@ -236,6 +236,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_speech ${RS64_ROOT}/port/src/audio/gsm.c ${RS64_ROOT}/port/src/fn_handle.c
         ${RS64_ROOT}/port/src/byteswap.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
+    rs64_add_game_test(test_game_trail)
     rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
         ${RS64_ROOT}/port/tests/game_phased_view.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c

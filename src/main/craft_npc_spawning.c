@@ -106,15 +106,15 @@ struct CurvePathParams {
 
 
 u32 craftShadowQuadTemplate[40] = {
-    0x0000000E, 0x0A0C9005, 0x00000000, 0x00000003,
-    0x00040001, 0x00000000, 0x00000800, 0x10000800,
+    0x0000000E, 0x0A0C9005, 0x00000000, 0x00030000,
+    0x00010004, 0x00000000, 0x00000800, 0x10000800,
     0x10000000, 0x00000000, 0x0000000E, 0x0A0C9005,
-    0x00000000, 0x00010004, 0x00050002, 0x10000000,
+    0x00000000, 0x00040001, 0x00020005, 0x10000000,
     0x10000800, 0x00000800, 0x00000000, 0x00000000,
-    0x0000000E, 0x0A0C9005, 0x00000000, 0x00030006,
-    0x00070004, 0x00000800, 0x00001000, 0x10001000,
+    0x0000000E, 0x0A0C9005, 0x00000000, 0x00060003,
+    0x00040007, 0x00000800, 0x00001000, 0x10001000,
     0x10000800, 0x00000000, 0x0000000E, 0x0A0C9005,
-    0x00000000, 0x00040007, 0x00080005, 0x10000800,
+    0x00000000, 0x00070004, 0x00050008, 0x10000800,
     0x10001000, 0x00001000, 0x00000800, 0x00000000,
 };
 
@@ -337,9 +337,9 @@ struct CraftShadow *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shado
     zmemcpy(ctx->quads, craftShadowQuadTemplate, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == texIds[5] || tex == texIds[12]) {
-        ctx->quads[0].u1C = ctx->quads[0].u20 = ctx->quads[1].u14 = ctx->quads[1].u18 =
-            ctx->quads[2].u1C = ctx->quads[2].u20 = ctx->quads[3].u14 = ctx->quads[3].u18 = 0x800;
-        ctx->quads[1].u1C = ctx->quads[1].u20 = ctx->quads[3].u1C = ctx->quads[3].u20 = 0x1000;
+        ctx->quads[0].texS2 = ctx->quads[0].texS3 = ctx->quads[1].texS0 = ctx->quads[1].texS1 =
+            ctx->quads[2].texS2 = ctx->quads[2].texS3 = ctx->quads[3].texS0 = ctx->quads[3].texS1 = 0x800;
+        ctx->quads[1].texS2 = ctx->quads[1].texS3 = ctx->quads[3].texS2 = ctx->quads[3].texS3 = 0x1000;
     }
     ctx->halfWidth = halfWidth;
     ctx->halfLength = halfLength;

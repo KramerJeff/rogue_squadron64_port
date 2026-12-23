@@ -924,3 +924,18 @@ Four faults, three of them reported by the owner.
 | `src/menu_overlay/hangar_scene.c` | `struct ShadowFace` has T before S, and its data the same | the same fault: the ship shadows in the hangar were flipped across their diagonal | `test_game_hangar` (`shadow_pictures_run_across_the_ship`: 22 failures before) |
 | `port/src/lifecycle.c`, `port/src/present.c` | only going away (background, minimise, hide) asks for the game's pause menu; `rs64_game_request_pause` just stops the game | the settings panel stops the game the same way, so its request brought up the pause menu once the panel closed | `test_lifecycle` (`the_panel_goes_straight_back_to_flight`: failed before), `test_present_window` (`going_away_asks_for_the_pause_menu`, `going_away_from_the_panel_asks_for_the_pause_menu`) |
 | `src/main/display_list_builder.c`, `port/src/screen_area.c` | every camera writes the far sky word, with 1 for the mission camera and for level cutscenes at every draw distance | at the N64 draw distance the sky kept the depth of its dome, 18 units, so far objects were cut along the skyline (`decisions.md`, "whole buildings against the sky") | `test_game_wide_words` (`flight_and_cutscenes_mark_the_far_sky`: failed before), `mission_draw_distance` (the sky is drawn at the far plane at N64, Far and Max) |
+
+## Ground shadows, level 10's clouds and trails (2026-12-23)
+
+The same fault as the cockpit's screens: game code stores pairs of 16-bit values in N64 order, and the renderer reads
+each pair as one 32-bit word. The shadow template does the reverse: it holds two 16-bit vertex numbers in one word.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/craft_npc_spawning.c`, `include/npc_common.h` | `craftShadowQuadTemplate` has the two halves of its vertex number words swapped, and `struct CraftShadowQuad` names T before S | no craft, walker or troop had a shadow on the ground in a mission: the swapped numbers turned the faces over, and faces seen from behind are not drawn. For two shadow pictures (5, the Falcon's, and 12) the code also changed T where it means S | `test_game_npc` (`craft_shadows_face_up_and_run_across_the_craft`: 72 failures before) |
+| `src/main/sky.c` | the cloud quads store T before S | each cloud tile was flipped across its diagonal | `test_game_camera` (`cloud_tiles_run_across_and_away`: 28 failures before) |
+| `src/main/debris_npcs.c` | the trail quads store T before S | the picture ran across the trail, not along it, so engine and wing trails stayed wide to the end and had one soft side instead of thinning out | `test_game_trail` (37 failures before) |
+
+Seen in pictures of the same frame before and after: shadows of the X-wing, the snowspeeder, wingmen, rebel troops and
+an AT-ST; the player's shadow at Far and Max, and steady over 8 drawn frames at 60 fps on levels 0 and 18. Not seen in
+a picture: shadows of AT-ATs, AT-PTs, trains, the Falcon and cutscene craft.

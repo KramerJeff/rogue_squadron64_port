@@ -234,12 +234,12 @@ void loadTopCloudsAsset(struct SkyState *walker) {
         f->indices[1] = 3;
         f->uv[0][0] = 0;
         f->uv[0][1] = 0;
-        f->uv[3][0] = 0x1000;
-        f->uv[3][1] = 0;
+        f->uv[3][0] = 0;
+        f->uv[3][1] = 0x1000;
         f->uv[2][0] = 0x1000;
         f->uv[2][1] = 0x1000;
-        f->uv[1][0] = 0;
-        f->uv[1][1] = 0x1000;
+        f->uv[1][0] = 0x1000;
+        f->uv[1][1] = 0;
         if (i < 7) {
             f->color.r = 0xC3;
             f->color.g = 0xA3;
