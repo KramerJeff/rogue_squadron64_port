@@ -341,6 +341,32 @@ class HdUpscaleTest(unittest.TestCase):
             self.assertLessEqual(seam["b"], 2)
             self.assertEqual(hd.main(["x", "--src", src, "--dst", os.path.join(d, "b"), "--verify"]), 0)
 
+    def test_no_grain_leaves_grain_out_of_the_named_textures(self):
+        hd = self.hd
+        rng = np.random.RandomState(3)
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "src"), os.path.join(d, "dst")
+            for name in ("wall", "snow"):
+                folder = os.path.join(src, "data", name + "_HMT")
+                os.makedirs(folder)
+                a = np.full((32, 32, 4), 255, np.uint8)
+                a[..., :3] = rng.randint(60, 180, (32, 32, 1))
+                Image.fromarray(a, "RGBA").save(os.path.join(folder, "00_a.png"))
+            with open(os.path.join(src, "manifest.json"), "w") as f:
+                json.dump({}, f)
+
+            def run(*extra):
+                self.assertEqual(hd.main(["x", "--src", src, "--dst", dst, "--method", "lanczos", "--strong", *extra]), 0)
+                return {n: np.asarray(Image.open(os.path.join(dst, "data", n + "_HMT", "00_a.png"))).astype(int)
+                        for n in ("wall", "snow")}
+
+            grainy = run()
+            smooth = run("--no-grain", "wall_HMT")
+            self.assertGreater(np.abs(grainy["wall"] - smooth["wall"]).max(), 0)
+            self.assertEqual(np.abs(grainy["snow"] - smooth["snow"]).max(), 0)
+            again = run()
+            self.assertEqual(np.abs(grainy["wall"] - again["wall"]).max(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -539,6 +539,11 @@ for this item. Left over:
   show seams (see [`ISSUES.md`](ISSUES.md)).
 - **Size:** S for the missing tools; XL for the art.
 
+**Levels done.** The base pack has a plain 4x picture for the textures of every level. Tatooine (level 0), Hoth
+(level 18) and Defection at Corellia (level 3) also have the bolder second pass. No next level is chosen. How to add one
+is in [`port/hd_pack.md`](port/hd_pack.md), "Levels with the bolder pass". Show the owner before and after pictures of a
+few textures before making the full set, then have them look at it on the Thor.
+
 #### 13. Normal maps
 
 - **Player sees:** panel lines, rivets and rock detail that catch the light and move with it.

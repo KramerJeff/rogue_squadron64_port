@@ -19,6 +19,7 @@ rs64_add_run(compare_check_counts_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_check_counts.py)
 rs64_add_run(backdrop_pack_check COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_LIST_DIR}/test_backdrop_pack.py)
 rs64_add_run(build_hd_pack_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_build_hd_pack.py)
+rs64_add_run(ground_layout_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_ground_layout.py)
 rs64_add_test(test_fp_helpers)
 rs64_add_run(test_helper_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DHELPERS=${RS64_ROOT}/port/tests
