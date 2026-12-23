@@ -41,3 +41,15 @@ not have the shape of the pixels.
 One picture serves every setting. With WIDESCREEN on, the new art shows on both sides and is cut at the display's edges;
 where the picture ends before the display does, the sides stay black. At OFF only the middle shows, framed as on the N64.
 Menus and text do not move.
+
+## MENU ART: wide or original
+
+The settings panel's GRAPHICS page has a row MENU ART (`menu_art=wide|original` in `settings.ini`). WIDE, the default,
+shows the wide art as above. ORIGINAL shows only the middle of each backdrop, the N64 picture's size, with black sides,
+exactly as a pack without wide art does. It applies from the next frame the game draws; no restart. It changes nothing with
+WIDESCREEN off, with HD TEXTURES off, without a pack, or for a picture that is not wide.
+
+ORIGINAL cuts the middle out of the picture and out of its smaller copies. An ASTC picture can be cut only on its 4-pixel
+blocks, and each smaller copy halves the side. So make each side a multiple of 32 pixels, better 64: at 4x scale that is
+8 or 16 N64 columns. The 144 columns of an 800 wide title are fine. The 6 columns of a 524 wide `music` or `team` leave
+only one smaller copy, which can look rough at RESOLUTION N64; 528 wide (8 columns) leaves three.

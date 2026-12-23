@@ -33,6 +33,8 @@ int rs64_widescreen_hud_x(int n64_x, float aspect);
 void rs64_widescreen_set_current(float aspect);
 float rs64_widescreen_current(void);
 float rs64_widescreen_wide_scale(void);
+void rs64_widescreen_set_original_art(int on);
+int rs64_widescreen_original_art(void);
 void rs64_widescreen_set_flight_lines(float lines);
 int rs64_widescreen_hud_shift(int x, int screen_width);
 void rs64_widescreen_shift_set(const void *key, int dx);

@@ -131,6 +131,16 @@ TEST(no_flight_zoom_keeps_the_whole_display) {
     rs64_widescreen_set_current(4.0f / 3.0f);
 }
 
+TEST(original_art_counts_only_on_a_wide_display) {
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    check(!rs64_widescreen_original_art(), "wide art is the default");
+    rs64_widescreen_set_original_art(1);
+    check(rs64_widescreen_original_art(), "original art on a wide display");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    check(!rs64_widescreen_original_art(), "nothing to choose at 4:3");
+    rs64_widescreen_set_original_art(0);
+}
+
 TEST(flight_at_off_is_untouched) {
     int x;
 

@@ -17,6 +17,7 @@ typedef struct {
 
 static unsigned current_bits;
 static float flight_lines;
+static int original_art;
 static Shift shifts[SHIFT_SLOTS];
 static const void *stretched[STRETCH_SLOTS];
 
@@ -63,12 +64,20 @@ float rs64_widescreen_current(void) {
     return aspect;
 }
 
+void rs64_widescreen_set_original_art(int on) {
+    __atomic_store_n(&original_art, on, __ATOMIC_RELAXED);
+}
+
 void rs64_widescreen_set_flight_lines(float lines) {
     __atomic_store(&flight_lines, &lines, __ATOMIC_RELAXED);
 }
 
 static int display_is_wide(void) {
     return rs64_widescreen_current() > 4.0f / 3.0f + 1e-4f;
+}
+
+int rs64_widescreen_original_art(void) {
+    return display_is_wide() && __atomic_load_n(&original_art, __ATOMIC_RELAXED);
 }
 
 static float visible_scale(void) {

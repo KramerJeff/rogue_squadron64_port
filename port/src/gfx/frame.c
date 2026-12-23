@@ -26,6 +26,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->hd_new = 0;
     f->hd_all = 0;
     f->hd_begun = 0;
+    f->original_art = 0;
     f->area = 0;
     f->vi.valid = 0;
     f->open_state = NULL;

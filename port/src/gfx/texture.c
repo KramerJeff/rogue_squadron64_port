@@ -272,6 +272,18 @@ static int hd_turn(Rs64GfxFrame *f, u64 key) {
     return 1;
 }
 
+static u16 side_to_cut(const Rs64HdPackMeta *m, u16 width) {
+    u32 unit = m->vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK ? 4 : 1;
+    u32 middle = (u32)m->gpu_width * width;
+    u32 sides;
+
+    if (m->n64_width <= width || middle % m->n64_width != 0) {
+        return 0;
+    }
+    sides = m->gpu_width - middle / m->n64_width;
+    return sides % (2 * unit) == 0 ? (u16)(sides / 2) : 0;
+}
+
 static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32 h) {
     u16 tag_w = 0;
     u16 tag_h = 0;
@@ -280,6 +292,7 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     Rs64HdPackMeta meta;
     u8 wrap_flags[4];
     u16 logical_dims[2];
+    u16 crop_x = 0;
     u64 key;
     Rs64GfxTexture *tex;
     u32 i;
@@ -300,7 +313,8 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
         }
         wrap_flags[0] = wrap_flags[1] = 1;
         wrap_flags[2] = wrap_flags[3] = 0;
-        logical_dims[0] = meta.n64_width;
+        crop_x = f->original_art ? side_to_cut(&meta, part->width) : 0;
+        logical_dims[0] = crop_x != 0 ? part->width : meta.n64_width;
         logical_dims[1] = meta.n64_height;
     }
     key = rs64_hash_combine(0x9E3779B97F4A7C15ull, ((u64)rs64_hd_pack_generation() << 32) | id);
@@ -317,7 +331,8 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     tex = add_texture(f);
     memset(tex, 0, sizeof(*tex));
     tex->key = key;
-    tex->width = meta.gpu_width;
+    tex->width = meta.gpu_width - 2 * crop_x;
+    tex->crop_x = crop_x;
     tex->height = meta.gpu_height;
     tex->n64_width = logical_dims[0];
     tex->n64_height = logical_dims[1];
@@ -469,7 +484,7 @@ int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxP
         return 0;
     }
     t = &f->textures[texture];
-    out->side = (t->n64_width - part->width) / 2.0f;
+    out->side = f->original_art ? 0.0f : (t->n64_width - part->width) / 2.0f;
     out->tile_width = tile_width;
     out->first = part->x == 0;
     out->last = part->x + tile_width >= part->width;

@@ -190,6 +190,60 @@ static void setup(DrawCache *c) {
     RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 }
 
+static u32 clean_levels(const Rs64Ktx2Info *k, u32 crop_x, u32 unit) {
+    u32 n = 0;
+
+    while (n < k->level_count && crop_x % (unit << n) == 0) {
+        n++;
+    }
+    return n;
+}
+
+static u8 *middle_of_level(const u8 *data, const Rs64Ktx2Level *level, u32 x, u32 width, u32 unit, u32 bytes, u32 *size) {
+    u32 stride = (level->width + unit - 1) / unit * bytes;
+    u32 rows = (level->height + unit - 1) / unit;
+    u32 row = (width + unit - 1) / unit * bytes;
+    u8 *out = malloc((size_t)row * rows);
+    u32 y;
+
+    for (y = 0; out != NULL && y < rows; y++) {
+        memcpy(out + (size_t)y * row, data + level->offset + (size_t)y * stride + x / unit * bytes, row);
+    }
+    *size = row * rows;
+    return out;
+}
+
+static int upload_middle(const Rs64GfxTexture *t, const u8 *data, const Rs64Ktx2Info *k, const Rs64Ktx2Level *levels) {
+    int astc = k->vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+    u32 unit = astc ? 4 : 1;
+    u32 count = clean_levels(k, t->crop_x, unit);
+    u32 lvl;
+
+    if (count == 0 || k->width != t->width + 2u * t->crop_x) {
+        return -1;
+    }
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(count - 1));
+    for (lvl = 0; lvl < count; lvl++) {
+        u32 width = t->width >> lvl > 0 ? t->width >> lvl : 1;
+        u32 size;
+        u8 *middle = middle_of_level(data, &levels[lvl], t->crop_x >> lvl, width, unit, astc ? 16 : 4, &size);
+
+        if (middle == NULL) {
+            return -1;
+        }
+        if (astc) {
+            RS64_GL(glCompressedTexImage2D)(GL_TEXTURE_2D, (GLint)lvl, RS64_GL_COMPRESSED_RGBA_ASTC_4x4_KHR, (GLsizei)width,
+                                   (GLsizei)levels[lvl].height, 0, (GLsizei)size, middle);
+        } else {
+            RS64_GL(glTexImage2D)(GL_TEXTURE_2D, (GLint)lvl, GL_RGBA8, (GLsizei)width, (GLsizei)levels[lvl].height, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, middle);
+        }
+        free(middle);
+    }
+    return count > 1 ? 1 : 0;
+}
+
 static int upload_ktx2(const Rs64GfxTexture *t) {
     u8 *owned_ktx = NULL;
     u32 owned_size = 0;
@@ -218,6 +272,11 @@ static int upload_ktx2(const Rs64GfxTexture *t) {
     if (!levels_ok) {
         free(owned_ktx);
         return -1;
+    }
+    if (t->crop_x != 0) {
+        int mips = upload_middle(t, ktx_data, &kinfo, levels);
+        free(owned_ktx);
+        return mips;
     }
     RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
     RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(kinfo.level_count - 1));

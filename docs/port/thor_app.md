@@ -407,6 +407,17 @@ The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB mov
 
 Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
 
+## Menu art
+
+The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows when the panel closes. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+
+### Owner check (menu art)
+
+1. With WIDESCREEN at FILL and HD TEXTURES on, open the panel (Select) on the main menu and set MENU ART to ORIGINAL.
+2. Close the panel with B: the sides should be black and the middle unchanged.
+3. Change menu pages a few times: no lines should show in the wipe.
+4. Set WIDE again: the sides should come back.
+
 ## Look
 
 The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.

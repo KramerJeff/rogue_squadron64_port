@@ -581,6 +581,7 @@ static void follow_aspect(void) {
         rs64_widescreen_set_current(4.0f / 3.0f);
     }
     rs64_gles_set_widescreen(wide);
+    rs64_widescreen_set_original_art(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL);
 }
 
 static void follow_size(void) {
