@@ -79,7 +79,7 @@ def build_tables(root):
         if in_hand_written(int(addr, 16)):
             hand_written.add(name)
 
-    doc = read(root / "docs" / "hand_written_asm" / "hand_written_asm.md")
+    doc = read(root / "docs" / "game" / "hand_written_asm" / "hand_written_asm.md")
     for row in doc.splitlines():
         cells = row.split("|")
         if len(cells) > 4 and cells[1].strip().startswith("`main/"):

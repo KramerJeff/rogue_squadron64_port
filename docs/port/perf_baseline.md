@@ -1,6 +1,7 @@
 # Thor port: performance baseline
 
-Measured on 2026-12-20 by Task 0 of the simplify plan, at branch `claude/simplify-lane-0` (Task A1 landed, nothing
+Measured on 2026-12-20 by Task 0 of the simplify plan (now in git history; what is left is in `../PLANS.md`), at
+branch `claude/simplify-lane-0` (Task A1 landed, nothing
 sped up yet). Later tasks compare against these numbers.
 
 ## How it was measured
