@@ -5,6 +5,10 @@
 #include "../widescreen.h"
 
 #define OP_SPRITE 0xBD
+#define SPRITE_TURN 1
+#define SPRITE_MIRROR_S 2
+#define SPRITE_MIRROR_T 4
+#define SPRITE_ST_OFFSET 0.5f
 #define OP_TEXRECT 0xE4
 #define OP_TEXRECTFLIP 0xE5
 #define OP_FILLRECT 0xF6
@@ -176,6 +180,16 @@ static void texture_rect(Rs64GfxFrame *f, const Rs64GfxState *s, const Gfx *cmd,
     screen_quad(f, &proto, x0, y0, x1, y1, s0, t0, s0 + span_s, t0 + span_t, flip, white);
 }
 
+static void sprite_registers(Rs64GfxState *s, u32 colour, u32 fog, const float c[4]) {
+    s->draw.prim_color = colour;
+    s->draw.prim_lod_min = 0;
+    s->draw.prim_lod_frac = 0;
+    if (s->draw.geometry_mode & G_FOG) {
+        s->draw.fog_color = (fog & 0xFFFFFF00) | rs64_gfx_fog_alpha(s, c[2], c[3]);
+    }
+    s->draw_clean = 0;
+}
+
 static void sprite(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     u32 w0 = cmd[0].words.w0;
     u32 colour = cmd[0].words.w1;
@@ -186,8 +200,13 @@ static void sprite(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     float sy;
     float hw;
     float hh;
-    float smax = bits(lut, 16, 16) / 32.0f;
-    float tmax = bits(lut, 0, 16) / 32.0f;
+    int turn = (w0 & SPRITE_TURN) != 0;
+    float width = bits(lut, 16, 16) / 32.0f;
+    float height = bits(lut, 0, 16) / 32.0f;
+    float s0 = (w0 & SPRITE_MIRROR_S ? width : 0.0f) - SPRITE_ST_OFFSET;
+    float t0 = (w0 & SPRITE_MIRROR_T ? height : 0.0f) - SPRITE_ST_OFFSET;
+    float s1 = (w0 & SPRITE_MIRROR_S ? 0.0f : width) - SPRITE_ST_OFFSET;
+    float t1 = (w0 & SPRITE_MIRROR_T ? 0.0f : height) - SPRITE_ST_OFFSET;
     u8 rgba[4] = {(u8)(colour >> 24), (u8)(colour >> 16), (u8)(colour >> 8), (u8)colour};
     Rs64GfxDraw proto;
 
@@ -196,17 +215,18 @@ static void sprite(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         return;
     }
     rs64_gfx_projection_scale(&sx, &sy);
-    hw = bits(size, 16, 16) / 2.0f * sx;
-    hh = bits(size, 0, 16) / 2.0f * sy;
+    hw = bits(size, turn ? 0 : 16, 16) / 2.0f * sx;
+    hh = bits(size, turn ? 16 : 0, 16) / 2.0f * sy;
+    sprite_registers(s, colour, cmd[1].words.w0, c);
     rs64_gfx_bind_textures(f, s);
     proto = s->draw;
     proto.st_in_texels = 1;
     {
         Corner q[4] = {
-            {c[0] - hw, c[1] - hh, c[2], c[3], 0, 0},
-            {c[0] + hw, c[1] - hh, c[2], c[3], smax, 0},
-            {c[0] + hw, c[1] + hh, c[2], c[3], smax, tmax},
-            {c[0] - hw, c[1] + hh, c[2], c[3], 0, tmax},
+            {c[0] - hw, c[1] - hh, c[2], c[3], s0, t0},
+            {c[0] + hw, c[1] - hh, c[2], c[3], turn ? s0 : s1, turn ? t1 : t0},
+            {c[0] + hw, c[1] + hh, c[2], c[3], s1, t1},
+            {c[0] - hw, c[1] + hh, c[2], c[3], turn ? s1 : s0, turn ? t0 : t1},
         };
         quad(f, &proto, q, rgba);
     }
