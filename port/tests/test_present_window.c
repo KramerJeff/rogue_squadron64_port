@@ -108,20 +108,34 @@ TEST(going_away_asks_for_the_pause_menu) {
     check(!rs64_app_pause_take(1), "restoring does not ask again");
 }
 
-TEST(going_away_from_the_panel_asks_for_the_pause_menu) {
+TEST(going_away_from_the_panel_asks_for_no_pause_menu) {
+    rs64_app_pause_take(0);
     tap_select();
     check(rs64_panel_open(), "the panel is open");
     rs64_present_window_event(SDL_WINDOWEVENT_MINIMIZED);
-    check(rs64_app_pause_take(1), "minimising with the panel open asks for the pause menu");
+    check(!rs64_app_pause_take(1), "minimising with the panel open asks for no pause menu");
     rs64_present_window_event(SDL_WINDOWEVENT_RESTORED);
     check(last_request == 1, "the panel keeps the game stopped");
-    check(!rs64_app_pause_take(1), "coming back to the panel does not ask again");
+    rs64_present_window_event(SDL_WINDOWEVENT_HIDDEN);
     rs64_present_app_event(SDL_APP_WILLENTERBACKGROUND);
+    check(!rs64_app_pause_take(1), "hiding and going to the background with the panel open ask for no pause menu");
     rs64_present_app_event(SDL_APP_DIDENTERFOREGROUND);
+    rs64_present_window_event(SDL_WINDOWEVENT_SHOWN);
     check(last_request == 1, "coming back from the background keeps the game stopped behind the panel");
     tap_select();
     check(!rs64_panel_open() && last_request == 0, "closing the panel starts the game");
-    check(rs64_app_pause_take(1), "the pause menu asked for while away is still to come");
+    check(!rs64_app_pause_take(1), "closing the panel brings no pause menu");
+}
+
+TEST(a_pause_menu_due_before_the_panel_opened_stays_due) {
+    rs64_app_pause_take(0);
+    rs64_present_app_event(SDL_APP_WILLENTERBACKGROUND);
+    rs64_present_app_event(SDL_APP_DIDENTERFOREGROUND);
+    tap_select();
+    rs64_present_app_event(SDL_APP_WILLENTERBACKGROUND);
+    rs64_present_app_event(SDL_APP_DIDENTERFOREGROUND);
+    tap_select();
+    check(rs64_app_pause_take(1), "the pause menu from the trip without the panel is still to come");
 }
 
 TEST(window_events_pause_and_resume) {

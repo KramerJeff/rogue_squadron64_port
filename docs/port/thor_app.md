@@ -347,8 +347,9 @@ when the run exits, like `--screenshot` does for the top. CTest `golden_bottom` 
 skips (exit 77) until the owner accepts one.
 
 When the app goes away (lid close, Home), the bottom screen is hidden, and the game opens its own pause menu through
-the Start path during play. Menus, cutscenes and demos are left alone, and an open pause menu stays open. Coming back
-shows both screens, also after a minimise.
+the Start path during play. Menus, cutscenes and demos are left alone, and an open pause menu stays open. If the settings
+panel was open when the app went away, no pause menu is asked for: closing the panel goes straight back to flight.
+Coming back shows both screens, also after a minimise.
 
 ### Owner check
 
