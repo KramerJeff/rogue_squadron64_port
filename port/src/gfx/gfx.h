@@ -70,6 +70,7 @@ typedef struct Rs64GfxDraw {
     u8 wide;
     u8 stretch;
     u8 area;
+    u8 far_sky;
     float x_shift;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;

@@ -159,6 +159,29 @@ TEST(stretch_mark_ends_with_the_list) {
     check(frame.draw_count == 1 && frame.draws[0].stretch == 0, "stretch: a new list starts without it");
 }
 
+TEST(far_sky_mark_reaches_the_draw_and_ends) {
+    Gfx *list = begin(4);
+    Gfx *p = list;
+    unsigned long before = rs64_gfx_wide_words();
+
+    cmd(&p, 0x00575401, 1);
+    fill_screen(&p);
+    cmd(&p, 0x00575401, 0);
+    fill_screen(&p);
+    cmd(&p, 0x00575401, 1);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 2 && frame.draws[0].far_sky == 1, "far sky: the mark reaches the draw");
+    check(frame.draw_count == 2 && frame.draws[1].far_sky == 0, "far sky: a clear mark ends it");
+    check(rs64_gfx_wide_words() == before, "far sky: the mark is not a widescreen word");
+    list = begin(2);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].far_sky == 0, "far sky: a new list starts without it");
+}
+
 TEST(widescreen_words_are_counted) {
     Gfx *list = begin(7);
     Gfx *p = list;

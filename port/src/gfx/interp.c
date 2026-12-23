@@ -91,6 +91,8 @@ static void widescreen_mark(Rs64GfxDraw *d, u32 w0, u32 w1) {
         d->x_shift = (float)(s32)w1 / 4.0f;
     } else if (w0 == RS64_WIDE_MARK_STRETCH) {
         d->stretch = w1 != 0;
+    } else if (w0 == RS64_FAR_SKY_MARK) {
+        d->far_sky = w1 != 0;
     }
 }
 
@@ -198,6 +200,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.draw.area = 0;
     state.draw.x_shift = 0.0f;
     state.draw.stretch = 0;
+    state.draw.far_sky = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
     target = rs64_gfx_resolve(list);
