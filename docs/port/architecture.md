@@ -372,6 +372,11 @@ height, full-screen fades and the end-of-level swipe are stretched across, and 3
 title, menus and results keep black sides unless an HD pack supplies wider backdrops. With widescreen off none of
 this runs.
 
+**Behind the sky.** At every widescreen setting, `sky.c` fills the whole view with the level's haze colour before the sky
+is drawn, so a gap between the sky and the ground shows haze, not black or the last picture. With widescreen off the
+last column and row are left out. Level 10 has no fill: its closed sky covers the view. With widescreen on, all eight parts of the sky are drawn (`boot_fixes.md`, "Black triangles beside the
+horizon").
+
 ### Other picture settings
 
 - **Anti-aliasing** (`msaa.c`): 3D is drawn into a multisampled buffer and resolved before anything reads it, so
@@ -635,6 +640,7 @@ normal frame and the game does not jump forward. The game must not run, and soun
 closed.
 
 `app_pause.c` records that the app was paused, and the game opens its own pause menu when a mission resumes.
+If the settings panel was open when the app went away, nothing asks for that menu (`present.c`).
 
 ---
 

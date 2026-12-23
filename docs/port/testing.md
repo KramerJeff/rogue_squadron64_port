@@ -117,6 +117,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `level_load_falcon`, `_tie`, `_naboo`, `_naboo_nokey`, `_naboo_wrongkey`, `level_load_then_menu` | Other crafts, the Naboo Starfighter's key, and back to the title |
 | `mission_cutscene_mos_eisley`, `mission_slow_same`, `mission_draw_distance`, `mission_draw_limits` | A mission cutscene; state does not depend on speed; draw distance changes only the picture |
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
+| `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The LOOK preset changes nothing yet; the SHARP filter; the debug logs |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
@@ -166,7 +167,7 @@ lost.
 | `fly_level0.txt`, `complete_level0.txt`, `game_over.txt`, `pause_quit.txt` | Level 0 from the menus: fly, finish, lose, quit from pause |
 | `demo_complete.txt` | Wait through an attract demo |
 | `pause.txt`, `pause_abort.txt` | In a mission: open the pause menu; abort from it |
-| `fire.txt`, `turn.txt` | In a mission: fire and steer, for state comparisons |
+| `fire.txt`, `turn.txt` | In a mission: fire and steer, for state comparisons; `turn.txt` also for `wide_horizon_*` |
 | `bottom_page*.txt` | In a mission: switch the bottom page, alone or with firing, pause and back |
 
 ## Golden images

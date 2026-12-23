@@ -523,8 +523,9 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
 - **Data:** the new art itself. The ROM's textures are tiny and often palette-based, so automatic upscaling needs
   hand cleanup on the textures that matter most (player craft, common enemies, terrain sets, HUD).
 - **Game code changes:** none. **Thor cost:** memory, not time: ASTC keeps a full pack modest.
-- **Risk:** low technically, high in effort and taste. The pack is built from the owner's ROM and stays local. The
-  sky tiles of the current pack show seams (see [`ISSUES.md`](ISSUES.md)).
+- **Risk:** low technically, high in effort and taste. The pack is built from the owner's ROM and stays local. How
+  sky tiles are made to meet is in [`port/hd_pack.md`](port/hd_pack.md), "Sky tiles"; packs made without that step
+  show seams (see [`ISSUES.md`](ISSUES.md)).
 - **Size:** S for the missing tools; XL for the art.
 
 #### 13. Normal maps

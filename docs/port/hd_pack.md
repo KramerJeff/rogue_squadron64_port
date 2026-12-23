@@ -54,3 +54,28 @@ ORIGINAL cuts the middle out of the picture and out of its smaller copies. An AS
 blocks, and each smaller copy halves the side. So make each side a multiple of 32 pixels, better 64: at 4x scale that is
 8 or 16 N64 columns. The 144 columns of an 800 wide title are fine. The 8 columns of a 528 wide `music` or `team` leave
 three smaller copies; 524 wide (6 columns) leaves only one, which can look rough at RESOLUTION N64.
+
+## Sky tiles
+
+A sky (`data/level/sky_<n>_HMT/...`) is a dome of tiles, most of them 32x32 on the N64 and 128x128 in the pack. The game
+draws a tile from the middle of its first pixel to the middle of its last one, so two tiles that touch both hold the row of
+pixels between them. In the pack that row is 4 pixels wide: the outer 4 pixels of one tile must equal the outer 4 pixels of
+the other, turned or mirrored as the dome turns them. One edge can touch several tiles, and all of them must agree. The
+sky's HOB file says which edges touch.
+
+`tools/hd_upscale.py` upscales each tile alone unless a `--layout` sheet joins it to its neighbours, and repeats the tile
+around itself. That puts the opposite side's colours into each edge, and the sky shows seams. A flat sheet cannot describe
+the top of the dome, where tiles are turned.
+
+`a_rogue_hd_tatooine_wide_sky.zip` is `a_rogue_hd_tatooine_wide.zip` with 14 skies joined (all but `sky_0`, joined before,
+and `sky_5`, the stars):
+
+1. Each tile is upscaled again with its real neighbours around it, by the same model.
+2. The new picture replaces only the edge of the pack's tile, fading out by 28 pixels (fine detail by 15).
+3. The shared 4 pixels become the average of every tile that has them, and the rest of the tile takes up the change smoothly.
+4. The 2x2 tiles are plain blends of their four N64 colours, as the N64 draws them.
+
+The tiles were then packed with `tools/build_hd_pack.py --base`. The scripts are not in the repository.
+
+Take the old zip out of `texture_packs` when you add this one: only the first zip by name is used, and
+`a_rogue_hd_tatooine_wide.zip` comes before `a_rogue_hd_tatooine_wide_sky.zip`.
