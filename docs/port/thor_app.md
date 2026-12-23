@@ -428,3 +428,66 @@ The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), 
 2. Press right on PRESET to show REMASTER, then close the panel with B.
 3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
 4. The picture should be the same at N64 and REMASTER.
+
+## Pacing log
+
+A separate build of the app that logs when each picture reaches the screen. It plays the same as the normal app. Never share it or keep it installed: it is for measuring. Build it from the branch the installed app came from: an older one lacks newer settings and can drop them from `settings.ini`.
+
+### Owner check (pacing, at 60 and at 120 Hz)
+
+1. Build and install it over the normal app. The save and the ROM copy stay, as long as you build in the folder whose `build\rs64_app\debug.keystore` signed the installed app; if Android refuses the update, copy that file over and build again, never uninstall. From PowerShell in that folder, with `$adb` and `ANDROID_SERIAL` set as in "Install and first run":
+
+   ```
+   powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -PacingLog -Install
+   ```
+
+   The app is `build\rs64_app\pacing\rs64-pacing.apk`; the normal `rs64.apk` is left alone.
+2. Set the Thor's screen to 60 Hz in Android's display settings, close the app and open it again.
+3. In the settings panel leave FRAME RATE at 30. Start level 0 and fly for at least 80 seconds without pausing, opening the panel or closing the lid.
+4. While still flying, or straight after, save the log:
+
+   ```
+   & $adb logcat -d -s rs64-pacing > pacing_60.txt
+   ```
+
+5. Clear it with `& $adb logcat -c`, set the screen to 120 Hz, open the app again, fly the same way and save `pacing_120.txt`.
+6. Put the normal app back: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`.
+
+The same lines are in `files/logs/last_run.log`. The one to read is the last `pacing 60 s:` line from the flight:
+
+```
+pacing 60 s: 1800 frames, panel 120.0 Hz, callbacks 120.0 Hz, refreshes per frame 3:450 4:900 5:450, even 50.0%, hold changes 1200, worst 41.7 ms, late 900, delay 21.0 ms worst 30.0 ms (display times)
+```
+
+**Is the line usable?** Do not decide anything from it, and measure again, if any of these is true:
+
+- It does not end in `(display times)`. `(swap times)` are only when the game handed pictures over, and even motion can read uneven or the reverse. A mixed ending, such as `(1790 display times, 10 swap times)`, is fine while the others are under 1 in 100.
+- Neither `panel` nor `callbacks` matches the screen's setting (within 1 Hz). With a panel at 120 read as 60, a 3/5 pattern turns into a random mix of 1, 2 and 3.
+- It says `rate changes`. Android switched the panel while you flew. Each rate is then listed by itself (`at 60 Hz 2:900 at 120 Hz 4:900`) and `even` is worked out within each, so even motion still reads as even, but a steady minute is better proof. If it happens every time, use the rule below on each rate's own list.
+- It starts with less than `pacing 60 s:` (the first five cover 10 to 50 seconds), or it says `breaks`.
+
+If the Thor only ever gives `(swap times)` or a wrong rate, the log cannot decide it.
+
+**Does the pacing fix (B2 to B4) go ahead?** Look only at the list after `refreshes per frame`:
+
+| | Ideal | The fault the fix cures | Slow frames, leave them out |
+|---|---|---|---|
+| 120 Hz | 4 | 3 and 5 | 6 or more |
+| 60 Hz | 2 | 1 and 3, when there are both | 3 or more, when there are no 1s |
+
+Slow frames are ones the game or the renderer did not finish in time. The pacing fix would not cure them; if they are over 1 in 100, that is a separate problem to report. Leave them out, then:
+
+- 99% or more of the rest at the ideal count: motion is already even, so stop. B2 to B4 are not needed.
+- Under 99%: go ahead with B2 to B4.
+
+One uneven line at either 60 or 120 Hz is enough to go ahead. In the example, 900 of 1800 are at 4, so it is 50%: go ahead.
+
+**The rest of the line**
+
+- `refreshes per frame 3:450` means 450 pictures stayed up for 3 refreshes each.
+- `even` is the share of pictures with the commonest count. It includes slow frames.
+- `hold changes` is how often a picture stayed up for a different time than the one before. Close to the number of frames means a repeating pattern such as 3, 5, 3, 5.
+- `worst` is the longest a picture stayed up. A level load inside the minute gives one long hold here.
+- `late` counts pictures finished after their retrace. At 60 fps it is close to every frame, which is normal there.
+- `delay` is the time from the game handing over a picture to the screen showing it. If it keeps growing from line to line, pictures are queueing up.
+- `never shown` and `breaks` appear only when a picture was dropped, when the app paused, or when the log fell far behind.

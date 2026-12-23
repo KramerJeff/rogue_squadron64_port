@@ -46,6 +46,7 @@ void rs64_vi_pause(int paused);
 int rs64_vi_paused(void);
 extern void (*rs64_vi_resume_hook)(void);
 unsigned long rs64_vi_ticks(void);
+long long rs64_vi_display_period(void);
 void rs64_vi_display_pacing(int on);
 int rs64_vi_display_frame(long long frame_ns);
 int rs64_choreographer_start(void);

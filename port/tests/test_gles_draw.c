@@ -1304,6 +1304,36 @@ TEST(picture_tiles_keep_their_parts_under_a_zoom) {
     }
 }
 
+static int hook_passes[8];
+static int hook_calls;
+static const Rs64GfxFrame *hook_frame;
+
+static void note_frame(const Rs64GfxFrame *f, int pass) {
+    hook_frame = f;
+    hook_passes[hook_calls++ % 8] = pass;
+}
+
+TEST(the_frame_hook_sees_each_pass) {
+    Rs64GlesTarget *target = rs64_gles_target_create(SIZE, SIZE);
+
+    check(rs64_gles_frame_hook == NULL, "frame hook: NULL until debug code sets it");
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    hook_calls = 0;
+    render();
+    check(hook_calls == 0, "frame hook: not set, not called");
+    rs64_gles_frame_hook = note_frame;
+    render();
+    rs64_gles_draw_frame_to(target, &frame);
+    rs64_gles_draw_frame_over(&frame, SIZE, SIZE);
+    rs64_gles_frame_hook = NULL;
+    check(hook_calls == 3 && hook_frame == &frame, "frame hook: once for each picture drawn");
+    check(hook_passes[0] == RS64_PASS_TOP && hook_passes[1] == RS64_PASS_TARGET && hook_passes[2] == RS64_PASS_OVER,
+          "frame hook: the top screen, a target such as the bottom screen, and what is drawn over the window");
+    rs64_gles_target_destroy(target);
+}
+
 static void render_wide_bars(u8 *out, int painted) {
     begin();
     frame.width = 64;

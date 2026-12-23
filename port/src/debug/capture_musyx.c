@@ -6,6 +6,7 @@
 #include "../audio/musyx_hw.h"
 #include "capture.h"
 #include "debug.h"
+#include "pacing_log.h"
 
 static void capture_regions(const OSTask *task, RS64CaptureList *list) {
     RS64MusyxBuffers b;
@@ -54,4 +55,6 @@ void rs64_debug_install(void) {
     rs64_option_hook = option;
 #endif
     rs64_audio_init_hook = audio_started;
+    rs64_draw_survey_from_env();
+    rs64_pacing_log_from_env();
 }

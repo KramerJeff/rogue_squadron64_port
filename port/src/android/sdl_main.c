@@ -10,6 +10,17 @@
 #include "run_log.h"
 #include "rs64_native.h"
 
+#ifdef RS64_PACING_LOG
+#include <android/log.h>
+
+#include "debug/pacing_log.h"
+
+static void pacing_line(const char *line) {
+    __android_log_write(ANDROID_LOG_INFO, "rs64-pacing", line);
+    fputs(line, stderr);
+}
+#endif
+
 static const Rs64AppHooks hooks = {rs64_android_request_relaunch, rs64_android_fatal, rs64_android_rom_rejected};
 
 static void rumble(int on) {
@@ -41,6 +52,9 @@ static void open_run_log(void) {
 
 int SDL_main(int argc, char **argv) {
     open_run_log();
+#ifdef RS64_PACING_LOG
+    rs64_pacing_log_install(pacing_line);
+#endif
     rs64_app_hooks_set(&hooks);
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE_PAUSEAUDIO, "1");

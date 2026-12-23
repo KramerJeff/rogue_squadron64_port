@@ -7,6 +7,7 @@ if(ANDROID)
 endif()
 
 option(RS64_OPTIMIZE "Compile the game with -O2 and the port with -O3; OFF compiles both with -O0" ON)
+option(RS64_PACING_LOG "Android: build a librs64.so that logs when each frame reaches the screen; never ship it" OFF)
 if(RS64_OPTIMIZE)
     set(RS64_OPT_FLAGS -O2)
 else()
@@ -374,10 +375,15 @@ if(ANDROID)
             COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DREADELF=${CMAKE_READELF}
             -P ${RS64_ROOT}/port/tests/check_lib_exports.cmake)
         set_tests_properties(librs64_exports_only_entry_points PROPERTIES LABELS unit)
-        add_test(NAME librs64_no_debug_code
-            COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
-            -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
-        set_tests_properties(librs64_no_debug_code PROPERTIES LABELS unit)
+        if(RS64_PACING_LOG)
+            target_compile_definitions(rs64_lib PRIVATE RS64_PACING_LOG)
+            target_link_libraries(rs64_lib PRIVATE rs64_debug)
+        else()
+            add_test(NAME librs64_no_debug_code
+                COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
+                -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
+            set_tests_properties(librs64_no_debug_code PROPERTIES LABELS unit)
+        endif()
     else()
         message(STATUS "No SDL2 source at ${RS64_SDL2_ANDROID_DIR}, so librs64.so is not built; run tools/port/fetch_sdl2.sh")
     endif()
@@ -619,6 +625,7 @@ if(NOT ANDROID)
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
     rs64_add_rom_test(look_n64_same_picture SCRIPT look_n64_same_picture.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}

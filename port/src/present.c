@@ -106,6 +106,14 @@ static long long next_idle_ns;
 static int swap_trust;
 static int blocking_run;
 
+void (*rs64_present_show_hook)(int event);
+
+static void tell(int event) {
+    if (rs64_present_show_hook != NULL) {
+        rs64_present_show_hook(event);
+    }
+}
+
 static int bottom_available_locked(void) {
     return context_up && !bottom_lost && bottom_latest != NULL && bottom_build != NULL &&
            (bottom_shot != NULL || (bottom_on && (bottom_surface || bottom_opened != NULL)));
@@ -336,6 +344,7 @@ static int window_present(int timed) {
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     window_text_draw(w, h, tw, th);
     if (timed) {
+        tell(RS64_SHOW_SWAP);
         rs64_perf_begin(RS64_PERF_SWAP);
     }
     start = now_ns();
@@ -344,6 +353,9 @@ static int window_present(int timed) {
         rs64_perf_end(RS64_PERF_SWAP);
     }
     now = now_ns();
+    if (timed) {
+        tell(RS64_SHOW_SWAPPED);
+    }
     if (!timed && now - start >= BLOCKING_SWAP_NS) {
         blocking_run++;
         if (blocking_run >= BLOCKING_RUN) {
@@ -751,12 +763,16 @@ static void shown(void) {
     const char *path = NULL;
     const char *bottom_path = NULL;
     int done = 0;
+    int swapped = 0;
 
     count_frame();
 
 #ifdef RS64_HAVE_SDL2
-    window_present(1);
+    swapped = window_present(1);
 #endif
+    if (!swapped) {
+        tell(rs64_present_surface_ok() ? RS64_SHOW_NO_WINDOW : RS64_SHOW_LOST);
+    }
     bottom_present();
     pthread_mutex_lock(&lock);
     presented++;
@@ -927,6 +943,9 @@ static void *present_main(void *unused) {
         pthread_mutex_unlock(&lock);
 
         if (released) {
+            if (item.kind == ITEM_SHOW) {
+                tell(RS64_SHOW_LOST);
+            }
             finish(&item, -1);
         } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
@@ -1038,13 +1057,18 @@ void rs64_present_submit(Rs64GfxFrame *f) {
 
 void rs64_present_show(u32 colour_image) {
     Item item = {ITEM_SHOW, 0, NULL};
+    int queued;
 
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return;
     }
+    tell(RS64_SHOW_ASKED);
     pthread_mutex_lock(&lock);
-    enqueue_locked(item);
+    queued = enqueue_locked(item);
     pthread_mutex_unlock(&lock);
+    if (!queued) {
+        tell(RS64_SHOW_LOST);
+    }
 }
 
 void rs64_present_screenshot_at_exit(const char *path) {
