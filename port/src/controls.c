@@ -14,13 +14,13 @@ static const char *const dead_zone_labels[RS64_DEAD_ZONE_STEPS] = {"5%", "10%", 
 #define DEFAULT_BINDINGS_INIT                                                                              \
     {                                                                                                      \
         RS64_SRC_A, RS64_SRC_B, RS64_SRC_LT, RS64_SRC_LB, RS64_SRC_RT, RS64_SRC_START, RS64_SRC_RS_UP,     \
-            RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,                                         \
+            RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT, RS64_SRC_RB,                            \
     }
 
 static const Rs64Source default_bindings[RS64_N64_COUNT] = DEFAULT_BINDINGS_INIT;
 
 static const char *const button_names[RS64_N64_COUNT] = {
-    "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT",
+    "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT", "BOTTOM PAGE",
 };
 
 static const char *const source_names[RS64_SRC_COUNT] = {
@@ -34,7 +34,7 @@ static const char *const source_keys[RS64_SRC_COUNT] = {
 };
 
 static const u16 n64_bits[RS64_N64_COUNT] = {
-    A_BUTTON, B_BUTTON, Z_TRIG, L_TRIG, R_TRIG, START_BUTTON, U_CBUTTONS, D_CBUTTONS, L_CBUTTONS, R_CBUTTONS,
+    A_BUTTON, B_BUTTON, Z_TRIG, L_TRIG, R_TRIG, START_BUTTON, U_CBUTTONS, D_CBUTTONS, L_CBUTTONS, R_CBUTTONS, 0,
 };
 
 static const u32 source_pad_bits[RS64_SRC_COUNT] = {
@@ -230,6 +230,7 @@ s8 rs64_controls_stick(int v) {
 
 static const char *const bind_keys[RS64_N64_COUNT] = {
     "bind_a", "bind_b", "bind_z", "bind_l", "bind_r", "bind_start", "bind_c_up", "bind_c_down", "bind_c_left", "bind_c_right",
+    "bind_page",
 };
 
 int rs64_controls_parse(const char *key, const char *value) {

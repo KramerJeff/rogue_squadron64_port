@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "script.h"
+#include "../bottom/page.h"
 
 #undef errno
 
@@ -13,7 +14,7 @@
 #define DEFAULT_HOLD 3
 #define TEXT_LEN 64
 
-enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK };
+enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK, OP_PAGE };
 
 typedef struct {
     int kind;
@@ -223,6 +224,11 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
         }
         op->polls = (int)v;
         op->kind = OP_STICK;
+    } else if (strcmp(tok[0], "page") == 0) {
+        if (n > 1) {
+            return fail(err, errlen, line, "too many arguments", NULL);
+        }
+        op->kind = OP_PAGE;
     } else {
         return fail(err, errlen, line, "unknown command", tok[0]);
     }
@@ -365,6 +371,11 @@ static int step(OSContPad *out) {
             if (!consume(op->name)) {
                 return 1;
             }
+            advance();
+            continue;
+        }
+        if (op->kind == OP_PAGE) {
+            rs64_bottom_page_press();
             advance();
             continue;
         }

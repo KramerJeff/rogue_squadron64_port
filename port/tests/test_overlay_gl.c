@@ -169,13 +169,23 @@ TEST(settings_panel_blends_over_the_picture) {
     rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
     rs64_settings_set(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP);
     tap(RS64_PAD_DPAD_UP);
-    check(rs64_panel_selected() == RS64_SET_TEXTURE_FILTER, "TEXTURE FILTER is the last row of GRAPHICS");
+    check(rs64_panel_selected() == RS64_SET_MEDAL_PAGE, "MEDAL PAGE is the last row of GRAPHICS");
     check_panel("GRAPHICS page");
     write_screen("panel_graphics.png");
     tap(RS64_PAD_DPAD_DOWN);
     rs64_settings_reset();
     rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 0);
     check_panel("settings panel");
+    tap(RS64_PAD_BACK);
+}
+
+TEST(controls_page_pixel_for_pixel) {
+    tap(RS64_PAD_BACK);
+    tap(RS64_PAD_RB);
+    check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "the page is CONTROLS");
+    check_panel("CONTROLS page");
+    write_screen("panel_controls.png");
+    tap(RS64_PAD_LB);
     tap(RS64_PAD_BACK);
 }
 
