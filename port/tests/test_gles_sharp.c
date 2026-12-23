@@ -13,7 +13,8 @@
 
 #define SIZE 128
 #define TILE 64
-#define GROUND_LOD 2.0f
+#define GROUND_LEVEL 2
+#define LAST_LEVEL 6
 #define MAX_ANISOTROPY_EXT 0x84FE
 #define MAX_MAX_ANISOTROPY_EXT 0x84FF
 
@@ -186,6 +187,35 @@ static int sampler_with(GLenum name, float value) {
     return found;
 }
 
+static int textures_down_to(int level) {
+    int found = 0;
+    GLuint t;
+
+    for (t = 1; t < 512; t++) {
+        GLint last = 0;
+        if (glIsTexture(t)) {
+            glBindTexture(GL_TEXTURE_2D, t);
+            glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, &last);
+            found += last == level;
+        }
+    }
+    return found;
+}
+
+static void let_samplers_go_further(float from, float to) {
+    GLuint s;
+
+    for (s = 1; s < 512; s++) {
+        GLfloat got = 0;
+        if (glIsSampler(s)) {
+            glGetSamplerParameterfv(s, GL_TEXTURE_MAX_LOD, &got);
+            if (got == from) {
+                glSamplerParameterf(s, GL_TEXTURE_MAX_LOD, to);
+            }
+        }
+    }
+}
+
 static int mip_samplers(void) {
     return sampler_with(GL_TEXTURE_MIN_FILTER, (float)GL_LINEAR_MIPMAP_LINEAR);
 }
@@ -230,7 +260,7 @@ TEST(the_world_stops_shimmering) {
     begin();
     grating(ground(0));
     expect_quiet("ground");
-    check(sampler_with(GL_TEXTURE_MAX_LOD, GROUND_LOD) == 1, "the ground's sampler stops at level 2");
+    check(sampler_with(GL_TEXTURE_MAX_LOD, (float)GROUND_LEVEL) == 1, "the ground's sampler stops at level 2");
 }
 
 TEST(the_filter_is_anisotropic_where_it_can_be) {
@@ -244,6 +274,32 @@ TEST(the_filter_is_anisotropic_where_it_can_be) {
     glGetFloatv(MAX_MAX_ANISOTROPY_EXT, &most);
     most = most > 8.0f ? 8.0f : most;
     checkf(sampler_with(MAX_ANISOTROPY_EXT, most) == 2, "both samplers use %.0f times", most);
+}
+
+TEST(ground_stops_at_level_two_whatever_the_sampler_does) {
+    static u8 capped[SIZE * SIZE * 4];
+    int ground_before;
+    int world_before;
+
+    begin();
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    ground(0);
+    quad(-1, -1, 1, 1, SIZE * 5.3f, SIZE * 5.3f);
+    textures[0].key = 0xF117E5 + 0x300;
+    ground_before = textures_down_to(GROUND_LEVEL);
+    world_before = textures_down_to(LAST_LEVEL);
+    render(1, capped);
+    check(textures_down_to(GROUND_LEVEL) == ground_before + 1, "a ground tile has no level past 2");
+    let_samplers_go_further((float)GROUND_LEVEL, 999.0f);
+    render(1, pixels);
+    let_samplers_go_further(999.0f, (float)GROUND_LEVEL);
+    check(memcmp(pixels, capped, sizeof(pixels)) == 0, "a driver that ignores the sampler's limit draws the same");
+    clear();
+    world();
+    quad(-1, -1, 1, 0, SIZE * 5.3f, SIZE * 5.3f);
+    check(counted(1, RS64_PERF_TEX_UPLOADS) == 1, "the same texture on a model is uploaded for itself");
+    check(textures_down_to(GROUND_LEVEL) == ground_before + 1, "the ground's copy stays capped");
+    check(textures_down_to(LAST_LEVEL) == world_before + 1, "the model's copy goes down to one texel");
 }
 
 TEST(what_the_rule_leaves_out_is_unchanged) {

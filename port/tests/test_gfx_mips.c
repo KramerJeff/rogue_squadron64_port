@@ -106,6 +106,7 @@ static void blend(u32 how, Gfx cc) {
 TEST(only_a_blend_by_the_texture_weighs_its_alpha) {
     const u32 over = GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA);
     const u32 add = GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1);
+    const u32 add_all = GBL_c2(G_BL_CLR_IN, G_BL_0, G_BL_CLR_MEM, G_BL_1);
     const Gfx textured = gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_PASS2);
     const Gfx second = gsDPSetCombineLERP(0, 0, 0, TEXEL0, 0, 0, 0, SHADE, 0, 0, 0, COMBINED, COMBINED, 0, TEXEL1, 0);
     const Gfx plain = gsDPSetCombineMode(G_CC_MODULATERGB, G_CC_PASS2);
@@ -116,6 +117,9 @@ TEST(only_a_blend_by_the_texture_weighs_its_alpha) {
     world();
     blend(add, textured);
     expect(RS64_MIPS_WORLD | RS64_MIPS_BLENDED, "an additive triangle");
+    world();
+    blend(add_all, textured);
+    expect(RS64_MIPS_WORLD, "an additive triangle whose colour is added whole");
     world();
     blend(over, second);
     expect(RS64_MIPS_WORLD, "alpha from the other texture");
@@ -170,11 +174,31 @@ TEST(a_texture_the_colours_do_not_read_gets_none) {
     check(rs64_gfx_mips_for(&frame, &one, 1) == RS64_MIPS_NONE, "which one-cycle mode does not run");
 }
 
+static u32 world_levels(u32 width, u32 height) {
+    return rs64_gfx_mip_levels(width, height, RS64_MIPS_WORLD);
+}
+
+static u32 all_texels(u32 width, u32 height) {
+    return rs64_gfx_mip_texels(width, height, world_levels(width, height));
+}
+
 TEST(levels_go_down_to_one_texel) {
-    check(rs64_gfx_mip_levels(64, 64) == 7 && rs64_gfx_mip_texels(64, 64) == 1365, "64x64");
-    check(rs64_gfx_mip_levels(1, 1) == 1 && rs64_gfx_mip_texels(1, 1) == 0, "1x1 has no smaller copy");
-    check(rs64_gfx_mip_levels(1, 8) == 4 && rs64_gfx_mip_texels(1, 8) == 7, "1x8");
-    check(rs64_gfx_mip_levels(5, 3) == 3 && rs64_gfx_mip_texels(5, 3) == 3, "5x3: 2x1 and 1x1");
+    check(world_levels(64, 64) == 7 && rs64_gfx_mip_texels(64, 64, 7) == 1365, "64x64");
+    check(world_levels(1, 1) == 1 && rs64_gfx_mip_texels(1, 1, 1) == 0, "1x1 has no smaller copy");
+    check(world_levels(1, 8) == 4 && rs64_gfx_mip_texels(1, 8, 4) == 7, "1x8");
+    check(world_levels(5, 3) == 3 && rs64_gfx_mip_texels(5, 3, 3) == 3, "5x3: 2x1 and 1x1");
+}
+
+TEST(the_ground_stops_at_level_two) {
+    check(rs64_gfx_mip_levels(64, 64, RS64_MIPS_GROUND) == 3, "64x64 ground has levels 0 to 2");
+    check(rs64_gfx_mip_levels(64, 64, RS64_MIPS_GROUND | RS64_MIPS_BLENDED) == 3, "blended ground too");
+    check(rs64_gfx_mip_levels(64, 64, RS64_MIPS_WORLD | RS64_MIPS_BLENDED) == 7, "a blended model goes down to one texel");
+    check(rs64_gfx_mip_levels(2, 1, RS64_MIPS_GROUND) == 2, "small ground has what it can");
+    check(rs64_gfx_mip_texels(64, 64, 3) == 32 * 32 + 16 * 16, "two smaller copies");
+    memset(image, 90, sizeof(image));
+    memset(mips, 0xEE, sizeof(mips));
+    rs64_gfx_build_mips((u32 *)image, 64, 64, 3, 1, 1, 0, (u32 *)mips);
+    check(mips[(32 * 32 + 16 * 16) * 4 - 1] == 90 && mips[(32 * 32 + 16 * 16) * 4] == 0xEE, "only those are built");
 }
 
 static void put(u32 width, u32 x, u32 y, int r, int g, int b, int a) {
@@ -188,8 +212,8 @@ static void put(u32 width, u32 x, u32 y, int r, int g, int b, int a) {
 
 static void build_for(int by_alpha, u32 width, u32 height, int keep_s, int keep_t) {
     memset(mips, 0xEE, sizeof(mips));
-    rs64_gfx_build_mips((u32 *)image, width, height, keep_s, keep_t, by_alpha, (u32 *)mips);
-    checkf(mips[rs64_gfx_mip_texels(width, height) * 4] == 0xEE, "%ux%u: nothing is written past the last level",
+    rs64_gfx_build_mips((u32 *)image, width, height, world_levels(width, height), keep_s, keep_t, by_alpha, (u32 *)mips);
+    checkf(mips[all_texels(width, height) * 4] == 0xEE, "%ux%u: nothing is written past the last level",
            (unsigned)width, (unsigned)height);
 }
 
@@ -231,7 +255,7 @@ TEST(a_solid_colour_stays_solid) {
                 put(w, k, 0, 200, 100, 3, 128);
             }
             build(w, h, keep, keep);
-            for (k = 0; k < rs64_gfx_mip_texels(w, h); k++) {
+            for (k = 0; k < all_texels(w, h); k++) {
                 same &= is(&mips[k * 4], 200, 100, 3, 128);
             }
             checkf(same, "%ux%u, keep %d", (unsigned)w, (unsigned)h, keep);
@@ -331,11 +355,11 @@ TEST(edges_two_tiles_share_match_at_every_level) {
                 const u8 *b = mip(64, 64, (u32)level, 0, (u32)i);
                 const u8 *a = first + (mip(64, 64, (u32)level, (u32)side - 1, (u32)i) - mips);
                 int step = abs(a[0] - b[0]);
-                apart = step > apart && i > 0 && i < side - 1 ? step : apart;
+                apart = step > apart ? step : apart;
             }
             if (keep) {
                 checkf(apart == 0, "level %d: tiles with one shared edge are %d apart along it", level, apart);
-            } else if (level < 5) {
+            } else {
                 checkf(apart > 60, "level %d: a plain average pulls them %d apart", level, apart);
             }
         }

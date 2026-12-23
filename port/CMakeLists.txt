@@ -625,6 +625,7 @@ if(NOT ANDROID)
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
     rs64_add_rom_test(look_n64_same_picture SCRIPT look_n64_same_picture.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"

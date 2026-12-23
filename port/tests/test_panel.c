@@ -182,12 +182,12 @@ TEST(held_select_does_not_reopen) {
 TEST(down_wraps) {
     start();
     open_panel();
-    go_to(RS64_SET_MENU_ART);
-    check(rs64_panel_selected() == 7, "reached row 7");
+    go_to(RS64_SET_TEXTURE_FILTER);
+    check(rs64_panel_selected() == 8, "reached row 8");
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == 0, "down from row 7 wraps to row 0");
+    check(rs64_panel_selected() == 0, "down from row 8 wraps to row 0");
     tap(0, RS64_KEY_UP);
-    check(rs64_panel_selected() == 7, "up from row 0 wraps to row 7");
+    check(rs64_panel_selected() == 8, "up from row 0 wraps to row 8");
     tap(0, RS64_KEY_DOWN);
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
@@ -270,6 +270,25 @@ TEST(menu_art_row_applies_at_once) {
     check(strcmp(lines[8], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "left gives WIDE back");
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(texture_filter_row_applies_at_once) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_TEXTURE_FILTER);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[9], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
+    check(sel == 9, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP, "right gives SHARP at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[9], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "left gives N64 back");
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_B, 0);
 }

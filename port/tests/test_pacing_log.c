@@ -354,6 +354,21 @@ TEST(a_reader_far_behind_costs_a_break_and_nothing_else) {
     check(strstr(last, "breaks 1 ") != NULL, last);
 }
 
+TEST(a_loss_at_the_very_end_is_a_break) {
+    int i;
+
+    begin(0);
+    reading = 0;
+    for (i = 0; i < 3000; i++) {
+        frame(0);
+        clock_ns += 4 * PERIOD;
+    }
+    reading = 1;
+    check(strstr(total(), "even 100.0%") != NULL, last);
+    check(strstr(last, "breaks 1 ") != NULL, last);
+    check(strstr(total(), "breaks 1 ") != NULL, "asking again does not count it twice");
+}
+
 static void *many_events(void *unused) {
     int i;
 

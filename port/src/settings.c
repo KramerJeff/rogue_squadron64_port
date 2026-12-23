@@ -23,6 +23,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"menu_art", "MENU ART", 2, {"wide", "original", 0}, {"WIDE", "ORIGINAL", 0}},
+    {"texture_filter", "TEXTURE FILTER", 2, {"n64", "sharp", 0}, {"N64", "SHARP", 0}},
     {"look", "PRESET", 3, {"n64", "remaster", "custom"}, {"N64", "REMASTER", "CUSTOM"}},
     {"look_bloom", "BLOOM", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},

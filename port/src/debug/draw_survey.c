@@ -222,7 +222,7 @@ static const char *wrap_name(int clamp, int mirror) {
 }
 
 static u32 mip_bytes(const Rs64SurveyTexture *t) {
-    return rs64_gfx_mip_texels(t->width, t->height) * 4;
+    return rs64_gfx_mip_texels(t->width, t->height, rs64_gfx_mip_levels(t->width, t->height, t->mips)) * 4;
 }
 
 static int same_as_before(const Rs64DrawSurvey *s, u32 at, int in_last) {

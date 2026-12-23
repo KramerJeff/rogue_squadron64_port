@@ -40,7 +40,8 @@ static u32 colour_reads(u32 hi, u32 lo, int two) {
 static int blended(u32 othermode_l) {
     u32 factor = field(othermode_l, 16, 2);
 
-    return (othermode_l & FORCE_BL) && field(othermode_l, 20, 2) == G_BL_CLR_MEM && (factor == G_BL_1MA || factor == G_BL_1);
+    return (othermode_l & FORCE_BL) && field(othermode_l, 20, 2) == G_BL_CLR_MEM &&
+           (factor == G_BL_1MA || (factor == G_BL_1 && field(othermode_l, 24, 2) == G_BL_A_IN));
 }
 
 int rs64_gfx_mips_for(const Rs64GfxFrame *f, const Rs64GfxDraw *d, int unit) {
@@ -70,10 +71,11 @@ static u32 half(u32 side) {
     return side > 1 ? side / 2 : 1;
 }
 
-u32 rs64_gfx_mip_levels(u32 width, u32 height) {
+u32 rs64_gfx_mip_levels(u32 width, u32 height, int mips) {
+    u32 most = mips & RS64_MIPS_GROUND ? RS64_GROUND_LAST_MIP + 1 : 32;
     u32 levels = 1;
 
-    while (width > 1 || height > 1) {
+    while (levels < most && (width > 1 || height > 1)) {
         width = half(width);
         height = half(height);
         levels++;
@@ -81,10 +83,11 @@ u32 rs64_gfx_mip_levels(u32 width, u32 height) {
     return levels;
 }
 
-u32 rs64_gfx_mip_texels(u32 width, u32 height) {
+u32 rs64_gfx_mip_texels(u32 width, u32 height, u32 levels) {
     u32 texels = 0;
+    u32 lvl;
 
-    while (width > 1 || height > 1) {
+    for (lvl = 1; lvl < levels; lvl++) {
         width = half(width);
         height = half(height);
         texels += width * height;
@@ -140,10 +143,11 @@ static void average(const u8 *in, u32 stride, const Span *across, const Span *do
     out[3] = (u8)((alpha + total / 2) / total);
 }
 
-void rs64_gfx_build_mips(const u32 *rgba, u32 width, u32 height, int keep_s, int keep_t, int by_alpha, u32 *out) {
+void rs64_gfx_build_mips(const u32 *rgba, u32 width, u32 height, u32 levels, int keep_s, int keep_t, int by_alpha, u32 *out) {
     const u32 *in = rgba;
+    u32 lvl;
 
-    while (width > 1 || height > 1) {
+    for (lvl = 1; lvl < levels; lvl++) {
         u32 w = half(width);
         u32 h = half(height);
         u32 x;

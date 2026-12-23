@@ -409,7 +409,7 @@ Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 
 
 ## Menu art
 
-The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
 
 ### Owner check (menu art)
 
@@ -419,6 +419,21 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and 
 2. Close the panel with B: the sides should be black and the middle unchanged.
 3. Change menu pages a few times: no lines should show in the wipe.
 4. Set WIDE again: the sides should come back.
+
+## Texture filter
+
+The GRAPHICS page's last row, TEXTURE FILTER (N64 or SHARP; `texture_filter=n64|sharp` in `settings.ini`), chooses how the game's own textures are drawn in the distance. N64, the default, draws exactly as before. SHARP gives the ground, ships and buildings smaller copies of their textures, so they shimmer less far away. Close up they look the same. Menus, text, the HUD, the sky, cut-outs such as grates, the boot logos, the bottom screen and an HD pack's own textures do not change.
+
+It needs no restart: the game's next picture uses it, so it shows as soon as the panel closes. A `settings.ini` from an older build has no such line and means N64; the line is added the next time a change in the panel is saved, and the other settings stay as they were. An unknown value means N64.
+
+### Owner check (texture filter)
+
+The numbers to look for are in open guess 160.
+
+1. Open the panel (Select), turn FRAME TIMES on, leave TEXTURE FILTER at N64 and fly levels 0 and 12 and the opening of level 3 (the first 10 seconds, where ships fill the picture).
+2. Set TEXTURE FILTER to SHARP and fly the same three again.
+3. With SHARP the far ground should shimmer less, with no grid of lines between its tiles and no blur at a shallow angle. AVG should read the same as it did at N64 on the same scene, above all in level 3's opening (a 30 fps mission reads about 33 ms either way, so a small cost will not show here).
+4. Close the app, start it again: TEXTURE FILTER should still be SHARP.
 
 ## Look
 

@@ -224,7 +224,6 @@ TEST(menu_art_defaults_to_wide) {
     check(rs64_settings_values(RS64_SET_MENU_ART) == 2, "it has two values");
     check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_WIDE), "WIDE") == 0, "WIDE label");
     check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_ORIGINAL), "ORIGINAL") == 0, "ORIGINAL label");
-    check(RS64_SET_MENU_ART + 1 == RS64_SET_LOOK, "it is the last row before the LOOK page");
 }
 
 TEST(menu_art_file_values) {
@@ -239,22 +238,72 @@ TEST(menu_art_file_values) {
     rs64_settings_reset();
 }
 
-TEST(menu_art_is_saved_by_name) {
-    char dir[512], path[600], text[2048];
+static void saved_text(char *text, size_t size) {
+    char dir[512], path[600];
     size_t n;
     FILE *f;
     make_temp_dir(dir, sizeof dir, "rs64_settings");
     snprintf(path, sizeof path, "%s/settings.ini", dir);
-    rs64_settings_reset();
-    rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
     check(rs64_settings_save(path) == 1, "save works");
     f = fopen(path, "rb");
-    n = f != NULL ? fread(text, 1, sizeof text - 1, f) : 0;
+    n = f != NULL ? fread(text, 1, size - 1, f) : 0;
     text[n] = 0;
     if (f != NULL) {
         fclose(f);
     }
+}
+
+TEST(menu_art_is_saved_by_name) {
+    char text[2048];
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
+    saved_text(text, sizeof text);
     check(strstr(text, "menu_art=original\n") != NULL, "the file has menu_art=original");
+    rs64_settings_reset();
+}
+
+TEST(texture_filter_defaults_to_n64) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "the filter starts at N64");
+    check(strcmp(rs64_settings_label(RS64_SET_TEXTURE_FILTER), "TEXTURE FILTER") == 0, "the row is TEXTURE FILTER");
+    check(rs64_settings_values(RS64_SET_TEXTURE_FILTER) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_N64), "N64") == 0, "N64 label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP), "SHARP") == 0, "SHARP label");
+    check(RS64_SET_MENU_ART + 1 == RS64_SET_TEXTURE_FILTER && RS64_SET_TEXTURE_FILTER + 1 == RS64_SET_LOOK,
+          "it follows MENU ART and is the last row before the LOOK page");
+}
+
+TEST(texture_filter_file_values) {
+    check(load_text("texture_filter=sharp\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP,
+          "texture_filter=sharp loads");
+    check(load_text("texture_filter=n64\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64,
+          "texture_filter=n64 loads");
+    check(load_text("texture_filter=blurry\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64,
+          "an unknown value means N64");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
+    static const char *const older[] = {
+        "resolution=n64\n", "anti_aliasing=4x\n", "widescreen=fill\n", "frame_rate=60\n", "draw_distance=far\n",
+        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "look=remaster\n", "look_bloom=on\n",
+        "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
+    };
+    char file[1024] = "";
+    char text[2048];
+    size_t i;
+
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        strcat(file, older[i]);
+    }
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "a file without the key means N64");
+    rs64_settings_set(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP);
+    saved_text(text, sizeof text);
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        checkf(strstr(text, older[i]) != NULL, "saving keeps %s", older[i]);
+    }
+    check(strstr(text, "texture_filter=sharp\n") != NULL, "the file gains texture_filter=sharp");
     rs64_settings_reset();
 }
 

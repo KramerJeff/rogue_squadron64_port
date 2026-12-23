@@ -255,8 +255,11 @@ int rs64_pacing_log_drain(void) {
 void rs64_pacing_log_total(void) {
     long long panel;
     long long callbacks;
+    Rs64PacingStats total;
 
     rs64_pacing_log_drain();
     period(&panel, &callbacks);
-    write_stats(&pacing.total, "pacing total", panel, callbacks);
+    total = pacing.total;
+    total.breaks += (unsigned)__atomic_load_n(&dropped, __ATOMIC_ACQUIRE);
+    write_stats(&total, "pacing total", panel, callbacks);
 }

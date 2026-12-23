@@ -24,7 +24,6 @@
 #define WRAPS 3
 #define MIN_FILTERS 3
 #define SAMPLERS (WRAPS * WRAPS * MIN_FILTERS * 2 * 2 * 2)
-#define GROUND_MAX_LOD 2.0f
 #define UPLOAD_MIPS 1
 #define UPLOAD_WHOLE 2
 #define DEFAULT_WIDTH 320
@@ -393,8 +392,8 @@ static CachedTexture *new_texture(DrawCache *cache, const Rs64GfxTexture *t, int
 
 static void upload_mips(const Rs64GfxTexture *t, int mips) {
     int keep = (mips & RS64_MIPS_GROUND) != 0;
-    u32 levels = rs64_gfx_mip_levels(t->width, t->height);
-    u32 *texels = levels > 1 ? malloc((size_t)rs64_gfx_mip_texels(t->width, t->height) * sizeof(*texels)) : NULL;
+    u32 levels = rs64_gfx_mip_levels(t->width, t->height, mips);
+    u32 *texels = levels > 1 ? malloc((size_t)rs64_gfx_mip_texels(t->width, t->height, levels) * sizeof(*texels)) : NULL;
     const u32 *at = texels;
     u32 lvl;
 
@@ -405,8 +404,8 @@ static void upload_mips(const Rs64GfxTexture *t, int mips) {
     if (levels == 1) {
         return;
     }
-    rs64_gfx_build_mips(t->rgba, t->width, t->height, keep && t->clamp_s, keep && t->clamp_t, mips & RS64_MIPS_BLENDED,
-                        texels);
+    rs64_gfx_build_mips(t->rgba, t->width, t->height, levels, keep && t->clamp_s, keep && t->clamp_t,
+                        mips & RS64_MIPS_BLENDED, texels);
     for (lvl = 1; lvl < levels; lvl++) {
         u32 width = t->width >> lvl > 0 ? t->width >> lvl : 1;
         u32 height = t->height >> lvl > 0 ? t->height >> lvl : 1;
@@ -545,7 +544,7 @@ static GLuint sampler(int wrap_s, int wrap_t, int min, int linear, int aniso, in
             RS64_GL(glSamplerParameterf)(s, GL_TEXTURE_MAX_ANISOTROPY_EXT, max_aniso);
         }
         if (ground) {
-            RS64_GL(glSamplerParameterf)(s, GL_TEXTURE_MAX_LOD, GROUND_MAX_LOD);
+            RS64_GL(glSamplerParameterf)(s, GL_TEXTURE_MAX_LOD, RS64_GROUND_LAST_MIP);
         }
         samplers[at] = s;
     }

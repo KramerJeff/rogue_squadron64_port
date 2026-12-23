@@ -596,6 +596,10 @@ static void follow_aspect(void) {
     rs64_widescreen_set_original_art(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL);
 }
 
+static void follow_texture_filter(void) {
+    rs64_gles_set_sharp_textures(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP);
+}
+
 static void follow_size(void) {
     int w;
     int h;
@@ -612,6 +616,7 @@ static void follow_size(void) {
     }
     follow_anti_aliasing();
     follow_aspect();
+    follow_texture_filter();
 }
 
 static int open_context(int mode) {

@@ -367,6 +367,19 @@ TEST(the_cost_of_the_mips_is_told) {
     check(strstr(text, "survey mips: 2 textures, 5464 bytes more, 1 also drawn without; last picture 1, 2732 bytes\n") != NULL, text);
 }
 
+TEST(ground_mips_cost_two_levels) {
+    Rs64GfxDraw *d;
+    const char *text;
+
+    begin();
+    d = world();
+    d->st_in_texels = d->terrain = 1;
+    memset(&survey, 0, sizeof(survey));
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    text = report();
+    check(strstr(text, "survey mips: 1 textures, 2560 bytes more, 0 also drawn without; last picture 1, 2560 bytes\n") != NULL, text);
+}
+
 TEST(the_boot_logos_are_not_filtered) {
     begin();
     world();

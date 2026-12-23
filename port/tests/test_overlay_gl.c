@@ -167,8 +167,9 @@ TEST(settings_panel_blends_over_the_picture) {
     rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_FILL);
     rs64_settings_set(RS64_SET_HD_TEXTURES, 1);
     rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
+    rs64_settings_set(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP);
     tap(RS64_PAD_DPAD_UP);
-    check(rs64_panel_selected() == RS64_SET_MENU_ART, "MENU ART is the last row of GRAPHICS");
+    check(rs64_panel_selected() == RS64_SET_TEXTURE_FILTER, "TEXTURE FILTER is the last row of GRAPHICS");
     check_panel("GRAPHICS page");
     write_screen("panel_graphics.png");
     tap(RS64_PAD_DPAD_DOWN);

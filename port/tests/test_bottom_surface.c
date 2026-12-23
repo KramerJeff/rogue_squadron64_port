@@ -99,6 +99,10 @@ void rs64_gles_set_widescreen(int on) {
     (void)on;
 }
 
+void rs64_gles_set_sharp_textures(int on) {
+    (void)on;
+}
+
 unsigned int rs64_gles_generation(void) {
     return 0;
 }
