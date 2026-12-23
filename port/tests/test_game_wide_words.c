@@ -27,6 +27,12 @@ RS64_ZERO_STUB(guPerspective);
 RS64_ZERO_STUB(guScale);
 RS64_ZERO_STUB(guMtxCatL);
 
+static int long_view;
+
+int rs64_long_view(void) {
+    return long_view;
+}
+
 static struct DisplayListBuffer chunks[CHUNKS];
 
 static u32 mark_count(u32 mark) {
@@ -99,6 +105,31 @@ static int wide_words_in_a_frame(float aspect) {
         }
     }
     return words;
+}
+
+TEST(only_the_long_view_marks_the_far_sky) {
+    int first = -1;
+    int second = -1;
+    int i;
+    int j;
+
+    long_view = 0;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_FAR_SKY_MARK) == 0, "far sky: no word at the N64 draw distance");
+    long_view = 1;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    long_view = 0;
+    checkf(mark_count(RS64_FAR_SKY_MARK) == 2, "far sky: %u words in the long view, want one a camera",
+           (unsigned)mark_count(RS64_FAR_SKY_MARK));
+    for (i = 0; i < CHUNKS; i++) {
+        for (j = 0; j < 0x20; j++) {
+            if (chunks[i].displayList[j].words.w0 == RS64_FAR_SKY_MARK) {
+                second = first < 0 ? second : (int)chunks[i].displayList[j].words.w1;
+                first = first < 0 ? (int)chunks[i].displayList[j].words.w1 : first;
+            }
+        }
+    }
+    checkf(first == 1 && second == 0, "far sky: %d for the mission camera and %d for the other", first, second);
 }
 
 TEST(no_widescreen_words_at_off) {

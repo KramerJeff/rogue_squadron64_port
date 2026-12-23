@@ -92,6 +92,7 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_WIDE_MARK_AREA 0x00575301u
 #define RS64_WIDE_MARK_SHIFT 0x00575302u
 #define RS64_WIDE_MARK_STRETCH 0x00575303u
+#define RS64_FAR_SKY_MARK 0x00575401u
 #define RS64_CUTSCENE_FOV 49.330357f
 #define RS64_CUTSCENE_FULL_FOV 62.354587f
 static inline int rs64_cutscene_height(int full) {

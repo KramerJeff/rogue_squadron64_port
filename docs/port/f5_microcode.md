@@ -240,3 +240,8 @@ lists at Off are unchanged.
 - `w0` 0x00575303 (stretch): `w1` 1 maps N64 x 0 to the screen width onto the whole target for the following draws, 0
   stops it. The rows are the picture's, zoom included; the zoom does not change x. `drawGlyphGrid` writes it around the
   black swipe and the full-screen fades.
+
+A fourth word, `w0` 0x00575401 (far sky), does not depend on widescreen: `setupCameraMatrices` writes it only while the
+view is long (DRAW DISTANCE Far or Max, `rs64_long_view`), with `w1` 1 for the mission camera and 0 for others. Under it,
+draws with a fixed depth (`G_ZS_PRIM`) of 32688 or more and no depth test, which is only the sky, are put at the far
+plane. It is also cleared at the start of every list.

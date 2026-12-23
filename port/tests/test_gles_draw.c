@@ -218,6 +218,46 @@ TEST(depth_test) {
     check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: farther quad drawn second loses");
 }
 
+static const u8 *tower_behind_the_dome(u8 far_sky, u32 depth_source, u16 prim_z) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+    Rs64GfxDraw *d;
+
+    begin();
+    depth_clear();
+    d = draw(G_CYC_1CYCLE, Z_UPD | depth_source, cc);
+    d->far_sky = far_sky;
+    d->prim_z = prim_z;
+    clip_quad(0.5f, 0, 0, 255);
+    d = draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    d->far_sky = far_sky;
+    clip_quad(0.9f, 255, 0, 0);
+    render();
+    return pixel(32, 32);
+}
+
+TEST(mist_in_front_of_an_object_keeps_its_own_depth_under_the_far_sky) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+    Rs64GfxDraw *d;
+
+    begin();
+    depth_clear();
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(0.5f, 255, 0, 0);
+    d = draw(G_CYC_1CYCLE, G_RM_ZB_XLU_SURF | G_RM_ZB_XLU_SURF2 | G_ZS_PRIM, cc);
+    d->far_sky = 1;
+    d->prim_z = 32703;
+    clip_quad(0.0f, 0, 0, 255);
+    render();
+    check(near_rgb(pixel(32, 32), 0, 0, 255, 0), "far sky: near mist with a far fixed depth still covers the object");
+}
+
+TEST(a_sky_at_the_far_plane_leaves_far_objects_whole) {
+    check(near_rgb(tower_behind_the_dome(1, G_ZS_PRIM, 32702), 255, 0, 0, 0), "far sky: the object shows over the sky");
+    check(near_rgb(tower_behind_the_dome(0, G_ZS_PRIM, 32702), 0, 0, 255, 0), "far sky: without the mark the dome hides it");
+    check(near_rgb(tower_behind_the_dome(1, G_ZS_PIXEL, 32702), 0, 0, 255, 0), "far sky: a draw with its own depth keeps it");
+    check(near_rgb(tower_behind_the_dome(1, G_ZS_PRIM, 0), 0, 0, 255, 0), "far sky: a near fixed depth changes nothing");
+}
+
 TEST(clip_y_grows_down) {
     Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
 

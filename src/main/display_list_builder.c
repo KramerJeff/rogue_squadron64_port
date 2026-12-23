@@ -3827,6 +3827,12 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = rs64_screen_area(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
         gDisplayListHead++;
     }
+    if (rs64_long_view()) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_FAR_SKY_MARK;
+        gDisplayListHead->words.w1 = gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam;
+        gDisplayListHead++;
+    }
 
     if (frameStateF32(&gFrameRenderState.fogNear) <= gNearPlane) {
         scale = gNearPlane * 256.0f;

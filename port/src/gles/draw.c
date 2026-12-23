@@ -28,6 +28,7 @@
 #define UPLOAD_WHOLE 2
 #define DEFAULT_WIDTH 320
 #define DEFAULT_HEIGHT 240
+#define FAR_PRIM_Z 32688
 
 typedef struct {
     u64 key;
@@ -69,7 +70,7 @@ typedef struct {
     float tc[2][4];
     float fb[2], ymap[2];
     float xoff, lod;
-    s32 screen, pad;
+    s32 screen, far_sky;
 } DrawConstants;
 
 typedef struct DrawState {
@@ -651,6 +652,10 @@ static void depth_state(const Rs64GfxDraw *d, u32 cycle, int out_h, DrawState *s
     }
 }
 
+static int at_far_plane(const Rs64GfxDraw *d) {
+    return d->far_sky && (d->othermode_l & (G_ZS_PRIM | Z_CMP)) == G_ZS_PRIM && d->prim_z >= FAR_PRIM_Z;
+}
+
 typedef struct {
     float sx;
     float ox;
@@ -895,6 +900,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         colour(k.blend, d->blend_color);
         k.lod = d->prim_lod_frac / 255.0f;
         k.screen = d->screen_space ? 1 : 0;
+        k.far_sky = at_far_plane(d);
         memcpy(k.vp_scale, d->viewport_scale, sizeof(k.vp_scale));
         memcpy(k.vp_trans, d->viewport_trans, sizeof(k.vp_trans));
         k.fb[0] = stretch ? fb_w : view_w;
