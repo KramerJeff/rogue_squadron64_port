@@ -53,6 +53,7 @@ typedef struct {
     int kind;
     int slot;
     Run *run;
+    int counts_to_exit;
 } Item;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -789,7 +790,7 @@ static void exit_shot(int (*write)(void *path), const char *path, const char *wh
     fflush(stdout);
 }
 
-static void shown(void) {
+static void shown(int counts_to_exit) {
     const char *path = NULL;
     const char *bottom_path = NULL;
     int done = 0;
@@ -806,7 +807,7 @@ static void shown(void) {
     bottom_present();
     pthread_mutex_lock(&lock);
     presented++;
-    if (exit_countdown > 0) {
+    if (counts_to_exit && exit_countdown > 0) {
         exit_countdown--;
     }
     if (exit_countdown == 0) {
@@ -986,7 +987,7 @@ static void *present_main(void *unused) {
             render_ns += now_ns() - draw_start;
             finish(&item, 0);
         } else if (item.kind == ITEM_SHOW) {
-            shown();
+            shown(item.counts_to_exit);
         } else {
             finish(&item, item.run->fn(item.run->arg));
         }
@@ -1095,6 +1096,7 @@ void rs64_present_show(u32 colour_image) {
     }
     tell(RS64_SHOW_ASKED);
     pthread_mutex_lock(&lock);
+    item.counts_to_exit = exit_countdown >= 0;
     queued = enqueue_locked(item);
     pthread_mutex_unlock(&lock);
     if (!queued) {

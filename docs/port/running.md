@@ -117,6 +117,8 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_ASSET_TRACE` (any value) | Print a line for each converted asset |
 | `RS64_IMAGE_TRIES` | Internal: counts re-executions while `rs64` looks for a good load address. Do not set it |
 | `RS64_AUDIO_CAPTURE=<dir>` | Debug: record each audio task into the folder, for the replay check |
+| `RS64_AUDIO_SLOW=<ms>` | Debug: hold every audio task back by this long before it runs, to show faults in how the game waits for one |
+| `RS64_CLOCK_SPEED=<1-16>` | Desktop only: run video, audio and game time this many times faster than the real clock (see [`testing.md`](testing.md)) |
 | `RS64_DRAW_SURVEY=1\|paint` | Debug: print what kinds of draws make up each picture; `paint` also colours them |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
 | `RS64_MISSION_STATE=<file>` | Debug: write the pad, random seed, object count and state hashes of every mission frame. Use with `--fixed-step` and compare two runs with `cmp` |

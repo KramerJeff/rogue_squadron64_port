@@ -887,3 +887,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Sprites (2026-12-23)
 
 - **Sprites follow the microcode:** the 0xBD sprite sets the primitive colour, sets the fog colour with the vertex's fog as alpha, and turns and mirrors by its mode bits; this replaces the 2c Task 11 and 3b Task 5 rulings — why: the microcode's own routine does so (`f5_microcode.md`). Before, sprites were tinted by a leftover primitive colour and mixed fully into the fog colour, so explosions, smoke and laser flashes were flat fog-coloured clouds
+
+## Fast clock for the game tests (2026-12-23)
+
+- **Fast clock:** the `boot` and `menus` tests run with `RS64_CLOCK_SPEED=8`, which speeds up the video, audio and game clocks together (`port/src/os/host_clock.c`). Tests about real time, and tests that match the bottom screen during a flight or a held screen between runs, keep normal speed (`docs/port/testing.md`), and no test or frame count was removed. `look_grading` takes up to 8 pictures of level 5 at each look and needs one exact match between them, because two flight pictures can be one frame apart (it failed on `master` too, 1 run in 5 under load) — why: about nine tenths of a game test was waiting for the 60 Hz clock, and a fixed-step mission gives the same 600 state lines at 1 and at 8 — cost if wrong: a fault that shows only at normal speed is left to the real-time tests and play on the device

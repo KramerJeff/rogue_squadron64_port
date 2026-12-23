@@ -46,6 +46,26 @@ Owner decisions of 2026-12-17 and 2026-12-19. Every port plan and agent brief ci
   only the failing tests for several rounds under load, then do the one full run.
 - New behaviour is written test first: the test is seen failing before the code exists.
 
+## The fast clock
+
+`RS64_CLOCK_SPEED=<1-16>` (desktop only) makes video, audio and game time in `rs64` run that many times faster than
+the real clock. The hang watchdog and `--timeout` stay on the real clock, and a window drops display pacing.
+
+Every test labelled `boot` or `menus` runs at 8. `rs64_speed_up_game_tests`, called at the end of both `CMakeLists.txt`
+files, sets it, so a new game test gets it with no extra work. Tests that need normal speed are listed there as
+`REAL_TIME`:
+
+- Tests about real time: `title_rate`, `boot_pause`, `boot_audio` and `mission_app_pause`. `frame_rate_parity` is
+  `slow`, so it also runs in real time.
+- Tests that need the same bottom screen from two runs, or a run and a saved picture, during a flight: `bottom_medals`,
+  `bottom_page_state` and `golden_bottom`. The bottom screen shows the newest flight data when it is drawn, not that of
+  a fixed frame. Put a new test of this kind on the list.
+- Tests that need the same held `--screen` picture from two runs: `debug_logs`, `look_n64_same_picture`,
+  `texture_filter` and `backdrop_pack_original`. A held scene still drifts a little from frame to frame.
+
+`golden_mission` and `golden_demo` run at 8 and skip for want of a reference. If one gets a reference, put it on the
+list first. To run a game test at normal speed by hand, start `rs64` without the variable.
+
 ## Kinds of test
 
 ### Port unit tests (`port/tests/test_*.c`)
@@ -110,6 +130,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 |---|---|
 | `boot_title` | Boots headless to `title_screen`; fails on any opcode `handled no`, silent audio or a list at the command limit |
 | `boot_gfx_tasks`, `boot_audio`, `boot_audio_capture` | Graphics tasks reach the renderer; the WAV dump is audible; capture works (it writes to `TMPDIR` or `/tmp`: on a busy `/mnt/c` the writes hold up the game until it times out) |
+| `boot_audio_slow` | The boot reaches the title with every audio task held back 12 ms |
 | `boot_demo_repeat`, `mission_fixed_repeat` | The demo, and a fixed-step mission, reach the same frame with the same craft position twice |
 | `boot_pause`, `mission_app_pause` | Pause and resume, in the menus and in a mission |
 | `boot_run_log`, `settings_startup`, `title_rate` | The run log; settings at start-up; the title's frame rate |

@@ -1,6 +1,6 @@
 #include <pthread.h>
-#include <time.h>
 
+#include "host_clock.h"
 #include "os_internal.h"
 #include <PR/os_vi.h>
 
@@ -61,12 +61,6 @@ static long long acc_at_ns;
 static long long display_period_ns;
 static int long_frames;
 
-static long long mono_ns(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long)t.tv_sec * 1000000000LL + t.tv_nsec;
-}
-
 void (*rs64_vi_resume_hook)(void);
 
 void rs64_vi_pause(int on) {
@@ -106,7 +100,7 @@ void rs64_vi_display_pacing(int on) {
     display = on != 0;
     resync = 1;
     last_frame_ns = 0;
-    last_tick_ns = mono_ns();
+    last_tick_ns = rs64_host_now_ns();
     pthread_cond_broadcast(&vi_resumed);
     pthread_mutex_unlock(&vi_lock);
 }
@@ -195,16 +189,15 @@ int rs64_vi_display_frame(long long frame_ns) {
     return due;
 }
 
-static int display_fallback_locked(struct timespec *until) {
-    long long now = mono_ns();
+static int display_fallback_locked(long long *until) {
+    long long now = rs64_host_now_ns();
     long long due = last_frame_ns + PERIOD_NS * 3 / 2;
 
     if (due < last_tick_ns + PERIOD_NS) {
         due = last_tick_ns + PERIOD_NS;
     }
     if (now < due) {
-        until->tv_sec = due / 1000000000LL;
-        until->tv_nsec = due % 1000000000LL;
+        *until = due;
         return 0;
     }
     last_tick_ns = now - due < PERIOD_NS ? due : now;
@@ -214,36 +207,31 @@ static int display_fallback_locked(struct timespec *until) {
 }
 
 static void *vi_main(void *p) {
-    struct timespec next;
-    clock_gettime(CLOCK_MONOTONIC, &next);
+    long long next = rs64_host_now_ns();
     for (;;) {
         pthread_mutex_lock(&vi_lock);
         if (paused) {
             while (paused) {
                 pthread_cond_wait(&vi_resumed, &vi_lock);
             }
-            clock_gettime(CLOCK_MONOTONIC, &next);
-            last_tick_ns = mono_ns();
+            next = rs64_host_now_ns();
+            last_tick_ns = rs64_host_now_ns();
         }
         if (display) {
-            struct timespec until;
+            long long until;
             int fallback = display_fallback_locked(&until);
             pthread_mutex_unlock(&vi_lock);
             if (fallback) {
                 rs64_vi_retrace();
             } else {
-                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL);
+                rs64_host_sleep_until_ns(until);
             }
-            clock_gettime(CLOCK_MONOTONIC, &next);
+            next = rs64_host_now_ns();
             continue;
         }
         pthread_mutex_unlock(&vi_lock);
-        next.tv_nsec += 1000000000L / 60;
-        if (next.tv_nsec >= 1000000000L) {
-            next.tv_nsec -= 1000000000L;
-            next.tv_sec++;
-        }
-        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+        next += PERIOD_NS;
+        rs64_host_sleep_until_ns(next);
         rs64_vi_retrace();
     }
     return NULL;

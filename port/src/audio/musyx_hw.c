@@ -164,6 +164,14 @@ static void submit_task(void) {
     rs64_synth.taskRunning = 1;
 }
 
+static void wait_for_task(void) {
+    if (rs64_synth.taskRunning != 0) {
+        osRecvMesg(&gAudioTaskDoneMesgQueue, NULL, OS_MESG_BLOCK);
+        yieldFromSpThread();
+        rs64_synth.taskRunning = 0;
+    }
+}
+
 static void musyxSynthFrame(void) {
     u32 start;
     u16 now;
@@ -226,11 +234,7 @@ static void musyxSynthFrame(void) {
             rs64_synth.blocksOwed -= blocks;
         }
         streamCorrectLoops();
-        if (rs64_synth.taskRunning != 0) {
-            osRecvMesg(&gAudioTaskDoneMesgQueue, NULL, OS_MESG_BLOCK);
-            yieldFromSpThread();
-            rs64_synth.taskRunning = 0;
-        }
+        wait_for_task();
         submit_task();
         rs64_synth.bufferIndex ^= 1;
         if (gMusyXActiveFlag != 0) {
@@ -493,21 +497,29 @@ s32 reapplyAudioConfig(s32 *mixFrq, u8 voices, u16 mixerParam, s32 flags) {
     return 0;
 }
 
+static void finish_last_frame(void) {
+    factor5QueueBlock();
+    if (rs64_synth.dmaBusy != 0) {
+        osRecvMesg(&decode_queue, NULL, OS_MESG_BLOCK);
+        rs64_synth.dmaBusy = 0;
+    }
+    wait_for_task();
+    factor5QueueSignal();
+}
+
 static void stop_synth(void) {
     rs64_synth.blocksOwed = 0x10;
     while (rs64_synth.blocksOwed > 0) {
         osYieldThread();
     }
     cb_unregister(musyxSynthFrame);
+    finish_last_frame();
     if (rs64_synth.echo != NULL) {
         rs64_synth.echo = NULL;
         rs_free(NULL);
     }
     if (echo_buffer != NULL) {
         rs_free(echo_buffer);
-    }
-    while (rs64_synth.dmaBusy != 0) {
-        osYieldThread();
     }
     rs_free(rs64_synth.dmaJobs);
     rs_free(ring_buffers);

@@ -122,7 +122,16 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
 void rs64_game_request_pause(int pause) {
 }
 
+static int exit_expected;
+static int exited;
+
 void rs64_exit(int code) {
+    if (load(&exit_expected)) {
+        store(&exited, 1);
+        for (;;) {
+            sleep_ms(1000);
+        }
+    }
     exit(code);
 }
 
@@ -273,6 +282,31 @@ TEST(held_present_thread) {
     rs64_present_surface_restored();
     submit_and_show();
     check(wait_presented_above(shown, 1000), "held: frames are shown again once the thread lets go and the surface is back");
+}
+
+TEST(exit_counts_only_frames_asked_for_after_it) {
+    const char *path = "test_present_lifecycle_exit.png";
+    u32 before = rs64_present_presented();
+
+    store(&hold_forever, 1);
+    submit_and_show();
+    check(wait_for(&drawing, 1, 1000), "exit: the present thread is held in a draw");
+    rs64_present_show(0);
+    rs64_present_show(0);
+    store(&exit_expected, 1);
+    rs64_present_screenshot_at_exit(path);
+    check(rs64_present_exit_after_frames(3), "exit: a screenshot arms the countdown");
+    store(&hold_forever, 0);
+    store(&release_hold, 1);
+    check(wait_presented_above(before + 2, 1000), "exit: the three queued frames are shown");
+    rs64_present_show(0);
+    rs64_present_show(0);
+    check(wait_presented_above(before + 4, 1000), "exit: two new frames are shown");
+    sleep_ms(50);
+    check(!load(&exited), "exit: frames queued before do not count");
+    rs64_present_show(0);
+    check(wait_for(&exited, 1, 1000), "exit: the third new frame ends the run");
+    remove(path);
 }
 
 int main(void) {
