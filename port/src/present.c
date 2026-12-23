@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app_pause.h"
 #include "bottom/layout.h"
 #include "bottom/placement.h"
 #include "frame_stats.h"
@@ -91,6 +92,7 @@ static Rs64GfxFrame bottom_frame;
 static Rs64BottomState bottom_state;
 static u32 bottom_sequence;
 static unsigned int bottom_generation;
+static unsigned int bottom_settings;
 static int bottom_drawn;
 static int bottom_blit;
 static const Rs64BottomSurfaceOps *bottom_ops;
@@ -105,6 +107,14 @@ static void (*pace_frame)(long long ns);
 static long long next_idle_ns;
 static int swap_trust;
 static int blocking_run;
+
+void (*rs64_present_show_hook)(int event);
+
+static void tell(int event) {
+    if (rs64_present_show_hook != NULL) {
+        rs64_present_show_hook(event);
+    }
+}
 
 static int bottom_available_locked(void) {
     return context_up && !bottom_lost && bottom_latest != NULL && bottom_build != NULL &&
@@ -336,6 +346,7 @@ static int window_present(int timed) {
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     window_text_draw(w, h, tw, th);
     if (timed) {
+        tell(RS64_SHOW_SWAP);
         rs64_perf_begin(RS64_PERF_SWAP);
     }
     start = now_ns();
@@ -344,6 +355,9 @@ static int window_present(int timed) {
         rs64_perf_end(RS64_PERF_SWAP);
     }
     now = now_ns();
+    if (timed) {
+        tell(RS64_SHOW_SWAPPED);
+    }
     if (!timed && now - start >= BLOCKING_SWAP_NS) {
         blocking_run++;
         if (blocking_run >= BLOCKING_RUN) {
@@ -368,6 +382,7 @@ static int window_present(int timed) {
 void rs64_present_window_event(int event) {
     if (window_shown(event) == 0) {
         rs64_present_surface_lost();
+        rs64_app_pause_request();
         rs64_game_request_pause(1);
     } else if (window_shown(event) == 1) {
         rs64_present_surface_restored();
@@ -408,10 +423,11 @@ void rs64_present_app_event(unsigned int type) {
     if (type == SDL_APP_WILLENTERBACKGROUND) {
         rs64_present_surface_lost();
         rs64_game_hush();
+        rs64_app_pause_request();
         rs64_game_request_pause(1);
     } else if (type == SDL_APP_DIDENTERFOREGROUND) {
         rs64_present_surface_restored();
-        rs64_game_request_pause(0);
+        rs64_game_request_pause(rs64_panel_open());
     }
 }
 
@@ -581,6 +597,11 @@ static void follow_aspect(void) {
         rs64_widescreen_set_current(4.0f / 3.0f);
     }
     rs64_gles_set_widescreen(wide);
+    rs64_widescreen_set_original_art(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL);
+}
+
+static void follow_texture_filter(void) {
+    rs64_gles_set_sharp_textures(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP);
 }
 
 static void follow_size(void) {
@@ -599,6 +620,7 @@ static void follow_size(void) {
     }
     follow_anti_aliasing();
     follow_aspect();
+    follow_texture_filter();
 }
 
 static int open_context(int mode) {
@@ -641,6 +663,7 @@ static int write_screenshot(void *path) {
 }
 
 static int bottom_refresh(void) {
+    unsigned int settings = rs64_settings_generation();
     Rs64BottomLatest latest;
     Rs64BottomBuild build;
 
@@ -659,13 +682,15 @@ static int bottom_refresh(void) {
         bottom_drawn = 0;
     }
     latest(&bottom_state);
-    if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_generation == rs64_gles_generation()) {
+    if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_settings == settings &&
+        bottom_generation == rs64_gles_generation()) {
         return 0;
     }
     rs64_perf_count(RS64_PERF_BOTTOM_REBUILDS, 1);
     build(&bottom_state, &bottom_frame);
     rs64_gles_draw_frame_to(bottom_target, &bottom_frame);
     bottom_sequence = bottom_state.sequence;
+    bottom_settings = settings;
     bottom_generation = rs64_gles_generation();
     bottom_drawn = 1;
     bottom_blit = 1;
@@ -703,6 +728,13 @@ static void bottom_present(void) {
         bottom_worst_ns = took;
     }
     bottom_shows++;
+}
+
+static void bottom_follow_settings(void) {
+    if (bottom_drawn && bottom_settings != rs64_settings_generation() && !surface_released &&
+        rs64_present_surface_ok()) {
+        bottom_present();
+    }
 }
 
 static int write_bottom_screenshot(void *path) {
@@ -750,12 +782,16 @@ static void shown(void) {
     const char *path = NULL;
     const char *bottom_path = NULL;
     int done = 0;
+    int swapped = 0;
 
     count_frame();
 
 #ifdef RS64_HAVE_SDL2
-    window_present(1);
+    swapped = window_present(1);
 #endif
+    if (!swapped) {
+        tell(rs64_present_surface_ok() ? RS64_SHOW_NO_WINDOW : RS64_SHOW_LOST);
+    }
     bottom_present();
     pthread_mutex_lock(&lock);
     presented++;
@@ -916,6 +952,7 @@ static void *present_main(void *unused) {
                 panel_tick();
             }
 #endif
+            bottom_follow_settings();
             continue;
         }
         item = queue[queue_head];
@@ -926,6 +963,9 @@ static void *present_main(void *unused) {
         pthread_mutex_unlock(&lock);
 
         if (released) {
+            if (item.kind == ITEM_SHOW) {
+                tell(RS64_SHOW_LOST);
+            }
             finish(&item, -1);
         } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
@@ -1037,13 +1077,18 @@ void rs64_present_submit(Rs64GfxFrame *f) {
 
 void rs64_present_show(u32 colour_image) {
     Item item = {ITEM_SHOW, 0, NULL};
+    int queued;
 
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return;
     }
+    tell(RS64_SHOW_ASKED);
     pthread_mutex_lock(&lock);
-    enqueue_locked(item);
+    queued = enqueue_locked(item);
     pthread_mutex_unlock(&lock);
+    if (!queued) {
+        tell(RS64_SHOW_LOST);
+    }
 }
 
 void rs64_present_screenshot_at_exit(const char *path) {

@@ -7,6 +7,7 @@ if(ANDROID)
 endif()
 
 option(RS64_OPTIMIZE "Compile the game with -O2 and the port with -O3; OFF compiles both with -O0" ON)
+option(RS64_PACING_LOG "Android: build a librs64.so that logs when each frame reaches the screen; never ship it" OFF)
 if(RS64_OPTIMIZE)
     set(RS64_OPT_FLAGS -O2)
 else()
@@ -169,13 +170,19 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
     rs64_add_game_test(test_game_pool)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
+    rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c)
+    rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
         ${RS64_ROOT}/port/tests/game_actor_pg_view.c
         ${RS64_ROOT}/port/tests/game_actor_debris_view.c ${RS64_ROOT}/port/tests/game_actor_radar_dish_view.c
         ${RS64_ROOT}/port/tests/game_actor_toward_view.c)
     rs64_add_game_test(test_game_save_slots)
-    rs64_add_game_test(test_game_format_text)
+    rs64_add_game_test(test_game_format_text ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_cutscene_fade ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_cutscene_debris ${RS64_ROOT}/port/src/rdram.c)
+    set_target_properties(test_game_cutscene_debris test_game_cutscene_debris_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_options(test_game_cutscene_debris PRIVATE -pie)
     rs64_add_game_test(test_game_letter_wheel)
     rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
@@ -193,8 +200,16 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c
         ${RS64_ROOT}/port/tests/game_hit_query_view.c ${RS64_ROOT}/port/tests/game_hit_answer_view.c)
     rs64_add_game_test(test_game_hangar)
-    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/src/mission_overlay/npc_actor_helpers.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_far_view ${RS64_ROOT}/port/tests/game_far_at_st_view.c ${RS64_ROOT}/port/tests/game_far_at_pt_view.c ${RS64_ROOT}/port/tests/game_far_at_at_view.c
+        ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/object_collision.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_far_props ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c
+        ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c ${RS64_ROOT}/src/main/npc_slots.c
+        ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
+        ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
@@ -221,6 +236,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_speech ${RS64_ROOT}/port/src/audio/gsm.c ${RS64_ROOT}/port/src/fn_handle.c
         ${RS64_ROOT}/port/src/byteswap.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
+    rs64_add_game_test(test_game_trail)
     rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
         ${RS64_ROOT}/port/tests/game_phased_view.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
@@ -233,18 +249,31 @@ if(NOT ANDROID)
     set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/perf.c
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
-    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_ROOT}/port/src/bottom/page.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
+    rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
+        ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_game_exit_fade PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_art ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_art PRIVATE Threads::Threads)
     target_compile_options(test_bottom_art_objects PRIVATE -fsanitize=thread)
     target_link_options(test_bottom_art PRIVATE -fsanitize=thread)
     add_test(NAME test_bottom_art_rom COMMAND test_bottom_art rom ${RS64_ROOT}/rogue_squadron.z64)
     set_tests_properties(test_bottom_art_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS boot)
+    set(RS64_LEVEL_SCRIPT_SOURCES ${RS64_GAME_SOURCES})
+    list(FILTER RS64_LEVEL_SCRIPT_SOURCES INCLUDE REGEX "/src/mission_overlay/level_objective_handling/")
+    rs64_add_game_test(test_bottom_medals ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/assets/medal_info.c
+        ${RS64_ROOT}/src/menu_overlay/medals_and_rank.c ${RS64_ROOT}/src/mission_overlay/objective_tracking.c
+        ${RS64_LEVEL_SCRIPT_SOURCES} ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_medals PRIVATE Threads::Threads)
+    add_test(NAME test_bottom_medals_rom COMMAND test_bottom_medals rom ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(test_bottom_medals_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS unit)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake test_game_wake_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -263,13 +292,14 @@ if(NOT ANDROID)
     target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
     target_compile_options(test_game_player_render_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
-    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+    rs64_add_game_test(test_game_mission_cutscene ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
@@ -280,13 +310,14 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c
-    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c)
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/screen_area.c
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
+    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -299,7 +330,7 @@ function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
-        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c)
+        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     if(with_sdl)
@@ -364,10 +395,15 @@ if(ANDROID)
             COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DREADELF=${CMAKE_READELF}
             -P ${RS64_ROOT}/port/tests/check_lib_exports.cmake)
         set_tests_properties(librs64_exports_only_entry_points PROPERTIES LABELS unit)
-        add_test(NAME librs64_no_debug_code
-            COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
-            -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
-        set_tests_properties(librs64_no_debug_code PROPERTIES LABELS unit)
+        if(RS64_PACING_LOG)
+            target_compile_definitions(rs64_lib PRIVATE RS64_PACING_LOG)
+            target_link_libraries(rs64_lib PRIVATE rs64_debug)
+        else()
+            add_test(NAME librs64_no_debug_code
+                COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DDEBUG_LIB=$<TARGET_FILE:rs64_debug> -DREADELF=${CMAKE_READELF}
+                -P ${RS64_ROOT}/port/tests/check_no_debug_code.cmake)
+            set_tests_properties(librs64_no_debug_code PROPERTIES LABELS unit)
+        endif()
     else()
         message(STATUS "No SDL2 source at ${RS64_SDL2_ANDROID_DIR}, so librs64.so is not built; run tools/port/fetch_sdl2.sh")
     endif()
@@ -527,6 +563,18 @@ if(NOT ANDROID)
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_fixed_repeat -DSCRIPT=${RS64_ROOT}/port/tests/scripts/to_mission.txt
         "-DMILESTONE=mission_frame#5" -DTIMEOUT=900 -DARGS=--fixed-step -P ${RS64_ROOT}/port/tests/mission_repeat.cmake)
     set_tests_properties(mission_fixed_repeat PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1900 LABELS boot)
+    add_test(NAME mission_slow_same
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_slow.cmake)
+    set_tests_properties(mission_slow_same PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 700 LABELS boot)
+    add_test(NAME mission_draw_distance
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_distance.cmake)
+    set_tests_properties(mission_draw_distance PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
+    add_test(NAME mission_draw_limits
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_limits.cmake)
+    set_tests_properties(mission_draw_limits PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
     add_test(NAME golden_mission
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=mission -DTIMEOUT=900
@@ -608,6 +656,32 @@ if(NOT ANDROID)
     rs64_add_mission_test(level_load_then_menu "" title_screen ARGS --mission 1 --complete-mission 30
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
+    rs64_add_rom_test(look_n64_same_picture SCRIPT look_n64_same_picture.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    set(wide_views 16:9=854x480@@fill=1200x540)
+    rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            -DARGS=--mission@@1@@--complete-mission@@30@@--exit-at@@swipe_half)
+    rs64_add_rom_test(wide_flight SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_flight -DCHECK=flight -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            "-DARGS=--mission@@0@@--exit-at@@mission_frame#5")
+    rs64_add_rom_test(wide_pause SCRIPT wide_screen.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=wide_pause -DCHECK=dim -DVIEWS=${wide_views} -DPYTHON=${Python3_EXECUTABLE}
+            -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause.txt@@--exit-at@@pause_menu
+            "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
+    rs64_add_rom_test(bottom_logo SCRIPT bottom_logo.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_logo -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_medals SCRIPT bottom_medals.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_medals -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_page_state SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_page_state -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_exit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_exit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=mission_complete
+            -DARGS=--mission@@1@@--complete-mission@@30)
+    rs64_add_rom_test(bottom_exit_quit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_exit_quit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=pause_menu
+            -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause_abort.txt)
     add_test(NAME rs64_rejects_mission_demo
         COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_flag_conflict.py $<TARGET_FILE:rs64>)
     set_tests_properties(rs64_rejects_mission_demo PROPERTIES LABELS unit)

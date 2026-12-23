@@ -165,6 +165,34 @@ TEST(hangar_view_reads_as_a_scene_camera) {
     check(offsetof(struct HangarView, mtx) == offsetof(struct SceneViewCamera, mtx), "hangar view matrix");
 }
 
+static void shadow_corners(u16 texture, u32 middle, u32 right, const char *name) {
+    static struct ShadowHob hob;
+    u8 color[4] = { 0, 0, 0, 0xFF };
+    int k;
+    int i;
+
+    hangarInitializeShipShadowHob(&hob, texture, color);
+    for (k = 0; k < 4; k++) {
+        struct ShadowFace *f = &hob.faces[k];
+        u32 st[4];
+
+        __builtin_memcpy(st, (u8 *)f + (f->stuffedData & 0x3F) * 4, sizeof(st));
+        for (i = 0; i < 4; i++) {
+            u32 column = f->vtx[i] % 3;
+            u32 want = (column == 0 ? 0 : column == 1 ? middle : right) << 16 | (u32)(f->vtx[i] / 3) * 0x800;
+            checkf(st[i] == want, "%s shadow, face %d corner %d: texture word %08x, want %08x", name, k, i,
+                   (unsigned)st[i], (unsigned)want);
+        }
+    }
+}
+
+TEST(shadow_pictures_run_across_the_ship) {
+    gCraftShadowTextureIds[5] = 0x55;
+    gCraftShadowTextureIds[12] = 0x56;
+    shadow_corners(7, 0x1000, 0, "mirrored");
+    shadow_corners(0x55, 0x800, 0x1000, "whole");
+}
+
 TEST(shadow_faces_read_in_native_order) {
     static const u16 expected[4][4] = { { 0, 3, 4, 1 }, { 1, 4, 5, 2 }, { 3, 6, 7, 4 }, { 4, 7, 8, 5 } };
     static struct ShadowHob hob;

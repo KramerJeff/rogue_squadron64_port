@@ -5,6 +5,10 @@
 
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
+#include "../src/draw_distance.h"
+#include "../src/draw_room.h"
+#include "../src/far_props.h"
+#include "../src/screen_boot.h"
 
 #define RS64_BE8(i) ((i) ^ 3)
 #define RS64_BE16(o) ((o) ^ 2)
@@ -46,6 +50,7 @@ void rs64_mission_note(int level, int craft);
 int rs64_first_demo(int current);
 void rs64_overlay_restore(int overlay);
 void rs64_cont_consumed(void);
+void rs64_cont_fresh(void *pad);
 void rs64_exit(int code);
 void rs64_os_idle(void);
 void rs64_swap32(void *p, unsigned long nwords);
@@ -78,6 +83,8 @@ void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(unsigned int rdram_addr, const char *asset_key, unsigned short width, unsigned short height);
 void rs64_gfx_set_pending_asset_key(const char *asset_key);
 void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
+void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, unsigned short tile_width,
+                                        unsigned short tile_height, unsigned short width, unsigned short height);
 void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);
 void rs64_gfx_on_texture_arena_free(unsigned int freed_addr, unsigned int freed_size, unsigned int arena_end);
 void rs64_gfx_name_level_tile(unsigned int rdram_addr, unsigned int index);
@@ -85,12 +92,34 @@ void rs64_gfx_clear_texture_tags(void);
 
 #define RS64_WIDE_MARK_AREA 0x00575301u
 #define RS64_WIDE_MARK_SHIFT 0x00575302u
+#define RS64_WIDE_MARK_STRETCH 0x00575303u
+#define RS64_FAR_SKY_MARK 0x00575401u
+#define RS64_CUTSCENE_FOV 49.330357f
+#define RS64_CUTSCENE_FULL_FOV 62.354587f
+static inline int rs64_cutscene_height(int full) {
+    return full * 170 / 224;
+}
+static inline float rs64_n64_view(float fov, int *height) {
+    if (fov != RS64_CUTSCENE_FULL_FOV) {
+        return fov;
+    }
+    *height = rs64_cutscene_height(*height);
+    return RS64_CUTSCENE_FOV;
+}
 float rs64_widescreen_x_scale(float aspect);
 float rs64_widescreen_current(void);
 float rs64_widescreen_wide_scale(void);
 int rs64_widescreen_hud_shift(int x, int screen_width);
 void rs64_widescreen_shift_set(const void *key, int dx);
 int rs64_widescreen_shift_for(const void *key);
+void rs64_widescreen_stretch_set(const void *key, int on);
+int rs64_widescreen_stretched(const void *key);
 void rs64_widescreen_shift_clear(void);
+unsigned rs64_screen_area(int mission_camera);
+int rs64_far_sky(int mission_camera);
+float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
+int rs64_cutscene_cells(int n64_cells);
+float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
+void rs64_fit_screen_wipe(float m[4][3]);
 
 #endif

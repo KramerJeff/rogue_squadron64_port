@@ -268,6 +268,7 @@ s32 copyPolledControllerPads(void) {
 
     if (gBoundControllerPads != NULL) {
         osRecvMesg(&gSiMutexQueue, NULL, 1);
+        rs64_cont_fresh(&gControllerPads[0]);
         for (port = 0; port < 4; port++) {
             if ((gControllerStatuses[port].errno != CONT_NO_RESPONSE_ERROR) &&
                 (gControllerStatuses[port].errno != CONT_OVERRUN_ERROR) &&

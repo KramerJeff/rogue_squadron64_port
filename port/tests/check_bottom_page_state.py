@@ -1,0 +1,50 @@
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from check_bottom_exit import load
+from check_bottom_medals import ICONS, LEAST_LIT, RING, check, crosses, lit
+
+FRAMES = 60
+
+
+def lines(path, count):
+    found = path.read_text().splitlines()[:count]
+    if len(found) != count:
+        raise SystemExit(f"FAIL {path.name} has {len(found)} lines, not {count}")
+    return found
+
+
+def same(directory, first, second, seconds):
+    count = seconds * FRAMES
+    pairs = zip(lines(directory / f"{first}.txt", count), lines(directory / f"{second}.txt", count))
+    for a, b in pairs:
+        if a != b:
+            raise SystemExit(f"FAIL {first} and {second} differ:\n{a}\n{b}")
+    print(f"ok {first} and {second} have the same {count} frames")
+
+
+def is_flight(image):
+    return lit(image, RING) > 0.9
+
+
+def is_medals(image):
+    return lit(image, RING) == 0 and all(lit(image, icon) > LEAST_LIT for icon in ICONS)
+
+
+def main(directory):
+    picture = {path.stem: load(path) for path in directory.glob("*.png")}
+    same(directory, "flight", "medals", 5)
+    same(directory, "flight", "off", 5)
+    same(directory, "race_flight", "race_medals", 3)
+    same(directory, "pause_off", "pause_medals", 4)
+    check("the flight run shows page 1", is_flight(picture["flight"]))
+    check("the medals run shows page 2", is_medals(picture["medals"]))
+    check("OFF shows page 1, pixel for pixel, and RB does nothing", picture["off"] == picture["flight"])
+    check("level 16 shows page 2 with no red cross",
+          is_medals(picture["race_medals"]) and not any(crosses(picture["race_medals"])))
+    check("RB in the pause menu shows page 2", is_medals(picture["pause_medals"]) and is_flight(picture["pause_off"]))
+
+
+if __name__ == "__main__":
+    main(pathlib.Path(sys.argv[1]))

@@ -142,6 +142,63 @@ TEST(rewritten_palette_shows_the_same_frame) {
           "palette rewrite: the frame after does no texture work");
 }
 
+static void ground_list(void) {
+    Gfx *p = list = (Gfx *)arena(4) + 1;
+    u32 words[] = {0x03800000, 0, (8 << 16) | 8, 0, ((SIZE * 2) << 16) | (SIZE * 2), 0,
+                   0x05000200, 0, (2 << 16) | 2, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 7 << 5, 0xFFFFFFFF, 0xFFFF0002};
+    u32 i;
+
+    gDPSetColorImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SIZE, 0x10200000);
+    gDPSetScissor(p++, G_SC_NON_INTERLACE, 0, 0, SIZE, SIZE);
+    gDPSetCycleType(p++, G_CYC_1CYCLE);
+    gDPSetTextureFilter(p++, G_TF_BILERP);
+    gDPSetRenderMode(p++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+    gDPSetCombineMode(p++, G_CC_DECALRGBA, G_CC_DECALRGBA);
+    gDPSetTextureLUT(p++, G_TT_NONE);
+    gSPTexture(p++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, addr32(direct));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 63, CALC_DXT(8, G_IM_SIZ_16b_BYTES));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
+    gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, 7 << G_TEXTURE_IMAGE_FRAC, 7 << G_TEXTURE_IMAGE_FRAC);
+    for (i = 0; i < sizeof(words) / sizeof(words[0]); i += 2, p++) {
+        p->words.w0 = words[i];
+        p->words.w1 = words[i + 1];
+    }
+    gSPEndDisplayList(p++);
+}
+
+static void rewrite(int even, int odd) {
+    int i;
+
+    for (i = 0; i < 64; i++) {
+        put16(direct + i * 2, (uint16_t)((i + i / 8) % 2 ? odd : even));
+    }
+}
+
+TEST(rewritten_ground_shows_no_old_mips) {
+    const struct Rs64PerfFrame *c;
+    static u8 off[sizeof(pixels)];
+
+    rewrite(0xF801, 0x07C1);
+    ground_list();
+    frame_counts();
+    memcpy(off, pixels, sizeof(off));
+    check(frame.draw_count == 1 && frame.draws[0].terrain, "ground: one terrain draw");
+    rs64_gles_set_sharp_textures(1);
+    c = frame_counts();
+    check(count(c, RS64_PERF_TEX_UPLOADS) == 1 && count(c, RS64_PERF_TEX_DECODES) == 0, "ground: mips made from the decoded texels");
+    check(memcmp(off, pixels, sizeof(off)) != 0, "ground: another picture than without them");
+    check(pixel_is(32, 32, 128, 128, 0), "ground: far away, red and green mix");
+    c = frame_counts();
+    check(count(c, RS64_PERF_TEX_UPLOADS) == 0, "ground: the next frame uploads nothing");
+    rewrite(0x003F, 0x07C1);
+    c = frame_counts();
+    check(count(c, RS64_PERF_TEX_UPLOADS) == 1, "ground: rewritten, one upload");
+    check(pixel_is(32, 32, 0, 128, 128), "ground: the new texels mix, with no red left");
+    rs64_gles_set_sharp_textures(0);
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 

@@ -5,6 +5,15 @@
 
 #include "rs64_test.h"
 
+#include "levels.h"
+#include "../src/settings.h"
+#include "../src/widescreen.h"
+
+static int draw_step;
+u8 gCinematicActive;
+u32 gMissionFlags;
+enum Level gCurrentLevel;
+
 void rs64t_grid_mesh_view(size_t *o);
 void rs64t_grid_layer_view(size_t *o);
 void rs64t_grid_raster_view(size_t *o);
@@ -12,12 +21,19 @@ void rs64t_grid_dl_view(size_t *o);
 u32 rs64t_unlit_first_word(const u8 *lods);
 u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
+const void *rs64t_swipe_node(void);
+int rs64t_draw_swipe(u32 *words, int max);
+const void *rs64t_water_heights(int tile, int shore);
+u32 rs64t_shore_room(int cells);
+int rs64t_shore_land(int x, int z);
+void rs64t_build_one_cell(void *cell, int cheat);
+void applyWaterTileHeights(void *cell, void *face, s32 level, s32 flags);
 
 #define CELL(f) offsetof(struct GridCellNode, f)
 #define FACE(f) (CELL(f) - CELL(faceLinks))
 
 TEST(grid_cell_views_line_up) {
-    size_t mesh[6], layer[6], raster[4], dl[8];
+    size_t mesh[6], layer[15], raster[5], dl[8];
     rs64t_grid_mesh_view(mesh);
     rs64t_grid_layer_view(layer);
     rs64t_grid_raster_view(raster);
@@ -34,10 +50,20 @@ TEST(grid_cell_views_line_up) {
     check(layer[3] == CELL(u.s.flags), "water cell flags");
     check(layer[4] == CELL(litColors), "LblCell colours");
     check(layer[5] == CELL(u.s.flags), "LblCell flags");
+    check(layer[6] == CELL(col), "LblCell x");
+    check(layer[7] == CELL(heights), "LblCell heights");
+    check(layer[8] == CELL(colors), "LblCell colours pointer");
+    check(layer[9] == CELL(u.normalBlocks[0]), "SelCell first normal block");
+    check(layer[10] == CELL(u.normalBlocks[4]), "SelCell last normal block");
+    check(layer[11] == CELL(u.s.flags), "SelCell flags");
+    check(layer[12] == CELL(col), "SelCell x");
+    check(layer[13] == CELL(row), "SelCell z");
+    check(layer[14] == CELL(heights), "SelCell heights");
     check(raster[0] == CELL(facePos), "GridFace position");
     check(raster[1] == CELL(unk30), "GridFace lod");
     check(raster[2] == CELL(unk36), "GridFace blend");
     check(raster[3] == CELL(u.s.flags), "GridMesh flags");
+    check(raster[4] == CELL(litColors), "GridMesh lit colours");
     check(dl[0] == FACE(facePos), "UnlitMat position");
     check(dl[1] == FACE(unk30), "UnlitMat lod");
     check(dl[2] == FACE(unk36), "UnlitMat blend");
@@ -46,6 +72,105 @@ TEST(grid_cell_views_line_up) {
     check(dl[5] == FACE(colors), "UnlitMat colours");
     check(dl[6] == FACE(materialId), "UnlitMat material");
     check(dl[7] == FACE(unk4E), "UnlitMat flags");
+}
+
+static struct GridCellNode test_cell(u16 flags) {
+    struct GridCellNode cell;
+
+    __builtin_memset(&cell, 0x5A, sizeof(cell));
+    cell.u.s.flags = flags;
+    cell.unk40 = 5;
+    cell.unk42 = 0x80;
+    return cell;
+}
+
+static void check_only_heights_changed(struct GridCellNode *cell, const struct GridCellNode *before, const char *kind) {
+    checkf(cell->unk40 == 5, "%s: the cell keeps its side, got %d", kind, cell->unk40);
+    checkf(cell->unk42 == 0x80, "%s: the cell keeps its spacing, got %d", kind, cell->unk42);
+    cell->heights = before->heights;
+    __builtin_memcpy(cell->u.normalBlocks, before->u.normalBlocks, 5 * sizeof(u16));
+    checkf(__builtin_memcmp(cell, before, sizeof(*cell)) == 0, "%s: only the heights and normals change", kind);
+}
+
+TEST(a_sea_cell_takes_the_water_heights) {
+    const void *water = rs64t_water_heights(3, 0);
+    struct GridCellNode before = test_cell(0x40);
+    struct GridCellNode cell;
+
+    before.col = 1;
+    before.row = 1;
+    cell = before;
+    applyWaterTileHeights(&cell, NULL, 0, 0);
+    check(cell.heights == water, "the cell points at its water tile");
+    check_only_heights_changed(&cell, &before, "sea");
+}
+
+TEST(a_shore_cell_takes_land_below_the_water_level_and_waves_above) {
+    const void *blend = rs64t_water_heights(0, 1);
+    struct GridCellNode before = test_cell(0x80);
+    struct GridCellNode cell;
+    const s8 *h = blend;
+
+    before.col = 0;
+    before.row = 0;
+    cell = before;
+    applyWaterTileHeights(&cell, NULL, 0, 0);
+    check(cell.heights == blend, "the cell points at the blended heights");
+    check(h[0] == 0 && h[9] == 9, "land under the level stays");
+    check(h[10] == 110 && h[24] == 124, "the rest is water");
+    check_only_heights_changed(&cell, &before, "shore");
+}
+
+int rs64_settings_get(Rs64Setting id) {
+    (void)id;
+    return draw_step;
+}
+
+TEST(shore_cells_have_room_for_every_drawn_cell) {
+    checkf(rs64t_shore_room(40) == 40 * 25, "a map with one shore tile and 40 drawn cells gets %u bytes", rs64t_shore_room(40));
+}
+
+TEST(a_shore_cell_past_the_map_takes_the_edge_tile) {
+    draw_step = RS64_DIST_MAX;
+    rs64_mission_cells(2048);
+    rs64_draw_ratio(20.0f);
+    check(rs64t_shore_land(4, 1) == 10, "a cell on the map reads its own tile");
+    checkf(rs64t_shore_land(8, 1) == 11, "east: tile %d", rs64t_shore_land(8, 1));
+    checkf(rs64t_shore_land(-3, 1) == 6, "west: tile %d", rs64t_shore_land(-3, 1));
+    checkf(rs64t_shore_land(2, -1) == 2, "north: tile %d", rs64t_shore_land(2, -1));
+    checkf(rs64t_shore_land(2, 4) == 14, "south: tile %d", rs64t_shore_land(2, 4));
+    draw_step = RS64_DIST_N64;
+    rs64_draw_ratio(20.0f);
+    check(rs64t_shore_land(8, 1) == 14 && rs64t_shore_land(2, -1) == -4, "at n64 the N64's tile stays");
+}
+
+static void check_debug_colours(u16 flags, const u8 *want) {
+    static struct hmp_related_linked_list link;
+    struct GridCellNode before = test_cell(flags);
+    struct GridCellNode cell;
+    int i;
+
+    link.next = 0xFFFF;
+    gDoublyLinkedNodePool12 = &link;
+    before.linkNode = 0;
+    cell = before;
+    rs64t_build_one_cell(&cell, 1);
+    check(cell.heights == before.heights, "the debug view keeps the heights");
+    check(cell.materialId == before.materialId, "and the material");
+    for (i = 0; i < 4; i++) {
+        static const int corners[4] = {0, 4, 20, 24};
+        const u8 *lit = (const u8 *)&cell.litColors[corners[i]];
+
+        checkf(__builtin_memcmp(lit, want + 3 * i, 3) == 0, "flags %d corner %d: got %02x %02x %02x", flags, i, lit[0], lit[1], lit[2]);
+    }
+}
+
+TEST(debug_view_colours_the_corners_of_flat_cells) {
+    static const u8 flat[12] = {255, 255, 255, 0, 0, 0, 255, 255, 0, 255, 0, 255};
+    static const u8 half[12] = {0x5A, 0, 0, 0, 0x5A, 0, 0, 0x5A, 0, 0x5A, 0, 0};
+
+    check_debug_colours(4, flat);
+    check_debug_colours(8, half);
 }
 
 TEST(flat_form_needs_the_four_corner_levels) {
@@ -64,4 +189,64 @@ TEST(point_light_colour_is_the_word_s_top_three_bytes) {
 TEST(depth_image_is_the_depth_buffer_s_own_address) {
     check(rs64t_frame_clear_depth_image(0x11F90000u) == 0x11F90000u,
           "the depth image is the native depth buffer address, with no KSEG0 offset taken off");
+}
+
+#define SWIPE_WORDS 64
+
+static int swipe_words(u32 *words, float aspect, int stretched) {
+    int n;
+
+    rs64_widescreen_set_current(aspect);
+    rs64_widescreen_stretch_set(rs64t_swipe_node(), stretched);
+    n = rs64t_draw_swipe(words, SWIPE_WORDS);
+    rs64_widescreen_stretch_set(rs64t_swipe_node(), 0);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    return n;
+}
+
+static int find_word(const u32 *words, int n, u32 w0, int from) {
+    int i;
+
+    for (i = from; i < n; i += 2) {
+        if (words[i] == w0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int find_rect(const u32 *words, int n) {
+    int i;
+
+    for (i = 0; i < n; i += 2) {
+        if (words[i] >> 24 == 0xE4) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+TEST(stretched_grid_is_marked_when_wide) {
+    u32 words[SWIPE_WORDS];
+    int n = swipe_words(words, 16.0f / 9.0f, 1);
+    int on = find_word(words, n, RS64_WIDE_MARK_STRETCH, 0);
+    int rect = find_rect(words, n);
+    int off = on < 0 ? -1 : find_word(words, n, RS64_WIDE_MARK_STRETCH, on + 2);
+
+    check(on >= 0 && words[on + 1] == 1, "the stretch word is on before the grid");
+    check(off >= 0 && words[off + 1] == 0, "and off after it");
+    check(on < rect && rect < off, "the rectangle is between them");
+    check(rect >= 0 && ((words[rect + 1] >> 12) & 0xFFF) == 160 * 4, "the rectangle keeps its N64 x");
+}
+
+TEST(stretched_grid_is_unchanged_when_off) {
+    u32 plain[SWIPE_WORDS];
+    u32 stretched[SWIPE_WORDS];
+    int n = swipe_words(plain, 4.0f / 3.0f, 0);
+
+    check(n > 0 && find_rect(plain, n) >= 0, "the grid draws a rectangle");
+    check(swipe_words(stretched, 4.0f / 3.0f, 1) == n, "off: as many commands");
+    check(__builtin_memcmp(plain, stretched, n * sizeof(u32)) == 0, "off: the same commands");
+    check(swipe_words(stretched, 16.0f / 9.0f, 0) == n && __builtin_memcmp(plain, stretched, n * sizeof(u32)) == 0,
+          "wide: a grid that is not registered has the same commands");
 }

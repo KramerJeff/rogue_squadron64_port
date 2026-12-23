@@ -126,6 +126,78 @@ TEST(widescreen_marks_reach_the_draw) {
     check(frame.vertex_count == 6 && frame.vertices[0].x < -1000.0f, "widescreen: a full-width fill reaches past the sides");
 }
 
+TEST(stretch_mark_reaches_the_draw_and_ends_when_cleared) {
+    Gfx *list = begin(4);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575303, 1);
+    fill_screen(&p);
+    cmd(&p, 0x00575303, 0);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 2, "stretch: the mark splits the two fills");
+    check(frame.draw_count == 2 && frame.draws[0].stretch == 1, "stretch: the mark reaches the draw");
+    check(frame.draw_count == 2 && frame.draws[1].stretch == 0, "stretch: a clear mark ends it");
+    check(frame.vertex_count == 12 && frame.vertices[0].x == 0.0f, "stretch: the corners stay in N64 pixels");
+}
+
+TEST(stretch_mark_ends_with_the_list) {
+    Gfx *list = begin(2);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575303, 1);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].stretch == 1, "stretch: left on at the end of a list");
+    list = begin(2);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].stretch == 0, "stretch: a new list starts without it");
+}
+
+TEST(far_sky_mark_reaches_the_draw_and_ends) {
+    Gfx *list = begin(4);
+    Gfx *p = list;
+    unsigned long before = rs64_gfx_wide_words();
+
+    cmd(&p, 0x00575401, 1);
+    fill_screen(&p);
+    cmd(&p, 0x00575401, 0);
+    fill_screen(&p);
+    cmd(&p, 0x00575401, 1);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 2 && frame.draws[0].far_sky == 1, "far sky: the mark reaches the draw");
+    check(frame.draw_count == 2 && frame.draws[1].far_sky == 0, "far sky: a clear mark ends it");
+    check(rs64_gfx_wide_words() == before, "far sky: the mark is not a widescreen word");
+    list = begin(2);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].far_sky == 0, "far sky: a new list starts without it");
+}
+
+TEST(widescreen_words_are_counted) {
+    Gfx *list = begin(7);
+    Gfx *p = list;
+    unsigned long before = rs64_gfx_wide_words();
+
+    cmd(&p, 0x00575301, 1);
+    cmd(&p, 0x00575302, 4);
+    cmd(&p, 0x00575303, 1);
+    cmd(&p, 0x005753FF, 0);
+    cmd(&p, 0x00000000, 0);
+    cmd(&p, 0x00575200, 0);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(rs64_gfx_wide_words() - before == 4, "widescreen: every 0x005753xx word is counted and no other no-op is");
+}
+
 TEST(widescreen_fill_reaches_only_the_edge_it_touches) {
     Gfx *list = begin(4);
     Gfx *p = list;
@@ -150,4 +222,48 @@ TEST(widescreen_marks_end_with_the_list) {
     check(frame.draw_count == 1 && frame.draws[0].wide == 0 && frame.draws[0].x_shift == 0.0f,
           "widescreen: a new list starts without marks");
     check(frame.vertex_count == 6 && frame.vertices[0].x == 0.0f, "widescreen: an unmarked fill keeps its corners");
+}
+
+static float left_of_rect(u32 quarter_x, int stretch) {
+    Gfx *list = begin(5);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575303, stretch);
+    cmd(&p, 0xE4000000 | (1280u << 12) | 960u, quarter_x << 12);
+    cmd(&p, 0, (0x400u << 16) | 0x400u);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    return frame.vertex_count == 6 ? frame.vertices[0].x : -1.0f;
+}
+
+TEST(stretched_rectangle_within_a_pixel_of_the_left_edge_reaches_it) {
+    check(left_of_rect(1, 1) == 0.0f, "stretch: a quarter pixel gap at the left closes");
+    check(left_of_rect(8, 1) == 2.0f, "stretch: a gap of two pixels stays");
+    check(left_of_rect(1, 0) == 0.25f, "stretch: without the mark the gap stays");
+}
+
+TEST(area_flags_reach_the_draw_and_the_frame) {
+    Gfx *list = begin(2);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575301, 2);
+    fill_screen(&p);
+    cmd(&p, 0x00575301, 4 | 8);
+    fill_screen(&p);
+    cmd(&p, 0x00575301, 3);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 3 && frame.draws[0].area == 2 && frame.draws[1].area == 12 && frame.draws[2].area == 3,
+          "area flags: each draw carries its own");
+    check(frame.area == 15, "area flags: the frame carries them all");
+    check(frame.vertex_count == 18 && frame.vertices[0].x == 0.0f, "area flags: a zoomed fill without wide keeps its corners");
+    check(frame.vertex_count == 18 && frame.vertices[12].x < -1000.0f, "area flags: a wide zoomed fill reaches the sides");
+
+    list = begin(3);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].area == 0 && frame.area == 0, "area flags: a new list starts with none");
 }

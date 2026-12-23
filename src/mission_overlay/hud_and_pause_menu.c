@@ -268,12 +268,12 @@ void initCockpitPartFace(u8 *part, u8 **nodePtr, s32 flag) {
     *(u16 *)(part + 0x32) = corner;
     *(u16 *)(part + 0x34) = 0;
     *(u16 *)(part + 0x36) = 0;
-    *(u16 *)(part + 0x38) = 0x1000;
-    *(u16 *)(part + 0x3A) = 0;
+    *(u16 *)(part + 0x38) = 0;
+    *(u16 *)(part + 0x3A) = 0x1000;
     *(u16 *)(part + 0x3C) = 0x1000;
     *(u16 *)(part + 0x3E) = 0x1000;
-    *(u16 *)(part + 0x40) = 0;
-    *(u16 *)(part + 0x42) = 0x1000;
+    *(u16 *)(part + 0x40) = 0x1000;
+    *(u16 *)(part + 0x42) = 0;
     *(s32 *)(part + 0x20) = flags | 0x180;
     if (flag & 0xFF) {
         *(s32 *)(part + 0x20) = flags | 0x182;
@@ -694,6 +694,13 @@ void rs64_bottom_read_game(void *hudPtr, void *radarPtr, Rs64BottomState *out) {
     out->in_mission = gCurrentLevel != 0x14;
     out->paused = hud->dimState != 0;
     out->hud_opacity = gHudOpacity;
+    out->mission_time = gMissionElapsedTime;
+    out->pause_time = out->paused ? ((struct PauseScreenHud *)hud)->dimFade : 0.0f;
+    out->cutscene = (gMissionFlags & 4) != 0;
+    out->hud_hidden = (gMissionFlags & 0x180) != 0;
+    if (hud->fade > 0.0f && gHudFadeColor.a != 0) {
+        out->exit_fade = hud->fade > 0.001f ? 1.0f - hud->fade : 1.0f;
+    }
     out->has_radar = gCurrentLevel != 0x14 && radar != NULL;
     if (out->has_radar) {
         const u8 *pal = radar->texture.plte_offset;
@@ -939,6 +946,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         }
         updateHudHealthIndicator((struct HudContext *)hud, *dt);
         updatePauseMenu((struct PauseScreenHud *)hud, *dt);
+        rs64_bottom_tick(*dt);
         i = getHudSecondaryWeaponCount();
         if (i >= 100) {
             i = 99;
@@ -956,7 +964,12 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         }
         advanceRadarArcFadeTimer(hud->radar, *dt);
         if (hud->fade > 0.0f) {
+            f32 rs64Before = hud->fade;
+
             hud->fade -= hud->fadeRate * *dt;
+            if (rs64Before > 0.5f && hud->fade <= 0.5f) {
+                rs64_milestone("swipe_half");
+            }
             if (hud->fade <= 0.0f) {
                 hud->fade = (gHudFadeColor.a != 0) ? 0.001f : 0.0f;
             }
@@ -1122,6 +1135,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
                                                                                      : &hud->barTexIds[1];
             hud->elems[0].xscale = ctx->ui->width / 14.0f;
             hud->elems[0].yscale = ctx->ui->height / 5.0f;
+            rs64_widescreen_stretch_set(&hud->elems[0], 1);
             head = ctx->ui->uiHead;
             hud->elems[0].next = head;
             if (head != NULL) {
@@ -1877,6 +1891,8 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         if (f1 > 1.0f) {
             f1 = 1.0f;
         }
+        s->vertices[1].x = s->vertices[2].x = 0x100 * rs64_widescreen_wide_scale();
+        s->vertices[0].x = s->vertices[3].x = -s->vertices[1].x;
         s->face.vertex_colors.a = f1 * 128.0f;
         s->mini_meshdef0.next_meshdef0_pointer = *ctx->meshList;
         if (s->mini_meshdef0.next_meshdef0_pointer != NULL) {

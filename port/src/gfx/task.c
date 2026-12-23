@@ -6,9 +6,11 @@
 #include "../os/os_internal.h"
 #include "../present.h"
 #include "../perf.h"
+#include "../widescreen.h"
 
 static int stats = -1;
 static unsigned long task_count;
+static unsigned long far_sky_draws;
 static Rs64GfxFrame frame;
 
 static void print_op_stats(void) {
@@ -19,6 +21,8 @@ static void print_op_stats(void) {
                     rs64_gfx_op_handled(op) ? "yes" : "no");
         }
     }
+    fprintf(stderr, "gfx: widescreen words %lu\n", (unsigned long)rs64_gfx_wide_words());
+    fprintf(stderr, "gfx: far sky draws %lu\n", far_sky_draws);
 }
 
 void rs64_gfx_run_task(OSTask *task) {
@@ -33,6 +37,7 @@ void rs64_gfx_run_task(OSTask *task) {
     task_count++;
     rs64_gfx_task_begin();
     rs64_gfx_frame_reset(&frame);
+    frame.boot_logos = (u8)rs64_boot_logos_showing();
     rs64_perf_begin(RS64_PERF_INTERPRET);
     rs64_gfx_interpret(list, &frame);
     rs64_perf_end(RS64_PERF_INTERPRET);
@@ -45,6 +50,10 @@ void rs64_gfx_run_task(OSTask *task) {
         }
     }
     if (stats) {
+        u32 i;
+        for (i = 0; i < frame.draw_count; i++) {
+            far_sky_draws += (unsigned long)rs64_gfx_at_far_plane(&frame.draws[i]);
+        }
         fprintf(stderr, "gfx: task %lu list 0x%08x commands %lu unknown %lu errors %lu\n", task_count, (unsigned)list,
                 (unsigned long)frame.commands, (unsigned long)frame.unknown, (unsigned long)frame.errors);
     }

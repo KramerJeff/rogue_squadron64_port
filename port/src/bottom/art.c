@@ -53,8 +53,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static CachedImage images[MAX_IMAGES];
 static u32 image_next;
 static u32 art_version;
-static FontArt fonts[2];
-static const int game_font_ids[2] = {0, 4};
+static FontArt fonts[RS64_FONT_COUNT];
+static const int game_font_ids[RS64_FONT_COUNT] = {0, 4, 8};
 
 static int describe(const struct TextureDataSlot *t, Rs64GfxImage *img) {
     u32 w = t->width;
@@ -370,7 +370,7 @@ int rs64_bottom_rom_asset(const char *path, u8 **data, u32 *size) {
 }
 
 static struct Font *font_of(int font) {
-    if (font < RS64_FONT_ITALIC35 || font > RS64_FONT_SUBTITLE) {
+    if (font < RS64_FONT_ITALIC35 || font >= RS64_FONT_COUNT) {
         return NULL;
     }
     return gFonts[game_font_ids[font]];
@@ -494,6 +494,7 @@ static void load_font(int font) {
 void rs64_bottom_art_load_fonts_on_game_thread(void) {
     load_font(RS64_FONT_ITALIC35);
     load_font(RS64_FONT_SUBTITLE);
+    load_font(RS64_FONT_HATTEN);
 }
 
 static int space_advance(const struct Font *f) {

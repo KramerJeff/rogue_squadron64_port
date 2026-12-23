@@ -31,15 +31,16 @@ f32 gTerrainViewDistUpperY;
 f32 gTerrainViewDistLowerY;
 u32 D_main_bss_80130C64;
 u8 D_main_bss_80130C68[8];
-s16 gTerrainSpanMinX[0x50];
-s16 gTerrainSpanMaxX[0x50];
-s8  gTerrainViewMaxHeights[0x40][0x40];
-s8  gTerrainViewMinHeights[0x40][0x40];
+#define TERRAIN_VIEW_CELLS 128
+s16 gTerrainSpanMinX[TERRAIN_VIEW_CELLS + 16];
+s16 gTerrainSpanMaxX[TERRAIN_VIEW_CELLS + 16];
+s8  gTerrainViewMaxHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
+s8  gTerrainViewMinHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
 s32 gTerrainViewMinCellX;
 s32 gTerrainViewCellCountX;
 s32 gTerrainViewMinCellZ;
 s32 gTerrainViewCellCountZ;
-struct GridNode *gTerrainViewCellNodes[0x40][0x40];
+struct GridNode *gTerrainViewCellNodes[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
 struct hmp_context gLevelTerrain;
 struct rgba gLevelClearColor;
 void *gTerrainGridNodePool;
@@ -333,6 +334,11 @@ struct GridMesh {
     u16 flags;             /* 0x14 */
     u8 pad16[0xA];
     struct GridFace face;  /* 0x20 */
+    u8 pad40[4];
+    s8 *heights;
+    void *colors;
+    u8 pad4C[8];
+    u8 litColors[25][4];
 };
 
 struct GridNode {
@@ -407,7 +413,7 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *frustum, Vec3f origin) 
     for (row = 0; row < rows; row++) {
         dx = ((f32) gTerrainViewMinCellX - frustum[0][0]) + 0.5f;
         for (col = 0; col < cols; col++) {
-            cellIdx = col + row * 64;
+            cellIdx = col + row * TERRAIN_VIEW_CELLS;
             maxH = &gTerrainViewMaxHeights[0][cellIdx];
             if (*maxH == -0x80 && gTerrainViewMinHeights[0][cellIdx] == *maxH) {
                 goto empty;
@@ -585,32 +591,32 @@ s32 buildGridCellMeshForFace(struct GridNode *farthest, struct GridFace **nearLi
             level = 1;
             if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0xB6] = 0;
-                ((u8 *) meshBytes)[0xB5] = 0;
-                ((u8 *) meshBytes)[0xA6] = 0;
-                ((u8 *) meshBytes)[0xA4] = 0;
-                ((u8 *) meshBytes)[0x66] = 0;
-                ((u8 *) meshBytes)[0x64] = 0;
-                ((u8 *) meshBytes)[0x56] = 0;
-                ((u8 *) meshBytes)[0x55] = 0;
+                meshBytes->litColors[24][2] = 0;
+                meshBytes->litColors[24][1] = 0;
+                meshBytes->litColors[20][2] = 0;
+                meshBytes->litColors[20][0] = 0;
+                meshBytes->litColors[4][2] = 0;
+                meshBytes->litColors[4][0] = 0;
+                meshBytes->litColors[0][2] = 0;
+                meshBytes->litColors[0][1] = 0;
             }
         } else if (flags & 4) {
             level = 2;
             if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0x56] = 0xFF;
-                ((u8 *) meshBytes)[0x55] = 0xFF;
-                ((u8 *) meshBytes)[0x54] = 0xFF;
+                meshBytes->litColors[0][2] = 0xFF;
+                meshBytes->litColors[0][1] = 0xFF;
+                meshBytes->litColors[0][0] = 0xFF;
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0x66] = 0;
-                ((u8 *) meshBytes)[0x65] = 0;
-                ((u8 *) meshBytes)[0x64] = 0;
-                ((u8 *) node->mesh)[0xA4] = 0xFF;
-                ((u8 *) node->mesh)[0xA5] = 0xFF;
-                ((u8 *) node->mesh)[0xA6] = 0;
-                ((u8 *) node->mesh)[0xB4] = 0xFF;
-                ((u8 *) node->mesh)[0xB5] = 0;
-                ((u8 *) node->mesh)[0xB6] = 0xFF;
+                meshBytes->litColors[4][2] = 0;
+                meshBytes->litColors[4][1] = 0;
+                meshBytes->litColors[4][0] = 0;
+                node->mesh->litColors[20][0] = 0xFF;
+                node->mesh->litColors[20][1] = 0xFF;
+                node->mesh->litColors[20][2] = 0;
+                node->mesh->litColors[24][0] = 0xFF;
+                node->mesh->litColors[24][1] = 0;
+                node->mesh->litColors[24][2] = 0xFF;
             }
         }
         face->lod[4] = level;
@@ -698,12 +704,38 @@ void recycleGridCellToFreeList(void);
 extern s32 gGridLitColorBufCount;
 extern s32 gGridLitColorBufsLeft;
 
+extern u8 gCinematicActive;
+
+static void rs64FitTerrainTables(void) {
+    f32 reach = 0.0f;
+    f32 offset;
+    s32 axis;
+    s32 i;
+
+    for (i = 1; i < 5; i++) {
+        for (axis = 0; axis < 3; axis += 2) {
+            offset = fabsf(gTerrainViewFrustum[i][axis] - gTerrainViewFrustum[0][axis]);
+            reach = offset > reach ? offset : reach;
+        }
+    }
+    if (reach <= RS64_GROUND_REACH_CELLS) {
+        return;
+    }
+    for (i = 1; i < 5; i++) {
+        for (axis = 0; axis < 3; axis++) {
+            offset = gTerrainViewFrustum[i][axis] - gTerrainViewFrustum[0][axis];
+            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + offset * RS64_GROUND_REACH_CELLS / reach;
+        }
+    }
+}
+
 s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDegrees) {
     struct Mat4x3Box camMtx;
     Vec3f ray;
     f32 fov;
     f32 halfWidth;
     f32 angle;
+    f32 ratio;
     struct Mat4x3Box *camMtxPtr;
     u8 *camera;
     void *farthest;
@@ -731,7 +763,11 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     ray[0] *= gTerrainFrustumEdgeLength;
     ray[1] *= gTerrainFrustumEdgeLength;
     ray[2] *= gTerrainFrustumEdgeLength;
-    ray[0] *= rs64_widescreen_wide_scale();
+    ray[0] *= rs64_terrain_wide_scale(!gCinematicActive, gTerrainViewDistanceScale * 4.0f / 3.0f);
+    ratio = rs64_draw_ratio(vec3Length(ray));
+    ray[0] *= ratio;
+    ray[1] *= ratio;
+    ray[2] *= ratio;
     camMtx = *camMtxPtr;
     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
@@ -743,6 +779,9 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     transformVec3ByMat34(camMtx.m, ray, gTerrainViewFrustum[3]);
     ray[0] = -ray[0];
     transformVec3ByMat34(camMtx.m, ray, gTerrainViewFrustum[4]);
+    if (rs64_widescreen_wide_scale() > 1.0f) {
+        rs64FitTerrainTables();
+    }
     origin[0] = 2.0f * (s32) (gTerrainViewFrustum[0][0] + (gLevelTerrain.origin[0] * 0.5f));
     origin[2] = 2.0f * (s32) (gTerrainViewFrustum[0][2] + (gLevelTerrain.origin[2] * 0.5f));
     origin[1] = gLevelTerrain.origin[1];
@@ -1155,12 +1194,13 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             if (gCurrentLevel == 10) {
                 farthest = NULL;
                 gTerrainViewDistance = 22.0f;
+                rs64_draw_ratio(0.0f);
             } else {
                 farthest = (void *) (uintptr_t) (u32) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, ((struct SceneViewCamera *) drawArg->camera)->fov);
             }
             updateTerrainViewDistance(drawArg->camera);
             far = ((struct SceneViewCamera *) drawArg->camera)->farPlane;
-            near = far * gFogStartFraction;
+            near = (rs64_n64_far(far) + far) * 0.5f * gFogStartFraction;
             setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
             setFogEnabled(1);
             checkView = 0;
@@ -1439,7 +1479,7 @@ void updateTerrainViewDistance(u8 *camera) {
         gTerrainNearListDistSq = fogDist;
         gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
     }
-    ((struct SceneViewCamera *) camera)->farPlane = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
+    ((struct SceneViewCamera *) camera)->farPlane = rs64_long_far(2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f));
 }
 
 void rs_free(void *);

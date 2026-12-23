@@ -36,11 +36,17 @@ def read_png(path):
         raise ValueError(f"{path}: no IHDR chunk")
     raw = zlib.decompress(idat)
     stride = width * 4
+    if len(raw) < (stride + 1) * height:
+        raise ValueError(f"{path}: the picture is cut short")
     out = bytearray(stride * height)
     prev = bytearray(stride)
     for y in range(height):
         start = y * (stride + 1)
         kind = raw[start]
+        if kind == 0:
+            prev = raw[start + 1:start + 1 + stride]
+            out[y * stride:(y + 1) * stride] = prev
+            continue
         line = bytearray(raw[start + 1:start + 1 + stride])
         for x in range(stride):
             a = line[x - 4] if x >= 4 else 0

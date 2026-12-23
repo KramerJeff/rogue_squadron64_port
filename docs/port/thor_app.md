@@ -95,7 +95,7 @@ With the app installed (Task 5's `port/android/app/build.ps1 -Install`) and a RO
    B does not close the app.
 3. In level 0 (fly it by hand, the milestone 3 owner check): the left stick flies with up as up (not inverted); A, B,
    the left trigger (Z), the right trigger (R), LB (L) and the right stick (the four C buttons) do what those N64
-   buttons do; X, Y, RB and Select do nothing yet.
+   buttons do. RB switches the bottom screen's page and Select opens the settings panel; X and Y do nothing yet.
 4. Take a hit in level 0: the Thor vibrates while the game rumbles, and stops when it stops.
 5. Close the lid while it is vibrating, then open and unlock (needs Task 6): it does not vibrate while closed.
 6. Connect a Bluetooth pad, start the app, and play a moment with the built-in controls: they still control the
@@ -287,7 +287,7 @@ destroys it (the present thread finishes the frame it is drawing, at most 250 ms
 once, and pauses the game (threads, graphics, sound and the game clock, Task 2). Nothing is drawn while the app is in
 the background. When the lid opens, the lock screen comes first; only after the unlock does SDL send
 `SDL_APP_DIDENTERFOREGROUND`, and the app makes its GL context current on the new surface (rebuilding the context,
-the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped. Up
+the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped, or once the settings panel is closed if that was open. Up
 to 0.2 s of sound sent by the game as it paused plays after the resume.
 
 Lines to look for in `files/logs/last_run.log` after a lid close: none on a good run.
@@ -333,8 +333,13 @@ frame-time display and both run logs. Still to run on the Thor, in this order (t
 
 Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md`. The Thor's top screen draws the game
 without the radar, objectives, shields, lives and secondary weapon; the bottom screen draws them. On the Thor the app
-shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom is
-plain black outside missions.
+shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom shows
+the game's logo outside flight: in the boot screens, menus, films and results, on the secret level and in cutscenes inside a mission.
+A demo counts as flight and shows the HUD. The logo is read from the ROM, or from the HD pack when one is loaded.
+
+When a level ends (complete, failed or quit from the pause menu), the bottom fades evenly to the logo while the black
+swipe crosses the top screen: same start, same half second. It also takes half a second to change between the logo
+and the HUD when a mission starts and when a cutscene inside it starts or ends; a pause does not stop that change.
 
 On the desktop the bottom screen opens as a second window. `--one-screen` keeps everything on the top screen as
 before (no second window, the HUD stays on top). `--screenshot-bottom <file>` writes the bottom picture off screen
@@ -392,14 +397,142 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 
 ## Controls
 
-The settings panel (Select) has a second page for the controls. RB opens it from the Graphics page and LB goes back.
+The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
-1. Press Select to open the panel, then RB to reach CONTROLS.
-2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+1. Press Select to open the panel, then RB or LB to reach CONTROLS.
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
-4. If that input already drives another N64 button, the two swap, so every N64 button always has an input.
+4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
-6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, 24%, LINEAR, OFF.
+6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, 24%, LINEAR, OFF.
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
-Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+
+## Menu art
+
+The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+
+### Owner check (menu art)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and ORIGINAL (decisions.md, "Owner check on the Thor").
+
+1. With WIDESCREEN at FILL and HD TEXTURES on, open the panel (Select) on the main menu and set MENU ART to ORIGINAL.
+2. Close the panel with B: the sides should be black and the middle unchanged.
+3. Change menu pages a few times: no lines should show in the wipe.
+4. Set WIDE again: the sides should come back.
+
+## Texture filter
+
+The GRAPHICS page's TEXTURE FILTER row (N64 or SHARP; `texture_filter=n64|sharp` in `settings.ini`), chooses how the game's own textures are drawn in the distance. N64, the default, draws exactly as before. SHARP gives the ground, ships and buildings smaller copies of their textures, so they shimmer less far away. Close up they look the same. Menus, text, the HUD, the sky, cut-outs such as grates, the boot logos, the bottom screen and an HD pack's own textures do not change.
+
+It needs no restart: the game's next picture uses it, so it shows as soon as the panel closes. A `settings.ini` from an older build has no such line and means N64; the line is added the next time a change in the panel is saved, and the other settings stay as they were. An unknown value means N64.
+
+### Owner check (texture filter)
+
+The numbers to look for are in open guess 160.
+
+1. Open the panel (Select), turn FRAME TIMES on, leave TEXTURE FILTER at N64 and fly levels 0 and 12 and the opening of level 3 (the first 10 seconds, where ships fill the picture).
+2. Set TEXTURE FILTER to SHARP and fly the same three again.
+3. With SHARP the far ground should shimmer less, with no grid of lines between its tiles and no blur at a shallow angle. AVG should read the same as it did at N64 on the same scene, above all in level 3's opening (a 30 fps mission reads about 33 ms either way, so a small cost will not show here).
+4. Close the app, start it again: TEXTURE FILTER should still be SHARP.
+
+## Medal page
+
+In flight, RB (Tab on desktop) switches the bottom screen between the flight HUD and the medal page, with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
+
+The page shows bronze, silver and gold side by side: your time, accuracy, kills, friendlies saved and bonus now, and what each medal needs. A tick means the number is met. A medal with all five met has a frame and says MET. A medal you can no longer win has a red cross over its icon, and a failed mission crosses out all three. On level 16 the page shows the place each medal needs instead. While the page shows, the radar, objectives, shields, lives and weapon are not on either screen.
+
+Demos and the secret level have no medal page, and RB does nothing in cutscenes.
+
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB does nothing.
+
+### Owner check (medal page)
+
+1. Fly level 0 and press RB: the medal page shows. Press it again: the flight HUD is back.
+2. Press Start, then RB: the page changes in the pause menu.
+3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
+4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.
+
+## Look
+
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.
+
+### Owner check (LOOK page)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there. The steps below were not reported one by one.
+
+1. Open the panel (Select) and press RB until LOOK is in brackets.
+2. Press right on PRESET to show REMASTER, then close the panel with B.
+3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
+4. The picture should be the same at N64 and REMASTER.
+
+### Bottom logo
+
+BOTTOM LOGO on the same page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and PRESET does not change it. A `settings.ini` from an older build has no such line and means ON.
+
+To check it: in a menu, open LOOK and change BOTTOM LOGO. The logo should go and come back on the bottom screen while the panel is still open, and PRESET should not change.
+
+## Pacing log
+
+A separate build of the app that logs when each picture reaches the screen. It plays the same as the normal app. Never share it or keep it installed: it is for measuring. Build it from the branch the installed app came from: an older one lacks newer settings and can drop them from `settings.ini`.
+
+### Owner check (pacing, at 60 and at 120 Hz)
+
+1. Build and install it over the normal app. The save and the ROM copy stay, as long as you build in the folder whose `build\rs64_app\debug.keystore` signed the installed app; if Android refuses the update, copy that file over and build again, never uninstall. From PowerShell in that folder, with `$adb` and `ANDROID_SERIAL` set as in "Install and first run":
+
+   ```
+   powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -PacingLog -Install
+   ```
+
+   The app is `build\rs64_app\pacing\rs64-pacing.apk`; the normal `rs64.apk` is left alone.
+2. Set the Thor's screen to 60 Hz in Android's display settings, close the app and open it again.
+3. In the settings panel leave FRAME RATE at 30. Start level 0 and fly for at least 80 seconds without pausing, opening the panel or closing the lid.
+4. While still flying, or straight after, save the log:
+
+   ```
+   & $adb logcat -d -s rs64-pacing > pacing_60.txt
+   ```
+
+5. Clear it with `& $adb logcat -c`, set the screen to 120 Hz, open the app again, fly the same way and save `pacing_120.txt`.
+6. Put the normal app back: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`.
+
+The same lines are in `files/logs/last_run.log`. The one to read is the last `pacing 60 s:` line from the flight:
+
+```
+pacing 60 s: 1800 frames, panel 120.0 Hz, callbacks 120.0 Hz, refreshes per frame 3:450 4:900 5:450, even 50.0%, hold changes 1200, worst 41.7 ms, late 900, delay 21.0 ms worst 30.0 ms (display times)
+```
+
+**Is the line usable?** Do not decide anything from it, and measure again, if any of these is true:
+
+- It does not end in `(display times)`. `(swap times)` are only when the game handed pictures over, and even motion can read uneven or the reverse. A mixed ending, such as `(1790 display times, 10 swap times)`, always comes with `breaks`, so measure again then too.
+- Neither `panel` nor `callbacks` matches the screen's setting (within 1 Hz). With a panel at 120 read as 60, a 3/5 pattern turns into a random mix of 1, 2 and 3.
+- It says `rate changes`. Android switched the panel while you flew. Each rate is then listed by itself (`at 60 Hz 2:900 at 120 Hz 4:900`) and `even` is worked out within each, so even motion still reads as even, but a steady minute is better proof. If it happens every time, use the rule below on each rate's own list.
+- It starts with less than `pacing 60 s:` (the first five cover 10 to 50 seconds), or it says `breaks`.
+
+If the Thor only ever gives `(swap times)` or a wrong rate, the log cannot decide it.
+
+**Does the pacing fix (B2 to B4) go ahead?** Look only at the list after `refreshes per frame`:
+
+| | Ideal | The fault the fix cures | Slow frames, leave them out |
+|---|---|---|---|
+| 120 Hz | 4 | 3 and 5 | 6 or more |
+| 60 Hz, 1s at least 1 in 100 | 2 | 1 and 3 | 4 or more |
+| 60 Hz, fewer 1s or none | 2 | none | 3 or more |
+
+Slow frames are ones the game or the renderer did not finish in time. The pacing fix would not cure them; if they are over 1 in 100, that is a separate problem to report. Leave them out, then:
+
+- 99% or more of the rest at the ideal count: motion is already even, so stop. B2 to B4 are not needed.
+- Under 99%: go ahead with B2 to B4.
+
+One uneven line at either 60 or 120 Hz is enough to go ahead. In the example, 900 of 1800 are at 4, so it is 50%: go ahead.
+
+**The rest of the line**
+
+- `refreshes per frame 3:450` means 450 pictures stayed up for 3 refreshes each.
+- `even` is the share of pictures with the commonest count. It includes slow frames.
+- `hold changes` is how often a picture stayed up for a different time than the one before. Close to the number of frames means a repeating pattern such as 3, 5, 3, 5.
+- `worst` is the longest a picture stayed up. A level load inside the minute gives one long hold here.
+- `late` counts pictures finished after their retrace. At 60 fps it is close to every frame, which is normal there.
+- `delay` is the time from the game handing over a picture to the screen showing it. If it keeps growing from line to line, pictures are queueing up.
+- `never shown` and `breaks` appear only when a picture was dropped, when the app paused, or when the log fell far behind.

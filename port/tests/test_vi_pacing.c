@@ -246,3 +246,14 @@ TEST(display_frames_wanted_only_while_running) {
     checkf(resumes == 1, "one resume called the resume hook %d times", resumes);
     rs64_vi_resume_hook = NULL;
 }
+
+TEST(the_measured_refresh_period_can_be_read) {
+    fresh_display();
+    frames_at(120, 400, 0, NULL);
+    checkf(rs64_vi_display_period() > 8300000 && rs64_vi_display_period() < 8366000, "120 Hz reads as %lld ns",
+           rs64_vi_display_period());
+    fresh_display();
+    frames_at(60, 400, 0, NULL);
+    checkf(rs64_vi_display_period() > 16600000 && rs64_vi_display_period() < 16733000, "60 Hz reads as %lld ns",
+           rs64_vi_display_period());
+}

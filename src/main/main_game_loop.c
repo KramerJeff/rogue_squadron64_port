@@ -120,6 +120,27 @@ static void rs64BootMission(struct game_config_0x10 *videoMode) {
     gGameSettings.currentLevel = 0;
 }
 
+static void rs64BootScreen(void) {
+    const Rs64Screen *screen = rs64_screen_boot();
+    struct GameSettings *gs = &gGameSettings;
+
+    if (screen == NULL) {
+        return;
+    }
+    gs->unlockAndSettingsFlags[1] &= ~(0x20 | 0x200 | 0x400);
+    gMissionState.showLegalScreen = 0;
+    gs->currentLevel = screen->level;
+    gs->vehicleId = screen->level < NUM_LEVELS ? dDefaultCraftForLevel[screen->level] : 0;
+    if (screen->cutscene) {
+        loadOverlay(2);
+        cinematicLoopBody(screen->level, screen->type, 0);
+    } else {
+        loadOverlay(1);
+        menuOverlayInit(gs, screen->screen, 0);
+    }
+    rs64_screen_end();
+}
+
 void mainGameLoop(s32 *self) {
     u8 i;
     u8 prevMaxUnlockedLevel;
@@ -142,6 +163,7 @@ void mainGameLoop(s32 *self) {
     runIdleFramesAndLoadSaveData();
     gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
     rs64BootMission(&gBootConfig.videoMode);
+    rs64BootScreen();
     for (;;) {
         ms = &gMissionState;
         gs = &gGameSettings;

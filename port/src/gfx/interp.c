@@ -24,6 +24,7 @@ typedef struct {
 
 static Rs64GfxState state;
 static u32 op_counts[256];
+static u32 wide_words;
 static u8 op_unknown[256];
 static const ListPos *current;
 
@@ -84,9 +85,14 @@ static void moveword(u32 w0, u32 w1) {
 
 static void widescreen_mark(Rs64GfxDraw *d, u32 w0, u32 w1) {
     if (w0 == RS64_WIDE_MARK_AREA) {
-        d->wide = w1 != 0;
+        d->wide = (w1 & RS64_AREA_WIDE) != 0;
+        d->area = (u8)w1;
     } else if (w0 == RS64_WIDE_MARK_SHIFT) {
         d->x_shift = (float)(s32)w1 / 4.0f;
+    } else if (w0 == RS64_WIDE_MARK_STRETCH) {
+        d->stretch = w1 != 0;
+    } else if (w0 == RS64_FAR_SKY_MARK) {
+        d->far_sky = w1 != 0;
     }
 }
 
@@ -96,7 +102,9 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
     state.draw_clean = 0;
     switch (op) {
         case OP(G_SPNOOP):
+            wide_words += (w0 >> 8) == (RS64_WIDE_MARK_AREA >> 8);
             widescreen_mark(d, w0, w1);
+            f->area |= d->area;
             break;
         case OP(G_RDPLOADSYNC):
         case OP(G_RDPPIPESYNC):
@@ -189,8 +197,12 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     const Gfx *target;
 
     state.draw.wide = 0;
+    state.draw.area = 0;
     state.draw.x_shift = 0.0f;
+    state.draw.stretch = 0;
+    state.draw.far_sky = 0;
     state.draw_clean = 0;
+    f->original_art = (u8)rs64_widescreen_original_art();
     target = rs64_gfx_resolve(list);
     if (target == NULL) {
         pos.start = NULL;
@@ -278,6 +290,10 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
 
 u32 rs64_gfx_op_count(u32 op) {
     return op_counts[op & 0xFF];
+}
+
+u32 rs64_gfx_wide_words(void) {
+    return wide_words;
 }
 
 int rs64_gfx_op_handled(u32 op) {

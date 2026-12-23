@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -14,6 +15,7 @@
 #include "gfx/hd_pack.h"
 #include "os/os_internal.h"
 #include "os/si.h"
+#include "frame_rate.h"
 #include "input/input.h"
 #ifndef __ANDROID__
 #include "input/script.h"
@@ -32,6 +34,9 @@
 #include "overlay.h"
 #include "run_log.h"
 #include "bottom/build.h"
+#include "bottom/logo.h"
+#include "bottom/medal_live.h"
+#include "bottom/medal_page.h"
 #include "bottom/snapshot.h"
 #include "settings.h"
 #include "panel.h"
@@ -47,6 +52,7 @@ static long long clock_at_milestone;
 static struct Rs64ExitAt pause_at;
 static double resume_after = -1;
 #endif
+static int draw_distance = -1;
 
 static void sleep_seconds(double seconds) {
     struct timespec wait;
@@ -65,11 +71,24 @@ static void usage(FILE *out) {
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
                  "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n"
-                 "            [--one-screen] [--screenshot-bottom <file.png>]\n");
+                 "            [--one-screen] [--screenshot-bottom <file.png>] [--screen <name>] [--paint-bars]\n"
+                 "            [--draw-distance <n64|far|max>]\n");
 #endif
 }
 
 #ifndef __ANDROID__
+static int parse_draw_distance(const char *name) {
+    int i;
+
+    for (i = 0; i < rs64_settings_values(RS64_SET_DRAW_DISTANCE); i++) {
+        if (strcasecmp(name, rs64_settings_value_label(RS64_SET_DRAW_DISTANCE, i)) == 0) {
+            draw_distance = i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void input_timed_out(void) {
     int line;
     const char *milestone = rs64_script_waiting(&line);
@@ -110,6 +129,7 @@ static int load_input(const char *path) {
     }
     rs64_script_echo(stdout);
     rs64_cont_consume_hook = rs64_script_consumed;
+    rs64_cont_fresh_hook = rs64_script_read;
     rs64_os_timeout_hook = input_timed_out;
     return 0;
 }
@@ -165,9 +185,14 @@ void rs64_milestone(const char *name) {
     }
 }
 
+void (*rs64_mission_frame_hook)(int frame);
+
 void rs64_frame_note(int frame, const float *pos) {
     printf("frame %d pos %.6g %.6g %.6g\n", frame, pos[0], pos[1], pos[2]);
     fflush(stdout);
+    if (rs64_mission_frame_hook != NULL) {
+        rs64_mission_frame_hook(frame);
+    }
 }
 
 void rs64_mission_note(int level, int craft) {
@@ -244,6 +269,9 @@ int rs64_main(int argc, char **argv) {
     int placement;
     char err[256];
     int i;
+#ifndef __ANDROID__
+    int used;
+#endif
     const char *frame_stats = getenv("RS64_FRAME_STATS");
     uintptr_t image_first;
     uintptr_t image_last;
@@ -338,6 +366,11 @@ int rs64_main(int argc, char **argv) {
                 return 1;
             }
             craft = 1;
+        } else if (strcmp(argv[i], "--draw-distance") == 0 && i + 1 < argc) {
+            if (!parse_draw_distance(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--cutscene") == 0) {
             rs64_cutscene_set(1);
         } else if (strcmp(argv[i], "--pause-at") == 0 && i + 1 < argc) {
@@ -362,6 +395,13 @@ int rs64_main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+        } else if (rs64_option_hook != NULL &&
+                   (used = rs64_option_hook(argv[i], i + 1 < argc ? argv[i + 1] : NULL)) != 0) {
+            if (used < 0) {
+                usage(stderr);
+                return 1;
+            }
+            i += used - 1;
 #endif
         } else {
             usage(stderr);
@@ -369,7 +409,9 @@ int rs64_main(int argc, char **argv) {
         }
     }
     if (rom == NULL || (headless && (window || screenshot != NULL)) || (one_screen && screenshot_bottom != NULL) ||
-        (rs64_mission_level() >= 0 && demo) || (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
+        (rs64_mission_level() >= 0 && demo) ||
+        (rs64_screen_boot() != NULL && (rs64_mission_level() >= 0 || demo)) ||
+        (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
         usage(stderr);
         return 1;
     }
@@ -399,8 +441,9 @@ int rs64_main(int argc, char **argv) {
     } else {
         fprintf(stderr, "settings: defaults\n");
     }
-    rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 1);
-    rs64_settings_override(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
+    if (draw_distance >= 0) {
+        rs64_settings_override(RS64_SET_DRAW_DISTANCE, draw_distance);
+    }
     if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
         rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
     }
@@ -410,6 +453,11 @@ int rs64_main(int argc, char **argv) {
     if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
         open_hd_pack(hd_pack, save_dir);
     }
+    rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_GRADING, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
+    fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
@@ -419,6 +467,11 @@ int rs64_main(int argc, char **argv) {
         mode = RS64_PRESENT_OFFSCREEN;
     } else {
         mode = RS64_PRESENT_WINDOW;
+    }
+    if (!one_screen) {
+        rs64_bottom_logo_load();
+        rs64_medal_live_load();
+        rs64_medal_icons_load();
     }
     rs64_present_bottom_source(rs64_bottom_latest, rs64_bottom_build);
 #ifndef __ANDROID__
@@ -449,6 +502,9 @@ int rs64_main(int argc, char **argv) {
     if (mode == RS64_PRESENT_WINDOW) {
         rs64_input_start();
     }
+#ifndef __ANDROID__
+    rs64_script_per_read(rs64_fixed_step() ? rs64_frame_rate_fixed_retraces : NULL);
+#endif
     rs64_cont_read_hook = rs64_input_read;
     rs64_overlay_snapshot();
     rs64_os_run(rs_main);

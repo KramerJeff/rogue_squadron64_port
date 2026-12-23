@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../src/bottom/page.h"
 #include "../src/controls.h"
 #include "../src/font.h"
 #include "../src/input/input.h"
@@ -90,6 +91,7 @@ static void start(void) {
 
 static void open_panel(void) {
     tap(RS64_PAD_BACK, 0);
+    tap(RS64_PAD_LB, 0);
     tap(RS64_PAD_LB, 0);
 }
 
@@ -181,12 +183,12 @@ TEST(held_select_does_not_reopen) {
 TEST(down_wraps) {
     start();
     open_panel();
-    go_to(RS64_SET_FRAME_TIMES);
-    check(rs64_panel_selected() == 6, "reached row 6");
+    go_to(RS64_SET_MEDAL_PAGE);
+    check(rs64_panel_selected() == 9, "reached row 9");
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == 0, "down from row 6 wraps to row 0");
+    check(rs64_panel_selected() == 0, "down from row 9 wraps to row 0");
     tap(0, RS64_KEY_UP);
-    check(rs64_panel_selected() == 6, "up from row 0 wraps to row 6");
+    check(rs64_panel_selected() == 9, "up from row 0 wraps to row 9");
     tap(0, RS64_KEY_DOWN);
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
@@ -236,10 +238,10 @@ TEST(lines_show_values) {
     rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_16_9);
     rs64_panel_lines(lines);
     n = strlen(lines[3]);
-    check(strcmp(lines[0], "LB [GRAPHICS] CONTROLS RB") == 0, "row 0 is the header");
+    check(strcmp(lines[0], "LB [GRAPHICS] CONTROLS LOOK RB") == 0, "row 0 is the header");
     check(strstr(lines[3], "WIDESCREEN") != NULL, "line 3 names widescreen");
     check(n == RS64_PANEL_COLUMNS && strcmp(lines[3] + n - 4, "16:9") == 0, "line 3 ends 16:9");
-    check(strcmp(lines[RS64_SET_COUNT + 2], "SELECT OR B TO CLOSE") == 0, "last row is the hint");
+    check(strcmp(lines[RS64_SET_LOOK + 2], "SELECT OR B TO CLOSE") == 0, "last row is the hint");
     check(strncmp(lines[1], "> ", 2) == 0 && strncmp(lines[2], "  ", 2) == 0, "the selected row has the marker");
 }
 
@@ -252,6 +254,82 @@ TEST(restart_note_for_hd) {
     rs64_panel_lines(lines);
     check(strstr(lines[6], "HD TEXTURES") != NULL, "line 6 is HD textures");
     check(strstr(lines[6], "RESTART") != NULL, "line 6 notes the restart");
+}
+
+TEST(menu_art_row_applies_at_once) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_MENU_ART);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[8], "> MENU ART                WIDE") == 0, "the row follows FRAME TIMES and shows WIDE");
+    check(sel == 8, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL, "right gives ORIGINAL at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[8], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "left gives WIDE back");
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(texture_filter_row_applies_at_once) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_TEXTURE_FILTER);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[9], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
+    check(sel == 9, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP, "right gives SHARP at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[9], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "left gives N64 back");
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(medal_page_row_is_on_and_turns_off) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    rs64_bottom_page_allow(1);
+    rs64_bottom_page_press();
+    open_panel();
+    go_to(RS64_SET_MEDAL_PAGE);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[10], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
+    check(sel == 10, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF, "right gives OFF at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[10], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "left gives ON back");
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "and OFF put the bottom back on its first page");
+    rs64_bottom_page_allow(0);
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(page_button_row_captures_and_swaps) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    start();
+    open_controls();
+    go_ctl(RS64_N64_PAGE);
+    rs64_panel_lines(lines);
+    check(strcmp(lines[11], "> BOTTOM PAGE               RB") == 0, "the row follows C-RIGHT and shows RB");
+    tap(RS64_PAD_A, 0);
+    tap(RS64_PAD_LB, 0);
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes LB");
+    check(rs64_controls_binding(RS64_N64_L) == RS64_SRC_RB, "L takes RB");
+    check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "the capture press does not step the panel page");
+    tap(RS64_PAD_B, 0);
 }
 
 TEST(close_saves_only_when_changed) {
@@ -319,9 +397,40 @@ TEST(panel_place_follows_size) {
     check(big > pw, "a bigger surface gets a bigger box");
 }
 
+TEST(panel_fits_320x240) {
+    int x;
+    int y;
+    int pw;
+    int ph;
+    int i;
+    start();
+    open_panel();
+    for (i = 0; i < 3; i++) {
+        rs64_panel_place(320, 240, &x, &y, &pw, &ph);
+        check(pw == 187, "the box is 187 wide at scale 1");
+        check(x >= 0 && y >= 0 && x + pw <= 320 && y + ph <= 240, "every page fits 320x240");
+        tap(RS64_PAD_RB, 0);
+    }
+}
+
+TEST(thor_scale_is_still_4) {
+    int x;
+    int y;
+    int pw;
+    int ph;
+    int i;
+    start();
+    open_panel();
+    for (i = 0; i < 3; i++) {
+        rs64_panel_place(2400, 1080, &x, &y, &pw, &ph);
+        check(pw == 187 * 4 && ph == rs64_panel_height() * 4, "every page is drawn at scale 4 on the Thor");
+        tap(RS64_PAD_RB, 0);
+    }
+}
+
 TEST(font_has_every_label_char) {
     unsigned char rows[7];
-    const char *extra = "LB [GRAPHICS] CONTROLS RB SELECT OR B TO CLOSE RESTART > 0123456789.:-%PRESS... TO CANCEL";
+    const char *extra = "LB [GRAPHICS] CONTROLS LOOK RB SELECT OR B TO CLOSE RESTART > 0123456789.:-%PRESS... TO CANCEL";
     int i;
     int v;
     const char *p;
@@ -349,19 +458,39 @@ TEST(hidden_option_is_skipped) {
     int ph;
     int full_ph;
     start();
+    open_panel();
     rs64_panel_place(320, 240, &x, &y, &pw, &full_ph);
     rs64_panel_set_hidden(RS64_SET_ANTI_ALIASING, 1);
-    open_panel();
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_DPAD_DOWN, 0);
     check(rs64_panel_selected() == RS64_SET_WIDESCREEN, "the hidden option is skipped");
     rs64_panel_lines(lines);
     check(strstr(lines[2], "WIDESCREEN") != NULL, "the hidden option is left out of the lines");
-    check(strcmp(lines[RS64_SET_COUNT + 1], "SELECT OR B TO CLOSE") == 0, "the hint moves up a row");
+    check(strcmp(lines[RS64_SET_LOOK + 1], "SELECT OR B TO CLOSE") == 0, "the hint moves up a row");
     rs64_panel_place(320, 240, &x, &y, &pw, &ph);
     check(ph < full_ph, "the box shrinks");
     rs64_panel_set_hidden(RS64_SET_ANTI_ALIASING, 0);
     tap(RS64_PAD_B, 0);
+}
+
+TEST(graphics_page_has_no_look_rows) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    int i;
+    int s;
+    start();
+    open_panel();
+    check(rs64_panel_text(lines, &sel) == RS64_SET_LOOK + 3, "title, the graphics rows, gap and hint");
+    check(rs64_panel_height() == (RS64_SET_LOOK + 3) * 9 - 2 + 2 * RS64_PANEL_MARGIN, "the box has no room for more");
+    for (i = 1; i < RS64_PANEL_LINES; i++) {
+        for (s = RS64_SET_LOOK; s < RS64_SET_COUNT; s++) {
+            check(strstr(lines[i], rs64_settings_label((Rs64Setting)s)) == NULL, "no look row on GRAPHICS");
+        }
+    }
+    for (i = 0; i < RS64_SET_COUNT; i++) {
+        tap(RS64_PAD_DPAD_DOWN, 0);
+        check(rs64_panel_selected() < RS64_SET_LOOK, "no look row can be selected on GRAPHICS");
+    }
 }
 
 TEST(pages_switch_with_lb_rb) {
@@ -373,13 +502,31 @@ TEST(pages_switch_with_lb_rb) {
     tap(RS64_PAD_RB, 0);
     check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "RB shows controls");
     rs64_panel_lines(lines);
-    check(strcmp(lines[0], "LB GRAPHICS [CONTROLS] RB") == 0, "controls header");
+    check(strcmp(lines[0], "LB GRAPHICS [CONTROLS] LOOK RB") == 0, "controls header");
     go_ctl(4);
     tap(RS64_PAD_LB, 0);
     check(rs64_panel_page() == RS64_PANEL_PAGE_GRAPHICS, "LB shows graphics");
     check(rs64_panel_selected() == RS64_SET_FRAME_TIMES, "graphics selection kept");
     tap(RS64_PAD_RB, 0);
     check(rs64_panel_selected() == 4, "controls selection kept");
+}
+
+TEST(page_step_stops_at_the_ends) {
+    int i;
+    start();
+    open_panel();
+    tap(RS64_PAD_LB, 0);
+    check(rs64_panel_page() == 0, "LB on the first page stays there");
+    for (i = 1; i < RS64_PANEL_PAGES; i++) {
+        tap(RS64_PAD_RB, 0);
+        check(rs64_panel_page() == i, "RB moves one page right");
+    }
+    tap(RS64_PAD_RB, 0);
+    check(rs64_panel_page() == RS64_PANEL_PAGES - 1, "RB on the last page stays there");
+    for (i = RS64_PANEL_PAGES - 2; i >= 0; i--) {
+        tap(RS64_PAD_LB, 0);
+        check(rs64_panel_page() == i, "LB moves one page left");
+    }
 }
 
 TEST(controls_rows_render) {
@@ -395,12 +542,12 @@ TEST(controls_rows_render) {
     check(n >= 2 && strcmp(lines[3] + n - 2, "LT") == 0, "the Z row ends in LT");
     n = strlen(lines[10]);
     check(n >= 7 && strcmp(lines[10] + n - 7, "R-RIGHT") == 0, "the C-RIGHT row ends in R-RIGHT");
-    n = strlen(lines[11]);
-    check(strstr(lines[11], "STICK DEAD ZONE") != NULL && strcmp(lines[11] + n - 3, "24%") == 0,
+    n = strlen(lines[12]);
+    check(strstr(lines[12], "STICK DEAD ZONE") != NULL && strcmp(lines[12] + n - 3, "24%") == 0,
           "the dead zone row ends in 24%");
-    check(strstr(lines[12], "LINEAR") != NULL, "response row");
-    check(strstr(lines[13], "OFF") != NULL, "invert row");
-    check(strstr(lines[14], "RESET CONTROLS") != NULL, "reset row");
+    check(strstr(lines[13], "LINEAR") != NULL, "response row");
+    check(strstr(lines[14], "OFF") != NULL, "invert row");
+    check(strstr(lines[15], "RESET CONTROLS") != NULL, "reset row");
     for (i = 0; i < RS64_PANEL_LINES; i++) {
         check(strlen(lines[i]) <= RS64_PANEL_COLUMNS, "no line is longer than the box");
         for (p = lines[i]; *p; p++) {

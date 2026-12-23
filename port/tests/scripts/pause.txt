@@ -1,0 +1,3 @@
+wait mission_start
+idle 60
+press START

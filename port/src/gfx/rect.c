@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "../widescreen.h"
 
 #define OP_SPRITE 0xBD
 #define OP_TEXRECT 0xE4
@@ -63,16 +64,14 @@ static void bind_tile(Rs64GfxFrame *f, const Rs64GfxState *s, Rs64GfxDraw *d, in
 
     d->texture_count = n;
     for (i = 0; i < 2; i++) {
-        int t = (tile + i) & 7;
-        d->texture[i] = i < n ? rs64_gfx_texture_for_tile(f, t) : -1;
-        d->tile[i] = i < n ? *rs64_gfx_tile(t) : (Rs64GfxTile){0};
+        rs64_gfx_bind_unit(f, d, i, i < n ? (tile + i) & 7 : -1);
     }
 }
 
 static void unbind(Rs64GfxDraw *d) {
     d->texture_count = 0;
-    d->texture[0] = d->texture[1] = -1;
-    memset(d->tile, 0, sizeof(d->tile));
+    rs64_gfx_bind_unit(NULL, d, 0, -1);
+    rs64_gfx_bind_unit(NULL, d, 1, -1);
 }
 
 static void fill_colour(const Rs64GfxState *s, u8 rgba[4]) {
@@ -121,6 +120,22 @@ static void fill_rect(Rs64GfxFrame *f, const Rs64GfxState *s, u32 w0, u32 w1) {
     screen_quad(f, &proto, x0, (float)bits(w1, 2, 10), x1, bits(w0, 2, 10) + extra, 0, 0, 0, 0, 0, rgba);
 }
 
+static void show_picture_sides(const Rs64GfxPictureView *p, float width, float dsdx, float *x0, float *x1, float *s0) {
+    float reach = width * (rs64_widescreen_wide_scale() - 1.0f) / 2.0f;
+    float left = *x0 - (*s0 + p->side) / dsdx;
+    float right = *x0 + (p->tile_width - *s0 + p->side) / dsdx;
+
+    left = left > -reach ? left : -reach;
+    right = right < width + reach ? right : width + reach;
+    if (p->last && *x1 >= width - 1.0f && right > *x1) {
+        *x1 = right;
+    }
+    if (p->first && *x0 <= 0.0f && left < *x0) {
+        *s0 -= (*x0 - left) * dsdx;
+        *x0 = left;
+    }
+}
+
 static void texture_rect(Rs64GfxFrame *f, const Rs64GfxState *s, const Gfx *cmd, int flip) {
     static const u8 white[4] = {255, 255, 255, 255};
     u32 w0 = cmd[0].words.w0;
@@ -137,17 +152,27 @@ static void texture_rect(Rs64GfxFrame *f, const Rs64GfxState *s, const Gfx *cmd,
     float dsdx = (s16)bits(h1, 16, 16) / 1024.0f;
     float dtdy = (s16)bits(h1, 0, 16) / 1024.0f;
     Rs64GfxDraw proto = s->draw;
+    Rs64GfxPictureView picture;
+    int tile = (int)bits(w1, 24, 3);
     float span_s;
     float span_t;
 
     if (cycle(s) == G_CYC_COPY) {
         dsdx /= 4.0f;
     }
+    if (s->draw.stretch && x0 < 1.0f) {
+        x0 = 0.0f;
+    }
+    bind_tile(f, s, &proto, tile);
+    if (!flip && dsdx > 0.0f && rs64_widescreen_wide_scale() > 1.0f &&
+        rs64_gfx_picture_view(f, tile, proto.texture[0], &picture)) {
+        proto.wide = 1;
+        show_picture_sides(&picture, (float)s->cimg_width, dsdx, &x0, &x1, &s0);
+    }
     span_s = (flip ? y1 - y0 : x1 - x0) * dsdx;
     span_t = (flip ? x1 - x0 : y1 - y0) * dtdy;
     proto.screen_space = 1;
     proto.st_in_texels = 1;
-    bind_tile(f, s, &proto, (int)bits(w1, 24, 3));
     screen_quad(f, &proto, x0, y0, x1, y1, s0, t0, s0 + span_s, t0 + span_t, flip, white);
 }
 

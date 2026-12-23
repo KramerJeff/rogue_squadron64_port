@@ -70,7 +70,7 @@ struct BackdropDecoder {
     struct texture_entry tex;    /* 0x38 */
     struct FormatGlyphImage *image;
     void *alphaImage;
-    u8 pad74[4];
+    const char *name;
 };
 
 struct FormatMsgReq {
@@ -124,6 +124,7 @@ void openBackdropDecode(struct TextureContext *ctx, struct BackdropDecoder *dec,
     if ((u16)ctx->scaleDivW != 0 && (u16)ctx->scaleDivH != 0) {
         params.flags = 0xD0;
     }
+    dec->name = name;
     sprintf(path, "backdrop/%s", name);
     dec->image = (struct FormatGlyphImage *)loadJfifAsset(path, &params, err, dmaWorker);
     if (ctx->image->image_pixel_width == 0) {
@@ -467,8 +468,11 @@ void runBackdropDecodeWorker(OSId *workerId) {
                     jfifReadTile((struct JfifState *)dec.alphaImage, (u8 *)dec.tex.pixel_offsets[1]);
                 }
                 entry = &ctx->tileTextureIds[dec.nextTile];
+                rs64_gfx_set_pending_backdrop_tile(dec.name, dec.nextTile, ctx->width, ctx->height,
+                                                   rs64_jfif_width(dec.image), rs64_jfif_height(dec.image));
                 *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&dec.mat, &dec.tex, 0U)
                                             : reloadMaterialSlot(*entry, &dec.mat, &dec.tex, 0);
+                rs64_gfx_set_pending_asset_key(NULL);
                 ctx->uiElement->texture_id_pointer[dec.nextTile] = ctx->tileTextureIds[dec.nextTile];
                 dec.nextTile++;
             }
@@ -618,8 +622,11 @@ void decodeBackdropTiles(struct BackdropTextureView *ctx, struct BackdropDecoder
             jfifReadTile((struct JfifState *)dec->alphaImage, (u8 *)dec->tex.pixel_offsets[1]);
         }
         entry = (u16 *)(dec->nextTile * 2 + (s32)ctx->tileTextureIds);
+        rs64_gfx_set_pending_backdrop_tile(dec->name, dec->nextTile, dec->tex.width, dec->tex.height,
+                                           rs64_jfif_width(dec->image), rs64_jfif_height(dec->image));
         *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&dec->mat, &dec->tex, 0U)
                                     : reloadMaterialSlot(*entry, &dec->mat, &dec->tex, 0);
+        rs64_gfx_set_pending_asset_key(NULL);
         ctx->uiElement->texture_id_pointer[dec->nextTile] = ctx->tileTextureIds[dec->nextTile];
         dec->nextTile++;
     }
@@ -698,6 +705,7 @@ void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate) {
         sprite->zero = -100.0f;
         sprite->flags |= 0x02400003;
         sprite->ypos = -halfY;
+        rs64_widescreen_stretch_set(sprite, 1);
         insertLookupEntry(uiTable, sprite, 0U);
         setLookupEntryActive(uiTable, sprite, 1U);
     }
@@ -745,6 +753,7 @@ u8 isScreenFadeActive(void) {
 
 void endScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED) {
     if (gScreenFadeActive != NULL) {
+        rs64_widescreen_stretch_set(gScreenFadeActive->uiElement, 0);
         removeLookupTableEntry(uiTable, (struct ui_element_mk2 *)gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
         gTextureContextCount -= 1;

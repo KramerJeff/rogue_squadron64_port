@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/bottom/page.h"
 #include "../src/controls.h"
 #include "../src/input/input.h"
 #include "../src/overlay.h"
@@ -283,7 +284,7 @@ TEST(start_moved_to_y) {
     rs64_controls_reset();
 }
 
-TEST(unbound_x_does_nothing) {
+TEST(x_y_and_rb_give_the_game_nothing) {
     rs64_controls_reset();
     pad_button(RS64_PAD_X, 0, "X");
     pad_button(RS64_PAD_Y, 0, "Y");
@@ -331,6 +332,79 @@ TEST(smooth_response_applies) {
     check(out.stick_x == rs64_controls_stick(16000), "smooth: stick_x follows the controls module");
     check(out.stick_x < linear, "smooth: less than linear at 16000");
     rs64_controls_reset();
+}
+
+static int tap_page(u32 buttons, u32 keys) {
+    RS64InputState in;
+    int before = rs64_bottom_page();
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    in.buttons = buttons;
+    in.keys = keys;
+    map(&in);
+    map(&in);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    return rs64_bottom_page() != before;
+}
+
+TEST(page_button_switches_the_bottom_page) {
+    rs64_controls_reset();
+    rs64_bottom_page_allow(1);
+    check(tap_page(RS64_PAD_RB, 0), "RB switches the page once");
+    check(tap_page(0, RS64_KEY_TAB), "Tab switches it back");
+    check(!tap_page(0, RS64_KEY_TAB | RS64_KEY_ALT), "Alt+Tab leaves the page alone");
+    check(!tap_page(RS64_PAD_X | RS64_PAD_LB, 0), "other buttons do not");
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_LB);
+    check(!tap_page(RS64_PAD_RB, 0), "rebound: RB no longer switches");
+    check(tap_page(RS64_PAD_LB, 0), "rebound: LB does");
+    pad_button(RS64_PAD_LB, 0, "LB bound to the page");
+    pad_button(RS64_PAD_RB, L_TRIG, "RB after the swap");
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_DPAD_UP);
+    pad_button(RS64_PAD_DPAD_UP, 0, "a D-pad direction bound to the page");
+    key(RS64_KEY_TAB, 0, 0, 0, "Tab");
+    rs64_controls_reset();
+}
+
+TEST(letting_go_of_alt_first_does_not_switch) {
+    RS64InputState in;
+    int before;
+    rs64_controls_reset();
+    rs64_bottom_page_allow(1);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    before = rs64_bottom_page();
+    in.keys = RS64_KEY_TAB | RS64_KEY_ALT;
+    map(&in);
+    in.keys = RS64_KEY_TAB;
+    map(&in);
+    check(rs64_bottom_page() == before, "Tab was not pressed on its own");
+    in.keys = 0;
+    map(&in);
+}
+
+TEST(page_button_is_swallowed_by_the_panel) {
+    RS64InputState in;
+    int before;
+    rs64_controls_reset();
+    rs64_bottom_page_allow(1);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    before = rs64_bottom_page();
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    check(rs64_panel_open(), "the panel is open");
+    check(!tap_page(RS64_PAD_RB, 0) && !tap_page(0, RS64_KEY_TAB), "neither RB nor Tab switches while it is open");
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    check(!rs64_panel_open(), "the panel is closed");
+    in.buttons = RS64_PAD_RB;
+    map(&in);
+    map(&in);
+    check(rs64_bottom_page() == before, "still swallowed until everything is let go");
+    in.buttons = 0;
+    map(&in);
+    check(tap_page(RS64_PAD_RB, 0), "then RB works again");
 }
 
 int main(void) {

@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "widescreen.h"
@@ -6,6 +7,8 @@
 #define N64_WIDTH 320
 #define N64_HEIGHT 240
 #define SHIFT_SLOTS 16
+#define STRETCH_SLOTS 4
+#define STILL_WIDE 1.001f
 
 typedef struct {
     const void *key;
@@ -13,7 +16,10 @@ typedef struct {
 } Shift;
 
 static unsigned current_bits;
+static float flight_lines;
+static int original_art;
 static Shift shifts[SHIFT_SLOTS];
+static const void *stretched[STRETCH_SLOTS];
 
 float rs64_widescreen_x_scale(float aspect) {
     if (!(aspect > 0.0f)) {
@@ -58,13 +64,38 @@ float rs64_widescreen_current(void) {
     return aspect;
 }
 
-float rs64_widescreen_wide_scale(void) {
-    float aspect = rs64_widescreen_current();
+void rs64_widescreen_set_original_art(int on) {
+    __atomic_store_n(&original_art, on, __ATOMIC_RELAXED);
+}
 
-    if (aspect <= 4.0f / 3.0f + 1e-4f) {
+void rs64_widescreen_set_flight_lines(float lines) {
+    __atomic_store(&flight_lines, &lines, __ATOMIC_RELAXED);
+}
+
+static int display_is_wide(void) {
+    return rs64_widescreen_current() > 4.0f / 3.0f + 1e-4f;
+}
+
+int rs64_widescreen_original_art(void) {
+    return display_is_wide() && __atomic_load_n(&original_art, __ATOMIC_RELAXED);
+}
+
+static float visible_scale(void) {
+    float lines;
+    float scale;
+
+    if (!display_is_wide()) {
         return 1.0f;
     }
-    return 1.0f / rs64_widescreen_x_scale(aspect);
+    scale = 1.0f / rs64_widescreen_x_scale(rs64_widescreen_current());
+    __atomic_load(&flight_lines, &lines, __ATOMIC_RELAXED);
+    return lines > 0.0f ? scale / rs64_area_zoom(lines, scale, RS64_AREA_WIDE | RS64_AREA_ZOOM) : scale;
+}
+
+float rs64_widescreen_wide_scale(void) {
+    float scale = visible_scale();
+
+    return display_is_wide() && scale < STILL_WIDE ? STILL_WIDE : scale;
 }
 
 int rs64_widescreen_hud_shift(int x, int screen_width) {
@@ -74,7 +105,7 @@ int rs64_widescreen_hud_shift(int x, int screen_width) {
         return 0;
     }
     x320 = x * N64_WIDTH / screen_width;
-    return (rs64_widescreen_hud_x(x320, rs64_widescreen_current()) - x320) * screen_width / N64_WIDTH;
+    return (rs64_widescreen_hud_x(x320, visible_scale() * (4.0f / 3.0f)) - x320) * screen_width / N64_WIDTH;
 }
 
 void rs64_widescreen_shift_set(const void *key, int dx) {
@@ -110,6 +141,36 @@ int rs64_widescreen_shift_for(const void *key) {
     return 0;
 }
 
+void rs64_widescreen_stretch_set(const void *key, int on) {
+    int i;
+
+    if (key == NULL || on == rs64_widescreen_stretched(key)) {
+        return;
+    }
+    for (i = 0; i < STRETCH_SLOTS; i++) {
+        if (stretched[i] == (on ? NULL : key)) {
+            stretched[i] = on ? key : NULL;
+            return;
+        }
+    }
+    fprintf(stderr, "rs64: no room for another full-width element\n");
+}
+
+int rs64_widescreen_stretched(const void *key) {
+    int i;
+
+    if (key == NULL) {
+        return 0;
+    }
+    for (i = 0; i < STRETCH_SLOTS; i++) {
+        if (stretched[i] == key) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void rs64_widescreen_shift_clear(void) {
     memset(shifts, 0, sizeof(shifts));
+    memset(stretched, 0, sizeof(stretched));
 }

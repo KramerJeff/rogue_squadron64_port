@@ -8,6 +8,7 @@
 
 #include "../src/png.h"
 #include "../src/present.h"
+#include "../src/settings.h"
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -146,6 +147,75 @@ static int submit_then_read(void) {
     return 0;
 }
 
+static void striped_ground(Rs64GfxFrame *f) {
+    static u32 stripes[64 * 64];
+    static Rs64GfxTexture texture;
+    Gfx cc = gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA);
+    Rs64GfxDraw *d;
+    int i;
+
+    for (i = 0; i < 64 * 64; i++) {
+        stripes[i] = i % 2 ? 0xFFFFFFFFu : 0xFF000000u;
+    }
+    green_frame(f);
+    texture.width = texture.height = 64;
+    texture.rgba = stripes;
+    texture.key = 0x57121BE5;
+    f->textures = &texture;
+    f->texture_count = f->texture_cap = 1;
+    d = &f->draws[0];
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->othermode_l = 0;
+    d->combine_hi = cc.words.w0 & 0xFFFFFF;
+    d->combine_lo = cc.words.w1;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->screen_space = 0;
+    d->st_in_texels = d->terrain = 1;
+    d->viewport_scale[0] = d->viewport_trans[0] = 160;
+    d->viewport_scale[1] = d->viewport_trans[1] = 120;
+    for (i = 0; i < 6; i++) {
+        Rs64GfxVertex *v = &f->vertices[i];
+        v->s = v->x * 5.3f;
+        v->t = v->y * 5.3f;
+        v->x = v->x / 160 - 1;
+        v->y = v->y / 120 - 1;
+    }
+}
+
+static long stripes_shown(int filter) {
+    static Rs64GfxFrame frame;
+    char path[512];
+    u8 *rgba = NULL;
+    int fd;
+    int w = 0;
+    int h = 0;
+    int i;
+    long apart = 0;
+
+    snprintf(path, sizeof(path), "%s/rs64_present_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
+    fd = mkstemp(path);
+    if (fd < 0) {
+        check(0, "stripes: temporary file");
+        return -1;
+    }
+    close(fd);
+    rs64_settings_set(RS64_SET_TEXTURE_FILTER, filter);
+    memset(&frame, 0, sizeof(frame));
+    striped_ground(&frame);
+    rs64_present_submit(&frame);
+    memset(&frame, 0, sizeof(frame));
+    rs64_present_show(0x10100000);
+    check(rs64_present_write_screenshot(path) == 0, "stripes: screenshot written");
+    check(rs64_png_read(path, &rgba, &w, &h) == 0, "stripes: PNG read");
+    for (i = 1; rgba != NULL && i < w * h; i++) {
+        apart += i % w ? abs(rgba[i * 4] - rgba[(i - 1) * 4]) : 0;
+    }
+    free(rgba);
+    unlink(path);
+    return w * h > 0 ? apart / (w * h) : -1;
+}
+
 TEST(surface_lost_and_restored) {
     check(rs64_present_surface_ok(), "the surface starts usable");
     rs64_present_surface_lost();
@@ -161,6 +231,22 @@ TEST(submit_then_read_off_screen) {
         fprintf(stderr, "no EGL display; skipping the off screen case\n");
         skipped = 1;
     }
+}
+
+TEST(texture_filter_follows_the_setting_live) {
+    long first;
+    long sharp;
+    long again;
+
+    if (skipped) {
+        return;
+    }
+    rs64_settings_reset();
+    first = stripes_shown(RS64_FILTER_N64);
+    sharp = stripes_shown(RS64_FILTER_SHARP);
+    again = stripes_shown(RS64_FILTER_N64);
+    checkf(first > 40 && sharp >= 0 && sharp < first / 10, "the stripes shimmer by %ld at N64 and %ld at SHARP", first, sharp);
+    checkf(again == first, "back at N64: %ld, want %ld", again, first);
 }
 
 int main(void) {

@@ -8,13 +8,16 @@ typedef struct {
     const u32 *rgba;
 } Rs64BottomImage;
 
-enum { RS64_FONT_ITALIC35, RS64_FONT_SUBTITLE };
+enum { RS64_FONT_ITALIC35, RS64_FONT_SUBTITLE, RS64_FONT_HATTEN, RS64_FONT_COUNT };
 
 enum {
     RS64_HEADING_FONT = RS64_FONT_ITALIC35,
     RS64_HEADING_SCALE = 1,
     RS64_OBJECTIVE_FONT = RS64_FONT_SUBTITLE,
-    RS64_OBJECTIVE_SCALE = 2
+    RS64_OBJECTIVE_SCALE = 2,
+    RS64_NUMBER_FONT = RS64_FONT_HATTEN,
+    RS64_NUMBER_SCALE = 4,
+    RS64_WORD_SCALE = 3
 };
 
 void rs64_bottom_art_prepare_on_game_thread(const u16 *texture_ids, int count);

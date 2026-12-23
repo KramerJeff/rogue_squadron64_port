@@ -353,7 +353,7 @@ struct DisplayListBuffer *reclaimDisplayListChunk(void) {
     chunk = gDLChunkFreeList;
     if (gDLChunkFreeList == NULL) {
         chunk = evictOldestMaterialNode();
-        heapFreeListInsert(chunk);
+        heapFreeListInsert(chunk != NULL ? chunk : rs64_grow_chunks(0));
         chunk = gDLChunkFreeList;
     }
     gDLChunkFreeList = gDLChunkFreeList->next;
@@ -3296,6 +3296,9 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
     s32 i;
     f32 scale;
 
+    if (!rs64_mesh_room((s32)node->flags < 0 ? node->mats : NULL)) {
+        return 1;
+    }
     if (node->flags & 4) {
         lod = node->lod;
         if (gFrameRenderState.renderFrame == lod->frame) {
@@ -3433,7 +3436,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
         } else {
             mat3x3InverseInto(inv, node->mtx);
         }
-        if (node->meshes != NULL) {
+        if (node->meshes != NULL && rs64_matrix_room()) {
             convertMat3x4ToN64Mtx(gMtxBufferHead, world);
             for (gCurSceneLight = ctx->lights; gCurSceneLight != NULL; gCurSceneLight = *(struct SceneLight **)gCurSceneLight) {
                 transformLightByType(gCurSceneLight, inv);
@@ -3569,6 +3572,7 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     s16 x; // s16, not s32: no zero-extension of baseX/baseY for loop.c to hoist out of the glyph loops
     s16 y;
     s32 rs64Shift;
+    s32 rs64Stretch;
 
     gBucketStamp++;
     if (gBucketStamp == 0) {
@@ -3619,6 +3623,12 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     if (rs64Shift != 0) {
         gDisplayListHead->words.w0 = RS64_WIDE_MARK_SHIFT;
         gDisplayListHead->words.w1 = (u32)(rs64Shift * 4);
+        gDisplayListHead++;
+    }
+    rs64Stretch = rs64_widescreen_wide_scale() > 1.0f && rs64_widescreen_stretched(node);
+    if (rs64Stretch) {
+        gDisplayListHead->words.w0 = RS64_WIDE_MARK_STRETCH;
+        gDisplayListHead->words.w1 = 1;
         gDisplayListHead++;
     }
     flags = node->flags;
@@ -3733,6 +3743,12 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = 0;
         gDisplayListHead++;
     }
+    if (rs64Stretch) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_WIDE_MARK_STRETCH;
+        gDisplayListHead->words.w1 = 0;
+        gDisplayListHead++;
+    }
     DL_ENSURE_ROOM();
     gSPEndDisplayList(gDisplayListHead++);
 }
@@ -3808,9 +3824,13 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     if (rs64_widescreen_wide_scale() > 1.0f) {
         DL_ENSURE_ROOM();
         gDisplayListHead->words.w0 = RS64_WIDE_MARK_AREA;
-        gDisplayListHead->words.w1 = gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam;
+        gDisplayListHead->words.w1 = rs64_screen_area(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
         gDisplayListHead++;
     }
+    DL_ENSURE_ROOM();
+    gDisplayListHead->words.w0 = RS64_FAR_SKY_MARK;
+    gDisplayListHead->words.w1 = rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
+    gDisplayListHead++;
 
     if (frameStateF32(&gFrameRenderState.fogNear) <= gNearPlane) {
         scale = gNearPlane * 256.0f;

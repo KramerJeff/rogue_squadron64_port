@@ -111,3 +111,47 @@ TEST(mission_clears_the_pass_flags) {
     check(gMissionState.missionResult == 0 && gMissionState.pilotLoaded == 0 && gGameSettings.currentLevel == 0,
           "the run leaves no mission result, no pilot and level 0");
 }
+
+static const Rs64Screen *wantedScreen;
+static int menuRuns;
+static int cutsceneRuns;
+static int ranScreen;
+static int ranLevel;
+static int ranType;
+
+static const Rs64Screen *wanted_screen(void) {
+    return wantedScreen;
+}
+
+void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenArg) {
+    (void)screenArg;
+    menuRuns++;
+    ranScreen = startScreen;
+    ranLevel = settings->currentLevel;
+}
+
+void cinematicLoopBody(u16 level, u8 type, u8 controller) {
+    (void)controller;
+    cutsceneRuns++;
+    ranLevel = level;
+    ranType = type;
+}
+
+TEST(a_wanted_screen_runs_once_before_the_menus) {
+    static const Rs64Screen credits = {.screen = 8};
+    static const Rs64Screen logo = {.cutscene = 1, .level = 19, .type = 2};
+
+    menuRuns = cutsceneRuns = 0;
+    rs64BootScreen();
+    check(menuRuns == 0 && cutsceneRuns == 0, "no screen is run by default");
+    rs64_screen_boot_hook = wanted_screen;
+    wantedScreen = &credits;
+    gGameSettings.unlockAndSettingsFlags[1] = 0x620 | 1;
+    rs64BootScreen();
+    check(menuRuns == 1 && cutsceneRuns == 0 && ranScreen == 8, "the credits run as menu screen 8");
+    check(gGameSettings.unlockAndSettingsFlags[1] == 1, "the per-pass bits are cleared and the others kept");
+    wantedScreen = &logo;
+    rs64BootScreen();
+    check(menuRuns == 1 && cutsceneRuns == 1 && ranLevel == 19 && ranType == 2, "the logos run as cutscene 19 type 2");
+    rs64_screen_boot_hook = NULL;
+}

@@ -1,9 +1,12 @@
 #include <stddef.h>
+#include <string.h>
 
+#include "../app_start.h"
 #include "../audio/musyx_frame.h"
 #include "../audio/musyx_hw.h"
 #include "capture.h"
 #include "debug.h"
+#include "pacing_log.h"
 
 static void capture_regions(const OSTask *task, RS64CaptureList *list) {
     RS64MusyxBuffers b;
@@ -34,6 +37,24 @@ static void audio_started(void) {
     rs64_audio_capture_install(capture_regions);
 }
 
+#ifndef __ANDROID__
+static int option(const char *name, const char *value) {
+    if (strcmp(name, "--screen") == 0) {
+        return rs64_screen_parse(value) ? 2 : -1;
+    }
+    if (strcmp(name, "--paint-bars") == 0) {
+        rs64_paint_bars();
+        return 1;
+    }
+    return 0;
+}
+#endif
+
 void rs64_debug_install(void) {
+#ifndef __ANDROID__
+    rs64_option_hook = option;
+#endif
     rs64_audio_init_hook = audio_started;
+    rs64_draw_survey_from_env();
+    rs64_pacing_log_from_env();
 }

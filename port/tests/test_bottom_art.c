@@ -9,6 +9,7 @@ int access(const char *path, int mode);
 #include "main/texture_loader.h"
 
 #include "../src/bottom/art.h"
+#include "../src/bottom/layout.h"
 #include "../src/os/os_internal.h"
 
 #define OBJECTIVE_COLUMN_W 312
@@ -382,6 +383,28 @@ static void glyph_present(int font, unsigned char c, int w, int h, const char *w
     check(advance > 0, what);
 }
 
+static int width_of(const char *s) {
+    return rs64_bottom_text_width(RS64_NUMBER_FONT, s, RS64_NUMBER_SCALE);
+}
+
+TEST(medal_page_texts_fit_their_columns) {
+    static const char *const names[6] = {"TIME", "ACCURACY", "KILLS", "SAVED", "BONUS", "PLACE"};
+    static const char *const targets[6] = {"15:00", "100%", "255", "1ST", "2ND", "3RD"};
+    static const char *const live[4] = {"99:59", "100%", "65535", "NOW"};
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        checkf(width_of(names[i]) <= RS64_LAYOUT_MEDAL_NOW_RIGHT - 170 - RS64_LAYOUT_MEDAL_LEFT, "%s is %d wide", names[i],
+               width_of(names[i]));
+        checkf(width_of(targets[i]) <= RS64_LAYOUT_MEDAL_NUMBER_RIGHT - 12, "%s is %d wide", targets[i], width_of(targets[i]));
+    }
+    for (i = 0; i < 4; i++) {
+        checkf(width_of(live[i]) <= 160, "%s is %d wide", live[i], width_of(live[i]));
+    }
+    check(width_of("15:00") > 100, "the number font has widths");
+    check(width_of("YOUR PLACE DECIDES") <= RS64_LAYOUT_MEDAL_RIGHT - RS64_LAYOUT_MEDAL_LEFT, "the race's note fits");
+}
+
 static int longest_objective_fits_three_lines(const char *rom) {
     char err[256] = "";
     u8 *txt = NULL;
@@ -417,6 +440,8 @@ static int longest_objective_fits_three_lines(const char *rom) {
         check(img.rgba[28 * 20 + 0] == px(238, 238, 238, 255), "italic35 A row 28 starts at x 0");
         check(advance == 15, "italic35 A advance");
     }
+    glyph_present(RS64_FONT_HATTEN, '%', 6, 15, "hatten13 % from the ROM");
+    glyph_present(RS64_FONT_HATTEN, ':', 2, 15, "hatten13 : from the ROM");
     glyph_present(RS64_FONT_SUBTITLE, 'A', 6, 10, "subtitle A from the ROM");
     glyph_present(RS64_FONT_SUBTITLE, 'o', 6, 10, "subtitle o maps to O");
     check(rs64_bottom_glyph(RS64_FONT_SUBTITLE, ' ', &img, &advance) == 0 && advance == 5, "space has no glyph");

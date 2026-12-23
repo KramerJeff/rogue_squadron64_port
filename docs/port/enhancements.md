@@ -44,13 +44,16 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
   well as fog changes. Risky: it changes how missions play. Planned after the Thor render fixes make the
   N64-accurate fog right first; it should be a setting that can return to the N64's distance.
   **Deferred (owner, 2026-12-20): needs a larger terrain grid first.** One number, `gTerrainViewDistance`, sets the
-  grid's reach, the far plane, the fog and the object cut-off (`isSphereInViewFrustum`). The grid arrays are 64x64
-  with a 650-cell cap that also sizes the cell cache; at the N64 distance it already reaches about 35 cells and draws
-  up to 410, and doubling the reach crashed level 0. The enhancement: grow the grid arrays, row spans and index stride
-  in a port patch and size the cell cap by the scale squared at level load (about 5,900 cells, 2 MB, at 3x), allocated
-  outside the 8 MB game heap; check the terrain texture cache. `isSphereVisibleInSceneView` (DAT spawners spawn only
-  off screen) must keep the N64 far plane. The full record is in `docs/port/decisions.md` ("Settings Task 7"). The
-  settings panel already has a hidden Draw distance row for it.
+  grid's reach, the far plane, the fog and the object cut-off (`isSphereInViewFrustum`). The grid arrays were 64x64
+  (128x128 since part FS4) and doubling the reach crashed level 0; at the N64 distance it already reaches about 35
+  cells and draws up to 410. The cell cap, which also sizes the cell cache, is 2048 in missions; 650 is only level 0's
+  opening cutscene (`getLevelExpansionMemoryBudget`, `cutsceneLevelMaxGridCells`). The
+  enhancement: grow the grid arrays, row spans and index stride in a port patch and size the cell cap by the scale
+  squared at level load (about 5,900 cells, 2 MB, at 3x), allocated in the game heap, which lies in a 32 MiB arena
+  (`port/src/rdram.c`), not 8 MB; check the terrain texture cache. `isSphereVisibleInSceneView` (DAT spawners spawn
+  only off screen) must keep the N64 far plane. The full record is in `docs/port/decisions.md` ("Settings Task 7").
+  The settings panel already has a hidden Draw distance row for it.
+  **Started (owner, 2026-12-22):** the rulings are in `docs/port/decisions.md` ("Draw distance").
 - ⚑ **CRT or scanline filter**, as an option.
 
 ### Comfort
@@ -69,8 +72,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 - **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
 - **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
 - **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check on 2026-12-20 confirmed 1240x1080.
-- **Logo on the bottom screen outside missions.** Today the bottom is plain black outside missions. Showing the game's logo needs a startup-time image loader on the game thread (milestone 6 Task 5 ruling).
-- ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
+- **Logo on the bottom screen outside flight: done (2026-12-23).** Full width at normal brightness, from the ROM or the HD pack; BOTTOM LOGO on the LOOK page turns it off (ON by default); it also shows in cutscenes inside a mission (decisions.md, "Bottom screen logo").
+- **Live medal targets: done (2026-12-23).** The bottom screen's second page shows what each medal needs and the numbers so far; RB switches to it, and MEDAL PAGE on the GRAPHICS page turns it off (ON by default) (decisions.md, "Medal page").
 - ⚑ **A whole-level map** beside the close-up radar.
 
 ### Sound

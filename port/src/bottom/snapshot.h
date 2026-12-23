@@ -2,6 +2,7 @@
 #define RS64_BOTTOM_SNAPSHOT_H
 
 #include "PR/ultratypes.h"
+#include "medal_state.h"
 
 #define RS64_RGBA(r, g, b, a) ((u32)(u8)(r) | ((u32)(u8)(g) << 8) | ((u32)(u8)(b) << 16) | ((u32)(u8)(a) << 24))
 
@@ -23,11 +24,21 @@ typedef struct {
     float heading_x, heading_z;
     float map_u, map_v;
     float hud_opacity;
+    float exit_fade;
+    float logo;
+    float page_mix;
+    int page_drops;
+    Rs64Medals medals;
     u16 image_ids[RS64_IMAGE_COUNT];
     u32 art_version;
     u32 sequence;
+    float mission_time;
+    float pause_time;
+    int cutscene;
+    int hud_hidden;
 } Rs64BottomState;
 
+void rs64_bottom_tick(float seconds);
 void rs64_bottom_capture(void *hud, void *radar);
 void rs64_bottom_mission_ended(void);
 int rs64_bottom_latest(Rs64BottomState *out);

@@ -31,9 +31,21 @@ typedef struct {
     u32 *rgba;
     u8 *ktx2;
     u32 ktx2_size;
+    u16 crop_x;
     char hd_key[128];
     u64 key;
 } Rs64GfxTexture;
+
+typedef struct {
+    u16 x, y;
+    u16 width, height;
+} Rs64GfxPicturePart;
+
+typedef struct {
+    float side;
+    u16 tile_width;
+    u8 first, last;
+} Rs64GfxPictureView;
 
 typedef struct Rs64GfxDraw {
     u32 othermode_h, othermode_l;
@@ -48,14 +60,27 @@ typedef struct Rs64GfxDraw {
     int texture_count;
     int texture[2];
     Rs64GfxTile tile[2];
+    float picture_s[2], picture_t[2];
+    float picture_fit_s[2], picture_fit_t[2];
     int screen_space;
     u8 st_in_texels;
+    u8 terrain;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;
+    u8 stretch;
+    u8 area;
+    u8 far_sky;
     float x_shift;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
+
+#define RS64_FAR_PRIM_Z 32688
+
+static inline int rs64_gfx_at_far_plane(const Rs64GfxDraw *d) {
+    return d->far_sky && !d->screen_space && (d->othermode_l & (G_ZS_PRIM | Z_CMP)) == G_ZS_PRIM &&
+           d->prim_z >= RS64_FAR_PRIM_Z;
+}
 
 typedef struct {
     int valid;
@@ -84,9 +109,12 @@ typedef struct Rs64GfxFrame {
     u32 hd_new;
     u8 hd_all;
     u8 hd_begun;
+    u8 original_art;
+    u8 boot_logos;
+    u8 area;
     Rs64ViPlace vi;
     const void *open_state;
-    u8 open_texels;
+    u8 open_terrain;
 } Rs64GfxFrame;
 
 typedef struct {
@@ -112,6 +140,7 @@ int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
 const Rs64GfxTile *rs64_gfx_tile(int tile);
 const u8 *rs64_gfx_tmem(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
+const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height);
@@ -136,11 +165,13 @@ typedef struct {
 } Rs64GfxImage;
 
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
+void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile);
+int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxPictureView *out);
 void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
-Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 st_in_texels);
+Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 terrain);
 int rs64_gfx_inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op);
 int rs64_gfx_slot_clip(int slot, float out[4]);
 void rs64_gfx_projection_scale(float *sx, float *sy);
@@ -148,8 +179,10 @@ u8 rs64_gfx_fog_alpha(const Rs64GfxState *s, float z, float w);
 int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 u32 rs64_gfx_op_count(u32 op);
+u32 rs64_gfx_wide_words(void);
 int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p);
-void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, Rs64ViOutput *o);
+float rs64_vi_place_zoom(const Rs64ViPlace *p, int out_w, int out_h, u32 area);
+void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, float zoom, Rs64ViOutput *o);
 int rs64_gfx_op_handled(u32 op);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);

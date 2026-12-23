@@ -130,6 +130,59 @@ class BuildHdPackTest(unittest.TestCase):
             with self.assertRaises(bp.PackBuildError):
                 bp.copy_base_entries(base, None, {}, "astc4x4")
 
+    def test_a_base_pack_with_a_wrong_backdrop_size_stops_the_build(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old"), os.path.join(d, "new")
+            os.makedirs(os.path.join(old, "data", "backdrop"))
+            os.makedirs(os.path.join(new, "data"))
+            Image.new("RGBA", (640, 448)).save(os.path.join(old, "data", "backdrop", "title.png"))
+            Image.new("RGBA", (8, 8)).save(os.path.join(new, "data", "a.png"))
+            base, out = os.path.join(d, "base.zip"), os.path.join(d, "out.zip")
+            check, bp.check_backdrop = bp.check_backdrop, lambda *args: None
+            try:
+                bp.build_pack(old, base, fmt="rgba8")
+            finally:
+                bp.check_backdrop = check
+            self.assertEqual(bp.read_index(base)["data/backdrop/title"][3:], (640, 448, 640, 448))
+            bp.build_pack(new, out, fmt="rgba8", base=base)
+            with zipfile.ZipFile(base) as z:
+                meta = json.loads(z.read("manifest.json"))
+                ktx = z.read("data/backdrop/title.ktx2")
+            meta["entries"]["data/backdrop/title"]["n64_height"] = 1792
+            with zipfile.ZipFile(base, "w") as z:
+                z.writestr("manifest.json", json.dumps(meta))
+                z.writestr("data/backdrop/title.ktx2", ktx)
+            with self.assertRaisesRegex(bp.PackBuildError, "src_size"):
+                bp.build_pack(new, out, fmt="rgba8", base=base)
+
+    def pack_backdrop(self, name, pixels, src_size):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            folder = os.path.join(d, "data", "backdrop")
+            os.makedirs(folder)
+            Image.new("RGB", pixels, (9, 9, 9)).save(os.path.join(folder, name + ".png"))
+            if src_size is not None:
+                with open(os.path.join(d, "manifest.json"), "w") as f:
+                    json.dump({f"data/backdrop/{name}.png": {"src_size": src_size}}, f)
+            out = os.path.join(d, "out.zip")
+            bp.build_pack(d, out, fmt="rgba8")
+            return bp.read_index(out)[f"data/backdrop/{name}"][3:]
+
+    def test_wider_backdrops_keep_their_recorded_size(self):
+        self.assertEqual(self.pack_backdrop("title", (800, 448), [800, 448]), (800, 448, 800, 448))
+        self.assertEqual(self.pack_backdrop("back7", (400, 224), [800, 448]), (400, 224, 800, 448))
+        self.assertEqual(self.pack_backdrop("planet_2", (640, 128), [640, 128]), (640, 128, 640, 128))
+        self.assertEqual(self.pack_backdrop("credits", (334, 150), [668, 300]), (334, 150, 668, 300))
+        self.assertEqual(self.pack_backdrop("title", (637, 448), [637, 448]), (637, 448, 637, 448))
+
+    def test_a_backdrop_without_its_recorded_size_stops_the_build(self):
+        with self.assertRaisesRegex(self.bp.PackBuildError, "src_size"):
+            self.pack_backdrop("title", (800, 448), None)
+
+    def test_other_pictures_need_no_recorded_size(self):
+        self.assertEqual(self.pack_backdrop("level1", (64, 40), None), (64, 40, 64, 40))
+
     def test_astc4x4_pack_when_astcenc_available(self):
         bp = self.bp
         astcenc = bp.find_astcenc()
@@ -144,6 +197,33 @@ class BuildHdPackTest(unittest.TestCase):
             meta = bp.build_pack(src, out_zip, fmt="astc4x4", quality="fastest", astcenc_bin=astcenc)
             self.assertEqual(meta["vk_format"], bp.VK_FORMAT_ASTC_4x4_UNORM_BLOCK)
             self.assertEqual(bp.verify_pack(out_zip), [])
+
+
+class BackdropSizeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bp = load()
+
+    def test_sizes_that_fit_are_accepted(self):
+        for name, pixels, src_size in (
+                ("title", (512, 448), [512, 448]), ("title", (3200, 1792), [800, 448]), ("title", (637, 448), [637, 448]),
+                ("credits", (2672, 1200), [668, 300]), ("planet_3", (2560, 512), [640, 128]), ("level1", (9, 9), None)):
+            with self.subTest(name=name, pixels=pixels, src_size=src_size):
+                self.bp.check_backdrop("data/backdrop/" + name, src_size, *pixels)
+
+    def test_wrong_sizes_are_refused(self):
+        for name, pixels, src_size, words in (
+                ("title", (800, 448), None, "src_size"),
+                ("title", (512, 448), None, "src_size"),
+                ("title", (800, 448), [512, 448], "shape"),
+                ("title", (512, 448), [800, 448], "shape"),
+                ("title", (500, 448), [500, 448], "narrower"),
+                ("music", (512, 448), [512, 448], "300"),
+                ("title", (800, 448), "wide", "src_size"),
+                ("title", (800, 448), [800, 0], "src_size")):
+            with self.subTest(name=name, pixels=pixels, src_size=src_size):
+                with self.assertRaisesRegex(self.bp.PackBuildError, words):
+                    self.bp.check_backdrop("data/backdrop/" + name, src_size, *pixels)
 
 
 def make_ktx2(bp, w, h, vk):

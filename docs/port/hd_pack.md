@@ -1,0 +1,56 @@
+# HD texture pack
+
+A pack is one zip of pictures that replace the game's textures by asset name. `tools/hd_upscale.py` makes the pictures,
+`tools/build_hd_pack.py` packs them. Packs and any art made from the ROM stay on your machine: never commit them.
+
+To use one, put the zip in `<save-dir>/texture_packs/` and turn HD TEXTURES on (then restart), or run
+`rs64 --hd-pack pack.zip`. If the folder has several zips, only the first by name is used.
+
+## Backdrops
+
+With HD TEXTURES on, these full-screen pictures come from the pack at every WIDESCREEN setting, OFF included. This is
+intended; without a pack, or with HD TEXTURES off, WIDESCREEN OFF still shows the N64 pictures.
+
+| Name in the pack (`data/backdrop/...`) | Screen | N64 size | Size that fills 16:9 | Size that fills the Thor at FILL (2400x1080) |
+|---|---|---|---|---|
+| `title`, `back1` to `back7` | title, main menu, results | 512x448 | 640x448 | 800x448 |
+| `credits` | credits | 640x300 | 640x300 | 656x300 |
+| `music`, `team` | Concert Hall | 512x300 | 512x300 | 528x300 |
+| `planet_0` to `planet_3` | opening crawls | 640x128 | 640x128 | 656x128 |
+
+The sizes are rounded up, `music` and `team` to a width MENU ART can cut cleanly (below). The
+exact width is `original x display shape / (4/3) / zoom`: the original covers a 4:3
+screen, and with WIDESCREEN on the picture is zoomed. The title shows 221 of 240 lines, zoom 240 / 221, so it needs 629 at 16:9
+and 786 at FILL. The other screens show 147 lines, zoom 240 / 147 at FILL, so they need 653 (from 640) and 522 (from 512); at
+16:9 their zoom stops where the original already fills the width.
+
+A picture that is missing, narrower than the N64 size or of another height is ignored, and the game's own is drawn.
+
+## Adding a wider backdrop
+
+1. Draw the picture at a multiple of the wider size. For `title` at 4x for the Thor: 3200x1792, which is 800x448 N64
+   pixels. The original picture must sit exactly in the middle: here, 576 new pixels on each side of its 2048.
+2. Save it as `my_art/data/backdrop/title.png`.
+3. Give its size in N64 pixels in `my_art/manifest.json`:
+   `{"data/backdrop/title.png": {"src_size": [800, 448]}}`
+4. Add it to your pack:
+   `python3 tools/build_hd_pack.py --src my_art --base build/rogue_hd_astc.zip --out build/rogue_hd_wide.zip`
+
+The packer stops if a backdrop has no `src_size`, is narrower than the original, has another height, or if `src_size` does
+not have the shape of the pixels.
+
+One picture serves every setting. With WIDESCREEN on, the new art shows on both sides and is cut at the display's edges;
+where the picture ends before the display does, the sides stay black. At OFF only the middle shows, framed as on the N64.
+Menus and text do not move.
+
+## MENU ART: wide or original
+
+The settings panel's GRAPHICS page has a row MENU ART (`menu_art=wide|original` in `settings.ini`). WIDE, the default,
+shows the wide art as above. ORIGINAL shows only the middle of each backdrop, the N64 picture's size, with black sides,
+as a pack without wide art does. It needs no restart; the first one or two frames after the panel closes can still show the
+old choice. It changes nothing with WIDESCREEN off, with HD TEXTURES off, without a pack, or for a picture that is not wide.
+
+ORIGINAL cuts the middle out of the picture and out of its smaller copies. An ASTC picture can be cut only on its 4-pixel
+blocks, and each smaller copy halves the side. So make each side a multiple of 32 pixels, better 64: at 4x scale that is
+8 or 16 N64 columns. The 144 columns of an 800 wide title are fine. The 8 columns of a 528 wide `music` or `team` leave
+three smaller copies; 524 wide (6 columns) leaves only one, which can look rough at RESOLUTION N64.

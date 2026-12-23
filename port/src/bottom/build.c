@@ -4,11 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../hash.h"
 #include "../quads.h"
+#include "../settings.h"
 #include "art.h"
 #include "build.h"
+#include "draw.h"
 #include "layout.h"
+#include "logo.h"
+#include "medal_page.h"
+#include "page.h"
 #include "placement.h"
 
 #define PI 3.14159265f
@@ -21,20 +25,13 @@
 #define CIRCLE_SEGMENTS 192
 #define MAP_SEGMENTS 128
 #define CONE_SEGMENTS 16
-#define MAX_LINE 160
 #define MAX_LINES 8
-#define TEXT_CACHE 64
 
 #define BEZEL RS64_RGBA(0xFF, 0x8F, 0x20, 0xFF)
 #define BEZEL_DARK RS64_RGBA(0x7A, 0x3E, 0x0A, 0xFF)
 #define BEZEL_LIGHT RS64_RGBA(0xFF, 0xC2, 0x7A, 0xFF)
 #define GLINT RS64_RGBA(0xFF, 0xD9, 0xA8, 0xFF)
 #define ARROW RS64_RGBA(0xE9, 0xE9, 0xE9, 0xFF)
-#define BLACK RS64_RGBA(0x00, 0x00, 0x00, 0xFF)
-#define WHITE RS64_RGBA(0xFF, 0xFF, 0xFF, 0xFF)
-#define GOLD RS64_RGBA(0xE1, 0xAF, 0x00, 0xFF)
-#define DONE RS64_RGBA(0xA0, 0x7D, 0x00, 0xFF)
-#define RULE RS64_RGBA(0x4A, 0x3A, 0x00, 0xFF)
 
 static const u32 symbol_colours[3] = {
     RS64_RGBA(0x3C, 0xDE, 0x1F, 0xFF),
@@ -43,24 +40,6 @@ static const u32 symbol_colours[3] = {
 };
 
 static const char *const weapon_names[4] = {"MISSILES", "CLUSTER MISSILES", "TORPEDOES", "BOMBS"};
-
-typedef struct {
-    int font;
-    int len;
-    char s[MAX_LINE];
-    u64 layout;
-    int w, h;
-    u64 key;
-    u32 *rgba;
-} CachedText;
-
-static CachedText text_cache[TEXT_CACHE];
-static u32 text_next;
-static unsigned text_composed;
-
-unsigned rs64_bottom_text_composed(void) {
-    return text_composed;
-}
 
 static int add_texture(Rs64GfxFrame *f, u32 *rgba, int w, int h, int wrap) {
     return rs64_quads_texture(f, rgba, w, h, wrap, rs64_quads_key(rgba, w, h));
@@ -98,25 +77,6 @@ static void ring(Rs64Quads *b, float cx, float cy, float r0, float r1, u32 c) {
     arc(b, cx, cy, r0, r1, 0.0f, 2.0f * PI, CIRCLE_SEGMENTS, c);
 }
 
-static void line(Rs64Quads *b, float x0, float y0, float x1, float y1, float width, u32 c) {
-    Rs64GfxDraw *d = rs64_quads_draw(b, -1);
-    float dx = x1 - x0, dy = y1 - y0;
-    float len = sqrtf(dx * dx + dy * dy);
-    float nx, ny;
-
-    if (len <= 0.0f) {
-        return;
-    }
-    nx = -dy / len * width / 2;
-    ny = dx / len * width / 2;
-    rs64_quads_vertex(b, d, x0 + nx, y0 + ny, 0, 0, c);
-    rs64_quads_vertex(b, d, x1 + nx, y1 + ny, 0, 0, c);
-    rs64_quads_vertex(b, d, x1 - nx, y1 - ny, 0, 0, c);
-    rs64_quads_vertex(b, d, x0 + nx, y0 + ny, 0, 0, c);
-    rs64_quads_vertex(b, d, x1 - nx, y1 - ny, 0, 0, c);
-    rs64_quads_vertex(b, d, x0 - nx, y0 - ny, 0, 0, c);
-}
-
 static float vb_x(float x) {
     return RADAR_LEFT + x * VIEWBOX;
 }
@@ -138,103 +98,6 @@ static void vb_arc(Rs64Quads *b, float r, float stroke, float x0, float y0, floa
         vb_angle(x0, y0), vb_angle(x1, y1), 24, c);
 }
 
-static CachedText *find_text(int font, const char *s, int len, u64 layout, int w, int h) {
-    u32 i;
-
-    for (i = 0; i < TEXT_CACHE; i++) {
-        CachedText *t = &text_cache[i];
-        if (t->rgba != NULL && t->font == font && t->len == len && t->layout == layout && t->w == w && t->h == h &&
-            memcmp(t->s, s, (size_t)len) == 0) {
-            return t;
-        }
-    }
-    return NULL;
-}
-
-static CachedText *compose_text(int font, const char *s, int len, u64 layout, const Rs64BottomImage *glyphs,
-                                const int *at, int count, int w, int h) {
-    CachedText *t;
-    u32 *rgba = calloc((size_t)w * h, sizeof(u32));
-    int i;
-
-    if (rgba == NULL) {
-        return NULL;
-    }
-    text_composed++;
-    for (i = 0; i < count; i++) {
-        int gx, gy;
-        for (gy = 0; gy < glyphs[i].height; gy++) {
-            for (gx = 0; gx < glyphs[i].width; gx++) {
-                u32 p = glyphs[i].rgba[gy * glyphs[i].width + gx];
-                u32 *dst = &rgba[gy * w + at[i] + gx];
-                if ((p >> 24) > (*dst >> 24)) {
-                    *dst = p;
-                }
-            }
-        }
-    }
-    t = &text_cache[text_next++ % TEXT_CACHE];
-    free(t->rgba);
-    t->font = font;
-    t->len = len;
-    memcpy(t->s, s, (size_t)len);
-    t->layout = layout;
-    t->w = w;
-    t->h = h;
-    t->key = rs64_quads_key(rgba, w, h);
-    t->rgba = rgba;
-    return t;
-}
-
-static int text(Rs64Quads *b, int font, const char *s, int len, int scale, float x, float y, u32 c) {
-    Rs64BottomImage glyphs[MAX_LINE];
-    int at[MAX_LINE];
-    int count = 0;
-    int pen = 0;
-    int w = 0;
-    int h = 0;
-    int i;
-    u64 layout = (u64)font;
-    CachedText *t;
-    u32 *rgba;
-
-    if (len > MAX_LINE) {
-        len = MAX_LINE;
-    }
-    for (i = 0; i < len; i++) {
-        Rs64BottomImage g;
-        int advance;
-        if (rs64_bottom_glyph(font, (unsigned char)s[i], &g, &advance)) {
-            glyphs[count] = g;
-            at[count] = pen;
-            count++;
-            w = pen + g.width > w ? pen + g.width : w;
-            h = g.height > h ? g.height : h;
-            layout = rs64_hash_combine(layout, (u64)(uintptr_t)g.rgba);
-            layout = rs64_hash_combine(layout, ((u64)g.width << 48) ^ ((u64)g.height << 32) ^ (u32)pen);
-        }
-        pen += advance;
-    }
-    if (count == 0 || w <= 0 || h <= 0) {
-        return 0;
-    }
-    t = find_text(font, s, len, layout, w, h);
-    if (t == NULL) {
-        t = compose_text(font, s, len, layout, glyphs, at, count, w, h);
-    }
-    if (t == NULL) {
-        return 0;
-    }
-    rgba = malloc((size_t)w * h * sizeof(u32));
-    if (rgba == NULL) {
-        return 0;
-    }
-    memcpy(rgba, t->rgba, (size_t)w * h * sizeof(u32));
-    rs64_quads_image(b, rs64_quads_texture(b->f, rgba, w, h, 0, t->key), x, y, x + (float)w * scale,
-                     y + (float)h * scale, c);
-    return h * scale;
-}
-
 static int wrapped_text(Rs64Quads *b, int font, const char *s, int scale, float x, float y, int width, u32 c) {
     int starts[MAX_LINES];
     int lh = rs64_bottom_line_height(font, scale);
@@ -250,7 +113,7 @@ static int wrapped_text(Rs64Quads *b, int font, const char *s, int scale, float 
         while (end > starts[i] && (s[end - 1] == ' ' || s[end - 1] == '\n')) {
             end--;
         }
-        text(b, font, s + starts[i], end - starts[i], scale, x, y + (float)i * lh, c);
+        rs64_bottom_text(b, font, s + starts[i], end - starts[i], scale, x, y + (float)i * lh, c);
     }
     return n;
 }
@@ -415,8 +278,8 @@ static void radar(Rs64Quads *b, const Rs64BottomState *s) {
 static void checkbox(Rs64Quads *b, float x, float y, int done) {
     if (done) {
         rs64_quads_rect(b, x + 2, y + 2, x + 26, y + 26, DONE);
-        line(b, x + 7, y + 14, x + 12, y + 19, 4, BLACK);
-        line(b, x + 12, y + 19, x + 21, y + 9, 4, BLACK);
+        rs64_bottom_line(b, x + 7, y + 14, x + 12, y + 19, 4, BLACK);
+        rs64_bottom_line(b, x + 12, y + 19, x + 21, y + 9, 4, BLACK);
         return;
     }
     rs64_quads_rect(b, x + 1, y + 1, x + 27, y + 5, GOLD);
@@ -432,7 +295,7 @@ static void objectives(Rs64Quads *b, const Rs64BottomState *s) {
     int y = RS64_LAYOUT_RULE_Y;
     int i;
 
-    text(b, RS64_HEADING_FONT, "OBJECTIVES", 10, RS64_HEADING_SCALE, o.x, RS64_LAYOUT_HEADING_TOP, GOLD);
+    rs64_bottom_text(b, RS64_HEADING_FONT, "OBJECTIVES", 10, RS64_HEADING_SCALE, o.x, RS64_LAYOUT_HEADING_TOP, GOLD);
     rs64_quads_rect(b, o.x, y, o.x + o.w, y + RS64_LAYOUT_RULE_H, RULE);
     y += RS64_LAYOUT_RULE_H;
     for (i = 0; i < s->objective_count && i < 4; i++) {
@@ -469,7 +332,7 @@ static void shields(Rs64Quads *b, const Rs64BottomState *s) {
         image_fit(b, craft, cx, cy, RS64_LAYOUT_CRAFT_SIZE, s->shield_lower);
         image_fit(b, craft, cx, cy, RS64_LAYOUT_CRAFT_SIZE / 1.125f, s->shield_upper);
     }
-    text(b, RS64_OBJECTIVE_FONT, "SHIELDS", 7, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_SHIELDS_LABEL_Y,
+    rs64_bottom_text(b, RS64_OBJECTIVE_FONT, "SHIELDS", 7, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_SHIELDS_LABEL_Y,
          GOLD);
 }
 
@@ -478,7 +341,7 @@ static void lives(Rs64Quads *b, const Rs64BottomState *s) {
     int lh = rs64_bottom_line_height(RS64_OBJECTIVE_FONT, RS64_OBJECTIVE_SCALE);
     float x = number(b, s, s->lives, lv.x, lv.y, RS64_LAYOUT_LIVES_DIGIT_H);
 
-    text(b, RS64_OBJECTIVE_FONT, "LIVES", 5, RS64_OBJECTIVE_SCALE, x + 8, lv.y + (RS64_LAYOUT_LIVES_DIGIT_H - lh) / 2.0f,
+    rs64_bottom_text(b, RS64_OBJECTIVE_FONT, "LIVES", 5, RS64_OBJECTIVE_SCALE, x + 8, lv.y + (RS64_LAYOUT_LIVES_DIGIT_H - lh) / 2.0f,
          GOLD);
 }
 
@@ -503,21 +366,65 @@ static void weapon(Rs64Quads *b, const Rs64BottomState *s) {
     }
 }
 
+static float logo_share(const Rs64BottomState *s) {
+    if (!s->in_mission || s->exit_fade >= 1.0f || s->logo >= 1.0f) {
+        return 1.0f;
+    }
+    return 1.0f - (1.0f - s->logo) * (1.0f - s->exit_fade);
+}
+
+static void logo(Rs64Quads *b, float share) {
+    int on = rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON;
+    int texture = on && share > 0.0f ? rs64_bottom_logo_texture(b->f) : -1;
+
+    if (texture < 0) {
+        return;
+    }
+    b->opacity = share;
+    rs64_quads_image(b, texture, RS64_LAYOUT_LOGO_X, RS64_LAYOUT_LOGO_Y, RS64_LAYOUT_LOGO_X + RS64_LAYOUT_LOGO_W,
+                     RS64_LAYOUT_LOGO_Y + RS64_LAYOUT_LOGO_H, WHITE);
+}
+
+static void flight_page(Rs64Quads *b, const Rs64BottomState *s) {
+    if (s->has_radar) {
+        radar(b, s);
+    }
+    objectives(b, s);
+    shields(b, s);
+    lives(b, s);
+    if (s->has_weapon) {
+        weapon(b, s);
+    }
+}
+
+static void pages(Rs64Quads *b, const Rs64BottomState *s) {
+    int current = rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON && s->page_drops == rs64_bottom_page_drops();
+    float mix = current ? s->page_mix : 0.0f;
+    float whole = b->opacity;
+
+    if (mix < 0.5f) {
+        b->opacity = whole * (1.0f - 2.0f * mix);
+        flight_page(b, s);
+    } else if (mix > 0.5f) {
+        b->opacity = whole * (2.0f * mix - 1.0f);
+        rs64_medal_page_draw(b, &s->medals);
+    }
+}
+
 void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
+    float share = logo_share(s);
     Rs64Quads b;
 
     rs64_quads_begin(&b, f, RS64_BOTTOM_W, RS64_BOTTOM_H,
                      s->hud_opacity < 0.0f ? 0.0f : s->hud_opacity > 1.0f ? 1.0f : s->hud_opacity);
-    if (!s->in_mission) {
+    if (share >= 1.0f) {
+        logo(&b, share);
         return;
     }
-    if (s->has_radar) {
-        radar(&b, s);
+    pages(&b, s);
+    if (s->exit_fade > 0.0f) {
+        b.opacity = s->exit_fade;
+        rs64_quads_rect(&b, 0, 0, RS64_BOTTOM_W, RS64_BOTTOM_H, BLACK);
     }
-    objectives(&b, s);
-    shields(&b, s);
-    lives(&b, s);
-    if (s->has_weapon) {
-        weapon(&b, s);
-    }
+    logo(&b, share);
 }

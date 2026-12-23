@@ -5,9 +5,14 @@
 
 #include "../src/bottom/art.h"
 #include "../src/bottom/build.h"
+#include "../src/bottom/draw.h"
 #include "../src/bottom/layout.h"
+#include "../src/bottom/logo.h"
+#include "../src/bottom/medal_page.h"
+#include "../src/settings.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
+#include "../src/quads.h"
 
 #define GLYPH_W 6
 #define GLYPH_H 8
@@ -21,6 +26,28 @@ static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
 
 void rs64_gfx_texture_epoch_bump(void) {
+}
+
+static int logo_loaded;
+
+int rs64_bottom_logo_texture(Rs64GfxFrame *f) {
+    return logo_loaded ? rs64_quads_texture(f, calloc(2, sizeof(u32)), 2, 1, 0, 0x1060) : -1;
+}
+
+static int page_2_draws;
+static float page_2_opacity;
+static u32 page_2_clock;
+
+static int drops_now;
+
+int rs64_bottom_page_drops(void) {
+    return drops_now;
+}
+
+void rs64_medal_page_draw(Rs64Quads *b, const Rs64Medals *m) {
+    page_2_draws++;
+    page_2_opacity = b->opacity;
+    page_2_clock = m->now[0];
 }
 
 static u32 image_colour(u16 id) {
@@ -430,6 +457,172 @@ TEST(outside_mission_is_the_panel) {
     check(f.draw_count == 0 && f.vertex_count == 0 && f.texture_count == 0, "the panel leaves nothing stale");
 }
 
+static const Rs64GfxDraw *exit_cover(const Rs64GfxFrame *f) {
+    const Rs64GfxDraw *d = &f->draws[f->draw_count - 1];
+    Bounds b = bounds(f, d);
+
+    return b.x0 == 0.0f && b.y0 == 0.0f && b.x1 == RS64_BOTTOM_W && b.y1 == RS64_BOTTOM_H ? d : NULL;
+}
+
+TEST(mission_exit_fade_starts_at_the_mission_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(f.draw_count > 0, "exit fade: a mission draws");
+    check(exit_cover(&f) == NULL, "exit fade: nothing covers the bottom outside a mission exit");
+}
+
+TEST(mission_exit_fade_covers_the_whole_bottom_evenly) {
+    static const float amounts[3] = {0.25f, 0.5f, 0.75f};
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+        Rs64GfxFrame plain, f;
+        const Rs64GfxDraw *d;
+        u32 i;
+        int wrong = 0;
+
+        s.hud_opacity = 0.5f;
+        memset(&plain, 0, sizeof(plain));
+        memset(&f, 0, sizeof(f));
+        rs64_bottom_build(&s, &plain);
+        s.exit_fade = amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(f.draw_count == plain.draw_count + 1, "exit fade %.2f: one draw is added", amounts[k]);
+        checkf(memcmp(f.vertices, plain.vertices, plain.vertex_count * sizeof(*f.vertices)) == 0,
+               "exit fade %.2f: the mission picture under it is unchanged", amounts[k]);
+        d = exit_cover(&f);
+        checkf(d != NULL, "exit fade %.2f: the last draw covers the whole bottom", amounts[k]);
+        if (d == NULL) {
+            continue;
+        }
+        for (i = d->first_vertex; i < d->first_vertex + d->vertex_count; i++) {
+            const Rs64GfxVertex *v = &f.vertices[i];
+            wrong += v->r != 0 || v->g != 0 || v->b != 0 || v->a != (u8)(amounts[k] * 255.0f);
+        }
+        checkf(wrong == 0, "exit fade %.2f: black at that share, whatever the HUD opacity", amounts[k]);
+    }
+}
+
+TEST(mission_exit_fade_ends_at_the_menu_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    s.exit_fade = 1.0f;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(f.width == RS64_BOTTOM_W && f.height == RS64_BOTTOM_H, "exit fade: the last frame is 1240x1080");
+    check(f.draw_count == 0 && f.vertex_count == 0, "exit fade: the last frame is the menus' plain black");
+}
+
+static const Rs64GfxDraw *logo_draw(const Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->draw_count; i++) {
+        const Rs64GfxTexture *t = texture_of(f, &f->draws[i]);
+        if (t != NULL && t->key == 0x1060) {
+            return &f->draws[i];
+        }
+    }
+    return NULL;
+}
+
+static int logo_alpha(const Rs64GfxFrame *f) {
+    const Rs64GfxDraw *d = logo_draw(f);
+
+    return d == NULL ? 0 : f->vertices[d->first_vertex].a;
+}
+
+static int only_the_logo(const Rs64GfxFrame *f) {
+    return f->draw_count == 1 && f->texture_count == 1 && logo_alpha(f) == 255;
+}
+
+TEST(outside_mission_shows_the_logo_at_full_brightness) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    u32 i;
+    int wrong = 0;
+
+    logo_loaded = 1;
+    s.in_mission = 0;
+    s.hud_opacity = 0.0f;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    if (check(only_the_logo(&f), "outside a mission only the logo is drawn")) {
+        Bounds b = bounds(&f, logo_draw(&f));
+        check(b.x0 == 44 && b.y0 == 396 && b.x1 == 1196 && b.y1 == 684, "the logo is 1152x288 in the middle");
+        for (i = 0; i < f.vertex_count; i++) {
+            const Rs64GfxVertex *v = &f.vertices[i];
+            wrong += v->r != 255 || v->g != 255 || v->b != 255 || v->a != 255;
+        }
+        check(wrong == 0, "the logo is not dimmed");
+    }
+    logo_loaded = 0;
+}
+
+TEST(flight_never_shows_the_logo) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(logo_draw(&f) == NULL && f.draw_count > 0, "flight has the HUD and no logo");
+    s.hud_opacity = 0.0f;
+    rs64_bottom_build(&s, &f);
+    check(logo_draw(&f) == NULL, "flight with the HUD switched off has no logo");
+    logo_loaded = 0;
+}
+
+TEST(the_logo_fades_over_the_hud) {
+    static const float amounts[3] = {0.25f, 0.5f, 0.75f};
+    Rs64GfxFrame f;
+    int k;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+
+        s.logo = amounts[k];
+        s.hud_opacity = 1.0f - amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(logo_alpha(&f) == (int)(amounts[k] * 255.0f), "cutscene %.2f: the logo has that share, not %d of 255",
+               amounts[k], logo_alpha(&f));
+        check(f.draw_count > 1 && logo_draw(&f) == &f.draws[f.draw_count - 1], "the logo is drawn last");
+        check(draws_inside(&f, RS64_HUD_SHIELDS) > 0, "the HUD is still under it");
+        s = full_state();
+        s.exit_fade = amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(logo_alpha(&f) == (int)(amounts[k] * 255.0f), "exit %.2f: the logo has that share, not %d of 255",
+               amounts[k], logo_alpha(&f));
+        check(f.draw_count > 1 && logo_draw(&f) == &f.draws[f.draw_count - 1], "the logo is over the black cover");
+        s.logo = 1.0f;
+        rs64_bottom_build(&s, &f);
+        check(only_the_logo(&f), "an exit from a cutscene keeps the logo steady");
+    }
+    logo_loaded = 0;
+}
+
+TEST(every_way_out_of_flight_ends_at_the_menu_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    s.logo = 1.0f;
+    rs64_bottom_build(&s, &f);
+    check(only_the_logo(&f), "a cutscene ends as the menus' logo");
+    s = full_state();
+    s.exit_fade = 1.0f;
+    rs64_bottom_build(&s, &f);
+    check(only_the_logo(&f), "a mission exit ends as the menus' logo");
+    logo_loaded = 0;
+}
+
 static void free_frame(Rs64GfxFrame *f) {
     u32 i;
 
@@ -494,4 +687,142 @@ int main(void) {
         glyph_pixels[i] = RS64_RGBA(255, 255, 255, 255);
     }
     return rs64_test_run();
+}
+
+TEST(the_logo_setting_off_is_black_with_the_same_fades) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame on;
+    Rs64GfxFrame off;
+
+    logo_loaded = 1;
+    memset(&on, 0, sizeof(on));
+    memset(&off, 0, sizeof(off));
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    s.in_mission = 0;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0 && off.texture_count == 0, "off: black outside a mission");
+    s = full_state();
+    s.logo = 1.0f;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0, "off: black in a cutscene");
+    s = full_state();
+    s.exit_fade = 1.0f;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0, "off: black after an exit");
+    s = full_state();
+    s.logo = 0.5f;
+    s.hud_opacity = 0.5f;
+    s.exit_fade = 0.25f;
+    rs64_bottom_build(&s, &off);
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    rs64_bottom_build(&s, &on);
+    check(logo_draw(&off) == NULL && logo_draw(&on) != NULL, "a fade has the logo only when it is on");
+    check(off.vertex_count + 6 == on.vertex_count &&
+              memcmp(off.vertices, on.vertices, off.vertex_count * sizeof(*off.vertices)) == 0,
+          "the rest of the fade is the same");
+    logo_loaded = 0;
+}
+
+static int same_page_1(const Rs64GfxFrame *a, const Rs64GfxFrame *b, float share) {
+    u32 i;
+
+    if (a->vertex_count != b->vertex_count || a->draw_count != b->draw_count || a->texture_count != b->texture_count) {
+        return 0;
+    }
+    for (i = 0; i < a->vertex_count; i++) {
+        const Rs64GfxVertex *v = &a->vertices[i], *w = &b->vertices[i];
+        if (v->x != w->x || v->y != w->y || v->r != w->r || v->g != w->g || v->b != w->b ||
+            fabsf(v->a * share - w->a) > 1.0f) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+TEST(the_pages_fade_through_black) {
+    static const float mixes[7] = {0.0f, 0.25f, 0.4f, 0.5f, 0.6f, 0.75f, 1.0f};
+    static const float first[7] = {1.0f, 0.5f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f};
+    static const float second[7] = {0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.5f, 1.0f};
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+    int i;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    logo_loaded = 1;
+    s.hud_opacity = 0.8f;
+    rs64_bottom_build(&s, &plain);
+    s.medals.now[0] = 77;
+    for (i = 0; i < 7; i++) {
+        s.page_mix = mixes[i];
+        page_2_draws = 0;
+        rs64_bottom_build(&s, &f);
+        checkf(first[i] > 0.0f ? same_page_1(&plain, &f, first[i]) : f.draw_count == 0, "mix %.2f: page 1 has %.1f of its light",
+               mixes[i], first[i]);
+        checkf(page_2_draws == (second[i] > 0.0f), "mix %.2f: page 2 is drawn %d times", mixes[i], page_2_draws);
+        checkf(second[i] == 0.0f || fabsf(page_2_opacity - second[i] * 0.8f) < 1e-4f, "mix %.2f: page 2 has %f", mixes[i],
+               page_2_opacity);
+        check(logo_draw(&f) == NULL, "a page switch never shows the logo");
+    }
+    check(page_2_clock == 77, "page 2 gets the medals");
+    logo_loaded = 0;
+}
+
+TEST(page_2_leaves_flight_as_page_1_does) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    memset(&f, 0, sizeof(f));
+    logo_loaded = 1;
+    s.page_mix = 1.0f;
+    s.exit_fade = 0.5f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1 && f.draw_count == 2 && exit_cover(&f) == NULL && logo_alpha(&f) == 127,
+          "the exit covers page 2 and brings the logo");
+    s.exit_fade = 1.0f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 0 && only_the_logo(&f), "and ends at the logo alone");
+    s = full_state();
+    s.page_mix = 1.0f;
+    s.logo = 0.5f;
+    s.hud_opacity = 0.5f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1 && fabsf(page_2_opacity - 0.5f) < 1e-4f && logo_alpha(&f) == 127, "a cutscene fades page 2 to the logo");
+    logo_loaded = 0;
+}
+
+TEST(the_medal_setting_off_shows_page_1_at_once) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page_mix = 1.0f;
+    page_2_draws = 0;
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_build(&s, &f);
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
+    check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "OFF, with the panel still open");
+}
+
+TEST(a_picture_from_before_off_and_on_shows_page_1) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page_mix = 1.0f;
+    page_2_draws = 0;
+    drops_now = 1;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "the frozen medal page does not come back");
+    s.page_drops = 1;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1, "a newer picture shows it");
+    drops_now = 0;
 }

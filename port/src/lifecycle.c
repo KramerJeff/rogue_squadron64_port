@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "app_pause.h"
 #include "audio/sink.h"
 #include "input/rumble.h"
 #include "lifecycle.h"
@@ -84,9 +83,6 @@ static void *request_main(void *unused) {
 
 void rs64_game_request_pause(int pause) {
     int run_here = 0;
-    if (pause) {
-        rs64_app_pause_request();
-    }
     pthread_mutex_lock(&request_lock);
     wanted = pause != 0;
     pthread_cond_broadcast(&request_changed);

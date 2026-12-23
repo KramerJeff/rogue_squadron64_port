@@ -13,6 +13,7 @@ typedef struct {
     void (*rom_rejected)(const char *message);
 } Rs64AppHooks;
 
+extern int (*rs64_option_hook)(const char *name, const char *value);
 int rs64_main(int argc, char **argv);
 void rs64_app_hooks_set(const Rs64AppHooks *hooks);
 const Rs64AppHooks *rs64_app_hooks(void);

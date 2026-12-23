@@ -31,6 +31,7 @@
 #include "main/object_collision.h"
 #include "main/scene_slots.h"
 #include "main/animation_phase_pools.h"
+#include "main/mesh_objects.h"
 
 s32 gDefaultViewport[1][4] = { { 0xA0, 0x70, 0x50, 0x38 } };
 struct UnkEffectPieceDef gAWingCameraDefs[6] = {
@@ -185,6 +186,8 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
     f32 f;
     f32 *q;
     s32 i;
+    s32 height;
+    f32 fov;
 
     node = &gSceneViewSlots[obj->playerIndex];
     cur = node->camera;
@@ -197,9 +200,11 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
         }
     } else {
         if (obj == cur) {
-            buf[10] = (f32)(-node->cam.width) * 0.5 * (240.0 / node->cam.height);
-            buf[11] = (f32)(-node->cam.height) * 0.5 * (240.0 / node->cam.height);
-            f = (node->cam.fov + 2.0f) * 0.5f * 3.1415927f / 180.0f;
+            height = node->cam.height;
+            fov = rs64_n64_view(node->cam.fov, &height);
+            buf[10] = (f32)(-node->cam.width) * 0.5 * (240.0 / height);
+            buf[11] = (f32)(-height) * 0.5 * (240.0 / height);
+            f = (fov + 2.0f) * 0.5f * 3.1415927f / 180.0f;
             f = sinf(f) / cosf(f);
             buf[12] = 120.0f / f;
             f = node->cam.nearPlane + node->cam.nearPlane;
@@ -2112,7 +2117,7 @@ void startNpcTrackCamera(s32 player, u16 npcIndex) {
 
         obj->npcSlot = createNpcReference(0xFFFF, npcIndex);
         obj->flags = 0x13;
-        obj->targetMtx = ctx + 0x28;
+        obj->targetMtx = ((struct MeshInstance *)ctx)->meshdef0[0].mtx;
         obj->anchorMtx = &gNpcTrackCameraEyeMtx;
         gCableCamActive = 0;
         // +0.0f is stored through the union's integer view: with float stores gcc reuses the register that holds
@@ -2198,8 +2203,8 @@ void placeCameraNearTrackedNpc(s32 player, struct CameraObject *cam) {
         ctx = (u8 *)getNpcContextByIndex(gNpcTrackCameraTarget)->mesh;
         if (ctx != NULL) {
             cam->flags = 0x33;
-            cam->targetMtx = ctx + 0x28;
-            transformVec3ByMat34((void *)(ctx + 0x28), v, cam->pos.f);
+            cam->targetMtx = ((struct MeshInstance *)ctx)->meshdef0[0].mtx;
+            transformVec3ByMat34(((struct MeshInstance *)ctx)->meshdef0[0].mtx, v, cam->pos.f);
             cam->targetOffsetBase = cam->targetOffset.v;
             cam->anchorMtx = NULL;
             cam->anglesSource = 0;
@@ -2298,6 +2303,10 @@ void startLevelDatCamera(s32 player, char *itemName) {
         obj->minGroundClearance = 0.3515625f;
         if (gCableCamActive == 0) {
             item = getLevelDatItemByName(itemName);
+            if (item == NULL) {
+                gMissionEventRequests |= 0x80;
+                return;
+            }
             obj->pos = item->pos;
             buildTransformMatrixFromEulerAngles(mtx->m, 0.0f, 0.0f, 0.0f);
             rotateMat34X(mtx->m, item->rot[0]);
@@ -2317,7 +2326,7 @@ void startLevelDatCamera(s32 player, char *itemName) {
                     if (npc != 0xFFFF) {
                         ctx = (u8 *)getNpcContextByIndex(npc)->mesh;
                         if (ctx != NULL) {
-                            obj->targetMtx = ctx + 0x28;
+                            obj->targetMtx = ((struct MeshInstance *)ctx)->meshdef0[0].mtx;
                             obj->anchorOffset.v.f[0] = 0.0f;
                             obj->anchorOffset.v.f[1] = 0.0f;
                             obj->anchorOffset.v.f[2] = 0.0f;
@@ -2358,8 +2367,7 @@ void finishLevelDatCamera(s32 player, char *itemName) {
         destroyNpcSlotChain(cur->npcSlot);
         cur->npcSlot = 0xFFFF;
     }
-    if (itemName != NULL) {
-        item = getLevelDatItemByName(itemName);
+    if (itemName != NULL && (item = getLevelDatItemByName(itemName)) != NULL) {
         name = (char *)(item->nameOffset + (s32)item);
         if (name[0] != '-' && name[0] != 0) {
             item2 = getLevelDatItemByName(name);

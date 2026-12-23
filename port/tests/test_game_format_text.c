@@ -1,20 +1,31 @@
 #include "menu_overlay/format_text_elements.c"
 
+#include <setjmp.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "main/scene_slot_types.h"
+
+#include "../src/widescreen.h"
 
 #include "rs64_test.h"
 
 RS64_ZERO_STUB(insertLookupEntry);
 RS64_ZERO_STUB(requestViFlagsClear);
 RS64_ZERO_STUB(setLookupEntryActive);
+RS64_ZERO_STUB(removeLookupTableEntry);
+RS64_ZERO_STUB(requestViFlagsSet);
+RS64_ZERO_STUB(jfifReadTile);
+RS64_ZERO_STUB(freeJfifDecodeState);
+RS64_ZERO_STUB(yieldThreadRet1);
+RS64_ZERO_STUB(sendServiceMessage);
 
 static struct FormatMsgReply reply;
 static int reply_ready;
 
 struct game_config gBootConfig;
+char strTileIndexFmt[] = "%d";
 OSId gMainLoopWorkerId;
 
 OSMesg tryRecvServiceMessage(OSId id) {
@@ -54,4 +65,112 @@ TEST(fade_covers_the_camera_viewport) {
     check(sprite.width_scale == 320.0f / 64.0f, "fade_covers_the_camera_viewport: width");
     check(sprite.height_scale == 240.0f / 16.0f, "fade_covers_the_camera_viewport: height");
     check(sprite.xpos == -160.0f && sprite.ypos == -120.0f, "fade_covers_the_camera_viewport: corner");
+    check(rs64_widescreen_stretched(&sprite), "fade_covers_the_camera_viewport: spans a wide display");
+    endScreenFade(NULL, &cam);
+    check(!rs64_widescreen_stretched(&sprite), "fade_covers_the_camera_viewport: the end lets the sprite go");
+}
+
+#define TILES 6
+
+static struct {
+    char name[0x40];
+    unsigned index;
+    unsigned short tile_width, tile_height, width, height;
+} pending, seen[TILES];
+static int seen_count;
+static u16 jfif_size[2] = {128, 96};
+static struct FormatMsgReq request;
+static jmp_buf worker_exit;
+static int worker_messages;
+
+void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, unsigned short tile_width,
+                                        unsigned short tile_height, unsigned short width, unsigned short height) {
+    snprintf(pending.name, sizeof(pending.name), "%s", name);
+    pending.index = index;
+    pending.tile_width = tile_width;
+    pending.tile_height = tile_height;
+    pending.width = width;
+    pending.height = height;
+}
+
+void rs64_gfx_set_pending_asset_key(const char *key) {
+    if (key == NULL) {
+        memset(&pending, 0, sizeof(pending));
+    }
+}
+
+u16 registerHmtTextureInTable(struct material_entry *mat, struct texture_entry *tex, u8 initParams) {
+    if (seen_count < TILES) {
+        seen[seen_count] = pending;
+    }
+    return (u16)seen_count++;
+}
+
+u16 reloadMaterialSlot(u16 slot, struct material_entry *mat, struct texture_entry *tex, u8 initParams) {
+    registerHmtTextureInTable(mat, tex, initParams);
+    return slot;
+}
+
+void *rs_malloc(u32 size, u16 flags) {
+    return calloc(1, size + 64);
+}
+
+void rs_free(void *p) {
+}
+
+void rs_memset(void *p, u8 value, u32 size) {
+    memset(p, value, size);
+}
+
+char *rs_strcpy(char *to, char *from) {
+    return strcpy(to, from);
+}
+
+struct JfifState *loadJfifAsset(char *path, void *params, u8 *err, OSId worker) {
+    return (struct JfifState *)jfif_size;
+}
+
+unsigned short rs64_jfif_width(void *state) {
+    return ((u16 *)state)[0];
+}
+
+unsigned short rs64_jfif_height(void *state) {
+    return ((u16 *)state)[1];
+}
+
+OSMesg recvServiceMessage(OSId id) {
+    if (worker_messages++ != 0) {
+        longjmp(worker_exit, 1);
+    }
+    return &request;
+}
+
+static void check_tiles(const char *what, const char *name) {
+    unsigned i;
+    checkf(seen_count == TILES, "%s: %d tiles", what, seen_count);
+    for (i = 0; i < TILES; i++) {
+        checkf(strcmp(seen[i].name, name) == 0 && seen[i].index == i, "%s: tile %u is named %s %u", what, i,
+               seen[i].name, seen[i].index);
+        checkf(seen[i].tile_width == 64 && seen[i].tile_height == 32 && seen[i].width == 128 && seen[i].height == 96,
+               "%s: tile %u has the sizes", what, i);
+    }
+}
+
+TEST(backdrop_tiles_are_named_before_they_load) {
+    struct TextureContext *ctx;
+
+    seen_count = 0;
+    ctx = loadBackdropTextureContext("title", 2, 64, 32, 0, 0);
+    check_tiles("on the calling thread", "title");
+    check(pending.name[0] == '\0', "on the calling thread: no name is left for the next texture");
+    seen_count = 0;
+    worker_messages = 0;
+    request.ctx = ctx;
+    strcpy(request.name, "back3");
+    if (setjmp(worker_exit) == 0) {
+        OSId id = 0;
+        runBackdropDecodeWorker(&id);
+    }
+    check_tiles("on the worker", "back3");
+    check(pending.name[0] == '\0', "on the worker: no name is left for the next texture");
 }

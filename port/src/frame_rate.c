@@ -1,4 +1,7 @@
+#include <stddef.h>
+
 #include "frame_rate.h"
+#include "mission_hooks.h"
 #include "settings.h"
 
 static volatile int in_flight;
@@ -23,7 +26,12 @@ float rs64_frame_rate_fixed_step(void) {
     return flying_at_60(in_flight) ? 1.0f / 60.0f : 1.0f / 30.0f;
 }
 
+int rs64_frame_rate_fixed_retraces(void) {
+    return (int)(rs64_frame_rate_fixed_step() * 60.0f + 0.5f);
+}
+
 static int half_frames;
+void (*rs64_mission_step_hook)(int frame);
 
 void rs64_frame_rate_mission_start(void) {
     half_frames = 0;
@@ -39,5 +47,8 @@ int rs64_frame_rate_mission_step(float dt, int *whole) {
         half_frames = (half_frames + 3) & ~1;
     }
     *whole = half_frames % 2 == 0;
+    if (rs64_mission_step_hook != NULL) {
+        rs64_mission_step_hook(half_frames / 2);
+    }
     return half_frames / 2;
 }

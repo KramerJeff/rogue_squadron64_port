@@ -1,0 +1,42 @@
+include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
+rs64_require_rom()
+unset(ENV{DISPLAY})
+unset(ENV{WAYLAND_DISPLAY})
+set(ENV{EGL_PLATFORM} surfaceless)
+
+function(fly name settings expect out_var)
+    set(save "${WORK}/look_n64_same_picture_${name}")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${save}")
+    if(settings)
+        file(WRITE "${save}/settings.ini" "${settings}")
+    endif()
+    execute_process(
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --screen cutscene --exit-at screen_shown
+            --render-size 640x480 --screenshot "${save}/shot.png" --timeout 120
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+    if(result EQUAL 77)
+        set(${out_var} skip PARENT_SCOPE)
+        return()
+    endif()
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "rs64 with ${name} settings exited with ${result}\n${out}${err}")
+    endif()
+    if(NOT "${err}" MATCHES "settings: ${expect}")
+        message(FATAL_ERROR "the ${name} run did not say 'settings: ${expect}'")
+    endif()
+    file(SHA256 "${save}/shot.png" hash)
+    set(${out_var} ${hash} PARENT_SCOPE)
+endfunction()
+
+fly(no "" "defaults" plain)
+if(plain STREQUAL "skip")
+    message("SKIP: no EGL display")
+    return()
+endif()
+fly(n64 "look=n64\nlook_bloom=on\nlook_hdr=on\nlook_grading=on\nlook_fog=on\n" "loaded " look)
+if(NOT plain STREQUAL look)
+    message(FATAL_ERROR "the picture at look=n64 differs from the one with no settings file")
+endif()

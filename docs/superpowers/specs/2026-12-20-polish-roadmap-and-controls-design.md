@@ -27,7 +27,7 @@ This lifts the port design's "no enhancements beyond widescreen and 60 fps" rule
 
 1. **Controls** (this document).
 2. **Draw distance**: grow the terrain grid in a port patch (arrays, row spans, index stride, cell cap sized by the
-   scale squared at level load, allocated outside the 8 MB game heap), then show the hidden N64 / Far / Max row.
+   scale squared at level load, allocated in the game heap, whose arena is 32 MiB, not 8), then show the hidden N64 / Far / Max row.
    Spawners keep the N64 far plane. Record: `docs/port/decisions.md`, "Settings Task 7". Needs its own design.
 3. **HUD placement per screen**: a setting for each of radar, shields and lives, and secondary weapon: top, bottom
    or both. Fills milestone 6's placement table.
@@ -35,6 +35,7 @@ This lifts the port design's "no enhancements beyond widescreen and 60 fps" rule
    and frame pacing for the Thor's 120 Hz panel.
 5. **Widescreen menus**: first the hangar and briefing 3D scenes use the sides, then extend or fill the 4:3
    backdrops. Moving menu text to the edges is left for later.
+   Replaced by the remaster plan's item 0 (owner, 2026-12-21).
 6. **Bottom screen**: the game's logo outside missions, then live medal targets.
 7. **Save states**: last, as their own project.
 

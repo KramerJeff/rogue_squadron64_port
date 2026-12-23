@@ -1,4 +1,4 @@
-param([switch]$Install, [switch]$SkipNative)
+param([switch]$Install, [switch]$SkipNative, [switch]$PacingLog)
 
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
@@ -11,6 +11,8 @@ $java = "$env:JAVA_HOME\bin"
 $tools = Get-ChildItem "$sdk\build-tools" | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
 $platform = Get-ChildItem "$sdk\platforms" | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
 $jar = "$platform\android.jar"
+$libs = if ($PacingLog) { "$out\pacing" } else { $out }
+$apk = if ($PacingLog) { "$out\pacing\rs64-pacing.apk" } else { "$out\rs64.apk" }
 
 function Invoke-Tool {
     param([string]$exe)
@@ -21,17 +23,17 @@ function Invoke-Tool {
 
 if (-not $SkipNative) {
     $wslHere = "/mnt/" + $here.Substring(0, 1).ToLower() + $here.Substring(2).Replace('\', '/')
-    Invoke-Tool wsl.exe -d Ubuntu-24.04 bash "$wslHere/build_native.sh"
+    Invoke-Tool wsl.exe -d Ubuntu-24.04 bash "$wslHere/build_native.sh" $(if ($PacingLog) { "pacing" })
 }
 foreach ($lib in "librs64.so", "libSDL2.so") {
-    if (-not (Test-Path "$out\lib\arm64-v8a\$lib")) { throw "no $lib in $out\lib\arm64-v8a; run without -SkipNative" }
+    if (-not (Test-Path "$libs\lib\arm64-v8a\$lib")) { throw "no $lib in $libs\lib\arm64-v8a; run without -SkipNative" }
 }
 
 foreach ($dir in "classes", "dex", "res") {
     if (Test-Path "$out\$dir") { Remove-Item -Recurse -Force "$out\$dir" }
     New-Item -ItemType Directory -Force "$out\$dir" | Out-Null
 }
-Remove-Item -Force "$out\*.apk" -ErrorAction SilentlyContinue
+Remove-Item -Force $apk, "$out\base.apk", "$out\unaligned.apk", "$out\aligned.apk" -ErrorAction SilentlyContinue
 
 $res = "$here\res"
 $localIcon = Join-Path $root "build\local_icon\icon.png"
@@ -50,19 +52,19 @@ Invoke-Tool "$java\jar.exe" --create --no-manifest --file "$out\dex\classes.jar"
 Invoke-Tool "$tools\d8.bat" --release --min-api 33 --lib $jar --output "$out\dex" "$out\dex\classes.jar"
 Copy-Item "$out\base.apk" "$out\unaligned.apk"
 Invoke-Tool "$java\jar.exe" --update --no-manifest --file "$out\unaligned.apk" -C "$out\dex" classes.dex
-Invoke-Tool "$java\jar.exe" --update --no-manifest --no-compress --file "$out\unaligned.apk" -C $out lib/arm64-v8a/librs64.so -C $out lib/arm64-v8a/libSDL2.so
+Invoke-Tool "$java\jar.exe" --update --no-manifest --no-compress --file "$out\unaligned.apk" -C $libs lib/arm64-v8a/librs64.so -C $libs lib/arm64-v8a/libSDL2.so
 Invoke-Tool "$tools\zipalign.exe" -f -P 16 4 "$out\unaligned.apk" "$out\aligned.apk"
 
 $keystore = "$out\debug.keystore"
 if (-not (Test-Path $keystore)) {
     Invoke-Tool "$java\keytool.exe" -genkeypair -keystore $keystore -storepass android -keypass android -alias rs64 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=rs64 app debug"
 }
-Invoke-Tool "$tools\apksigner.bat" sign --ks $keystore --ks-pass pass:android --key-pass pass:android --out "$out\rs64.apk" "$out\aligned.apk"
+Invoke-Tool "$tools\apksigner.bat" sign --ks $keystore --ks-pass pass:android --key-pass pass:android --out $apk "$out\aligned.apk"
 Remove-Item -Force "$out\base.apk", "$out\unaligned.apk", "$out\aligned.apk"
-Write-Output "built $out\rs64.apk"
+Write-Output "built $apk"
 
 if ($Install) {
     $adb = "$sdk\platform-tools\adb.exe"
-    Invoke-Tool $adb install -r "$out\rs64.apk"
+    Invoke-Tool $adb install -r $apk
     Invoke-Tool $adb shell am start -n rs64.app/.GameActivity
 }

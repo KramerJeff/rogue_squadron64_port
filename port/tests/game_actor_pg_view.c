@@ -53,3 +53,33 @@ int rs64t_actor_pg_health_init(void) {
     }
     return ok;
 }
+
+static u16 pgDestroyedSlot;
+static f32 pgBurstPos[3];
+
+void destroyNpcSlotByIndex(u16 slot) {
+    pgDestroyedSlot = slot;
+}
+
+void spawnOrientedNpc(s32 kind UNUSED, void *at, void *dir UNUSED, void *color UNUSED, f32 a UNUSED, f32 b UNUSED, f32 c UNUSED, f32 d UNUSED) {
+    f32 *pos = at;
+
+    pgBurstPos[0] = pos[0];
+    pgBurstPos[1] = pos[1];
+    pgBurstPos[2] = pos[2];
+}
+
+int rs64t_actor_pg_debris_burst(void) {
+    static struct PgCtx ctx;
+
+    ctx.fx[0] = 11;
+    ctx.fx[1] = 12;
+    ctx.debris[0] = 0xFFFF;
+    ctx.debris[1] = 12;
+    ctx.debrisPos[1].x = 3.0f;
+    ctx.debrisPos[1].y = 4.0f;
+    ctx.debrisPos[1].z = 5.0f;
+    spawnDebrisBurstFromTemplate(&ctx, 1);
+    return pgDestroyedSlot == 12 && ctx.debris[1] == 0xFFFF && ctx.fx[1] == 0xFFFF && ctx.fx[0] == 11 && ctx.debrisDone == 1 &&
+           pgBurstPos[0] == 3.0f && pgBurstPos[1] == 4.0f && pgBurstPos[2] == 5.0f;
+}

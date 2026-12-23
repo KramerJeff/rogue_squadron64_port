@@ -119,6 +119,20 @@ u8 gUnitCubeEdges[12][2] = {
 };
 u32 D_main_8009FCC8[2] = { 0xE4400004, 0x8FC20044 };
 
+f32 sinf(f32);
+f32 cosf(f32);
+
+static f32 rs64BoundsXScale(struct SceneViewCamera *cam) {
+    f32 aspect = rs64CameraAspect(cam);
+    f32 wide = rs64_camera_wide_scale(0, aspect);
+    f32 half = cam->fov * 0.008726646f;
+
+    if (wide <= 1.0f) {
+        return 1.3333334f;
+    }
+    return cosf(half) / (sinf(half) * aspect * wide);
+}
+
 u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *max, u8 mode, s32 unused UNUSED) {
     Vec3f cube[8];
     Vec3f proj;
@@ -129,6 +143,7 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *m
     f32 *corner;
     f32 *edgeB;
     f32 *edgeA;
+    f32 xScale = rs64BoundsXScale((struct SceneViewCamera *)view);
 
     mat3x4Multiply((f32 (*)[3])((struct SceneViewCamera *)view)->mtx.m, (f32 (*)[3])modelMtx, (f32 (*)[3])mat);
     for (i = 0; i < 8; i++) {
@@ -148,7 +163,7 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *m
                 return 1;
             }
         }
-        cube[i][0] *= 1.3333334f;
+        cube[i][0] *= xScale;
         cube[i][1] *= 1.3333334f;
     }
     for (i = 0; i < 12; i++) {

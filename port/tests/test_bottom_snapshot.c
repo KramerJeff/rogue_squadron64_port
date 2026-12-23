@@ -6,8 +6,11 @@
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
 
+#include "../src/bottom/medal_live.h"
+#include "../src/bottom/page.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
+#include "../src/settings.h"
 
 struct MissionState gMissionState;
 struct GameSettings gGameSettings;
@@ -20,6 +23,9 @@ u16 **gTextureTluts;
 u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
+struct player_struct gPlayers[1];
+u32 gMissionMode;
+f32 gMissionElapsedTime;
 
 static struct CameraObject camera;
 
@@ -31,6 +37,11 @@ static int vehicle;
 static u8 ammo;
 static f32 craft[6];
 static int minimap_calls;
+static Rs64Medals medals_now;
+
+void rs64_medal_live_read(Rs64Medals *out) {
+    *out = medals_now;
+}
 
 static u8 palette[0x30] = {
     0x00, 0x00, 0x00, 0x16, 0x16, 0x16, 0x2A, 0x2A, 0x2A, 0x3F, 0x3F, 0x3F,
@@ -39,9 +50,18 @@ static u8 palette[0x30] = {
     0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
 };
 
+void rs64_milestone(const char *name) {
+    (void)name;
+}
+
 void renderRadarMinimap(struct Radar *radar) {
     (void)radar;
     minimap_calls++;
+}
+
+void advanceRadarArcFadeTimer(struct Radar *radar, f32 dt) {
+    (void)radar;
+    (void)dt;
 }
 
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
@@ -125,6 +145,7 @@ static void setup(void) {
     gMissionState.completedObjectiveFlags = 0x5;
     gMissionState.hiddenObjectiveFlags = 0x8;
     gHudOpacity = 1.0f;
+    gMissionElapsedTime = 1000.0f;
     vehicle = 1;
     ammo = 12;
 }
@@ -390,17 +411,505 @@ TEST(mission_end_clears_in_mission) {
     hud.dimState = 0;
 }
 
-TEST(cutscene_fade_is_captured) {
+static void step_hud(f32 dt) {
+    struct NpcContext self;
+
+    gPlayers[0].inner.maxHealth = gPlayers[0].inner.currentHealth = 100.0f;
+    __builtin_memset(&self, 0, sizeof(self));
+    self.ctx = (UNIDENTIFIED_TYPE *)&hud;
+    handleHUD(&self, 3, &dt);
+}
+
+static void start_exit_swipe(void) {
+    struct NpcContext self;
+    f32 rate = 2.0f;
+
+    __builtin_memset(&self, 0, sizeof(self));
+    self.ctx = (UNIDENTIFIED_TYPE *)&hud;
+    gHudFadeColor = (struct rgba){ 0, 0, 0, 0xFF };
+    handleHUD(&self, 5, &rate);
+}
+
+TEST(mission_exit_fade_follows_the_swipe) {
+    f32 before = 0.0f;
+    int i;
+
     setup();
     draw();
-    check(latest().hud_opacity == 1.0f, "play: hud opacity 1");
-    gMissionFlags = 0x180;
+    check(latest().exit_fade == 0.0f, "play: no exit fade");
+    start_exit_swipe();
+    draw();
+    check(latest().exit_fade == 0.0f, "the swipe's start is the mission picture");
+    for (i = 1; i <= 15; i++) {
+        f32 now;
+
+        step_hud(1.0f / 30.0f);
+        draw();
+        now = latest().exit_fade;
+        checkf(near(now, i < 15 ? i / 15.0f : 1.0f, 2e-3f), "swipe frame %d: exit fade %f", i, now);
+        checkf(now > before, "swipe frame %d: the exit fade only grows", i);
+        before = now;
+    }
+    check(latest().exit_fade == 1.0f, "the exit fade is complete when the swipe is, half a second in");
+    step_hud(1.0f / 30.0f);
+    draw();
+    check(latest().exit_fade == 1.0f, "a held swipe holds the menu picture");
+    rs64_bottom_mission_ended();
+    check(latest().exit_fade == 0.0f && latest().in_mission == 0, "the mission's end leaves no exit fade");
+    hud.fade = 0.0f;
+    gHudFadeColor.a = 0;
+}
+
+TEST(mission_exit_fade_runs_over_a_paused_mission) {
+    Rs64BottomState s;
+    u32 seq;
+
+    setup();
+    draw();
+    hud.dimState = 3;
+    rs64_bottom_capture(&hud, &radar);
+    seq = latest().sequence;
+    gMissionState.numLives[0] = 1;
+    gHudFadeColor.a = 0xFF;
+    hud.fade = 0.25f;
+    rs64_bottom_capture(&hud, &radar);
+    s = latest();
+    check(s.exit_fade == 0.75f, "quitting from the pause menu fades too");
+    check(s.paused == 1 && s.lives == 3, "over the frozen mission picture");
+    check(s.sequence == seq + 1, "each fade step publishes once");
+    rs64_bottom_capture(&hud, &radar);
+    check(latest().sequence == seq + 1, "an unchanged fade publishes nothing");
+    rs64_bottom_mission_ended();
+    hud.dimState = 0;
+    hud.fade = 0.0f;
+    gHudFadeColor.a = 0;
+}
+
+static void at(f32 time) {
+    gMissionElapsedTime = time;
+    draw();
+}
+
+static int shows(f32 hud_part, f32 logo_part) {
+    Rs64BottomState s = latest();
+
+    return near(s.hud_opacity, hud_part, 1e-3f) && near(s.logo, logo_part, 1e-3f);
+}
+
+TEST(a_mission_fades_in_from_the_logo) {
+    int run;
+
+    for (run = 0; run < 2; run++) {
+        rs64_bottom_mission_ended();
+        setup();
+        at(0.0f);
+        checkf(shows(0.0f, 1.0f), "run %d: a mission starts at the logo", run);
+        at(0.125f);
+        checkf(shows(0.25f, 0.75f), "run %d: a quarter of the way", run);
+        at(0.375f);
+        checkf(shows(0.75f, 0.25f), "run %d: three quarters", run);
+        at(0.5f);
+        checkf(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "run %d: the HUD alone after half a second", run);
+        at(60.0f);
+        checkf(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "run %d: and for the rest of the flight", run);
+    }
+    at(0.25f);
+    check(shows(0.5f, 0.5f), "a clock that starts again is a new mission");
+}
+
+TEST(a_mission_cutscene_fades_to_the_logo_and_back) {
+    setup();
+    draw();
+    check(shows(1.0f, 0.0f), "flight: the HUD");
+    gMissionFlags = 0x104;
     gHudOpacity = 0.0f;
     draw();
-    check(latest().hud_opacity == 0.0f, "cutscene: hud opacity 0");
-    gHudOpacity = 0.25f;
+    check(shows(1.0f, 0.0f), "the cutscene's first frame does not cut");
+    at(1000.25f);
+    check(shows(0.5f, 0.5f), "half way in a quarter of a second");
+    at(1001.0f);
+    check(latest().hud_opacity == 0.0f && latest().logo == 1.0f, "then the logo alone");
+    gMissionFlags = 0;
+    gHudOpacity = 0.5f;
+    at(1001.25f);
+    check(shows(0.5f, 0.5f), "and back with the game's own HUD fade");
+    gHudOpacity = 1.0f;
+    at(1001.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "to the HUD alone");
+}
+
+static void pause_at(u8 state, f32 fade) {
+    gMissionFlags |= 0x101;
+    hud.dimState = state;
+    ((struct PauseScreenHud *)&hud)->dimFade = fade;
+    gHudOpacity = gHudOpacity > 0.2f ? gHudOpacity - 0.2f : 0.0f;
+    rs64_bottom_capture(&hud, &radar);
+}
+
+static void unpause(void) {
+    gMissionFlags &= ~0x101;
+    hud.dimState = 0;
+    gHudOpacity = 1.0f;
+    rs64_bottom_capture(&hud, &radar);
+}
+
+TEST(a_pause_at_mission_start_lets_the_fade_finish) {
+    u32 seq;
+
+    rs64_bottom_mission_ended();
+    setup();
+    at(0.1f);
+    check(shows(0.2f, 0.8f), "paused a tenth of a second in");
+    gMissionState.numLives[0] = 1;
+    pause_at(1, 0.0f);
+    check(shows(0.2f, 0.8f), "the pause opens on that picture");
+    pause_at(1, 0.2f);
+    check(shows(0.6f, 0.4f), "the fade goes on while the mission clock stands still");
+    pause_at(1, 0.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "and ends at the HUD alone");
+    check(latest().paused == 1 && latest().lives == 3, "over the frozen mission picture");
+    seq = latest().sequence;
+    pause_at(1, 0.9f);
+    pause_at(3, 1.0f);
+    pause_at(2, 0.5f);
+    check(latest().sequence == seq, "then nothing more is published");
+    unpause();
+    check(shows(1.0f, 0.0f) && latest().lives == 1, "resuming keeps the HUD and is live again");
+}
+
+TEST(a_pause_just_after_a_cutscene_ends_at_the_hud) {
+    rs64_bottom_mission_ended();
+    setup();
     draw();
-    check(near(latest().hud_opacity, 0.25f, 1e-4f), "fading: hud opacity follows");
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    at(1001.0f);
+    check(shows(0.0f, 1.0f), "the cutscene shows the logo");
+    gMissionFlags = 0;
+    gHudOpacity = 0.2f;
+    at(1001.1f);
+    check(shows(0.2f, 0.8f), "the HUD is on its way back");
+    pause_at(1, 0.1f);
+    check(shows(0.4f, 0.6f), "the pause does not stop it");
+    pause_at(1, 0.6f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "it ends at the HUD at full strength");
+    unpause();
+}
+
+TEST(resuming_in_mid_fade_goes_on_from_there) {
+    rs64_bottom_mission_ended();
+    setup();
+    at(0.1f);
+    pause_at(1, 0.1f);
+    check(shows(0.4f, 0.6f), "part way when the pause ends");
+    unpause();
+    check(shows(0.4f, 0.6f), "no jump on resuming");
+    at(0.2f);
+    check(shows(0.6f, 0.4f), "the mission clock takes over");
+    at(0.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "to the HUD alone");
+}
+
+TEST(a_pause_with_no_fade_publishes_once) {
+    static const u32 flags[2] = {0, 0x80};
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        f32 part = flags[i] == 0 ? 1.0f : 0.0f;
+        u32 seq;
+
+        rs64_bottom_mission_ended();
+        setup();
+        gMissionFlags = flags[i];
+        gHudOpacity = part;
+        draw();
+        seq = latest().sequence;
+        pause_at(1, 0.1f);
+        pause_at(1, 0.6f);
+        pause_at(3, 1.0f);
+        checkf(latest().sequence == seq + 1, "flags %x: only the pause itself is published", flags[i]);
+        checkf(latest().hud_opacity == part && latest().logo == 0.0f, "flags %x: the picture stays", flags[i]);
+        pause_at(2, 0.4f);
+        checkf(latest().sequence == seq + 1, "flags %x: closing the menu publishes nothing", flags[i]);
+    }
+    setup();
+    draw();
+}
+
+TEST(a_hud_hidden_in_flight_brings_no_logo) {
+    static const u32 flags[2] = {0x80, 0x100};
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        setup();
+        draw();
+        gMissionFlags = flags[i];
+        gHudOpacity = 0.5f;
+        at(1000.25f);
+        checkf(shows(0.5f, 0.0f), "flag %x: the HUD fades with the game's", flags[i]);
+        gHudOpacity = 0.0f;
+        at(1010.0f);
+        checkf(latest().hud_opacity == 0.0f && latest().logo == 0.0f, "flag %x: and no logo comes", flags[i]);
+        rs64_bottom_mission_ended();
+    }
+}
+
+TEST(the_clock_alone_publishes_nothing) {
+    u32 seq;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    at(1000.5f);
+    at(1001.0f);
+    check(latest().sequence == seq, "the same picture later is not drawn again");
+}
+
+static Rs64BottomState page_mission(void) {
+    rs64_settings_reset();
+    rs64_bottom_mission_ended();
+    if (rs64_bottom_page() != RS64_PAGE_FLIGHT) {
+        rs64_bottom_page_allow(1);
+        rs64_bottom_page_press();
+        rs64_bottom_page_allow(0);
+    }
+    __builtin_memset(&medals_now, 0, sizeof(medals_now));
+    medals_now.rule = RS64_MEDALS_BY_TARGETS;
+    medals_now.now[RS64_MEASURE_KILLS] = 7;
+    rs64_placement_bottom_available(1);
+    setup();
+    gMissionElapsedTime = 0.0f;
+    draw();
+    gMissionElapsedTime = 10.0f;
+    draw();
+    return latest();
+}
+
+static void page_time(f32 seconds) {
+    rs64_bottom_tick(seconds);
+    draw();
+}
+
+TEST(page_1_has_no_medals_in_it) {
+    Rs64BottomState s = page_mission();
+
+    check(s.page_mix == 0.0f && s.medals.rule == RS64_MEDALS_NONE, "a run starts on the flight page");
+    medals_now.now[RS64_MEASURE_KILLS]++;
+    page_time(1.0f);
+    check(latest().sequence == s.sequence, "a new number on a page nobody sees is not published");
+}
+
+TEST(the_button_fades_to_the_medal_page_and_back) {
+    page_mission();
+    rs64_bottom_page_press();
+    draw();
+    check(latest().page_mix == 0.0f, "no time, no fade");
+    step_hud(0.075f);
+    draw();
+    check(near(latest().page_mix, 0.25f, 1e-3f), "a quarter after 0.075 s of the HUD's own time");
+    check(latest().medals.rule == RS64_MEDALS_BY_TARGETS && latest().medals.now[RS64_MEASURE_KILLS] == 7,
+          "with the medals in the picture");
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "and no logo");
+    page_time(0.15f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "three quarters");
+    page_time(0.075f);
+    check(latest().page_mix == 1.0f, "all of page 2 after 0.3 s");
+    rs64_bottom_page_press();
+    page_time(0.15f);
+    check(near(latest().page_mix, 0.5f, 1e-3f), "half way back");
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "a press in mid fade turns round without a jump");
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "back on page 1");
+}
+
+TEST(a_still_table_is_not_drawn_again) {
+    u32 seq;
+
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    draw();
+    seq = latest().sequence;
+    radar.colorIndexes[1] ^= 0x5A;
+    gMissionState.numLives[0] = 1;
+    draw();
+    check(latest().sequence == seq, "a radar nobody sees draws nothing new");
+    medals_now.now[RS64_MEASURE_KILLS]++;
+    draw();
+    check(latest().sequence == seq + 1, "a new number does");
+    rs64_bottom_page_press();
+    page_time(0.1f);
+    check(latest().sequence == seq + 2 && latest().lives == 1, "going back shows the HUD as it is now");
+    page_time(1.0f);
+}
+
+TEST(a_pause_lets_the_page_fade_finish) {
+    u32 seq;
+
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    gMissionState.numLives[0] = 1;
+    pause_at(1, 0.0f);
+    check(near(latest().page_mix, 0.25f, 1e-3f) && latest().paused == 1, "paused in mid fade");
+    rs64_bottom_tick(0.15f);
+    pause_at(1, 0.15f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "the fade goes on in pause");
+    rs64_bottom_tick(0.15f);
+    pause_at(1, 0.3f);
+    check(latest().page_mix == 1.0f && latest().medals.now[RS64_MEASURE_KILLS] == 7, "and ends at the table");
+    seq = latest().sequence;
+    rs64_bottom_tick(1.0f);
+    pause_at(3, 1.0f);
+    check(latest().sequence == seq, "then nothing more is published");
+    rs64_bottom_page_press();
+    rs64_bottom_tick(0.5f);
+    pause_at(3, 1.0f);
+    check(latest().page_mix == 0.0f && latest().lives == 3, "the button works in pause, back to the frozen picture");
+    unpause();
+    check(latest().page_mix == 0.0f && latest().lives == 1, "and play goes on from there");
+}
+
+TEST(a_cutscene_keeps_the_page_and_ignores_the_button) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    draw();
+    at(10.25f);
+    check(shows(0.5f, 0.5f) && latest().page_mix == 1.0f, "page 2 fades to the logo");
+    rs64_bottom_page_press();
+    at(11.0f);
+    page_time(1.0f);
+    check(shows(0.0f, 1.0f) && latest().page_mix == 1.0f, "a press under the logo does nothing");
+    gMissionFlags = 0;
+    gHudOpacity = 1.0f;
+    at(11.25f);
+    check(shows(0.5f, 0.5f) && latest().page_mix == 1.0f, "and page 2 comes back");
+    at(12.0f);
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f, "where the button works again");
+}
+
+TEST(a_cutscene_in_mid_page_fade_lets_it_finish) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(0.1f);
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    draw();
+    page_time(1.0f);
+    check(latest().page_mix == 1.0f, "the page fade ends under the logo");
+    check(shows(1.0f, 0.0f), "and moves neither the logo nor the HUD's share");
+    rs64_bottom_mission_ended();
+}
+
+TEST(a_level_end_keeps_the_page_for_the_next_mission) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    start_exit_swipe();
+    draw();
+    step_hud(0.25f);
+    draw();
+    check(near(latest().exit_fade, 0.5f, 2e-3f) && latest().page_mix == 1.0f, "page 2 goes out with the swipe");
+    rs64_bottom_page_press();
+    step_hud(0.1f);
+    draw();
+    check(latest().page_mix == 1.0f, "the button does nothing in the swipe");
+    rs64_bottom_mission_ended();
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "nothing stale after the mission");
+    rs64_bottom_page_press();
+    setup();
+    gMissionElapsedTime = 0.0f;
+    draw();
+    check(latest().page_mix == 1.0f && latest().logo == 1.0f, "the next mission fades in on page 2, without a page fade");
+}
+
+TEST(no_page_2_without_medals_or_a_bottom_screen) {
+    page_mission();
+    medals_now.rule = RS64_MEDALS_NONE;
+    draw();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT && latest().page_mix == 0.0f, "a demo or a level without medals");
+    medals_now.rule = RS64_MEDALS_BY_TARGETS;
+    gCurrentLevel = 0x14;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "the secret level");
+    gCurrentLevel = 3;
+    rs64_placement_bottom_available(0);
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "no bottom screen");
+    rs64_placement_bottom_available(1);
+    gMissionFlags = 0x80;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "a HUD that is switched off");
+    gMissionFlags = 0;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_MEDALS, "flight allows it again");
+    rs64_bottom_mission_ended();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_MEDALS, "not outside a mission");
+}
+
+TEST(the_setting_off_has_page_1_only) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "OFF has page 1 only");
+    page_mission();
+}
+
+static void panel_off_and_on(void) {
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_page_follow_setting();
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
+    rs64_bottom_page_follow_setting();
+}
+
+TEST(off_and_on_in_one_panel_visit_leaves_no_medal_page) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_drops == rs64_bottom_page_drops(), "the picture knows how often OFF left the medal page");
+    panel_off_and_on();
+    check(latest().page_drops != rs64_bottom_page_drops(), "so a frozen one shows that it is out of date");
+    page_time(0.0f);
+    check(latest().page_mix == 0.0f && latest().page_drops == rs64_bottom_page_drops(),
+          "the next picture is page 1 with no fade");
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    check(near(latest().page_mix, 0.25f, 1e-3f), "and the button fades as before");
+    page_mission();
+}
+
+TEST(off_and_on_in_the_pause_menu_leaves_no_medal_page) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    pause_at(1, 0.0f);
+    panel_off_and_on();
+    pause_at(1, 0.0f);
+    check(latest().paused == 1 && latest().page_mix == 0.0f && latest().page_drops == rs64_bottom_page_drops(),
+          "the paused picture is page 1 too");
+    rs64_bottom_page_press();
+    rs64_bottom_tick(1.0f);
+    pause_at(3, 1.0f);
+    check(latest().page_mix == 1.0f, "and the button still works there");
+    unpause();
+    page_mission();
 }
 
 #define ROUNDS 10000

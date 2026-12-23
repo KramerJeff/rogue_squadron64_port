@@ -206,7 +206,7 @@ void initMission(void) {
         }
     }
     loadWeaponsHobObjects();
-    loadLevelAssets(getLevelExpansionMemoryBudget());
+    loadLevelAssets(rs64_mission_cells(getLevelExpansionMemoryBudget()));
     gTerrainRenderNpcSlot = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
     for (i = 0; i < 1; i++) {
         crafts[i] = gGameSettings.vehicleId;
@@ -266,6 +266,8 @@ void tickMissionModeRespawn(f32);
 void tickMissionModeFailed(void);
 void tickMissionModeComplete(void);
 void tickMissionModePlay(void);
+
+static void rs64FrameCutscene(void);
 
 void runMissionLoop(void) {
     struct timeSnapshotFiller_arg0 snap;
@@ -398,6 +400,7 @@ void runMissionLoop(void) {
             rs64_milestone("mission_frame");
         }
         waitForPrevFrameDone();
+        rs64FrameCutscene();
         frameStartReset();
         clearSceneViewLists();
         for (i = 0; i < 1; i++) {
@@ -429,6 +432,7 @@ void runMissionLoop(void) {
                 cam->meshdef1.facegroup_pointer = NULL;
                 resetMeshFrameStamp(&cam->meshdef1);
                 args.meshPair = &cam->meshdef1;
+                rs64_far_props(&cam->cam, cam->camera->mtx.m[3]);
                 slotDispatcherIter(gNpcCategoryHeads[3], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[4], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[1], 4, &args);
@@ -481,7 +485,9 @@ void runMissionLoop(void) {
             gBlackFramesLeft--;
         } else {
             setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
+            rs64_swap_far_turns();
             renderSceneViewSlots();
+            rs64_swap_far_turns();
         }
         gFrameCounter++;
         drawFrameProfilerBars();
@@ -679,6 +685,7 @@ s32 beginCutsceneCamera(void) {
     resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
     despawnCraftAnimationSlotNpcs(0);
+    rs64_milestone("mission_cutscene");
     return 1;
 }
 
@@ -734,6 +741,30 @@ s32 endCutsceneCamera(void) {
         gMissionEventRequests &= ~2;
     }
     return 1;
+}
+
+static void rs64FrameCutscene(void) {
+    struct SceneViewCamera *view = &gSceneViewSlots[0].cam;
+    s32 full = rs64_widescreen_wide_scale() > 1.0f;
+    s32 bar;
+
+    if (view->fov != (full ? RS64_CUTSCENE_FOV : RS64_CUTSCENE_FULL_FOV)) {
+        return;
+    }
+    if (full) {
+        view->fov = RS64_CUTSCENE_FULL_FOV;
+        view->height = getScreenHeight();
+        setTerrainViewDistanceScale(1.0f);
+        disableScreenColorOverlay();
+        setSubtitleOverlayScreenPos(0, -31);
+        return;
+    }
+    view->fov = RS64_CUTSCENE_FOV;
+    view->height = rs64_cutscene_height(getScreenHeight());
+    bar = (getScreenHeight() - view->height) / 2;
+    setTerrainViewDistanceScale(1.3176471f);
+    setScreenColorOverlay(0, 0, bar, getScreenWidth(), getScreenHeight() - (bar + 1), 0, 0, 0);
+    setSubtitleOverlayScreenPos(0, -4);
 }
 
 s32 pauseMission(void);
@@ -835,6 +866,7 @@ void endMissionCleanup(void) {
     teardownAudioListenerNode();
     silenceAndFreeSndData();
     freeAnimationPhasePool();
+    rs64_far_props_end();
     freeAllHobFiles();
     freeNpcSlotArray();
     freeLevelDatBuffers();

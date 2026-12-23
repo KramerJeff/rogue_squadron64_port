@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "../src/frame_rate.h"
+#include "../src/mission_hooks.h"
 #include "../src/settings.h"
 
 #include "rs64_test.h"
@@ -111,4 +112,37 @@ TEST(test_leaving_flight_on_a_half_frame_keeps_notes_whole) {
     frames = rs64_frame_rate_mission_step(1.0f / 30.0f, &whole);
     expect_int("second frame out of flight", frames, 3);
     expect_int("second frame out of flight is whole", whole, 1);
+}
+
+static int hook_frame;
+static int hook_calls;
+
+static void note_step(int frame) {
+    hook_frame = frame;
+    hook_calls++;
+}
+
+TEST(test_the_mission_step_hook_sees_every_frame) {
+    int whole;
+
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
+    rs64_frame_rate_mission_start();
+    rs64_mission_step_hook = note_step;
+    rs64_frame_rate_mission_step(1.0f / 30.0f, &whole);
+    rs64_frame_rate_mission_step(1.0f / 30.0f, &whole);
+    rs64_mission_step_hook = NULL;
+    rs64_frame_rate_mission_step(1.0f / 30.0f, &whole);
+    expect_int("the hook is called on each step", hook_calls, 2);
+    expect_int("the hook gets the frame number", hook_frame, 2);
+}
+
+TEST(test_a_fixed_step_stands_for_whole_retraces) {
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
+    rs64_frame_rate_set_in_flight(1);
+    expect_int("retraces at 30 in flight", rs64_frame_rate_fixed_retraces(), 2);
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_60);
+    expect_int("retraces at 60 in flight", rs64_frame_rate_fixed_retraces(), 1);
+    rs64_frame_rate_set_in_flight(0);
+    expect_int("retraces at 60 in the menus", rs64_frame_rate_fixed_retraces(), 2);
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
 }

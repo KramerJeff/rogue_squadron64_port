@@ -208,3 +208,419 @@ TEST(test_fill_label_and_file_value) {
     check(rs64_settings_load(path) == 1, "fill file loads");
     check(rs64_settings_get(RS64_SET_WIDESCREEN) == 2, "widescreen=fill loads as 2");
 }
+
+static int load_text(const char *text) {
+    char dir[512], path[600];
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    write_file(path, text);
+    return rs64_settings_load(path);
+}
+
+TEST(menu_art_defaults_to_wide) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "menu art starts WIDE");
+    check(strcmp(rs64_settings_label(RS64_SET_MENU_ART), "MENU ART") == 0, "the row is MENU ART");
+    check(rs64_settings_values(RS64_SET_MENU_ART) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_WIDE), "WIDE") == 0, "WIDE label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_ORIGINAL), "ORIGINAL") == 0, "ORIGINAL label");
+}
+
+TEST(menu_art_file_values) {
+    rs64_settings_reset();
+    check(load_text("menu_art=original\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL,
+          "menu_art=original loads");
+    check(load_text("menu_art=wide\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "menu_art=wide loads");
+    check(load_text("menu_art=narrow\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE,
+          "an unknown value means WIDE");
+    check(load_text("widescreen=fill\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE,
+          "a file without the key means WIDE");
+    rs64_settings_reset();
+}
+
+static void saved_text(char *text, size_t size) {
+    char dir[512], path[600];
+    size_t n;
+    FILE *f;
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    check(rs64_settings_save(path) == 1, "save works");
+    f = fopen(path, "rb");
+    n = f != NULL ? fread(text, 1, size - 1, f) : 0;
+    text[n] = 0;
+    if (f != NULL) {
+        fclose(f);
+    }
+}
+
+TEST(menu_art_is_saved_by_name) {
+    char text[2048];
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
+    saved_text(text, sizeof text);
+    check(strstr(text, "menu_art=original\n") != NULL, "the file has menu_art=original");
+    rs64_settings_reset();
+}
+
+TEST(texture_filter_defaults_to_n64) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "the filter starts at N64");
+    check(strcmp(rs64_settings_label(RS64_SET_TEXTURE_FILTER), "TEXTURE FILTER") == 0, "the row is TEXTURE FILTER");
+    check(rs64_settings_values(RS64_SET_TEXTURE_FILTER) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_N64), "N64") == 0, "N64 label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP), "SHARP") == 0, "SHARP label");
+    check(RS64_SET_MENU_ART + 1 == RS64_SET_TEXTURE_FILTER && RS64_SET_TEXTURE_FILTER + 1 == RS64_SET_MEDAL_PAGE,
+          "it follows MENU ART and comes before MEDAL PAGE");
+}
+
+TEST(texture_filter_file_values) {
+    check(load_text("texture_filter=sharp\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP,
+          "texture_filter=sharp loads");
+    check(load_text("texture_filter=n64\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64,
+          "texture_filter=n64 loads");
+    check(load_text("texture_filter=blurry\n") == 1 && rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64,
+          "an unknown value means N64");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
+    static const char *const older[] = {
+        "resolution=n64\n", "anti_aliasing=4x\n", "widescreen=fill\n", "frame_rate=60\n", "draw_distance=far\n",
+        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "look=remaster\n", "look_bloom=on\n",
+        "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
+    };
+    char file[1024] = "";
+    char text[2048];
+    size_t i;
+
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        strcat(file, older[i]);
+    }
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "a file without the key means N64");
+    rs64_settings_set(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP);
+    saved_text(text, sizeof text);
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        checkf(strstr(text, older[i]) != NULL, "saving keeps %s", older[i]);
+    }
+    check(strstr(text, "texture_filter=sharp\n") != NULL, "the file gains texture_filter=sharp");
+    rs64_settings_reset();
+}
+
+TEST(medal_page_defaults_to_on) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "the medal page starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_MEDAL_PAGE), "MEDAL PAGE") == 0, "the row is MEDAL PAGE");
+    check(rs64_settings_values(RS64_SET_MEDAL_PAGE) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON), "ON") == 0, "ON label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF), "OFF") == 0, "OFF label");
+    check(RS64_SET_MEDAL_PAGE + 1 == RS64_SET_LOOK, "it is the last row before the LOOK page");
+}
+
+TEST(medal_page_file_values) {
+    char text[2048];
+    check(load_text("medal_page=off\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF,
+          "medal_page=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "medal_page=off\n") != NULL, "it is saved by name");
+    check(load_text("medal_page=on\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "medal_page=on loads");
+    check(load_text("medal_page=maybe\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON,
+          "an unknown value means ON");
+    rs64_settings_reset();
+}
+
+static const char *const old_file =
+    "resolution=n64\nanti_aliasing=4x\nwidescreen=fill\nframe_rate=60\ndraw_distance=far\nhd_textures=on\n"
+    "frame_times=on\nmenu_art=original\ntexture_filter=sharp\nlook=remaster\nlook_bloom=on\nlook_hdr=off\n"
+    "look_grading=on\nlook_fog=off\n";
+
+static void check_every_line_kept(const char *file, const char *text) {
+    char line[128];
+    while (*file != 0) {
+        size_t n = strcspn(file, "\n") + 1;
+        snprintf(line, sizeof line, "%.*s", (int)n, file);
+        checkf(strstr(text, line) != NULL, "saving keeps %s", line);
+        file += n;
+    }
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_page_keys) {
+    static const char *const binds =
+        "bind_a=pad_x\nbind_b=pad_b\nbind_z=pad_lt\nbind_l=pad_lb\nbind_r=pad_rt\nbind_start=pad_start\n"
+        "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n"
+        "stick_dead_zone=1\nstick_response=smooth\ninvert_y=on\n";
+    char file[1024];
+    char text[2048];
+    snprintf(file, sizeof file, "%s%s", old_file, binds);
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "a file without the key means ON");
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_RB, "a file without the binding means RB");
+    saved_text(text, sizeof text);
+    check_every_line_kept(file, text);
+    check(strstr(text, "medal_page=on\n") != NULL && strstr(text, "bind_page=pad_rb\n") != NULL, "the file gains both keys");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_that_uses_rb_keeps_it) {
+    static const char *const binds =
+        "bind_a=pad_rb\nbind_b=pad_a\nbind_z=pad_lt\nbind_l=pad_b\nbind_r=pad_rt\nbind_start=pad_start\n"
+        "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n";
+    char text[2048];
+    check(load_text(binds) == 1, "the older file loads");
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes the input the others left over");
+    saved_text(text, sizeof text);
+    check_every_line_kept(binds, text);
+    check(load_text(text) == 1 && rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB &&
+              rs64_controls_binding(RS64_N64_A) == RS64_SRC_RB,
+          "the saved file gives the same layout");
+    rs64_settings_reset();
+}
+
+static const Rs64Setting effects[] = {RS64_SET_LOOK_BLOOM, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG};
+enum { EFFECTS = sizeof(effects) / sizeof(effects[0]) };
+
+static void store_effects(int value) {
+    int i;
+    for (i = 0; i < EFFECTS; i++) {
+        rs64_settings_set(effects[i], value);
+    }
+}
+
+static int all_effects(int value) {
+    int i;
+    for (i = 0; i < EFFECTS; i++) {
+        if (rs64_look_value(effects[i]) != value) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+TEST(look_defaults_to_n64) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "the look starts at N64");
+    check(all_effects(0), "every effect starts off");
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK), "PRESET") == 0, "the row is PRESET");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK, RS64_LOOK_N64), "N64") == 0, "N64 label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK, RS64_LOOK_REMASTER), "REMASTER") == 0, "REMASTER label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK, RS64_LOOK_CUSTOM), "CUSTOM") == 0, "CUSTOM label");
+}
+
+TEST(n64_reads_every_effect_off) {
+    rs64_settings_reset();
+    store_effects(1);
+    check(all_effects(0), "N64 reads every effect as off, whatever is stored");
+    check(rs64_look_value(RS64_SET_WIDESCREEN) == 0 && rs64_look_value(RS64_SET_LOOK) == 0 &&
+              rs64_look_value(RS64_SET_COUNT) == 0,
+          "a setting that is not an effect reads 0");
+    rs64_settings_reset();
+}
+
+TEST(remaster_reads_the_table) {
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(all_effects(1), "REMASTER turns bloom, HDR, colour grading and smooth fog on");
+    check(rs64_settings_get(RS64_SET_LOOK_BLOOM) == 0, "the stored values are untouched");
+    rs64_settings_reset();
+}
+
+TEST(edit_copies_then_goes_custom) {
+    unsigned g;
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    rs64_look_set(RS64_SET_LOOK_HDR, 0);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "an edit sets CUSTOM");
+    check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "the edited effect is off");
+    check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1 && rs64_look_value(RS64_SET_LOOK_GRADING) == 1 &&
+              rs64_look_value(RS64_SET_LOOK_FOG) == 1,
+          "the others keep the values REMASTER had");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_N64);
+    rs64_look_set(RS64_SET_LOOK_FOG, 1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "an edit at N64 sets CUSTOM");
+    check(rs64_look_value(RS64_SET_LOOK_FOG) == 1 && rs64_look_value(RS64_SET_LOOK_BLOOM) == 0,
+          "an edit at N64 replaces the stored values");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_N64);
+    g = rs64_settings_generation();
+    rs64_look_set(RS64_SET_LOOK_FOG, 2);
+    rs64_look_set(RS64_SET_LOOK_FOG, -1);
+    rs64_look_set(RS64_SET_LOOK_FOG, 0);
+    rs64_look_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    rs64_look_set(RS64_SET_HD_TEXTURES, 1);
+    check(rs64_settings_generation() == g && rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64,
+          "a bad value, the value in use or a setting that is not an effect changes nothing");
+    rs64_settings_reset();
+}
+
+TEST(custom_is_skipped_when_all_off) {
+    rs64_settings_reset();
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "right gives REMASTER");
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "right again skips CUSTOM");
+    rs64_look_step(-1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "left skips CUSTOM too");
+    rs64_settings_set(RS64_SET_LOOK_GRADING, 1);
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "CUSTOM joins once a stored effect is on");
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "right from CUSTOM gives N64");
+    rs64_look_step(-1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "left from N64 gives CUSTOM");
+    rs64_look_step(-1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "left from CUSTOM gives REMASTER");
+    rs64_settings_reset();
+}
+
+TEST(custom_values_survive_a_preset_change) {
+    rs64_settings_reset();
+    rs64_look_set(RS64_SET_LOOK_BLOOM, 1);
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64 && all_effects(0), "N64 is all off");
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER && all_effects(1), "REMASTER is all on");
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "back at CUSTOM");
+    check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1 && rs64_look_value(RS64_SET_LOOK_HDR) == 0 &&
+              rs64_look_value(RS64_SET_LOOK_GRADING) == 0 && rs64_look_value(RS64_SET_LOOK_FOG) == 0,
+          "the custom values are kept");
+    rs64_settings_reset();
+}
+
+TEST(look_keys_round_trip) {
+    static const char *const lines[] = {"look=custom\n", "look_bloom=on\n", "look_hdr=off\n", "look_grading=on\n",
+                                        "look_fog=off\n"};
+    char dir[512], path[600], text[2048];
+    size_t n, i;
+    FILE *f;
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    rs64_settings_reset();
+    rs64_look_set(RS64_SET_LOOK_BLOOM, 1);
+    rs64_look_set(RS64_SET_LOOK_GRADING, 1);
+    check(rs64_settings_save(path) == 1, "save works");
+    f = fopen(path, "rb");
+    n = f != NULL ? fread(text, 1, sizeof text - 1, f) : 0;
+    text[n] = 0;
+    if (f != NULL) {
+        fclose(f);
+    }
+    for (i = 0; i < sizeof lines / sizeof lines[0]; i++) {
+        checkf(strstr(text, lines[i]) != NULL, "the file has %s", lines[i]);
+    }
+    rs64_settings_reset();
+    check(rs64_settings_load(path) == 1, "load works");
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "the preset survives the file");
+    check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1 && rs64_look_value(RS64_SET_LOOK_HDR) == 0 &&
+              rs64_look_value(RS64_SET_LOOK_GRADING) == 1 && rs64_look_value(RS64_SET_LOOK_FOG) == 0,
+          "the effects survive the file");
+    rs64_settings_reset();
+}
+
+TEST(bad_look_value_keeps_n64) {
+    char dir[512], path[600];
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    write_file(path, "look=classic\nlook_bloom=on\nlook_hdr=2\n");
+    check(rs64_settings_load(path) == 1, "a file with a bad look loads");
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64 && all_effects(0), "a bad look keeps N64");
+    check(rs64_settings_get(RS64_SET_LOOK_HDR) == 0, "a bad effect value keeps off");
+    rs64_settings_reset();
+}
+
+TEST(hidden_effects_are_off_and_never_stored_as_on) {
+    rs64_settings_reset();
+    rs64_look_set_ready(RS64_SET_LOOK_HDR, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_GRADING, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_FOG, 0);
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1, "a ready effect is on at REMASTER");
+    check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
+    rs64_look_set(RS64_SET_LOOK_HDR, 1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "an effect that is not ready cannot be edited");
+    rs64_look_set(RS64_SET_LOOK_BLOOM, 0);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM, "the edit sets CUSTOM");
+    check(rs64_settings_get(RS64_SET_LOOK_HDR) == 0 && rs64_settings_get(RS64_SET_LOOK_GRADING) == 0 &&
+              rs64_settings_get(RS64_SET_LOOK_FOG) == 0,
+          "effects that are not ready are stored as off");
+    rs64_look_step(-1);
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "CUSTOM is skipped with every ready effect off");
+    rs64_settings_set(RS64_SET_LOOK_FOG, 1);
+    rs64_look_step(-1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "a stored effect that is not ready does not bring CUSTOM");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_CUSTOM);
+    check(rs64_look_value(RS64_SET_LOOK_FOG) == 0, "an effect that is not ready is off at CUSTOM too");
+    rs64_look_set_ready(RS64_SET_LOOK_FOG, 1);
+    check(rs64_look_value(RS64_SET_LOOK_FOG) == 1, "once ready it reads its stored value");
+    rs64_look_set_ready(RS64_SET_LOOK_HDR, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_GRADING, 1);
+    rs64_settings_reset();
+}
+
+TEST(bottom_logo_defaults_to_on) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "the logo starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_BOTTOM_LOGO), "BOTTOM LOGO") == 0, "the row is BOTTOM LOGO");
+    check(rs64_settings_values(RS64_SET_BOTTOM_LOGO) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON), "ON") == 0, "ON label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF), "OFF") == 0, "OFF label");
+}
+
+TEST(bottom_logo_file_values) {
+    char text[2048];
+    check(load_text("bottom_logo=off\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "bottom_logo=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "bottom_logo=off\n") != NULL, "it is saved by name");
+    check(load_text("bottom_logo=on\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON,
+          "bottom_logo=on loads");
+    check(load_text("bottom_logo=maybe\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON,
+          "an unknown value means ON");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_logo_on) {
+    static const char *const older[] = {
+        "resolution=n64\n", "anti_aliasing=4x\n", "widescreen=fill\n", "frame_rate=60\n", "draw_distance=far\n",
+        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "texture_filter=sharp\n", "look=custom\n",
+        "look_bloom=on\n", "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
+    };
+    char file[1024] = "";
+    char text[2048];
+    size_t i;
+
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        strcat(file, older[i]);
+    }
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "a file without the key means ON");
+    saved_text(text, sizeof text);
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        checkf(strstr(text, older[i]) != NULL, "saving keeps %s", older[i]);
+    }
+    check(strstr(text, "bottom_logo=on\n") != NULL, "the file gains bottom_logo=on");
+    rs64_settings_reset();
+}
+
+TEST(the_bottom_logo_is_not_part_of_the_preset) {
+    int i;
+
+    rs64_settings_reset();
+    for (i = 0; i < EFFECTS; i++) {
+        rs64_look_set_ready(effects[i], 1);
+    }
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "turning the logo off keeps the preset");
+    for (i = 0; i < 4; i++) {
+        rs64_look_step(1);
+        check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF, "a preset step keeps the logo off");
+        check(rs64_settings_get(RS64_SET_LOOK) != RS64_LOOK_CUSTOM, "the logo does not bring CUSTOM into the choices");
+    }
+    rs64_look_set(RS64_SET_LOOK_BLOOM, 1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "an effect edit keeps the logo off");
+    rs64_look_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    check(rs64_look_value(RS64_SET_BOTTOM_LOGO) == 0 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "the logo is not an effect");
+    rs64_settings_reset();
+}

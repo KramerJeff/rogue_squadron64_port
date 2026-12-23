@@ -6,6 +6,7 @@
 #include "main/texture_loader.h"
 
 #include "../src/bottom/placement.h"
+#include "../src/widescreen.h"
 
 struct MissionState gMissionState;
 struct GameSettings gGameSettings;
@@ -18,6 +19,7 @@ u16 **gTextureTluts;
 u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
+f32 gMissionElapsedTime;
 
 static struct CameraObject camera;
 
@@ -49,6 +51,8 @@ static struct meshdef0_inner *overlay;
 static struct meshdef0_inner *meshes;
 static struct PauseRenderTarget target;
 
+static float swipe;
+
 static unsigned linked_after_draw(void) {
     struct NpcContext self;
     struct PauseRenderCtx ctx;
@@ -61,6 +65,10 @@ static unsigned linked_after_draw(void) {
     __builtin_memset(&ctx, 0, sizeof(ctx));
     __builtin_memset(&target, 0, sizeof(target));
     hud.radarMesh = &radarMesh;
+    hud.fade = swipe;
+    gHudFadeColor.a = swipe > 0.0f ? 0xFF : 0;
+    target.width = 320;
+    target.height = 240;
     overlay = NULL;
     meshes = NULL;
     camera.viewMode = 2;
@@ -133,4 +141,25 @@ TEST(each_item_skips_only_its_own_elements) {
     set_all(RS64_PLACE_BOTH);
     check(linked_after_draw() == 0x1FE && overlay == &radarMesh, "both: every element still on top");
     rs64_placement_bottom_available(0);
+}
+
+static void check_swipe(float aspect, const char *what) {
+    unsigned mask;
+
+    set_all(RS64_PLACE_TOP);
+    rs64_widescreen_set_current(aspect);
+    swipe = 0.25f;
+    mask = linked_after_draw();
+    swipe = 0.0f;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    checkf((mask & 1) != 0, "%s: the swipe is linked", what);
+    checkf(rs64_widescreen_stretched(&hud.elems[0]), "%s: the swipe is a full-width element", what);
+    checkf(!rs64_widescreen_stretched(&hud.elems[1]), "%s: the lives are not", what);
+    checkf(hud.elems[0].xpos == -80.0f, "%s: the swipe keeps its N64 x, not %f", what, hud.elems[0].xpos);
+    rs64_widescreen_shift_clear();
+}
+
+TEST(swipe_is_a_full_width_element) {
+    check_swipe(4.0f / 3.0f, "off");
+    check_swipe(16.0f / 9.0f, "16:9");
 }
