@@ -259,6 +259,14 @@ if(NOT ANDROID)
     target_link_options(test_bottom_art PRIVATE -fsanitize=thread)
     add_test(NAME test_bottom_art_rom COMMAND test_bottom_art rom ${RS64_ROOT}/rogue_squadron.z64)
     set_tests_properties(test_bottom_art_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS boot)
+    set(RS64_LEVEL_SCRIPT_SOURCES ${RS64_GAME_SOURCES})
+    list(FILTER RS64_LEVEL_SCRIPT_SOURCES INCLUDE REGEX "/src/mission_overlay/level_objective_handling/")
+    rs64_add_game_test(test_bottom_medals ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/assets/medal_info.c
+        ${RS64_ROOT}/src/menu_overlay/medals_and_rank.c ${RS64_ROOT}/src/mission_overlay/objective_tracking.c
+        ${RS64_LEVEL_SCRIPT_SOURCES} ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_medals PRIVATE Threads::Threads)
+    add_test(NAME test_bottom_medals_rom COMMAND test_bottom_medals rom ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(test_bottom_medals_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS unit)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake test_game_wake_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -301,7 +309,8 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/screen_area.c
-    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c)
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c
+    ${RS64_ROOT}/port/src/bottom/medals.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
