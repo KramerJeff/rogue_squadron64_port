@@ -23,7 +23,7 @@ struct layout, never seen in a run), `test` (a test fails).
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
 | Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
-| Corellia (level 3) shows dark square gaps in the sea. | level 3 | game | 2026-12-21 |
+| Corellia (level 3) shows dark square gaps in the sea, and later in land that reuses the same ground cells; Far and Max show more of them. Cause: `struct SelCell` has no room for the two 8-byte face links, so `applyWaterTileHeights` writes the water heights 8 bytes too early, over the cell's side and spacing (`unk40`, `unk42`), and the renderer drops the tile (about 38 a frame, at N64 too). Trying the layout of `LblCell` in a scratch copy removed every error and gap and left the mission state the same; not applied yet. Level 2's missing water below may have the same cause (a guess). | `src/main/grid_layer.c`, `struct SelCell` | game | 2026-12-22 |
 | The menu wipe shows a one-pixel line of the old picture behind the moving band, in either direction, with or without a pack. | main menu page change | game | 2026-12-22 |
 | With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. | main menu page change | game | 2026-12-22 |
 | Several vertical lines show during the transition animation after START is chosen on the menu. Reported by the owner; cause not yet looked into. Several lines, so probably not the one-pixel line of the menu wipe above; a guess is gaps between the backdrop's tile columns, which the wipe draws as triangles. | START on the menu | owner | 2026-12-22 |
@@ -43,6 +43,7 @@ struct layout, never seen in a run), `test` (a test fails).
 |---|---|---|---|
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
+| Under `--fixed-step`, the frame on which level 17 respawns the player follows real time (301 to 372 in the same script, on the code before draw distance too), so state files of a run with a respawn can differ between two equal builds. Not traced. | level 17 | test | 2026-12-22 |
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 

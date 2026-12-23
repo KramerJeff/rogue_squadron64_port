@@ -544,6 +544,10 @@ if(NOT ANDROID)
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_slow.cmake)
     set_tests_properties(mission_slow_same PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 700 LABELS boot)
+    add_test(NAME mission_draw_distance
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_distance.cmake)
+    set_tests_properties(mission_draw_distance PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
     add_test(NAME golden_mission
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=mission -DTIMEOUT=900

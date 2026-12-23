@@ -730,6 +730,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     f32 fov;
     f32 halfWidth;
     f32 angle;
+    f32 ratio;
     struct Mat4x3Box *camMtxPtr;
     u8 *camera;
     void *farthest;
@@ -758,6 +759,10 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     ray[1] *= gTerrainFrustumEdgeLength;
     ray[2] *= gTerrainFrustumEdgeLength;
     ray[0] *= rs64_terrain_wide_scale(!gCinematicActive, gTerrainViewDistanceScale * 4.0f / 3.0f);
+    ratio = rs64_draw_ratio(vec3Length(ray));
+    ray[0] *= ratio;
+    ray[1] *= ratio;
+    ray[2] *= ratio;
     camMtx = *camMtxPtr;
     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
@@ -1469,7 +1474,7 @@ void updateTerrainViewDistance(u8 *camera) {
         gTerrainNearListDistSq = fogDist;
         gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
     }
-    ((struct SceneViewCamera *) camera)->farPlane = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
+    ((struct SceneViewCamera *) camera)->farPlane = rs64_long_far(2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f));
 }
 
 void rs_free(void *);
