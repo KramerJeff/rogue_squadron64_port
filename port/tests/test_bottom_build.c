@@ -5,8 +5,10 @@
 
 #include "../src/bottom/art.h"
 #include "../src/bottom/build.h"
+#include "../src/bottom/draw.h"
 #include "../src/bottom/layout.h"
 #include "../src/bottom/logo.h"
+#include "../src/bottom/medal_page.h"
 #include "../src/settings.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
@@ -30,6 +32,22 @@ static int logo_loaded;
 
 int rs64_bottom_logo_texture(Rs64GfxFrame *f) {
     return logo_loaded ? rs64_quads_texture(f, calloc(2, sizeof(u32)), 2, 1, 0, 0x1060) : -1;
+}
+
+static int page_2_draws;
+static float page_2_opacity;
+static u32 page_2_clock;
+
+static int drops_now;
+
+int rs64_bottom_page_drops(void) {
+    return drops_now;
+}
+
+void rs64_medal_page_draw(Rs64Quads *b, const Rs64Medals *m) {
+    page_2_draws++;
+    page_2_opacity = b->opacity;
+    page_2_clock = m->now[0];
 }
 
 static u32 image_colour(u16 id) {
@@ -703,4 +721,108 @@ TEST(the_logo_setting_off_is_black_with_the_same_fades) {
               memcmp(off.vertices, on.vertices, off.vertex_count * sizeof(*off.vertices)) == 0,
           "the rest of the fade is the same");
     logo_loaded = 0;
+}
+
+static int same_page_1(const Rs64GfxFrame *a, const Rs64GfxFrame *b, float share) {
+    u32 i;
+
+    if (a->vertex_count != b->vertex_count || a->draw_count != b->draw_count || a->texture_count != b->texture_count) {
+        return 0;
+    }
+    for (i = 0; i < a->vertex_count; i++) {
+        const Rs64GfxVertex *v = &a->vertices[i], *w = &b->vertices[i];
+        if (v->x != w->x || v->y != w->y || v->r != w->r || v->g != w->g || v->b != w->b ||
+            fabsf(v->a * share - w->a) > 1.0f) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+TEST(the_pages_fade_through_black) {
+    static const float mixes[7] = {0.0f, 0.25f, 0.4f, 0.5f, 0.6f, 0.75f, 1.0f};
+    static const float first[7] = {1.0f, 0.5f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f};
+    static const float second[7] = {0.0f, 0.0f, 0.0f, 0.0f, 0.2f, 0.5f, 1.0f};
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+    int i;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    logo_loaded = 1;
+    s.hud_opacity = 0.8f;
+    rs64_bottom_build(&s, &plain);
+    s.medals.now[0] = 77;
+    for (i = 0; i < 7; i++) {
+        s.page_mix = mixes[i];
+        page_2_draws = 0;
+        rs64_bottom_build(&s, &f);
+        checkf(first[i] > 0.0f ? same_page_1(&plain, &f, first[i]) : f.draw_count == 0, "mix %.2f: page 1 has %.1f of its light",
+               mixes[i], first[i]);
+        checkf(page_2_draws == (second[i] > 0.0f), "mix %.2f: page 2 is drawn %d times", mixes[i], page_2_draws);
+        checkf(second[i] == 0.0f || fabsf(page_2_opacity - second[i] * 0.8f) < 1e-4f, "mix %.2f: page 2 has %f", mixes[i],
+               page_2_opacity);
+        check(logo_draw(&f) == NULL, "a page switch never shows the logo");
+    }
+    check(page_2_clock == 77, "page 2 gets the medals");
+    logo_loaded = 0;
+}
+
+TEST(page_2_leaves_flight_as_page_1_does) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    memset(&f, 0, sizeof(f));
+    logo_loaded = 1;
+    s.page_mix = 1.0f;
+    s.exit_fade = 0.5f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1 && f.draw_count == 2 && exit_cover(&f) == NULL && logo_alpha(&f) == 127,
+          "the exit covers page 2 and brings the logo");
+    s.exit_fade = 1.0f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 0 && only_the_logo(&f), "and ends at the logo alone");
+    s = full_state();
+    s.page_mix = 1.0f;
+    s.logo = 0.5f;
+    s.hud_opacity = 0.5f;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1 && fabsf(page_2_opacity - 0.5f) < 1e-4f && logo_alpha(&f) == 127, "a cutscene fades page 2 to the logo");
+    logo_loaded = 0;
+}
+
+TEST(the_medal_setting_off_shows_page_1_at_once) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page_mix = 1.0f;
+    page_2_draws = 0;
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_build(&s, &f);
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
+    check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "OFF, with the panel still open");
+}
+
+TEST(a_picture_from_before_off_and_on_shows_page_1) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page_mix = 1.0f;
+    page_2_draws = 0;
+    drops_now = 1;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "the frozen medal page does not come back");
+    s.page_drops = 1;
+    rs64_bottom_build(&s, &f);
+    check(page_2_draws == 1, "a newer picture shows it");
+    drops_now = 0;
 }

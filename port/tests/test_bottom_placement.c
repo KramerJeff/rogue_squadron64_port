@@ -18,6 +18,7 @@ TEST(defaults_move_four_items_to_the_bottom) {
 
     reset();
     rs64_placement_bottom_available(1);
+    check(rs64_placement_has_bottom(), "a bottom screen");
     for (i = 0; i < RS64_HUD_ITEMS; i++) {
         check(rs64_hud_on_top(i) == 0, "default item is off the top");
         check(rs64_hud_on_bottom(i) == 1, "default item is on the bottom");
@@ -27,6 +28,7 @@ TEST(defaults_move_four_items_to_the_bottom) {
 TEST(no_bottom_puts_them_back_on_top) {
     reset();
     rs64_placement_bottom_available(0);
+    check(!rs64_placement_has_bottom(), "no bottom screen");
     check(rs64_hud_on_top(RS64_HUD_RADAR) == 1, "radar on top");
     check(rs64_hud_on_bottom(RS64_HUD_RADAR) == 0, "radar not on bottom");
     check(rs64_hud_on_top(RS64_HUD_SHIELDS) == 1, "shields on top");

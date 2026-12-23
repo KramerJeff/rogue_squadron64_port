@@ -248,14 +248,16 @@ if(NOT ANDROID)
     set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/perf.c
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
-    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_ROOT}/port/src/bottom/page.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
     rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
-        ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_BOTTOM_ART_TEST_SOURCES})
+        ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_exit_fade PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_art ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_art PRIVATE Threads::Threads)
@@ -263,6 +265,14 @@ if(NOT ANDROID)
     target_link_options(test_bottom_art PRIVATE -fsanitize=thread)
     add_test(NAME test_bottom_art_rom COMMAND test_bottom_art rom ${RS64_ROOT}/rogue_squadron.z64)
     set_tests_properties(test_bottom_art_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS boot)
+    set(RS64_LEVEL_SCRIPT_SOURCES ${RS64_GAME_SOURCES})
+    list(FILTER RS64_LEVEL_SCRIPT_SOURCES INCLUDE REGEX "/src/mission_overlay/level_objective_handling/")
+    rs64_add_game_test(test_bottom_medals ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/assets/medal_info.c
+        ${RS64_ROOT}/src/menu_overlay/medals_and_rank.c ${RS64_ROOT}/src/mission_overlay/objective_tracking.c
+        ${RS64_LEVEL_SCRIPT_SOURCES} ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_medals PRIVATE Threads::Threads)
+    add_test(NAME test_bottom_medals_rom COMMAND test_bottom_medals rom ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(test_bottom_medals_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS unit)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake test_game_wake_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -305,7 +315,8 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/screen_area.c
-    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c)
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
+    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -318,7 +329,7 @@ function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
-        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c)
+        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     if(with_sdl)
@@ -660,6 +671,10 @@ if(NOT ANDROID)
             "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
     rs64_add_rom_test(bottom_logo SCRIPT bottom_logo.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_logo -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_medals SCRIPT bottom_medals.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_medals -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_page_state SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_page_state -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_exit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_exit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=mission_complete
             -DARGS=--mission@@1@@--complete-mission@@30)

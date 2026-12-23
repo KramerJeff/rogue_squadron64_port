@@ -38,7 +38,9 @@ enum {
     RS64_KEY_K = 1 << 10,
     RS64_KEY_L = 1 << 11,
     RS64_KEY_ENTER = 1 << 12,
-    RS64_KEY_F3 = 1 << 13
+    RS64_KEY_F3 = 1 << 13,
+    RS64_KEY_TAB = 1 << 14,
+    RS64_KEY_ALT = 1 << 15
 };
 
 #define RS64_INPUT_DEAD_ZONE 8000

@@ -6,8 +6,11 @@
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
 
+#include "../src/bottom/medal_live.h"
+#include "../src/bottom/page.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
+#include "../src/settings.h"
 
 struct MissionState gMissionState;
 struct GameSettings gGameSettings;
@@ -34,6 +37,11 @@ static int vehicle;
 static u8 ammo;
 static f32 craft[6];
 static int minimap_calls;
+static Rs64Medals medals_now;
+
+void rs64_medal_live_read(Rs64Medals *out) {
+    *out = medals_now;
+}
 
 static u8 palette[0x30] = {
     0x00, 0x00, 0x00, 0x16, 0x16, 0x16, 0x2A, 0x2A, 0x2A, 0x3F, 0x3F, 0x3F,
@@ -655,6 +663,253 @@ TEST(the_clock_alone_publishes_nothing) {
     at(1000.5f);
     at(1001.0f);
     check(latest().sequence == seq, "the same picture later is not drawn again");
+}
+
+static Rs64BottomState page_mission(void) {
+    rs64_settings_reset();
+    rs64_bottom_mission_ended();
+    if (rs64_bottom_page() != RS64_PAGE_FLIGHT) {
+        rs64_bottom_page_allow(1);
+        rs64_bottom_page_press();
+        rs64_bottom_page_allow(0);
+    }
+    __builtin_memset(&medals_now, 0, sizeof(medals_now));
+    medals_now.rule = RS64_MEDALS_BY_TARGETS;
+    medals_now.now[RS64_MEASURE_KILLS] = 7;
+    rs64_placement_bottom_available(1);
+    setup();
+    gMissionElapsedTime = 0.0f;
+    draw();
+    gMissionElapsedTime = 10.0f;
+    draw();
+    return latest();
+}
+
+static void page_time(f32 seconds) {
+    rs64_bottom_tick(seconds);
+    draw();
+}
+
+TEST(page_1_has_no_medals_in_it) {
+    Rs64BottomState s = page_mission();
+
+    check(s.page_mix == 0.0f && s.medals.rule == RS64_MEDALS_NONE, "a run starts on the flight page");
+    medals_now.now[RS64_MEASURE_KILLS]++;
+    page_time(1.0f);
+    check(latest().sequence == s.sequence, "a new number on a page nobody sees is not published");
+}
+
+TEST(the_button_fades_to_the_medal_page_and_back) {
+    page_mission();
+    rs64_bottom_page_press();
+    draw();
+    check(latest().page_mix == 0.0f, "no time, no fade");
+    step_hud(0.075f);
+    draw();
+    check(near(latest().page_mix, 0.25f, 1e-3f), "a quarter after 0.075 s of the HUD's own time");
+    check(latest().medals.rule == RS64_MEDALS_BY_TARGETS && latest().medals.now[RS64_MEASURE_KILLS] == 7,
+          "with the medals in the picture");
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "and no logo");
+    page_time(0.15f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "three quarters");
+    page_time(0.075f);
+    check(latest().page_mix == 1.0f, "all of page 2 after 0.3 s");
+    rs64_bottom_page_press();
+    page_time(0.15f);
+    check(near(latest().page_mix, 0.5f, 1e-3f), "half way back");
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "a press in mid fade turns round without a jump");
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "back on page 1");
+}
+
+TEST(a_still_table_is_not_drawn_again) {
+    u32 seq;
+
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    draw();
+    seq = latest().sequence;
+    radar.colorIndexes[1] ^= 0x5A;
+    gMissionState.numLives[0] = 1;
+    draw();
+    check(latest().sequence == seq, "a radar nobody sees draws nothing new");
+    medals_now.now[RS64_MEASURE_KILLS]++;
+    draw();
+    check(latest().sequence == seq + 1, "a new number does");
+    rs64_bottom_page_press();
+    page_time(0.1f);
+    check(latest().sequence == seq + 2 && latest().lives == 1, "going back shows the HUD as it is now");
+    page_time(1.0f);
+}
+
+TEST(a_pause_lets_the_page_fade_finish) {
+    u32 seq;
+
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    gMissionState.numLives[0] = 1;
+    pause_at(1, 0.0f);
+    check(near(latest().page_mix, 0.25f, 1e-3f) && latest().paused == 1, "paused in mid fade");
+    rs64_bottom_tick(0.15f);
+    pause_at(1, 0.15f);
+    check(near(latest().page_mix, 0.75f, 1e-3f), "the fade goes on in pause");
+    rs64_bottom_tick(0.15f);
+    pause_at(1, 0.3f);
+    check(latest().page_mix == 1.0f && latest().medals.now[RS64_MEASURE_KILLS] == 7, "and ends at the table");
+    seq = latest().sequence;
+    rs64_bottom_tick(1.0f);
+    pause_at(3, 1.0f);
+    check(latest().sequence == seq, "then nothing more is published");
+    rs64_bottom_page_press();
+    rs64_bottom_tick(0.5f);
+    pause_at(3, 1.0f);
+    check(latest().page_mix == 0.0f && latest().lives == 3, "the button works in pause, back to the frozen picture");
+    unpause();
+    check(latest().page_mix == 0.0f && latest().lives == 1, "and play goes on from there");
+}
+
+TEST(a_cutscene_keeps_the_page_and_ignores_the_button) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    draw();
+    at(10.25f);
+    check(shows(0.5f, 0.5f) && latest().page_mix == 1.0f, "page 2 fades to the logo");
+    rs64_bottom_page_press();
+    at(11.0f);
+    page_time(1.0f);
+    check(shows(0.0f, 1.0f) && latest().page_mix == 1.0f, "a press under the logo does nothing");
+    gMissionFlags = 0;
+    gHudOpacity = 1.0f;
+    at(11.25f);
+    check(shows(0.5f, 0.5f) && latest().page_mix == 1.0f, "and page 2 comes back");
+    at(12.0f);
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f, "where the button works again");
+}
+
+TEST(a_cutscene_in_mid_page_fade_lets_it_finish) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(0.1f);
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    draw();
+    page_time(1.0f);
+    check(latest().page_mix == 1.0f, "the page fade ends under the logo");
+    check(shows(1.0f, 0.0f), "and moves neither the logo nor the HUD's share");
+    rs64_bottom_mission_ended();
+}
+
+TEST(a_level_end_keeps_the_page_for_the_next_mission) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    start_exit_swipe();
+    draw();
+    step_hud(0.25f);
+    draw();
+    check(near(latest().exit_fade, 0.5f, 2e-3f) && latest().page_mix == 1.0f, "page 2 goes out with the swipe");
+    rs64_bottom_page_press();
+    step_hud(0.1f);
+    draw();
+    check(latest().page_mix == 1.0f, "the button does nothing in the swipe");
+    rs64_bottom_mission_ended();
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "nothing stale after the mission");
+    rs64_bottom_page_press();
+    setup();
+    gMissionElapsedTime = 0.0f;
+    draw();
+    check(latest().page_mix == 1.0f && latest().logo == 1.0f, "the next mission fades in on page 2, without a page fade");
+}
+
+TEST(no_page_2_without_medals_or_a_bottom_screen) {
+    page_mission();
+    medals_now.rule = RS64_MEDALS_NONE;
+    draw();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT && latest().page_mix == 0.0f, "a demo or a level without medals");
+    medals_now.rule = RS64_MEDALS_BY_TARGETS;
+    gCurrentLevel = 0x14;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "the secret level");
+    gCurrentLevel = 3;
+    rs64_placement_bottom_available(0);
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "no bottom screen");
+    rs64_placement_bottom_available(1);
+    gMissionFlags = 0x80;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "a HUD that is switched off");
+    gMissionFlags = 0;
+    draw();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_MEDALS, "flight allows it again");
+    rs64_bottom_mission_ended();
+    rs64_bottom_page_press();
+    check(rs64_bottom_page() == RS64_PAGE_MEDALS, "not outside a mission");
+}
+
+TEST(the_setting_off_has_page_1_only) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    page_time(1.0f);
+    check(latest().page_mix == 0.0f && latest().medals.rule == RS64_MEDALS_NONE, "OFF has page 1 only");
+    page_mission();
+}
+
+static void panel_off_and_on(void) {
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_page_follow_setting();
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
+    rs64_bottom_page_follow_setting();
+}
+
+TEST(off_and_on_in_one_panel_visit_leaves_no_medal_page) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    check(latest().page_drops == rs64_bottom_page_drops(), "the picture knows how often OFF left the medal page");
+    panel_off_and_on();
+    check(latest().page_drops != rs64_bottom_page_drops(), "so a frozen one shows that it is out of date");
+    page_time(0.0f);
+    check(latest().page_mix == 0.0f && latest().page_drops == rs64_bottom_page_drops(),
+          "the next picture is page 1 with no fade");
+    rs64_bottom_page_press();
+    page_time(0.075f);
+    check(near(latest().page_mix, 0.25f, 1e-3f), "and the button fades as before");
+    page_mission();
+}
+
+TEST(off_and_on_in_the_pause_menu_leaves_no_medal_page) {
+    page_mission();
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    pause_at(1, 0.0f);
+    panel_off_and_on();
+    pause_at(1, 0.0f);
+    check(latest().paused == 1 && latest().page_mix == 0.0f && latest().page_drops == rs64_bottom_page_drops(),
+          "the paused picture is page 1 too");
+    rs64_bottom_page_press();
+    rs64_bottom_tick(1.0f);
+    pause_at(3, 1.0f);
+    check(latest().page_mix == 1.0f, "and the button still works there");
+    unpause();
+    page_mission();
 }
 
 #define ROUNDS 10000

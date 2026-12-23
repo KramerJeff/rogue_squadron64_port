@@ -21,6 +21,10 @@ void rs64_placement_bottom_available(int available) {
     atomic_store(&bottom_ok, available ? 1 : 0);
 }
 
+int rs64_placement_has_bottom(void) {
+    return atomic_load(&bottom_ok);
+}
+
 int rs64_hud_on_top(int item) {
     if (!valid(item)) {
         return 0;

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input.h"
+#include "../bottom/page.h"
 #include "../controls.h"
 #include "../panel.h"
 
@@ -34,10 +35,14 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     u16 b = 0;
     u32 p = in->buttons;
     u32 k = in->keys;
+    int swallowing;
     int n;
 
     rs64_panel_input(in);
-    if (rs64_panel_swallowing()) {
+    swallowing = rs64_panel_swallowing();
+    rs64_bottom_page_input(rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_PAGE)) || (k & RS64_KEY_TAB),
+                           swallowing || (k & RS64_KEY_ALT));
+    if (swallowing) {
         out->button = 0;
         out->stick_x = 0;
         out->stick_y = 0;
@@ -261,6 +266,9 @@ static void read_keyboard(RS64InputState *s) {
         {SDL_SCANCODE_RETURN, RS64_KEY_ENTER},
         {SDL_SCANCODE_KP_ENTER, RS64_KEY_ENTER},
         {SDL_SCANCODE_F3, RS64_KEY_F3},
+        {SDL_SCANCODE_TAB, RS64_KEY_TAB},
+        {SDL_SCANCODE_LALT, RS64_KEY_ALT},
+        {SDL_SCANCODE_RALT, RS64_KEY_ALT},
     };
     const Uint8 *state;
     size_t i;
