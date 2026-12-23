@@ -861,3 +861,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Fill behind the sky (2026-12-23)
 
 - **Fill behind the sky:** the whole view is filled with the haze colour before the sky is drawn, at every widescreen setting, except on level 10, where the game turns the clear off and its closed sky covers the view. The game's own two rectangles stay — why: whatever the sky and the ground miss is then haze, at any roll or pitch, with no sum about the sky's edge to get wrong; the N64 saved drawing time by filling only under the horizon — cost if wrong: with widescreen off, small places at the picture's sides that showed the last picture show haze (the last column is left alone)
+
+## Sprites (2026-12-23)
+
+- **Sprites follow the microcode:** the 0xBD sprite sets the primitive colour, sets the fog colour with the vertex's fog as alpha, and turns and mirrors by its mode bits; this replaces the 2c Task 11 and 3b Task 5 rulings — why: the microcode's own routine does so (`f5_microcode.md`). Before, sprites were tinted by a leftover primitive colour and mixed fully into the fog colour, so explosions, smoke and laser flashes were flat fog-coloured clouds

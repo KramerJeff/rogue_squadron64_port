@@ -98,10 +98,21 @@ holds the texture size as texture-rectangle coordinates: width times 32 in the h
 low half (`getTextureSlotWidth << 21`, `getTextureSlotHeight << 5`); its `w1` is 0. Built by `SPRITE_PACKET` in
 `renderLitMeshFaceGroup`. This is not F3D's `G_POPMTX`, which has the same number.
 
+What the microcode does with it was read from its own routine (loaded from ROM 0x27368 to IMEM 0x1DB0). It sends the
+RDP, in order:
+
+- the vertex's depth as the primitive depth;
+- `w1` as the primitive colour, with both level-of-detail fields 0. Sprite materials multiply the texture by the
+  primitive colour, so this is the sprite's tint and opacity;
+- only with `G_FOG` set: the fog colour, whose alpha is the vertex's own fog. Sprite render modes (`0xC4000000`) mix by
+  that alpha;
+- a texture rectangle centred on the vertex. Width and height are full sizes. Mode bit 0 turns the picture (a flipped
+  rectangle, s down and t across, with width and height swapped on screen), bit 1 mirrors s and bit 2 mirrors t. s and t
+  start half a texel early.
+
 The renderer draws it as a quad in clip space around the vertex, so depth and perspective work as for triangles:
 half the width times the projection's x scale each side, half the height times its y scale above and below. The
-top-left corner gets texel (0, 0) and the bottom-right the texture size. Whether width and height are full sizes or
-half sizes, and what the mode bits do, is not settled by the game code; the title screen golden image will show it.
+primitive and fog colours stay set after the sprite, as on the RDP.
 
 ## 0xE4 and 0xE5: texture rectangles
 
@@ -194,8 +205,8 @@ gets 0 (open guess 58). Without `G_FOG` the alpha from the colour block is kept.
 material (`appendRdpStateDl`) when the mesh does not opt out and `fogEnabled` is set, and then moves the face's
 own alpha into the primitive colour and combines with alpha from primitive (`0xFFFFFF 0xFFFE7638`), leaving shade
 alpha to the fog. The blender's first cycle mixes in the fog colour: `G_BL_CLR_FOG` with `G_BL_A_SHADE` (render
-modes `0xC8000000`) by shade alpha, with `G_BL_A_FOG` (`0xC4000000`) by the fog colour's own alpha, which the game
-sets to 0xFF. Sprites (0xBD) carry their own fog colour and are not fogged here.
+modes `0xC8000000`) by shade alpha, with `G_BL_A_FOG` (`0xC4000000`) by the fog colour's own alpha, which each
+sprite (0xBD) sets to its vertex's fog.
 
 ## 0xBE: other mode high through a mask
 
