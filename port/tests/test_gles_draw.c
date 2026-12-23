@@ -258,6 +258,41 @@ TEST(a_sky_at_the_far_plane_leaves_far_objects_whole) {
     check(near_rgb(tower_behind_the_dome(1, G_ZS_PRIM, 0), 0, 0, 255, 0), "far sky: a near fixed depth changes nothing");
 }
 
+TEST(a_sky_whose_depth_grows_with_w_stays_at_the_far_plane) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+    Rs64GfxDraw *d;
+    u32 i;
+
+    begin();
+    depth_clear();
+    d = draw(G_CYC_1CYCLE, Z_UPD | G_ZS_PRIM, cc);
+    d->far_sky = 1;
+    d->prim_z = 32703;
+    clip_quad(0.5f, 0, 0, 255);
+    for (i = d->first_vertex; i < frame.vertex_count; i++) {
+        vertices[i].x *= 18.0f;
+        vertices[i].y *= 18.0f;
+        vertices[i].z *= 18.0f;
+        vertices[i].w *= 18.0f;
+    }
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(0.9f, 255, 0, 0);
+    render();
+    check(near_rgb(pixel(32, 32), 255, 0, 0, 0), "far sky: a dome 18 units away is at the far plane too");
+}
+
+TEST(rectangles_after_the_sky_are_not_at_the_far_plane) {
+    Rs64GfxDraw d;
+
+    memset(&d, 0, sizeof(d));
+    d.far_sky = 1;
+    d.othermode_l = Z_UPD | G_ZS_PRIM;
+    d.prim_z = 32703;
+    check(rs64_gfx_at_far_plane(&d), "far sky: the sky is at the far plane");
+    d.screen_space = 1;
+    check(!rs64_gfx_at_far_plane(&d), "far sky: a rectangle with the sky's fixed depth is not");
+}
+
 TEST(clip_y_grows_down) {
     Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
 

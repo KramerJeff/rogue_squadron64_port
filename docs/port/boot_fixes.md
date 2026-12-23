@@ -264,8 +264,8 @@ right (the craft should probably be textured).
 
 Found on the way, not fixed: `sndEmitterVoiceID` (`src/main/streamed_voices_3d_audio.c`) reads the emitter at N64
 offsets (flags at 8, voice id at 0x34; natively 0x10 and 0x3C), so the hangar engine pitch bend uses a wrong voice
-id. The hangar's `ShadowFace` keeps texture coordinates as 16-bit pairs, the same byte-order problem as the letter
-wheel, so the ground shadows will sample with s and t swapped. `updateHangarShadows` and `updateHangarBayScene` still
+id. The hangar's `ShadowFace` kept texture coordinates as 16-bit pairs, the same byte-order problem as the letter
+wheel, so the ground shadows sampled with s and t swapped (fixed 2026-12-23). `updateHangarShadows` and `updateHangarBayScene` still
 cut the descriptor pointer to 32 bits with `(u32)gHangarBayDescriptorArrayPtr`; harmless while the arena sits below
 4 GiB.
 
@@ -352,7 +352,7 @@ Found and not fixed (not on the attract demo's X-wing path, or left to Task 3):
 - `player_snow_speeder.c`: `SPEEDER_PLAYER_ADDR` keeps `&gPlayers` in an `s32`.
 - Left as they are, since arena addresses fit in 32 bits: `dat_event_triggers.c` 143-148, `self->mesh = (u32)ctx->mesh`
   in the NPC files, `npc_ground_transport.c` 766, `(u32)gHangarBayDescriptorArrayPtr`. The hangar `ShadowFace` pairs are
-  menu code.
+  menu code (fixed 2026-12-23).
 
 ### DAT item bodies by item type (Task 3)
 
@@ -913,3 +913,14 @@ missing and the ground had hard dark shapes.
 | `src/main/terrain_grid_raster.c` | the terrain debug view (bit 27 of the settings flags, which no code sets; it is not the WOISTHAN cheat) writes its corner colours through `GridMesh.litColors` | it used the N64 offsets 0x54 to 0xB6; natively the first ones are inside the heights pointer | `test_game_grid` (`debug_view_colours_the_corners_of_flat_cells`: 10 failures before) |
 | `src/main/grid_layer.c` | the shore height buffers hold one entry per ground cell loaded, and Far and Max read the edge tile past the map edge | one entry per shore tile was too few where a tile on the map's edge is drawn again past it (level 4 at Far and Max) | `test_game_grid` (`shore_cells_have_room_for_every_drawn_cell`, `a_shore_cell_past_the_map_takes_the_edge_tile`: 5 failures before) |
 | `src/main/display_list_builder.c` | each mesh is drawn only if the draw tables, the matrix buffer and the display list pool have room; the pool grows from the heap | nothing checked these limits: full tables were written past their end, and an empty pool with nothing to free read a null pointer | `test_game_draw_room` (4 failures and a crash before) |
+
+## Cockpit screens, the settings panel and the skyline (2026-12-23)
+
+Four faults, three of them reported by the owner.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/mission_overlay/hud_and_pause_menu.c`, `include/hud.h` | `initCockpitPartFace` stores T before S for each corner, and `HudCockpitPart` names them in that order | the renderer reads each pair as one 32-bit word with S in the high half. Stored in N64 order, the two were swapped, so the weapon icon, its number and the ship picture on every cockpit's screens lay on their side. The TIE Interceptor's picture points sideways in the game's own art, as in the HUD | `test_game_hud` (`cockpit_part_corners_match_their_place_in_the_picture`: 2 failures before) |
+| `src/menu_overlay/hangar_scene.c` | `struct ShadowFace` has T before S, and its data the same | the same fault: the ship shadows in the hangar were flipped across their diagonal | `test_game_hangar` (`shadow_pictures_run_across_the_ship`: 22 failures before) |
+| `port/src/lifecycle.c`, `port/src/present.c` | only going away (background, minimise, hide) asks for the game's pause menu; `rs64_game_request_pause` just stops the game | the settings panel stops the game the same way, so its request brought up the pause menu once the panel closed | `test_lifecycle` (`the_panel_goes_straight_back_to_flight`: failed before), `test_present_window` (`going_away_asks_for_the_pause_menu`, `going_away_from_the_panel_asks_for_the_pause_menu`) |
+| `src/main/display_list_builder.c`, `port/src/screen_area.c` | every camera writes the far sky word, with 1 for the mission camera and for level cutscenes at every draw distance | at the N64 draw distance the sky kept the depth of its dome, 18 units, so far objects were cut along the skyline (`decisions.md`, "whole buildings against the sky") | `test_game_wide_words` (`flight_and_cutscenes_mark_the_far_sky`: failed before), `mission_draw_distance` (the sky is drawn at the far plane at N64, Far and Max) |

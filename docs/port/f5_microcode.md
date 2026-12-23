@@ -241,7 +241,9 @@ lists at Off are unchanged.
   stops it. The rows are the picture's, zoom included; the zoom does not change x. `drawGlyphGrid` writes it around the
   black swipe and the full-screen fades.
 
-A fourth word, `w0` 0x00575401 (far sky), does not depend on widescreen: `setupCameraMatrices` writes it only while the
-view is long (DRAW DISTANCE Far or Max, `rs64_long_view`), with `w1` 1 for the mission camera and 0 for others. Under it,
-draws with a fixed depth (`G_ZS_PRIM`) of 32688 or more and no depth test, which is only the sky, are put at the far
-plane. It is also cleared at the start of every list.
+A fourth word, `w0` 0x00575401 (far sky), does not depend on widescreen or on the draw distance: `setupCameraMatrices`
+writes it for every camera, with `w1` from `rs64_far_sky` (`port/src/screen_area.c`): 1 for the mission camera and for
+level cutscenes, 0 for other cameras and menus. Under it, draws with a fixed depth (`G_ZS_PRIM`) of 32688 or more and no
+depth test, which in effect is only the sky, are put at the far plane (`rs64_gfx_at_far_plane`); screen-space rectangles
+never are. `RS64_GFX_STATS=1` prints their number at exit (`gfx: far sky draws`). The word is also cleared at the start
+of every list.

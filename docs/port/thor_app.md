@@ -287,7 +287,7 @@ destroys it (the present thread finishes the frame it is drawing, at most 250 ms
 once, and pauses the game (threads, graphics, sound and the game clock, Task 2). Nothing is drawn while the app is in
 the background. When the lid opens, the lock screen comes first; only after the unlock does SDL send
 `SDL_APP_DIDENTERFOREGROUND`, and the app makes its GL context current on the new surface (rebuilding the context,
-the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped. Up
+the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped, or once the settings panel is closed if that was open. Up
 to 0.2 s of sound sent by the game as it paused plays after the resume.
 
 Lines to look for in `files/logs/last_run.log` after a lid close: none on a good run.

@@ -75,6 +75,13 @@ typedef struct Rs64GfxDraw {
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
+#define RS64_FAR_PRIM_Z 32688
+
+static inline int rs64_gfx_at_far_plane(const Rs64GfxDraw *d) {
+    return d->far_sky && !d->screen_space && (d->othermode_l & (G_ZS_PRIM | Z_CMP)) == G_ZS_PRIM &&
+           d->prim_z >= RS64_FAR_PRIM_Z;
+}
+
 typedef struct {
     int valid;
     float top, height;

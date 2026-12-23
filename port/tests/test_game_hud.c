@@ -109,6 +109,27 @@ TEST(cockpit_part_takes_over_the_node_s_face_list) {
     check(*(u16 *)(part + 0x30) == 2 && *(u16 *)(part + 0x32) == 3, "cockpit face far corners from the node's vertices");
 }
 
+TEST(cockpit_part_corners_match_their_place_in_the_picture) {
+    static struct meshdef1 node;
+    static struct facegroup group;
+    static HudPt verts[4] = {{0, 0, 0, 0}, {10, 0, 0, 0}, {10, 10, 0, 0}, {0, 10, 0, 0}};
+    static const u32 want[4] = {0, 0x10000000, 0x10001000, 0x1000};
+    struct HudCockpitPart part;
+    u8 *nodePtr = (u8 *)&node;
+    u32 st[4];
+    int i;
+
+    node.facegroup_pointer = &group;
+    node.vertex_pointers[0] = (struct vertex *)verts;
+    initCockpitPartFace((u8 *)&part, &nodePtr, 1);
+    __builtin_memcpy(st, (u8 *)&part.faceFlags + (part.faceLayout & 0x3F) * 4, sizeof(st));
+    for (i = 0; i < 4; i++) {
+        checkf(st[i] == want[i], "cockpit corner %d: texture word %08x, want %08x", i, (unsigned)st[i], (unsigned)want[i]);
+    }
+    check(part.texS1 == 0x1000 && part.texT1 == 0 && part.texS3 == 0 && part.texT3 == 0x1000,
+          "cockpit part: the names in hud.h say which coordinate is which");
+}
+
 TEST(cockpit_views_its_mesh_and_messages_by_name) {
     check(rs64t_cockpit_timer_setter(), "cockpit timer is set by name");
 }
