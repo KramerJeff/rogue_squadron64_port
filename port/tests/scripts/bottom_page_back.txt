@@ -1,0 +1,5 @@
+wait mission_start
+idle 20
+page
+idle 40
+page

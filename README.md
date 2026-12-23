@@ -91,7 +91,7 @@ build/native/rs64 --rom rogue_squadron.z64
 - Desktop builds only: `--mission <level>` (decimal 0-18 or 20, with `--craft <0-8>`, `--cutscene` and up to four
   `--cheat <code>`) boots straight into a level after the save loads.
 - With a display, desktop builds also open a second window for the Thor's bottom screen (radar, objectives, shields,
-  lives, weapon); `--one-screen` keeps one window and the N64 HUD, and `--screenshot-bottom out.png` writes the
+  lives, weapon; Tab switches it to the medal page); `--one-screen` keeps one window and the N64 HUD, and `--screenshot-bottom out.png` writes the
   1240x1080 bottom screen at exit, also with `--headless`.
 - `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with `handled yes|no`.
   `RS64_OS_TRACE=1` prints every thread switch. `RS64_MISSION_STATE=<file>` writes the pad, random seed, object count

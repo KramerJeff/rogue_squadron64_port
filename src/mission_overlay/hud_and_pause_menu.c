@@ -946,6 +946,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         }
         updateHudHealthIndicator((struct HudContext *)hud, *dt);
         updatePauseMenu((struct PauseScreenHud *)hud, *dt);
+        rs64_bottom_tick(*dt);
         i = getHudSecondaryWeaponCount();
         if (i >= 100) {
             i = 99;

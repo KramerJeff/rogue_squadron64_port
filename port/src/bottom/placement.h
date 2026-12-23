@@ -6,6 +6,7 @@ enum { RS64_PLACE_TOP = 1, RS64_PLACE_BOTTOM = 2, RS64_PLACE_BOTH = 3 };
 
 void rs64_placement_set(int item, int place);
 void rs64_placement_bottom_available(int available);
+int rs64_placement_has_bottom(void);
 int rs64_hud_on_top(int item);
 int rs64_hud_on_bottom(int item);
 

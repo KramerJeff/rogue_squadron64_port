@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../src/bottom/page.h"
 #include "../src/controls.h"
 #include "../src/font.h"
 #include "../src/input/input.h"
@@ -297,6 +298,8 @@ TEST(medal_page_row_is_on_and_turns_off) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     int sel;
     start();
+    rs64_bottom_page_allow(1);
+    rs64_bottom_page_press();
     open_panel();
     go_to(RS64_SET_MEDAL_PAGE);
     rs64_panel_text(lines, &sel);
@@ -308,6 +311,8 @@ TEST(medal_page_row_is_on_and_turns_off) {
     check(strcmp(lines[10], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "left gives ON back");
+    check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "and OFF put the bottom back on its first page");
+    rs64_bottom_page_allow(0);
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_B, 0);
 }

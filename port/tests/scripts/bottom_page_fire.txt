@@ -1,0 +1,12 @@
+wait mission_start
+idle 20
+page
+press A 120
+stick -60 0 40
+press A 90
+stick 60 0 60
+press B 60
+stick 0 -40 20
+press A 120
+stick 0 40 20
+press A 300

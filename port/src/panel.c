@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "bottom/page.h"
 #include "controls.h"
 #include "font.h"
 #include "lifecycle.h"
@@ -140,6 +141,7 @@ static void step_value(int dir) {
     v = (rs64_settings_get(s) + dir + n) % n;
     if (v != rs64_settings_get(s)) {
         rs64_settings_set(s, v);
+        rs64_bottom_page_follow_setting();
         changed = 1;
     }
 }

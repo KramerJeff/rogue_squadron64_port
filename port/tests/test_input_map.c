@@ -353,6 +353,7 @@ TEST(page_button_switches_the_bottom_page) {
     rs64_bottom_page_allow(1);
     check(tap_page(RS64_PAD_RB, 0), "RB switches the page once");
     check(tap_page(0, RS64_KEY_TAB), "Tab switches it back");
+    check(!tap_page(0, RS64_KEY_TAB | RS64_KEY_ALT), "Alt+Tab leaves the page alone");
     check(!tap_page(RS64_PAD_X | RS64_PAD_LB, 0), "other buttons do not");
     rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_LB);
     check(!tap_page(RS64_PAD_RB, 0), "rebound: RB no longer switches");
@@ -363,6 +364,23 @@ TEST(page_button_switches_the_bottom_page) {
     pad_button(RS64_PAD_DPAD_UP, 0, "a D-pad direction bound to the page");
     key(RS64_KEY_TAB, 0, 0, 0, "Tab");
     rs64_controls_reset();
+}
+
+TEST(letting_go_of_alt_first_does_not_switch) {
+    RS64InputState in;
+    int before;
+    rs64_controls_reset();
+    rs64_bottom_page_allow(1);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    before = rs64_bottom_page();
+    in.keys = RS64_KEY_TAB | RS64_KEY_ALT;
+    map(&in);
+    in.keys = RS64_KEY_TAB;
+    map(&in);
+    check(rs64_bottom_page() == before, "Tab was not pressed on its own");
+    in.keys = 0;
+    map(&in);
 }
 
 TEST(page_button_is_swallowed_by_the_panel) {

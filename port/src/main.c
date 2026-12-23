@@ -35,6 +35,8 @@
 #include "run_log.h"
 #include "bottom/build.h"
 #include "bottom/logo.h"
+#include "bottom/medal_live.h"
+#include "bottom/medal_page.h"
 #include "bottom/snapshot.h"
 #include "settings.h"
 #include "panel.h"
@@ -468,6 +470,8 @@ int rs64_main(int argc, char **argv) {
     }
     if (!one_screen) {
         rs64_bottom_logo_load();
+        rs64_medal_live_load();
+        rs64_medal_icons_load();
     }
     rs64_present_bottom_source(rs64_bottom_latest, rs64_bottom_build);
 #ifndef __ANDROID__

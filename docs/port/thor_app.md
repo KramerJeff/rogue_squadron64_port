@@ -95,7 +95,7 @@ With the app installed (Task 5's `port/android/app/build.ps1 -Install`) and a RO
    B does not close the app.
 3. In level 0 (fly it by hand, the milestone 3 owner check): the left stick flies with up as up (not inverted); A, B,
    the left trigger (Z), the right trigger (R), LB (L) and the right stick (the four C buttons) do what those N64
-   buttons do; X, Y, RB and Select do nothing yet.
+   buttons do. RB switches the bottom screen's page and Select opens the settings panel; X and Y do nothing yet.
 4. Take a hit in level 0: the Thor vibrates while the game rumbles, and stops when it stops.
 5. Close the lid while it is vibrating, then open and unlock (needs Task 6): it does not vibrate while closed.
 6. Connect a Bluetooth pad, start the app, and play a moment with the built-in controls: they still control the
@@ -400,7 +400,7 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
 1. Press Select to open the panel, then RB or LB to reach CONTROLS.
-2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page; it does nothing until that page is built), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
@@ -439,7 +439,20 @@ The numbers to look for are in open guess 160.
 
 ## Medal page
 
-The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. It will turn the bottom screen's second page on or off; until that page is built it changes nothing.
+In flight, RB (Tab on desktop) switches the bottom screen between the flight HUD and the medal page, with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
+
+The page shows bronze, silver and gold side by side: your time, accuracy, kills, friendlies saved and bonus now, and what each medal needs. A tick means the number is met. A medal with all five met has a frame and says MET. A medal you can no longer win has a red cross over its icon, and a failed mission crosses out all three. On level 16 the page shows the place each medal needs instead. While the page shows, the radar, objectives, shields, lives and weapon are not on either screen.
+
+Demos and the secret level have no medal page, and RB does nothing in cutscenes.
+
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB does nothing.
+
+### Owner check (medal page)
+
+1. Fly level 0 and press RB: the medal page shows. Press it again: the flight HUD is back.
+2. Press Start, then RB: the page changes in the pause menu.
+3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
+4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.
 
 ## Look
 
