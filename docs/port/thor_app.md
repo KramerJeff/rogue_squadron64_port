@@ -1,7 +1,7 @@
 # Thor app
 
-Milestone 5 of the port (`superpowers/specs/2026-12-17-thor-port-m5-app-design.md`). This file holds what the device
-showed.
+Milestone 5 of the port. Its design is summed up in [`architecture.md`](architecture.md). This file holds what the
+device showed.
 
 ## The first on-device check
 
@@ -139,7 +139,7 @@ The ROM has to be on the Thor first, anywhere the system file picker can reach (
 copied it). In PowerShell:
 
 ```
-cd C:\Users\jeffk\projects\rogue_squadron64\.claude\worktrees\ayn-thor-native-port-d5f197
+cd C:\Users\jeffk\projects\rogue_squadron64_port
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb connect <thor-ip>:<port>        # wireless only: the port from the Thor's Wireless debugging screen
 & $adb devices                         # the Thor may be listed twice over wireless adb
@@ -188,13 +188,16 @@ crashed run is `previous_run.log`. The log holds every `rs64:` message, the Task
 (`rs64: built-in pad ...`, `rs64: port 0 is ... mapping ...`), `unimplemented:` lines and crash reports. It does not
 hold the `milestone:` lines (standard output).
 
-Select shows or hides the frame-time display in the black bar right of the picture: game frames per second (`FPS`),
-average and worst frame time in milliseconds (`AVG`, `MAX`) and the renderer's time per frame (`DRAW`), refreshed
-once a second. It starts off at every launch. While it is on, the same numbers go to the log once a second as
+The FRAME TIMES row of the settings panel (Select) shows or hides the frame-time display in the black bar right of
+the picture: game frames per second (`FPS`), average and worst frame time in milliseconds (`AVG`, `MAX`) and the
+renderer's time per frame (`DRAW`), refreshed once a second. While it is on, the same numbers go to the log once a second as
 `frames: <fps> fps avg <a> ms worst <w> ms render <r> ms`.
 
 On the desktop, F3 does what Select does, `RS64_FRAME_STATS=1` starts with the display on, and `--log-dir <dir>`
 keeps the log there instead of on the terminal.
+
+When the check below was written, Select switched the display itself; it now opens the settings panel, so read
+"press Select" in it as "turn FRAME TIMES on in the panel".
 
 ### Owner check (with Task 8)
 
@@ -318,20 +321,13 @@ with signal 9), not a crash. As guess 115 expects, the first frame-time line aft
 background (`1 fps avg 1461.9 ms worst 10032.9 ms`). Captures:
 `build/captures/thor_2026-12-20/`.
 
-## Task 8 checks still to run (tabled by the owner, 2026-12-20)
+## Task 8 checks still to run
 
-Covered by earlier runs: install, the title with sound, the controls through level 0, rumble, the lid and Home, the
-frame-time display and both run logs. Still to run on the Thor, in this order (the first wipes the app's data):
-
-1. Clear the app's storage, pick a wrong file (the message and **Pick again**), then the ROM.
-2. Make a save, close with Back, open again: no picker, save kept.
-3. `build.ps1 -SkipNative -Install` again: no picker, save kept.
-4. A photo of the frame-time display on the title and in flight (guess 114).
-5. Optional: a Bluetooth pad beside the built-in controls (expected to fail until guess 98's fix).
+Tabled by the owner on 2026-12-20. The list is in [`../ISSUES.md`](../ISSUES.md), "Port: checks still to run".
 
 ## Milestone 6: both screens (2026-12-20)
 
-Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md`. The Thor's top screen draws the game
+Design: [`architecture.md`](architecture.md), "The bottom screen". The Thor's top screen draws the game
 without the radar, objectives, shields, lives and secondary weapon; the bottom screen draws them. On the Thor the app
 shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom shows
 the game's logo outside flight: in the boot screens, menus, films and results, on the secret level and in cutscenes inside a mission.
@@ -430,7 +426,7 @@ It needs no restart: the game's next picture uses it, so it shows as soon as the
 
 ### Owner check (texture filter)
 
-The numbers to look for are in open guess 160.
+The numbers to look for are in guess 160 of `../ISSUES.md`.
 
 1. Open the panel (Select), turn FRAME TIMES on, leave TEXTURE FILTER at N64 and fly levels 0 and 12 and the opening of level 3 (the first 10 seconds, where ships fill the picture).
 2. Set TEXTURE FILTER to SHARP and fly the same three again.

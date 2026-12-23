@@ -155,7 +155,8 @@ already times 16 as a signed half; `g[3]`-`g[6]` the four corner colours as RGBA
 same order; `g[7]` low the step `(width - 1) << 5` across the whole tile; `g[8]` as above; `g[9]` the z of the
 corner and the spacing `s22 * 4`, the whole tile.
 
-What the renderer draws (the format above is read from the encoder; the drawing below rests on open guesses 54-57):
+What the renderer draws (the format above is read from the encoder; the drawing below rests on guesses 54-57 in
+`../ISSUES.md`):
 
 - Drawn vertex (i, j) is grid vertex (`i << L`, `j << L`) at x + i * spacing, y + 16 * height, z + j * spacing,
   transformed by the current matrices. The 16 matches the flat form's pre-scaled heights and the terrain matrix's y

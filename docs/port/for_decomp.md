@@ -1,7 +1,8 @@
 # Field names for the decomp to take back
 
 The port names struct fields that the decomp still reads by raw offset. The decomp takes them back batch by batch
-(simplify plan, decision 4). Offsets below are the N64 ones. Each batch kept every game object identical natively
+(decision 4 of the simplify plan; what is left of that plan is in `../PLANS.md`). Offsets below are the N64 ones.
+Each batch kept every game object identical natively
 (`tools/port/compare_game_objects.py`), except where a batch says otherwise.
 
 ## Batch 1 (Task A3, 2026-12-21)

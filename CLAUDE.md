@@ -8,8 +8,8 @@ later decomp changes come in with `git merge`.
 **This repository does not promise a matching ROM** (owner decision, 2026-12-20). Game code in `src/` and `include/`
 is edited in place for the port. The original ROM is still needed, for its assets only: `rs64` reads them at run time.
 
-`README.md` is the overview for human developers. This file has the agent-specific rules; where the two differ on
-environment details, this file is the one for this machine.
+`README.md` is the overview for human developers and `docs/README.md` the index of the documentation. This file has
+the agent-specific rules; where it and the docs differ on environment details, this file is the one for this machine.
 
 ## Environment (Windows checkout, tools in WSL)
 
@@ -50,8 +50,8 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 bash -c "cd /mnt/c/Users/jeffk/projects/r
   reads N64 order, so each such store needs a game-code fix (`jfif_handling.c`, `texture_loader.c` so far).
 - A new header in `port/include/` that shadows one further down the include path (`include/`, `ultralib/include`)
   needs `cmake --build build/native --clean-first`: ninja does not notice the shadowing.
-- Decomp-only files (the `Makefile`, splat yaml and symbol files, the matching tools in `tools/`, `docs/matching/`)
-  stay in the tree untouched so merges stay clean. Do not edit them; their rules (matching, `check_func.py`,
+- Decomp-only files (the `Makefile`, splat yaml and symbol files, the matching tools in `tools/`) stay in the tree
+  untouched so merges stay clean. Do not edit them; their rules (matching, `check_func.py`,
   `OBJECT MATCH`) do not apply here. `make` is not maintained in this repository and may no longer match.
 
 ## Merging from the decomp
@@ -72,6 +72,11 @@ git commit                                          # after the tests below
   always win. If the check above prints anything (the record script also fails then), or the staged diff rolls any of
   them back, stop and ask the owner: if the decomp deletes them, git removes the files this repository never changed
   without a conflict.
+- The documentation is laid out differently here (owner decision, 2026-12-23). Game docs the decomp keeps in
+  `docs/<topic>/` and `docs/matching/reports/` live in `docs/game/<topic>/` and `docs/game/source_files/`; move what
+  a merge adds at the old paths. The decomp's process docs (`docs/HISTORY.md`, `docs/ROADMAP.md`, `docs/matching/*.md`,
+  `docs/mips_to_c/`, `docs/code_audit/`, `docs/superpowers/`) are deleted here and stay deleted; carry a new open
+  item from `docs/code_audit/ISSUES.md` into `docs/ISSUES.md`. Details are in `docs/port/decomp_merge.md`.
 - `git log --stat HEAD..decomp/master` shows no files for merge commits; trust the staged diff.
 - Conflicts can arise in any file both sides changed: the game files under `src/` and `include/`, and the port's own
   folders. In game files keep the port's change on top of the decomp's new code.
@@ -135,7 +140,7 @@ one to mission frame 60. With a display, desktop builds also open a second windo
   and `port/src/gles/`.
 - CTests that boot the game need `rogue_squadron.z64` at the root and skip without it. Each fix the boot needed is
   listed in `docs/port/boot_fixes.md`; add new ones there. Rulings go in `docs/port/decisions.md`. Guesses no screen
-  has confirmed yet are in `docs/port/open_guesses.md`; add one whenever a ruling rests on a guess.
+  has confirmed yet are in `docs/ISSUES.md` ("Port: open guesses"); add one whenever a ruling rests on a guess.
 
 ## Golden images
 
@@ -176,8 +181,12 @@ current pairing port each session (`adb connect <ip>:<port>`). The app is descri
   `rs64_native.h`, `fp_asm_helpers.h`), so game files do not include those themselves (CTest `game_prelude_only`).
 - `port/tests/`: CTest programs, CMake test scripts and input scripts (`scripts/`). `port/android/`: the app.
 - `tools/port/`: build and test tools for the port.
-- `docs/port/`: the port's notes and rulings. The other `docs/` folders describe the game's file formats and systems;
-  check them before guessing a struct layout.
+- `docs/`: four parts that do not overlap (`docs/README.md`). `docs/port/` is the port only: building, running,
+  testing, architecture, rulings. `docs/game/` is the original game only: file formats, systems and notes per source
+  file; check it before guessing a struct layout. `docs/ISSUES.md` holds every bug, fault and open guess, in the port
+  and in the original game code: add a fault there when you find one and remove it in the commit that fixes it.
+  `docs/PLANS.md` holds every planned feature and idea, one titled section each. Do not start new files for bugs or
+  plans, and do not add plan or spec files to the repository.
 
 ## Coordination and git
 
