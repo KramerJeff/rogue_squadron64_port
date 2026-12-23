@@ -71,6 +71,8 @@ u16 rand(void) {
     return (cloud_seed >> 16) & 0x7FFF;
 }
 
+f32 rs64t_cloud_far = 100.0f;
+
 int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most) {
     static struct CloudLayers layers;
     static struct SkyState walker;
@@ -93,7 +95,7 @@ int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int fram
     cam->height = height;
     cam->fov = fov;
     cam->nearPlane = 0.1f;
-    cam->farPlane = 100.0f;
+    cam->farPlane = rs64t_cloud_far;
     cloud_seed = 1;
     cloud_rands = 0;
     *most = 0;

@@ -17,7 +17,10 @@ struct layout, never seen in a run), `test` (a test fails).
 | Issue | Where | Seen | Found |
 |---|---|---|---|
 | Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
+| Attach points of models are read from the wrong field. | `src/main/mesh_objects.c` about line 1425 | code | 2026-12-22 |
+| A probe droid is drawn at its plain size outside the N64 view and steps up slightly in size when it enters it. Its drawn growth is also its hit size, kept on the N64 view so hits match. Visible at the sides of a wide picture, and mid-picture at the N64's far distance once Far or Max is used. A smooth version would need the drawn size split from the hit size. Accepted for now by the owner. | `src/main/mesh_objects.c`, `selectMeshLodAndSubmitForRender` | code | 2026-12-22 |
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
+| With widescreen on, small black slivers show at the sides of the sky when the craft banks hard, at every draw distance (level 3, mission frame 600 of `port/tests/scripts/turn.txt`). Not traced. | level 3 | game | 2026-12-23 |
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
 | With no HD pack, and widescreen off or on a display that is 4:3 or narrower, the menu wipe shows a line of the old picture one or two pixels wide behind the moving band when it moves from right to left. With widescreen on a wider display, or with a pack, it is fixed (`boot_fixes.md`, "Lines in the menu wipe"); this case was left because nothing may change there. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
 | With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. With MENU ART at ORIGINAL there is no side art, so no step. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
@@ -25,7 +28,10 @@ struct layout, never seen in a run), `test` (a test fails).
 | With anti-aliasing and widescreen on, the column at each edge of the 4:3 picture can keep some of the old picture until its tile changes, when the edge falls inside a pixel. Not at 1920x1080 or 2400x1080. | the same wipe, `scissor` in `port/src/gles/draw.c` | code | 2026-12-22 |
 | Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
-| Shore cells drawn past the map edge take their land heights from a wrong tile: `applyWaterTileHeights` indexes the map with the position outside it. The N64 code does the same. | `src/main/grid_layer.c` | code | 2026-12-22 |
+| At the N64 setting, shore cells drawn past the map edge take their land heights from a wrong tile: `applyWaterTileHeights` indexes the map with the position outside it, as the N64 code does. Only level 4 has shore tiles on its edge (two). Kept so that the N64 setting changes nothing; Far and Max use the edge tile (`rs64_shore_tile`). | `src/main/grid_layer.c` | code | 2026-12-23 |
+| A level loaded at the N64 draw distance has room for 2048 ground cells. If the setting is raised to Max in flight, it draws as far as Far until the next level loads. The settings row is still hidden. | `port/src/draw_distance.c` | code | 2026-12-23 |
+| A level loaded at N64 has 2048 ground cells, so changing DRAW DISTANCE to Far or Max in flight can leave holes in the ground for a few frames after the view jumps, until the next level load. The settings row is hidden, so only the desktop flag or settings.ini can choose it today. | `src/main/grid_layer.c` | game | 2026-12-23 |
+| A few display lists differ by one command between two runs of the same build. Cause not found; pictures and mission state match. | display lists | game | 2026-12-23 |
 
 ## Memory
 
@@ -39,6 +45,7 @@ struct layout, never seen in a run), `test` (a test fails).
 |---|---|---|---|
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
+| Under `--fixed-step`, the frame on which level 17 respawns the player follows real time (301 to 372 in the same script, on the code before draw distance too), so state files of a run with a respawn can differ between two equal builds. Not traced. | level 17 | test | 2026-12-22 |
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 

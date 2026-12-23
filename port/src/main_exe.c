@@ -1,10 +1,14 @@
 #include "app_start.h"
 #include "debug/debug.h"
+#include "debug/draw_limits.h"
 #include "debug/mission_event.h"
+#include "debug/state_print.h"
 
 int main(int argc, char **argv) {
     rs64_debug_install();
     rs64_mission_event_install();
+    rs64_mission_state_install();
+    rs64_draw_limits_install();
     rs64_wipe_direction_install();
     return rs64_main(argc, argv);
 }

@@ -170,6 +170,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
     rs64_add_game_test(test_game_pool)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
+    rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c)
     rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
@@ -199,7 +200,10 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c
         ${RS64_ROOT}/port/tests/game_hit_query_view.c ${RS64_ROOT}/port/tests/game_hit_answer_view.c)
     rs64_add_game_test(test_game_hangar)
-    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/src/mission_overlay/npc_actor_helpers.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_far_view ${RS64_ROOT}/port/tests/game_far_at_st_view.c ${RS64_ROOT}/port/tests/game_far_at_pt_view.c ${RS64_ROOT}/port/tests/game_far_at_at_view.c
+        ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/object_collision.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -273,14 +277,14 @@ if(NOT ANDROID)
     target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
     target_compile_options(test_game_player_render_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
-    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_mission_cutscene ${RS64_ROOT}/port/src/widescreen.c)
-    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
@@ -291,7 +295,7 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
@@ -543,6 +547,18 @@ if(NOT ANDROID)
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_fixed_repeat -DSCRIPT=${RS64_ROOT}/port/tests/scripts/to_mission.txt
         "-DMILESTONE=mission_frame#5" -DTIMEOUT=900 -DARGS=--fixed-step -P ${RS64_ROOT}/port/tests/mission_repeat.cmake)
     set_tests_properties(mission_fixed_repeat PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1900 LABELS boot)
+    add_test(NAME mission_slow_same
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_slow.cmake)
+    set_tests_properties(mission_slow_same PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 700 LABELS boot)
+    add_test(NAME mission_draw_distance
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_distance.cmake)
+    set_tests_properties(mission_draw_distance PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
+    add_test(NAME mission_draw_limits
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_limits.cmake)
+    set_tests_properties(mission_draw_limits PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
     add_test(NAME golden_mission
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=mission -DTIMEOUT=900

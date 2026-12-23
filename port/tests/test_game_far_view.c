@@ -1,0 +1,218 @@
+#include <setjmp.h>
+
+#include "main/craft_npc_spawning.c"
+
+#include <stdio.h>
+
+#include "levels.h"
+#include "main/object_collision.h"
+#include "main/scene_slot_types.h"
+
+#include "../src/draw_distance.h"
+#include "../src/settings.h"
+#include "../src/widescreen.h"
+
+#include "rs64_test.h"
+
+#define LOW_CAMERA_REACH 29.1f
+#define N64_FAR 38.0f
+#define DROID_GROWTH 0.02f
+
+void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
+void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
+void rs64t_far_at_at_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
+
+struct SceneViewSlot gSceneViewSlots[1];
+u8 gMenuOverlayActive;
+u16 gMenuOverlayScreen;
+u8 gCinematicActive;
+s32 gCutsceneFrame;
+enum Level gCurrentLevel;
+u32 gMissionFlags;
+u32 gFrameCounter;
+u32 gScreenWidth = 0x200;
+u32 gScreenHeight = 0x154;
+s32 gDisplayFullHeight = 0x180;
+f32 gViewAspectScale = 5.0f / 3.0f;
+u8 gVideoFlags[16];
+u16 gMeshInstanceIdFreeTop;
+u8 gMeshInstanceIdFreeList[0x80];
+u8 D_main_bss_80139C90[0x800];
+
+static struct CameraObject scene_camera;
+static jmp_buf posing;
+static int stop_at_ray;
+static int rays;
+static int rands;
+static int draw_step;
+
+int rs64_settings_get(Rs64Setting s) {
+    return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
+
+u16 rand(void) {
+    rands++;
+    return 0;
+}
+
+s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
+    (void)pos;
+    (void)dir;
+    (void)ignored;
+    (void)out;
+    rays++;
+    if (stop_at_ray) {
+        longjmp(posing, 1);
+    }
+    return 0;
+}
+
+static struct SceneViewCamera *look(int step) {
+    struct SceneViewCamera *cam = &gSceneViewSlots[0].cam;
+    int i;
+
+    __builtin_memset(cam, 0, sizeof(*cam));
+    cam->width = 0x200;
+    cam->height = 0x154;
+    cam->fov = 45.0f;
+    cam->nearPlane = 0.1171875f;
+    for (i = 0; i < 3; i++) {
+        ((f32 (*)[3])&cam->mtx)[i][i] = 1.0f;
+    }
+    gSceneViewSlots[0].camera = &scene_camera;
+    gMeshInstanceIdFreeTop = 0xFFFF;
+    draw_step = step;
+    rs64_draw_ratio(LOW_CAMERA_REACH);
+    cam->farPlane = rs64_long_far(N64_FAR);
+    return cam;
+}
+
+static int shadow_rands(int step, f32 z) {
+    static struct CraftShadow shadow;
+    struct CraftNode *list = NULL;
+
+    __builtin_memset(&shadow, 0, sizeof(shadow));
+    shadow.node.mtx[3][2] = z;
+    gFrameCounter++;
+    rands = 0;
+    updateCraftShadow(&list, look(step), NULL, &shadow);
+    return rands;
+}
+
+TEST(a_shadow_draws_random_numbers_only_in_the_n64_view) {
+    int step;
+
+    for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
+        checkf(shadow_rands(step, 30.0f) == 1, "step %d: a near shadow draws one", step);
+        checkf(shadow_rands(step, 45.0f) == 0, "step %d: a shadow past the n64's far plane draws none", step);
+    }
+}
+
+static int walker_poses(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32), int step, f32 z) {
+    static struct MeshInstance mesh;
+
+    __builtin_memset(&mesh, 0, sizeof(mesh));
+    rays = 0;
+    stop_at_ray = 1;
+    if (setjmp(posing) == 0) {
+        draw((struct UnkRenderCtx *)look(step), &mesh, z);
+    }
+    stop_at_ray = 0;
+    return rays;
+}
+
+static void walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32), const char *name) {
+    int step;
+
+    for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
+        checkf(walker_poses(draw, step, 30.0f) == 1, "step %d: a near %s is posed", step, name);
+        checkf(walker_poses(draw, step, 45.0f) == 0, "step %d: an %s past the n64's far plane is not", step, name);
+    }
+}
+
+TEST(walkers_are_posed_only_in_the_n64_view) {
+    walker(rs64t_far_at_st_draw, "AT-ST");
+    walker(rs64t_far_at_pt_draw, "AT-PT");
+    walker(rs64t_far_at_at_draw, "AT-AT");
+}
+
+struct droid {
+    f32 mtx[4][3];
+    f32 sphere[4];
+    f32 aim[3];
+    s32 hits;
+    s32 drawn;
+};
+
+static struct droid draw_droid(int step, f32 x, f32 z) {
+    static struct object_entry entry;
+    static struct MeshInstance mesh;
+    static struct MeshInstance *drawn_mesh = &mesh;
+    struct Struct3f start;
+    f32 dir[3] = {0.0f, 0.0f, 20.0f};
+    f32 frame[4][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+    struct droid droid;
+    int i;
+
+    __builtin_memset(&droid, 0, sizeof(droid));
+    __builtin_memset(&entry, 0, sizeof(entry));
+    __builtin_memset(&mesh, 0, sizeof(mesh));
+    frame[0][0] = x;
+    frame[0][2] = z;
+    entry.afloat_list[2] = 10.0f;
+    entry.afloat_list[3] = 100.0f;
+    entry.afloat_list[4] = 1.0f;
+    entry.afloat_list[5] = 2.0f;
+    entry.afloat_list[6] = 3.0f;
+    mesh.object_entry = &entry;
+    droid.drawn = selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)look(step), drawn_mesh, frame, 0.04f, DROID_GROWTH);
+    __builtin_memcpy(droid.mtx, mesh.meshdef0[0].mtx, sizeof(droid.mtx));
+    __builtin_memcpy(droid.sphere, transformObjectColliderCenter(&mesh, &entry.afloat_list[3]), sizeof(droid.sphere));
+    transformMeshPartIntoWorld(&mesh, droid.aim);
+    for (i = 0; i < 40; i++) {
+        start.x = x + i * 0.02f;
+        start.y = 0.0f;
+        start.z = z - 10.0f;
+        droid.hits += findSegmentObjectSphereHit(&mesh, &start, dir, NULL) != 0;
+    }
+    return droid;
+}
+
+static void same_droid(const struct droid *n64, const struct droid *got, const char *what, f32 x, f32 z) {
+    checkf(__builtin_memcmp(n64->mtx, got->mtx, sizeof(n64->mtx)) == 0, "%s: the droid at %.0f, %.0f keeps its size", what, x, z);
+    checkf(__builtin_memcmp(n64->sphere, got->sphere, sizeof(n64->sphere)) == 0, "%s: the droid at %.0f, %.0f keeps its hit sphere", what, x, z);
+    checkf(__builtin_memcmp(n64->aim, got->aim, sizeof(n64->aim)) == 0, "%s: the droid at %.0f, %.0f keeps its aim point", what, x, z);
+    checkf(n64->hits == got->hits, "%s: the droid at %.0f, %.0f takes %d hits, not %d", what, x, z, got->hits, n64->hits);
+}
+
+TEST(a_probe_droid_is_as_big_to_a_shot_at_every_distance) {
+    f32 z;
+    int step;
+
+    for (z = 5.0f; z < 90.0f; z += 5.0f) {
+        struct droid n64 = draw_droid(RS64_DIST_N64, 0.0f, z);
+
+        checkf(n64.drawn == (z < N64_FAR), "n64: the droid at %.0f is drawn up to the far plane", z);
+        checkf(n64.hits > 0 && n64.hits < 40, "n64: %d of 40 shots hit", n64.hits);
+        for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
+            struct droid far = draw_droid(step, 0.0f, z);
+
+            same_droid(&n64, &far, step == RS64_DIST_FAR ? "far" : "max", 0.0f, z);
+            checkf(far.drawn == (z < gSceneViewSlots[0].cam.farPlane), "step %d: the droid at %.0f is drawn", step, z);
+        }
+    }
+    check(draw_droid(RS64_DIST_N64, 0.0f, 30.0f).hits > draw_droid(RS64_DIST_N64, 0.0f, 5.0f).hits, "n64: a droid grows with its distance");
+}
+
+TEST(a_probe_droid_beside_the_n64_picture_keeps_its_size) {
+    f32 x = 20.0f * 0.41421356f * 2.05f;
+    struct droid n64;
+    struct droid wide;
+
+    n64 = draw_droid(RS64_DIST_N64, x, 20.0f);
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    wide = draw_droid(RS64_DIST_N64, x, 20.0f);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    check(!n64.drawn && wide.drawn, "fill: the droid at the side is drawn");
+    same_droid(&n64, &wide, "fill", x, 20.0f);
+}

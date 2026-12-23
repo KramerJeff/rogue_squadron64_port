@@ -5,7 +5,14 @@
 
 #include "rs64_test.h"
 
+#include "levels.h"
+#include "../src/settings.h"
 #include "../src/widescreen.h"
+
+static int draw_step;
+u8 gCinematicActive;
+u32 gMissionFlags;
+enum Level gCurrentLevel;
 
 void rs64t_grid_mesh_view(size_t *o);
 void rs64t_grid_layer_view(size_t *o);
@@ -17,6 +24,8 @@ void rs64t_point_light_colour(u32 word, f32 *out);
 const void *rs64t_swipe_node(void);
 int rs64t_draw_swipe(u32 *words, int max);
 const void *rs64t_water_heights(int tile, int shore);
+u32 rs64t_shore_room(int cells);
+int rs64t_shore_land(int x, int z);
 void rs64t_build_one_cell(void *cell, int cheat);
 void applyWaterTileHeights(void *cell, void *face, s32 level, s32 flags);
 
@@ -110,6 +119,28 @@ TEST(a_shore_cell_takes_land_below_the_water_level_and_waves_above) {
     check(h[0] == 0 && h[9] == 9, "land under the level stays");
     check(h[10] == 110 && h[24] == 124, "the rest is water");
     check_only_heights_changed(&cell, &before, "shore");
+}
+
+int rs64_settings_get(Rs64Setting id) {
+    (void)id;
+    return draw_step;
+}
+
+TEST(shore_cells_have_room_for_every_drawn_cell) {
+    checkf(rs64t_shore_room(40) == 40 * 25, "a map with one shore tile and 40 drawn cells gets %u bytes", rs64t_shore_room(40));
+}
+
+TEST(a_shore_cell_past_the_map_takes_the_edge_tile) {
+    draw_step = RS64_DIST_MAX;
+    rs64_draw_ratio(20.0f);
+    check(rs64t_shore_land(4, 1) == 10, "a cell on the map reads its own tile");
+    checkf(rs64t_shore_land(8, 1) == 11, "east: tile %d", rs64t_shore_land(8, 1));
+    checkf(rs64t_shore_land(-3, 1) == 6, "west: tile %d", rs64t_shore_land(-3, 1));
+    checkf(rs64t_shore_land(2, -1) == 2, "north: tile %d", rs64t_shore_land(2, -1));
+    checkf(rs64t_shore_land(2, 4) == 14, "south: tile %d", rs64t_shore_land(2, 4));
+    draw_step = RS64_DIST_N64;
+    rs64_draw_ratio(20.0f);
+    check(rs64t_shore_land(8, 1) == 14 && rs64t_shore_land(2, -1) == -4, "at n64 the N64's tile stays");
 }
 
 static void check_debug_colours(u16 flags, const u8 *want) {

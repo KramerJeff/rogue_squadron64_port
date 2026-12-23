@@ -756,6 +756,7 @@ u8 isSphereInViewFrustumN64(void *camera, void *mat, void *center, f32 radius, f
     ViewCullCamera n64 = *(ViewCullCamera *)camera;
 
     n64.fov = rs64_n64_view(n64.fov, &n64.height);
+    n64.farPlane = rs64_n64_far(n64.farPlane);
     if (mat == NULL) {
         mat = (void *)((ViewCullCamera *)camera)->viewMtx;
     }

@@ -32,7 +32,6 @@ f32 gTerrainViewDistLowerY;
 u32 D_main_bss_80130C64;
 u8 D_main_bss_80130C68[8];
 #define TERRAIN_VIEW_CELLS 128
-#define TERRAIN_VIEW_REACH 62.0f
 s16 gTerrainSpanMinX[TERRAIN_VIEW_CELLS + 16];
 s16 gTerrainSpanMaxX[TERRAIN_VIEW_CELLS + 16];
 s8  gTerrainViewMaxHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
@@ -719,13 +718,13 @@ static void rs64FitTerrainTables(void) {
             reach = offset > reach ? offset : reach;
         }
     }
-    if (reach <= TERRAIN_VIEW_REACH) {
+    if (reach <= RS64_GROUND_REACH_CELLS) {
         return;
     }
     for (i = 1; i < 5; i++) {
         for (axis = 0; axis < 3; axis++) {
             offset = gTerrainViewFrustum[i][axis] - gTerrainViewFrustum[0][axis];
-            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + offset * TERRAIN_VIEW_REACH / reach;
+            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + offset * RS64_GROUND_REACH_CELLS / reach;
         }
     }
 }
@@ -736,6 +735,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     f32 fov;
     f32 halfWidth;
     f32 angle;
+    f32 ratio;
     struct Mat4x3Box *camMtxPtr;
     u8 *camera;
     void *farthest;
@@ -764,6 +764,10 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     ray[1] *= gTerrainFrustumEdgeLength;
     ray[2] *= gTerrainFrustumEdgeLength;
     ray[0] *= rs64_terrain_wide_scale(!gCinematicActive, gTerrainViewDistanceScale * 4.0f / 3.0f);
+    ratio = rs64_draw_ratio(vec3Length(ray));
+    ray[0] *= ratio;
+    ray[1] *= ratio;
+    ray[2] *= ratio;
     camMtx = *camMtxPtr;
     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
@@ -1190,6 +1194,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             if (gCurrentLevel == 10) {
                 farthest = NULL;
                 gTerrainViewDistance = 22.0f;
+                rs64_draw_ratio(0.0f);
             } else {
                 farthest = (void *) (uintptr_t) (u32) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, ((struct SceneViewCamera *) drawArg->camera)->fov);
             }
@@ -1474,7 +1479,7 @@ void updateTerrainViewDistance(u8 *camera) {
         gTerrainNearListDistSq = fogDist;
         gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
     }
-    ((struct SceneViewCamera *) camera)->farPlane = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
+    ((struct SceneViewCamera *) camera)->farPlane = rs64_long_far(2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f));
 }
 
 void rs_free(void *);

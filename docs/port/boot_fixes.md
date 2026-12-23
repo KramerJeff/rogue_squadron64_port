@@ -5,7 +5,7 @@ loop, the first 32 frames and the save-data load (milestone 2a). Until the simpl
 game-code fix was a patch in `port/patches/`; A1 baked the patches into `src/` and `include/`, where game code is now
 edited in place. Line numbers are in the unpatched `src/` as of each milestone.
 
-The 8 MiB RDRAM arena sits at the fixed address `0x10000000` (`port/src/rdram.c`), so RDRAM addresses fit in 31 bits
+The RDRAM arena (32 MiB; 8 MiB in milestone 2a) sits at `0x10000000` (`port/src/rdram.c`), so its addresses fit in 31 bits
 and survive the game's `s32`/`u32` storage unchanged. Everything else in the low 4 GiB is reserved with no access, so a
 pointer to a global, a `malloc` block or a stack that is cut to 32 bits faults at once. Most fixes below are such
 pointers.
@@ -909,5 +909,7 @@ missing and the ground had hard dark shapes.
 
 | File | What | Why | Test |
 |---|---|---|---|
-| `src/main/grid_layer.c` | `SelCell`, the water code's view of a grid cell, has the cell's two list links, like `LblCell` and `GridVariantSrc` beside it | its padding was right only with 4-byte pointers: natively `applyWaterTileHeights` wrote the heights pointer at 0x48 instead of 0x50, over the cell's side and spacing. The renderer refused the tile, and the cell stayed broken when it was used again for land | `test_game_grid` (`a_sea_cell_takes_the_water_heights`, `a_shore_cell_takes_land_below_the_water_level_and_waves_above`, `grid_cell_views_line_up`: 9 failures before) |
+| `src/main/grid_layer.c` | `SelCell`, the water code's view of a grid cell, has the cell's two list links, like `LblCell` and `GridVariantSrc` beside it | its padding was right only with 4-byte pointers: natively `applyWaterTileHeights` wrote the heights pointer at 0x48 instead of 0x50, over the cell's side and spacing. The renderer refused the tile (on level 4 it drew it wrong instead), and the cell stayed broken when it was used again for land | `test_game_grid` (`a_sea_cell_takes_the_water_heights`, `a_shore_cell_takes_land_below_the_water_level_and_waves_above`, `grid_cell_views_line_up`: 9 failures before) |
 | `src/main/terrain_grid_raster.c` | the terrain debug view (bit 27 of the settings flags, which no code sets; it is not the WOISTHAN cheat) writes its corner colours through `GridMesh.litColors` | it used the N64 offsets 0x54 to 0xB6; natively the first ones are inside the heights pointer | `test_game_grid` (`debug_view_colours_the_corners_of_flat_cells`: 10 failures before) |
+| `src/main/grid_layer.c` | the shore height buffers hold one entry per ground cell loaded, and Far and Max read the edge tile past the map edge | one entry per shore tile was too few where a tile on the map's edge is drawn again past it (level 4 at Far and Max) | `test_game_grid` (`shore_cells_have_room_for_every_drawn_cell`, `a_shore_cell_past_the_map_takes_the_edge_tile`: 5 failures before) |
+| `src/main/display_list_builder.c` | each mesh is drawn only if the draw tables, the matrix buffer and the display list pool have room; the pool grows from the heap | nothing checked these limits: full tables were written past their end, and an empty pool with nothing to free read a null pointer | `test_game_draw_room` (4 failures and a crash before) |

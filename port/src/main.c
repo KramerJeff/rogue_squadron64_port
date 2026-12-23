@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -14,6 +15,7 @@
 #include "gfx/hd_pack.h"
 #include "os/os_internal.h"
 #include "os/si.h"
+#include "frame_rate.h"
 #include "input/input.h"
 #ifndef __ANDROID__
 #include "input/script.h"
@@ -47,6 +49,7 @@ static long long clock_at_milestone;
 static struct Rs64ExitAt pause_at;
 static double resume_after = -1;
 #endif
+static int draw_distance = RS64_DIST_N64;
 
 static void sleep_seconds(double seconds) {
     struct timespec wait;
@@ -65,11 +68,24 @@ static void usage(FILE *out) {
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
                  "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n"
-                 "            [--one-screen] [--screenshot-bottom <file.png>] [--screen <name>] [--paint-bars]\n");
+                 "            [--one-screen] [--screenshot-bottom <file.png>] [--screen <name>] [--paint-bars]\n"
+                 "            [--draw-distance <n64|far|max>]\n");
 #endif
 }
 
 #ifndef __ANDROID__
+static int parse_draw_distance(const char *name) {
+    int i;
+
+    for (i = 0; i < rs64_settings_values(RS64_SET_DRAW_DISTANCE); i++) {
+        if (strcasecmp(name, rs64_settings_value_label(RS64_SET_DRAW_DISTANCE, i)) == 0) {
+            draw_distance = i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void input_timed_out(void) {
     int line;
     const char *milestone = rs64_script_waiting(&line);
@@ -110,6 +126,7 @@ static int load_input(const char *path) {
     }
     rs64_script_echo(stdout);
     rs64_cont_consume_hook = rs64_script_consumed;
+    rs64_cont_fresh_hook = rs64_script_read;
     rs64_os_timeout_hook = input_timed_out;
     return 0;
 }
@@ -346,6 +363,11 @@ int rs64_main(int argc, char **argv) {
                 return 1;
             }
             craft = 1;
+        } else if (strcmp(argv[i], "--draw-distance") == 0 && i + 1 < argc) {
+            if (!parse_draw_distance(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--cutscene") == 0) {
             rs64_cutscene_set(1);
         } else if (strcmp(argv[i], "--pause-at") == 0 && i + 1 < argc) {
@@ -417,7 +439,7 @@ int rs64_main(int argc, char **argv) {
         fprintf(stderr, "settings: defaults\n");
     }
     rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 1);
-    rs64_settings_override(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
+    rs64_settings_override(RS64_SET_DRAW_DISTANCE, draw_distance);
     if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
         rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
     }
@@ -471,6 +493,9 @@ int rs64_main(int argc, char **argv) {
     if (mode == RS64_PRESENT_WINDOW) {
         rs64_input_start();
     }
+#ifndef __ANDROID__
+    rs64_script_per_read(rs64_fixed_step() ? rs64_frame_rate_fixed_retraces : NULL);
+#endif
     rs64_cont_read_hook = rs64_input_read;
     rs64_overlay_snapshot();
     rs64_os_run(rs_main);

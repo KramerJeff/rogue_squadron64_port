@@ -353,7 +353,7 @@ struct DisplayListBuffer *reclaimDisplayListChunk(void) {
     chunk = gDLChunkFreeList;
     if (gDLChunkFreeList == NULL) {
         chunk = evictOldestMaterialNode();
-        heapFreeListInsert(chunk);
+        heapFreeListInsert(chunk != NULL ? chunk : rs64_grow_chunks(0));
         chunk = gDLChunkFreeList;
     }
     gDLChunkFreeList = gDLChunkFreeList->next;
@@ -3296,6 +3296,9 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
     s32 i;
     f32 scale;
 
+    if (!rs64_mesh_room((s32)node->flags < 0 ? node->mats : NULL)) {
+        return 1;
+    }
     if (node->flags & 4) {
         lod = node->lod;
         if (gFrameRenderState.renderFrame == lod->frame) {
@@ -3433,7 +3436,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
         } else {
             mat3x3InverseInto(inv, node->mtx);
         }
-        if (node->meshes != NULL) {
+        if (node->meshes != NULL && rs64_matrix_room()) {
             convertMat3x4ToN64Mtx(gMtxBufferHead, world);
             for (gCurSceneLight = ctx->lights; gCurSceneLight != NULL; gCurSceneLight = *(struct SceneLight **)gCurSceneLight) {
                 transformLightByType(gCurSceneLight, inv);

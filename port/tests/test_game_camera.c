@@ -5,6 +5,8 @@
 
 #include "main/scene_slot_types.h"
 
+#include "../src/draw_distance.h"
+#include "../src/settings.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
@@ -18,16 +20,39 @@ RS64_ZERO_STUB(recycleGridCellToFreeList);
 RS64_ZERO_STUB(requestViFlagsClear);
 RS64_ZERO_STUB(requestViFlagsSet);
 RS64_ZERO_STUB(setFogEnabled);
-RS64_ZERO_STUB(setFogParams);
 RS64_ZERO_STUB(slotDispatcherIter);
 RS64_ZERO_STUB(touchGridCell);
 RS64_ZERO_STUB(updateGridCellColors);
 
 struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
+u32 gMissionFlags;
+#define LOW_CAMERA_REACH 29.1f
+
+static float fog_start;
+static float fog_scale;
+
+s32 setFogParams(s32 r, s32 g, s32 b, f32 start, f32 scale) {
+    fog_start = start;
+    fog_scale = scale;
+    return 0;
+}
+
+static int draw_step;
+
+int rs64_settings_get(Rs64Setting s) {
+    return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
+
+__attribute__((constructor)) static void load_a_level_at_max(void) {
+    draw_step = RS64_DIST_MAX;
+    rs64_mission_cells(2048);
+    draw_step = RS64_DIST_N64;
+}
 
 int rs64t_sky_links_meshes(void);
 int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int frames, unsigned int *trace, int *most);
+extern float rs64t_cloud_far;
 int rs64t_named_child_node(void);
 int rs64t_attach_point_table(void);
 int rs64t_env_map_frees_rest_positions(void);
@@ -126,6 +151,37 @@ TEST(wide_clouds_keep_the_random_sequence) {
     check(__builtin_memcmp(off, now, sizeof(off)) == 0, "fill: a cutscene's clouds leave the random sequence alone");
     checkf(wide > drawn, "fill: a cutscene's sides get clouds, %d against %d", wide, drawn);
     rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+#define WIDE_ANGLE 110.0f
+
+TEST(a_longer_far_plane_keeps_the_random_sequence) {
+    static unsigned int n64[CLOUD_FRAMES];
+    static unsigned int now[CLOUD_FRAMES];
+    struct SceneViewCamera *cam = &gSceneViewSlots[0].cam;
+    int most;
+    int drawn;
+    int longer;
+
+    gScreenWidth = 320;
+    gDisplayFullHeight = 240;
+    gViewAspectScale = 1.0f;
+    gCurrentLevel = 0;
+    gCinematicActive = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    rs64t_cloud_far = 38.0f;
+    drawn = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, n64, &most);
+    for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
+        rs64_draw_ratio(LOW_CAMERA_REACH);
+        rs64t_cloud_far = rs64_long_far(38.0f);
+        longer = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, now, &most);
+        checkf(__builtin_memcmp(n64, now, sizeof(n64)) == 0, "far plane %.0f: clouds leave the random sequence alone", rs64t_cloud_far);
+        checkf(longer > drawn, "far plane %.0f: more clouds are drawn, %d against %d", rs64t_cloud_far, longer, drawn);
+    }
+    checkf(most >= 50, "max: the clouds in the longer view reach the limit of 50 that stops rand, %d", most);
+    draw_step = RS64_DIST_N64;
+    rs64_draw_ratio(LOW_CAMERA_REACH);
+    rs64t_cloud_far = 100.0f;
 }
 
 TEST(named_child_node_is_found_in_the_object_table) {
@@ -229,6 +285,7 @@ TEST(terrain_reaches_the_sides_of_the_display) {
 }
 
 static float terrain_camera_x = 8.0f;
+static float terrain_fov = 75.0f;
 
 static float terrain_depth(float aspect, float distance, float scale, float yaw, float pitch) {
     Vec3f origin = {0.0f, 0.0f, 0.0f};
@@ -250,7 +307,7 @@ static float terrain_depth(float aspect, float distance, float scale, float yaw,
     gCinematicActive = scale != 1.0f;
     rs64_widescreen_set_current(aspect);
     rs64_cutscene_cells(600);
-    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, 75.0f);
+    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, terrain_fov);
     gCinematicActive = 0;
     rs64_widescreen_set_current(4.0f / 3.0f);
     for (i = 0; i < 3; i++) {
@@ -321,4 +378,208 @@ TEST(a_terrain_view_never_outgrows_its_index_types) {
         }
     }
     terrain_camera_x = 8.0f;
+}
+
+TEST(level_10_gets_a_fresh_ratio_without_ground) {
+    struct SceneViewCamera cam;
+    static struct TerrainRenderNode node;
+    struct TerrainRenderNode *head = NULL;
+    struct TerrainRenderArg arg;
+    struct NpcContext *ctx[2];
+
+    terrain_setup();
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&node, 0, sizeof(node));
+    cam.fov = 65.0f;
+    node.childNpc = 0xFFFF;
+    ctx[0] = NULL;
+    ctx[1] = (struct NpcContext *)&node;
+    arg.camera = (u8 *)&cam;
+    arg.sceneListHead = &head;
+    draw_step = RS64_DIST_MAX;
+    rs64_draw_ratio(40.0f);
+    gCurrentLevel = 10;
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    checkf(rs64_long_far(38.0f) == 74.0f, "max on level 10 is 2 times, far plane %f", rs64_long_far(38.0f));
+    draw_step = RS64_DIST_N64;
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    checkf(rs64_long_far(38.0f) == 38.0f, "a change of setting is taken up, far plane %f", rs64_long_far(38.0f));
+    gCurrentLevel = 0;
+}
+
+static const float shapes[] = {4.0f / 3.0f, 16.0f / 9.0f, 20.0f / 9.0f};
+
+TEST(the_ground_is_longer_by_the_setting_at_every_angle) {
+    static const float wants[][3] = {{1.5f, 1.5f, 1.5f}, {2.0f, 1.9f, 1.7f}};
+    int step;
+    int i;
+
+    terrain_fov = 65.0f;
+    for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
+        for (i = 0; i < 3; i++) {
+            float want = wants[step - RS64_DIST_FAR][i];
+            float most = 0.0f;
+            float pitch;
+            float yaw;
+
+            for (pitch = -1.5f; pitch < 1.6f; pitch += 0.1f) {
+                for (yaw = 0.0f; yaw < 6.3f; yaw += 0.1f) {
+                    float n64;
+                    float longer;
+
+                    draw_step = RS64_DIST_N64;
+                    n64 = terrain_depth(shapes[i], 24.0f, 1.0f, yaw, pitch);
+                    draw_step = step;
+                    longer = terrain_depth(shapes[i], 24.0f, 1.0f, yaw, pitch);
+                    most = farthest_corner() > most ? farthest_corner() : most;
+                    checkf(fabsf(longer / n64 - want) < 0.05f, "step %d, shape %d, yaw %.1f, pitch %.1f: ground is %f times as deep, want %f",
+                           step, i, yaw, pitch, longer / n64, want);
+                }
+            }
+            checkf(most < 62.01f, "step %d, shape %d: ground reaches %f cells at most", step, i, most);
+        }
+    }
+    draw_step = RS64_DIST_N64;
+    terrain_fov = 75.0f;
+}
+
+struct FlightView {
+    Vec3f frustum[5];
+    float far_plane;
+    float fog_start;
+    float fog_end;
+};
+
+static struct FlightView flight_frame(float aspect, float distance, float height) {
+    static struct TerrainRenderNode node;
+    struct SceneViewCamera cam;
+    struct TerrainRenderNode *head = NULL;
+    struct TerrainRenderArg arg;
+    struct NpcContext *ctx[2];
+    struct FlightView view;
+    enum Level level = gCurrentLevel;
+
+    terrain_setup();
+    gCurrentLevel = level;
+    gTerrainViewDistUpper = 16.0f;
+    gTerrainViewDistLower = 24.0f;
+    gTerrainViewDistUpperY = 2.0f;
+    gTerrainViewDistLowerY = -8.0f;
+    gFogStartFraction = level == LEVEL_NONNAH ? 0.3f : 0.9f;
+    gTerrainViewDistance = distance;
+    terrainCamera.mtx.m[3][1] = height;
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&node, 0, sizeof(node));
+    cam.fov = 65.0f;
+    node.childNpc = 0xFFFF;
+    ctx[0] = NULL;
+    ctx[1] = (struct NpcContext *)&node;
+    arg.camera = (u8 *)&cam;
+    arg.sceneListHead = &head;
+    rs64_widescreen_set_current(aspect);
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    __builtin_memcpy(view.frustum, gTerrainViewFrustum, sizeof(view.frustum));
+    view.far_plane = cam.farPlane;
+    view.fog_start = fog_start;
+    view.fog_end = fog_start + 32.0f / fog_scale;
+    return view;
+}
+
+static float view_depth(const struct FlightView *view) {
+    return (view->frustum[1][2] + view->frustum[3][2]) / 2.0f - view->frustum[0][2];
+}
+
+#define LOW -9.0f
+#define HIGH 3.0f
+
+TEST(the_far_plane_and_the_fog_s_end_follow_the_ground) {
+    int step;
+    int i;
+
+    gCurrentLevel = 0;
+    for (i = 0; i < 3; i++) {
+        struct FlightView n64;
+
+        draw_step = RS64_DIST_N64;
+        n64 = flight_frame(shapes[i], 24.0f, LOW);
+        checkf(n64.far_plane == 38.0f, "n64: far plane %f", n64.far_plane);
+        checkf(n64.fog_start == 38.0f * 0.9f, "n64: fog starts at %f", n64.fog_start);
+        for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
+            struct FlightView now;
+            float ratio;
+
+            draw_step = step;
+            now = flight_frame(shapes[i], 24.0f, LOW);
+            ratio = view_depth(&now) / view_depth(&n64);
+            checkf(ratio > 1.4f, "step %d, shape %d: ground is %f times as deep", step, i, ratio);
+            checkf(fabsf(now.far_plane - (2.0f + 36.0f * ratio)) < 0.01f, "step %d, shape %d: far plane %f with ground %f times as deep",
+                   step, i, now.far_plane, ratio);
+            checkf(2.0f * view_depth(&now) > now.far_plane, "step %d, shape %d: ground ends at %f, before the far plane at %f",
+                   step, i, 2.0f * view_depth(&now), now.far_plane);
+            checkf(fabsf(now.fog_end - now.far_plane) < 0.01f, "step %d, shape %d: fog ends at %f, far plane %f", step, i, now.fog_end, now.far_plane);
+            checkf(now.fog_start * now.fog_start / 4.0f > gTerrainNearListDistSq, "step %d, shape %d: fog starts at %f, inside the near list",
+                   step, i, now.fog_start);
+        }
+    }
+    draw_step = RS64_DIST_N64;
+}
+
+TEST(a_descent_leaves_the_ground_one_frame_behind_as_on_the_n64) {
+    int step;
+
+    gCurrentLevel = 0;
+    for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
+        float ratio = 1.0f + 0.5f * (float)step;
+        struct FlightView n64;
+        struct FlightView first;
+        struct FlightView second;
+
+        draw_step = RS64_DIST_N64;
+        n64 = flight_frame(4.0f / 3.0f, 16.0f, HIGH);
+        draw_step = step;
+        first = flight_frame(4.0f / 3.0f, 16.0f, LOW);
+        second = flight_frame(4.0f / 3.0f, gTerrainViewDistance, LOW);
+        checkf(near_ratio(view_depth(&first), view_depth(&n64), ratio), "step %d: the first frame's ground keeps the high camera's distance", step);
+        checkf(fabsf(first.far_plane - (2.0f + 36.0f * ratio)) < 0.01f, "step %d: the first frame's far plane is the low camera's, %f", step, first.far_plane);
+        checkf(near_ratio(view_depth(&second), view_depth(&first), 1.5f), "step %d: the ground catches up in the next frame", step);
+        checkf(second.far_plane == first.far_plane, "step %d: the far plane stays, %f", step, second.far_plane);
+    }
+    draw_step = RS64_DIST_N64;
+}
+
+static void same_view(const char *name) {
+    struct FlightView n64;
+    struct FlightView now;
+    int step;
+
+    draw_step = RS64_DIST_N64;
+    n64 = flight_frame(4.0f / 3.0f, 24.0f, LOW);
+    for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
+        draw_step = step;
+        now = flight_frame(4.0f / 3.0f, 24.0f, LOW);
+        checkf(__builtin_memcmp(&n64, &now, sizeof(now)) == 0, "step %d: %s keeps the N64's ground, far plane and fog", step, name);
+    }
+    draw_step = RS64_DIST_N64;
+}
+
+TEST(cutscenes_and_level_2_keep_the_n64_view) {
+    struct FlightView n64;
+    struct FlightView now;
+
+    gCurrentLevel = 0;
+    gCinematicActive = 1;
+    same_view("a cutscene");
+    gCinematicActive = 0;
+    gMissionFlags = 4;
+    same_view("a cutscene inside a mission");
+    gMissionFlags = 0;
+    gCurrentLevel = LEVEL_NONNAH;
+    same_view("level 2");
+    gCurrentLevel = 0;
+    n64 = flight_frame(4.0f / 3.0f, 24.0f, LOW);
+    draw_step = RS64_DIST_MAX;
+    now = flight_frame(4.0f / 3.0f, 24.0f, LOW);
+    checkf(now.far_plane > n64.far_plane, "flight after a cutscene is longer again, far plane %f", now.far_plane);
+    draw_step = RS64_DIST_N64;
 }
