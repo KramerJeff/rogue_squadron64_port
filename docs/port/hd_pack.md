@@ -76,3 +76,6 @@ and `sky_5`, the stars):
 4. The 2x2 tiles are plain blends of their four N64 colours, as the N64 draws them.
 
 The tiles were then packed with `tools/build_hd_pack.py --base`. The scripts are not in the repository.
+
+Take the old zip out of `texture_packs` when you add this one: only the first zip by name is used, and
+`a_rogue_hd_tatooine_wide.zip` comes before `a_rogue_hd_tatooine_wide_sky.zip`.

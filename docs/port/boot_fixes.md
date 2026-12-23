@@ -5,6 +5,9 @@ loop, the first 32 frames and the save-data load (milestone 2a). Until the simpl
 game-code fix was a patch in `port/patches/`; A1 baked the patches into `src/` and `include/`, where game code is now
 edited in place. Line numbers are in the unpatched `src/` as of each milestone.
 
+This file is a record: "found and not fixed", "deferred" and "known gaps" lists below were true when written.
+What is still open today is in [`../ISSUES.md`](../ISSUES.md).
+
 The RDRAM arena (32 MiB; 8 MiB in milestone 2a) sits at `0x10000000` (`port/src/rdram.c`), so its addresses fit in 31 bits
 and survive the game's `s32`/`u32` storage unchanged. Everything else in the low 4 GiB is reserved with no access, so a
 pointer to a global, a `malloc` block or a stack that is cut to 32 bits faults at once. Most fixes below are such
@@ -476,7 +479,8 @@ failed; a dump of one frame's draws showed two game views at fault:
 ### Terrain, sky and radar (Task 6d)
 
 Demo 0's frame 300 showed the HUD, a few terrain tiles, the clear colour where the ground and sky should be, a black
-rectangle at the top right and an empty radar ring (open guesses 71-73). A dump of the frame's draws found these
+rectangle at the top right and an empty radar ring (guesses 71-73 in `../ISSUES.md`). A dump of the frame's draws
+found these
 causes:
 
 | File | What | Why | Test |
@@ -879,7 +883,7 @@ view was already right, because it declares its three pointers and stops before 
 Seen in a run of level 15 with a debug edit that was not kept: three parts of the first World Devastator were marked
 dead at its 120th update. Before the fix it stayed in state 1 for the next 780 updates. After the fix it went to
 state 2 within 30 updates, fell from height 5.68 to the ground at 8.18 and settled in state 3. The parts were not
-shot off by a player; that is still to be seen (`known_issues.md`).
+shot off by a player; that is still to be seen (`../ISSUES.md`).
 
 ## World Devastator turrets (2026-12-22)
 
@@ -900,7 +904,7 @@ World Devastator went to state 2, fell, sent the kill message to its 26 turrets 
 crash for the 1100 frames after; a second World Devastator with 26 turrets appeared later in that run.
 
 Not seen: a turret or a shot in a picture, a turret destroyed by the player, a part shot off by the player, the tilt
-before the fall, and the level being won (`known_issues.md`).
+before the fall, and the level being won (`../ISSUES.md`).
 
 ## Water levels: missing sea and broken ground (2026-12-22)
 

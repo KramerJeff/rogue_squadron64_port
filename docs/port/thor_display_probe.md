@@ -1,6 +1,6 @@
 # Thor display probe
 
-Milestone 0 of the port (`superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`). The probe app in
+Milestone 0 of the port. The probe app in
 `port/android/display_probe/` answers whether the Thor's bottom screen is a display of its own that a `Presentation`
 can show on and that the same GL context can draw to, and how the two panels pace. Milestone 6 reads these values.
 
