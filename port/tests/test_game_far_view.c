@@ -249,6 +249,7 @@ static void hidden_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstanc
     f32 stored[4][3];
     int i;
 
+    rs64_far_props_end();
     __builtin_memset(&walker_model, 0, sizeof(walker_model));
     entry.meshdef0_prelude_offset = walker_parts();
     walker_model.mesh.object_entry = &entry;
@@ -275,13 +276,35 @@ static void hidden_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstanc
     }
     rs64_swap_far_turns();
     checkf(__builtin_memcmp(part->mtx, stored, sizeof(stored)) == 0, "the %s gets its own part back after the picture", name);
-    rs64_far_props(look(RS64_DIST_N64), (const f32[3]){0.0f, 0.0f, 0.0f});
+    rs64_far_props_end();
 }
 
 TEST(a_far_walker_is_not_drawn_with_a_twisted_head_or_gun) {
     hidden_walker(rs64t_far_at_st_draw, "AT-ST");
     hidden_walker(rs64t_far_at_pt_draw, "AT-PT");
     hidden_walker(rs64t_far_at_at_draw, "AT-AT");
+}
+
+TEST(a_part_listed_twice_comes_back_as_it_was) {
+    static struct object_entry entry;
+    struct meshdef0_inner *part = &walker_model.mesh.meshdef0[1];
+    f32 stored[4][3];
+    int i;
+
+    rs64_far_props_end();
+    __builtin_memset(&walker_model, 0, sizeof(walker_model));
+    entry.meshdef0_prelude_offset = walker_parts();
+    walker_model.mesh.object_entry = &entry;
+    part->mtx[0][0] = 7.0f;
+    __builtin_memcpy(stored, part->mtx, sizeof(stored));
+    for (i = 0; i < 2; i++) {
+        rs64_far_turn(&walker_model.mesh, part, NULL, 10.0f + i, 20.0f, 0);
+    }
+    rs64_swap_far_turns();
+    check(__builtin_memcmp(part->mtx, stored, sizeof(stored)) != 0, "turned for the picture");
+    rs64_swap_far_turns();
+    check(__builtin_memcmp(part->mtx, stored, sizeof(stored)) == 0, "and back");
+    rs64_far_props_end();
 }
 
 struct droid {

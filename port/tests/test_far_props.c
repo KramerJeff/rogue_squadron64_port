@@ -31,6 +31,8 @@
 #define ITEM_Z 50.0f
 #define FAR_AWAY -1000.0f
 #define LEAVE_FRAMES 30
+#define CROWD_START 5.2f
+#define CROWD_STEP 0.2f
 
 RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
 RS64_ZERO_STUB(destroyObjectOwnedNpcSlot);
@@ -94,6 +96,8 @@ static struct {
     struct meshdef1_prelude list;
     struct meshdef1 *more[PARTS * 2];
 } detail;
+static struct meshdef0_prelude one_part;
+static struct meshdef1_prelude one_detail;
 static struct meshdef1 source;
 static struct object_entry models[MODELS];
 static struct hmp_related_linked_list nodes[NODES];
@@ -104,6 +108,7 @@ static struct ActorObject actor;
 static int draw_step;
 static int rands;
 static int blocks;
+static s32 actor_health;
 
 int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
@@ -148,7 +153,13 @@ s32 createMeshGlows(struct GlowNode *glow, struct MeshInstance *mesh) {
 s32 setNpcHealth(struct ActorObject *object, s32 *health, void *item) {
     (void)object;
     (void)item;
-    return health[gMissionDifficulty];
+    actor_health = health[gMissionDifficulty];
+    return actor_health;
+}
+
+s32 getNpcCurrentHealth(struct ActorObject *object) {
+    (void)object;
+    return actor_health;
 }
 
 s32 createAndInitObject(struct ActorObject **out, s32 extra, struct NpcContext *npc,
@@ -171,6 +182,7 @@ s32 initActorRenderDescriptorIfUninit(struct ActorObject *object, u8 destroyed, 
 }
 
 static void name_model(int i) {
+    int single = __builtin_strcmp(model_names[i], "r_pow") == 0;
     int sum = 0;
     const char *p;
     int at;
@@ -178,12 +190,12 @@ static void name_model(int i) {
     __builtin_memset(&models[i], 0, sizeof(models[i]));
     __builtin_strncpy(models[i].object_name, model_names[i], sizeof(models[i].object_name));
     models[i].meshdef0 = bones;
-    models[i].meshdef0_prelude_offset = &skeleton.list;
-    models[i].offs.hdr.meshdef1_prelude_offsets[0] = &detail.list;
-    models[i].offs.hdr.meshdef1_prelude_offsets[1] = &detail.list;
+    models[i].meshdef0_prelude_offset = single ? &one_part : &skeleton.list;
+    models[i].offs.hdr.meshdef1_prelude_offsets[0] = single ? &one_detail : &detail.list;
+    models[i].offs.hdr.meshdef1_prelude_offsets[1] = single ? &one_detail : &detail.list;
     models[i].offs.hdr.namedEntryTables[0] = part_names;
     models[i].afloat = 0.5f;
-    models[i].ashort = 1;
+    models[i].ashort = single;
     models[i].bshort = 1;
     models[i].afloat_list[2] = 2.0f + i * 0.1f;
     for (p = model_names[i]; *p != 0; p++) {
@@ -221,6 +233,12 @@ static void build_models(void) {
     skeleton.list.meshdef1_count = PARTS;
     detail.list.meshdef0_count = PARTS;
     detail.list.meshdef1_count = PARTS;
+    one_part.ents[0].meshdef0_offset = &bones[0];
+    one_part.meshdef0_count = 1;
+    one_part.meshdef1_count = 1;
+    one_detail.meshdef1_offsets_mostly[0] = &source;
+    one_detail.meshdef0_count = 1;
+    one_detail.meshdef1_count = 1;
     initMeshObjectTables();
     for (i = 0; i < MODELS; i++) {
         name_model(i);
@@ -404,6 +422,10 @@ TEST(copies_go_when_the_view_is_no_longer_long) {
     check(blocks == before + 1, "one copy");
     stand_ins();
     check(blocks == before + 1, "kept, not made again");
+    __builtin_memset(heads, 0xFF, sizeof(heads));
+    check(stand_ins() == 0 && blocks == before, "an item that leaves the grid takes its copy along");
+    add_item(1, DAT_TYPE_0_GUN_TURRET, 0.0f, ITEM_Z);
+    check(stand_ins() == 1 && blocks == before + 1, "another item, another copy");
     set_step(RS64_DIST_N64);
     check(stand_ins() == 0 && blocks == before, "n64: the copy is freed");
     set_step(RS64_DIST_FAR);
@@ -501,6 +523,7 @@ TEST(a_stand_in_changes_nothing_the_game_reads) {
     static struct hmp_related_linked_list nodes_before[NODES];
     int slots;
     int pooled;
+    int before;
     int i;
 
     mission(RS64_DIST_MAX);
@@ -512,7 +535,9 @@ TEST(a_stand_in_changes_nothing_the_game_reads) {
     slots = gNpcNextOpenSlot;
     pooled = gMeshInstancePoolFreeCount;
     rands = 0;
+    before = blocks;
     check(stand_ins() == STILL_TYPES, "all are drawn");
+    checkf(blocks == before + STILL_TYPES, "%d copies from the heap, not the game's pool", blocks - before);
     check(rands == 0, "no random number is drawn");
     check(gNpcNextOpenSlot == slots, "no object is made");
     check(gMeshInstancePoolFreeCount == pooled, "the game's model pool is left alone");
@@ -527,10 +552,10 @@ TEST(a_crowd_keeps_to_its_share_of_the_tables) {
 
     mission(RS64_DIST_MAX);
     for (i = 0; i < 300; i++) {
-        add_item(i, DAT_UNKNOWN_00, 0.0f, 65.0f - i * 0.2f);
+        add_item(i, DAT_UNKNOWN_00, 0.0f, CROWD_START + i * CROWD_STEP);
     }
     checkf(stand_ins() == 256 / PARTS, "%d stand-ins of %d parts", drawn(NULL), PARTS);
     for (at = (const void *)view()->scene; at != NULL; at = (const void *)at->next_meshdef0_pointer) {
-        checkf(at->mtx[3][2] < 65.0f - 235 * 0.2f, "the nearest are kept, not the one at %f", at->mtx[3][2]);
+        checkf(at->mtx[3][2] < CROWD_START + (256 / PARTS) * CROWD_STEP - CROWD_STEP * 0.5f, "the nearest are kept, not the one at %f", at->mtx[3][2]);
     }
 }
