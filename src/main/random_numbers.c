@@ -4,7 +4,7 @@
 
 #include "main/random_numbers.h"
 
-static u32 rngSeed = 0;
+u32 rngSeed = 0;
 
 static u32 padding_junk[] UNUSED = {
     0x24C63560,

@@ -94,7 +94,8 @@ build/native/rs64 --rom rogue_squadron.z64
   lives, weapon); `--one-screen` keeps one window and the N64 HUD, and `--screenshot-bottom out.png` writes the
   1240x1080 bottom screen at exit, also with `--headless`.
 - `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with `handled yes|no`.
-  `RS64_OS_TRACE=1` prints every thread switch. A crash prints the signal, address, pc and a backtrace; resolve
+  `RS64_OS_TRACE=1` prints every thread switch. `RS64_MISSION_STATE=<file>` writes the random seed, object count and state hashes
+  of every mission frame, to compare two builds with `cmp`. A crash prints the signal, address, pc and a backtrace; resolve
   frames with `addr2line -f -i -e build/native/rs64`.
 
 ---

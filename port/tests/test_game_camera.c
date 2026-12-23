@@ -28,6 +28,8 @@ RS64_ZERO_STUB(updateGridCellColors);
 struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
 u32 gMissionFlags;
+#define LOW_CAMERA_REACH 29.1f
+
 static int draw_step;
 
 int rs64_settings_get(Rs64Setting s) {
@@ -155,12 +157,13 @@ TEST(a_longer_far_plane_keeps_the_random_sequence) {
     rs64t_cloud_far = 38.0f;
     drawn = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, n64, &most);
     for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
-        rs64_draw_ratio(24.0f, 1.0f, 65.0f, 1.0f);
+        rs64_draw_ratio(LOW_CAMERA_REACH);
         rs64t_cloud_far = rs64_long_far(38.0f);
         longer = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, now, &most);
         checkf(__builtin_memcmp(n64, now, sizeof(n64)) == 0, "far plane %.0f: clouds leave the random sequence alone", rs64t_cloud_far);
         checkf(longer > drawn, "far plane %.0f: more clouds are drawn, %d against %d", rs64t_cloud_far, longer, drawn);
     }
+    checkf(most >= 50, "max: the clouds in the longer view reach the limit of 50 that stops rand, %d", most);
     draw_step = RS64_DIST_N64;
     rs64t_cloud_far = 100.0f;
 }
@@ -265,6 +268,7 @@ TEST(terrain_reaches_the_sides_of_the_display) {
 }
 
 static float terrain_camera_x = 8.0f;
+static float terrain_fov = 75.0f;
 
 static float terrain_depth(float aspect, float distance, float scale, float yaw, float pitch) {
     Vec3f origin = {0.0f, 0.0f, 0.0f};
@@ -286,7 +290,7 @@ static float terrain_depth(float aspect, float distance, float scale, float yaw,
     gCinematicActive = scale != 1.0f;
     rs64_widescreen_set_current(aspect);
     rs64_cutscene_cells(600);
-    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, 75.0f);
+    buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, terrain_fov);
     gCinematicActive = 0;
     rs64_widescreen_set_current(4.0f / 3.0f);
     for (i = 0; i < 3; i++) {
@@ -357,4 +361,48 @@ TEST(a_terrain_view_never_outgrows_its_index_types) {
         }
     }
     terrain_camera_x = 8.0f;
+}
+
+float sqrtf(float);
+
+static float ground_reach(void) {
+    float most = 0.0f;
+    int i;
+
+    for (i = 1; i < 5; i++) {
+        float x = gTerrainViewFrustum[i][0] - gTerrainViewFrustum[0][0];
+        float y = gTerrainViewFrustum[i][1] - gTerrainViewFrustum[0][1];
+        float z = gTerrainViewFrustum[i][2] - gTerrainViewFrustum[0][2];
+        float length = sqrtf(x * x + y * y + z * z);
+
+        most = length > most ? length : most;
+    }
+    return most;
+}
+
+TEST(max_fits_the_game_s_own_ground_at_every_angle) {
+    static const float aspects[] = {4.0f / 3.0f, 16.0f / 9.0f, 20.0f / 9.0f};
+    static const float wants[] = {2.0f, 1.9f, 1.7f};
+    int i;
+
+    terrain_fov = 65.0f;
+    draw_step = RS64_DIST_MAX;
+    for (i = 0; i < 3; i++) {
+        float most = 0.0f;
+        float ratio = 0.0f;
+        float pitch;
+        float yaw;
+
+        for (pitch = -1.5f; pitch < 1.6f; pitch += 0.1f) {
+            for (yaw = 0.0f; yaw < 6.3f; yaw += 0.1f) {
+                terrain_depth(aspects[i], 24.0f, 1.0f, yaw, pitch);
+                ratio = rs64_draw_ratio(ground_reach());
+                most = farthest_corner() * ratio > most ? farthest_corner() * ratio : most;
+                checkf(fabsf(ratio - wants[i]) < 0.05f, "shape %d: the ratio is %f, want %f", i, ratio, wants[i]);
+            }
+        }
+        checkf(most < 62.01f && (i == 0 || most > 61.5f), "shape %d: ground reaches %f cells at most", i, most);
+    }
+    draw_step = RS64_DIST_N64;
+    terrain_fov = 75.0f;
 }

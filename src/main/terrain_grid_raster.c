@@ -32,7 +32,6 @@ f32 gTerrainViewDistLowerY;
 u32 D_main_bss_80130C64;
 u8 D_main_bss_80130C68[8];
 #define TERRAIN_VIEW_CELLS 128
-#define TERRAIN_VIEW_REACH 62.0f
 s16 gTerrainSpanMinX[TERRAIN_VIEW_CELLS + 16];
 s16 gTerrainSpanMaxX[TERRAIN_VIEW_CELLS + 16];
 s8  gTerrainViewMaxHeights[TERRAIN_VIEW_CELLS][TERRAIN_VIEW_CELLS];
@@ -714,13 +713,13 @@ static void rs64FitTerrainTables(void) {
             reach = offset > reach ? offset : reach;
         }
     }
-    if (reach <= TERRAIN_VIEW_REACH) {
+    if (reach <= RS64_GROUND_REACH_CELLS) {
         return;
     }
     for (i = 1; i < 5; i++) {
         for (axis = 0; axis < 3; axis++) {
             offset = gTerrainViewFrustum[i][axis] - gTerrainViewFrustum[0][axis];
-            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + offset * TERRAIN_VIEW_REACH / reach;
+            gTerrainViewFrustum[i][axis] = gTerrainViewFrustum[0][axis] + offset * RS64_GROUND_REACH_CELLS / reach;
         }
     }
 }

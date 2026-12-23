@@ -1,4 +1,3 @@
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,18 +9,17 @@
 #include "fixtures.h"
 #include "rs64_test.h"
 
-#define PI 3.14159265f
-#define FLIGHT_FOV 65.0f
 #define LOW_CAMERA 24.0f
 #define HIGH_CAMERA 16.0f
+#define REACH_4_3 29.1f
+#define REACH_16_9 33.0f
+#define REACH_20_9 37.3f
 #define CUTSCENE_FLAG 4u
 #define HUD_HIDDEN_FLAG 0x100u
 
 enum Level gCurrentLevel;
 unsigned char gCinematicActive;
 unsigned int gMissionFlags;
-
-static const float shapes[] = {1.0f, 4.0f / 3.0f, 5.0f / 3.0f};
 
 static void flight(int step) {
     gCurrentLevel = LEVEL_MOSEISLEY;
@@ -34,81 +32,48 @@ static float n64_far_plane(float d) {
     return 1.5f * d + 2.0f;
 }
 
-static float far_plane(float d, float wide) {
-    rs64_draw_ratio(d, 1.0f, FLIGHT_FOV, wide);
+static float far_plane(float d, float reach) {
+    rs64_draw_ratio(reach);
     return rs64_long_far(n64_far_plane(d));
-}
-
-static float farthest_corner(float d, float scale, float wide) {
-    float half = (FLIGHT_FOV + 4.0f) / 2.0f * PI / 180.0f;
-    float ray[3] = {4.0f * scale, 3.0f, 3.0f / tanf(half)};
-    float edge = d * scale / cosf(half) / sqrtf(ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]);
-    float most = 0.0f;
-    float pitch;
-    float yaw;
-    int side;
-
-    for (pitch = -PI / 2.0f; pitch <= PI / 2.0f; pitch += 0.02f) {
-        for (yaw = 0.0f; yaw < PI; yaw += 0.02f) {
-            for (side = -1; side <= 1; side += 2) {
-                float x = side * ray[0] * wide * edge;
-                float z = ray[1] * edge * sinf(pitch) + ray[2] * edge * cosf(pitch);
-                float along_x = fabsf(x * cosf(yaw) + z * sinf(yaw));
-
-                most = fmaxf(most, along_x);
-            }
-        }
-    }
-    return most;
 }
 
 TEST(each_step_sets_the_far_plane) {
     flight(RS64_DIST_N64);
-    check(far_plane(LOW_CAMERA, 1.0f) == 38.0f && far_plane(HIGH_CAMERA, 1.0f) == 26.0f, "n64: 38 low, 26 high");
+    check(far_plane(LOW_CAMERA, REACH_4_3) == 38.0f && far_plane(HIGH_CAMERA, REACH_4_3) == 26.0f, "n64: 38 low, 26 high");
     flight(RS64_DIST_FAR);
-    check(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, 1.0f) == 1.5f, "far is 1.5 times");
-    check(far_plane(LOW_CAMERA, 1.0f) == 56.0f && far_plane(HIGH_CAMERA, 1.0f) == 38.0f, "far: 56 low, 38 high");
+    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "far is 1.5 times");
+    check(far_plane(LOW_CAMERA, REACH_4_3) == 56.0f && far_plane(HIGH_CAMERA, REACH_4_3) == 38.0f, "far: 56 low, 38 high");
     flight(RS64_DIST_MAX);
-    check(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, 1.0f) == 2.0f, "max is 2 times");
-    check(far_plane(LOW_CAMERA, 1.0f) == 74.0f && far_plane(HIGH_CAMERA, 1.0f) == 50.0f, "max: 74 low, 50 high");
+    check(rs64_draw_ratio(REACH_4_3) == 2.0f, "max is 2 times");
+    check(far_plane(LOW_CAMERA, REACH_4_3) == 74.0f && far_plane(HIGH_CAMERA, REACH_4_3) == 50.0f, "max: 74 low, 50 high");
 }
 
 TEST(max_is_shorter_on_a_wide_picture) {
-    int i;
+    flight(RS64_DIST_MAX);
+    checkf(near(rs64_draw_ratio(REACH_16_9), 1.9f, 0.05f), "16:9 gives %f", rs64_draw_ratio(REACH_16_9));
+    checkf(near(rs64_draw_ratio(REACH_20_9), 1.7f, 0.05f), "20:9 gives %f", rs64_draw_ratio(REACH_20_9));
+    flight(RS64_DIST_FAR);
+    check(rs64_draw_ratio(REACH_16_9) == 1.5f && rs64_draw_ratio(REACH_20_9) == 1.5f, "far always fits");
+}
+
+TEST(ground_never_reaches_past_the_cell_limit) {
+    float reach;
 
     flight(RS64_DIST_MAX);
-    checkf(near(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, shapes[1]), 1.9f, 0.05f), "16:9 gives %f",
-           rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, shapes[1]));
-    checkf(near(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, shapes[2]), 1.7f, 0.05f), "20:9 gives %f",
-           rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, shapes[2]));
-    flight(RS64_DIST_FAR);
-    for (i = 0; i < 3; i++) {
-        check(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, shapes[i]) == 1.5f, "far always fits");
+    for (reach = 1.0f; reach < 100.0f; reach += 0.37f) {
+        float got = rs64_draw_ratio(reach);
+
+        checkf(got >= 1.0f && got <= 2.0f, "reach %f: ratio %f", reach, got);
+        checkf(got == 1.0f || got * reach < RS64_GROUND_REACH_CELLS + 0.001f, "reach %f: ground ends at %f", reach, got * reach);
+        checkf(got == 1.0f || got == 2.0f || got * reach > RS64_GROUND_REACH_CELLS - 0.001f, "reach %f: ground stops short at %f",
+               reach, got * reach);
     }
 }
 
-TEST(ground_never_reaches_past_62_cells) {
-    static const float distances[] = {HIGH_CAMERA, 20.0f, LOW_CAMERA, 30.0f, 50.0f};
-    static const float scales[] = {1.0f, 1.3176471f};
-    int i;
-    int j;
-    int k;
-
+TEST(level_10_has_no_ground_to_limit_it) {
     flight(RS64_DIST_MAX);
-    for (i = 0; i < 5; i++) {
-        for (j = 0; j < 2; j++) {
-            for (k = 0; k < 3; k++) {
-                float ratio = rs64_draw_ratio(distances[i], scales[j], FLIGHT_FOV, shapes[k]);
-                float reach = farthest_corner(distances[i], scales[j], shapes[k]) * ratio;
-
-                checkf(ratio >= 1.0f && ratio <= 2.0f, "distance %.0f: ratio %f", distances[i], ratio);
-                checkf(ratio == 1.0f || reach < 62.01f, "distance %.0f at %.2f: ground reaches %f cells", distances[i],
-                       shapes[k], reach);
-                checkf(ratio == 1.0f || ratio == 2.0f || reach > 61.9f, "distance %.0f at %.2f: ground stops at %f cells",
-                       distances[i], shapes[k], reach);
-            }
-        }
-    }
+    gCurrentLevel = LEVEL_TALORAAN;
+    check(rs64_draw_ratio(REACH_20_9) == 2.0f && rs64_draw_ratio(100.0f) == 2.0f, "level 10 gets the whole of max");
 }
 
 static void stays_n64(const char *what) {
@@ -118,7 +83,7 @@ static void stays_n64(const char *what) {
         float n64 = 2.0f * ((d - d * 0.25f) + 1.0f);
         float got;
 
-        checkf(rs64_draw_ratio(d, 1.0f, FLIGHT_FOV, shapes[2]) == 1.0f, "%s: the ratio is exactly 1", what);
+        checkf(rs64_draw_ratio(REACH_20_9) == 1.0f, "%s: the ratio is exactly 1", what);
         got = rs64_long_far(n64);
         checkf(memcmp(&got, &n64, sizeof(got)) == 0, "%s: far plane %f becomes %f", what, n64, got);
         got = rs64_n64_far(n64);
@@ -146,7 +111,7 @@ TEST(level_2_and_cutscenes_stay_as_on_the_n64) {
         stays_n64("a cutscene in a mission");
         flight(step);
         gMissionFlags = HUD_HIDDEN_FLAG;
-        check(rs64_draw_ratio(LOW_CAMERA, 1.0f, FLIGHT_FOV, 1.0f) > 1.0f, "a hidden HUD is not a cutscene");
+        check(rs64_draw_ratio(REACH_4_3) > 1.0f, "a hidden HUD is not a cutscene");
     }
 }
 
@@ -158,7 +123,7 @@ TEST(the_game_gets_the_n64_far_plane_back) {
         flight(step);
         for (d = HIGH_CAMERA; d <= LOW_CAMERA; d += 0.137f) {
             float n64 = n64_far_plane(d);
-            float drawn = far_plane(d, shapes[2]);
+            float drawn = far_plane(d, REACH_20_9);
 
             check(drawn > n64, "the drawn far plane is longer");
             checkf(rs64_n64_far(drawn) == n64, "%f comes back as %f, not %f", drawn, rs64_n64_far(drawn), n64);

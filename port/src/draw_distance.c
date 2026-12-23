@@ -1,13 +1,9 @@
-#include <math.h>
-
 #include "levels.h"
 
 #include "draw_distance.h"
 #include "settings.h"
 
-#define GROUND_REACH_CELLS 62.0f
 #define N64_FAR_MARGIN 2.0f
-#define RADIANS (3.14159265f / 180.0f)
 #define MISSION_CUTSCENE 0x4u
 
 extern unsigned char gCinematicActive;
@@ -31,24 +27,13 @@ static float step_ratio(void) {
     }
 }
 
-static float farthest_ground(float d, float scale, float fov, float wide) {
-    float half_view = (fov + 4.0f) * 0.5f * RADIANS;
-    float across = 4.0f * scale;
-    float up = 3.0f;
-    float ahead = 3.0f / tanf(half_view);
-    float edge = d * scale / cosf(half_view);
-    float still = up * up + ahead * ahead;
-
-    return edge * sqrtf((across * across * wide * wide + still) / (across * across + still));
-}
-
-float rs64_draw_ratio(float d, float scale, float fov, float wide) {
-    float limit;
-
+float rs64_draw_ratio(float ground_reach) {
     ratio = step_ratio();
-    if (ratio > 1.0f) {
-        limit = GROUND_REACH_CELLS / farthest_ground(d, scale, fov, wide);
-        ratio = fmaxf(1.0f, fminf(ratio, limit));
+    if (gCurrentLevel != LEVEL_TALORAAN && ratio * ground_reach > RS64_GROUND_REACH_CELLS) {
+        ratio = RS64_GROUND_REACH_CELLS / ground_reach;
+        if (ratio < 1.0f) {
+            ratio = 1.0f;
+        }
     }
     return ratio;
 }

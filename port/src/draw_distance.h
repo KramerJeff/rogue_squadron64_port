@@ -1,7 +1,9 @@
 #ifndef RS64_DRAW_DISTANCE_H
 #define RS64_DRAW_DISTANCE_H
 
-float rs64_draw_ratio(float d, float scale, float fov, float wide);
+#define RS64_GROUND_REACH_CELLS 62.0f
+
+float rs64_draw_ratio(float ground_reach);
 float rs64_long_far(float n64_far);
 float rs64_n64_far(float far_plane);
 

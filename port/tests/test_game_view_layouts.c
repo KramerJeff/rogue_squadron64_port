@@ -24,6 +24,8 @@ s32 gDisplayFullHeight;
 f32 gViewAspectScale;
 enum Level gCurrentLevel;
 u32 gMissionFlags;
+#define LOW_CAMERA_REACH 29.1f
+
 static int draw_step;
 
 int rs64_settings_get(Rs64Setting s) {
@@ -193,7 +195,7 @@ TEST(a_longer_far_plane_is_for_drawing_only) {
     for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
         n64 = cam;
         n64.farPlane = 38.0f;
-        rs64_draw_ratio(24.0f, 1.0f, 65.0f, 1.0f);
+        rs64_draw_ratio(LOW_CAMERA_REACH);
         cam.farPlane = rs64_long_far(38.0f);
         check(cam.farPlane > 38.0f, "the camera's far plane is longer");
         for (pos[2] = 30.0f; pos[2] < 80.0f; pos[2] += 0.25f) {

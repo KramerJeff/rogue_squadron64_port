@@ -901,8 +901,10 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *ctx, struct MeshInstanc
                 setMeshTreeFlags(e->meshdef0, 0xA0, 0x100000);
             }
         }
-        dist = dist / ctx->farDistance;
-        if (dist > 1.0f) {
+        dist = dist / rs64_n64_far(ctx->farDistance);
+        if (!isSphereInViewFrustumN64(ctx, 0, mtx, e->afloat_list[2] * (scale + extraScale), NULL)) {
+            dist = 0.0f;
+        } else if (dist > 1.0f) {
             dist = extraScale;
         } else {
             dist = dist * extraScale;
