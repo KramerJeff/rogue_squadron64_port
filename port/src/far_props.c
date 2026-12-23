@@ -67,6 +67,8 @@ static struct Copy copies[MAX_COPIES];
 static int copy_count;
 static struct Turn turns[MAX_TURNS];
 static int turn_count;
+static int turns_swapped;
+static int shown;
 
 static int is_turret(const struct LevelItem *item) {
     switch (item->type) {
@@ -339,6 +341,8 @@ void rs64_far_props(void *view, const float *eye) {
     int count;
 
     turn_count = 0;
+    turns_swapped = 0;
+    shown = 0;
     if (!rs64_long_view() || gLevelDat.cellHeads == NULL) {
         rs64_far_props_end();
         return;
@@ -347,6 +351,7 @@ void rs64_far_props(void *view, const float *eye) {
     drop_the_rest();
     sort_by_distance();
     count = choose_nearest(view, chosen);
+    shown = count;
     while (count-- > 0) {
         struct Copy *copy = &copies[chosen[count]];
 
@@ -355,7 +360,14 @@ void rs64_far_props(void *view, const float *eye) {
     }
 }
 
+int rs64_far_props_shown(void) {
+    return shown;
+}
+
 void rs64_far_props_end(void) {
+    turn_count = 0;
+    turns_swapped = 0;
+    shown = 0;
     while (copy_count > 0) {
         free_mesh(copies[--copy_count].mesh);
     }
@@ -366,6 +378,7 @@ void rs64_far_turn(void *mesh, void *part, const float *pivot, float pitch, floa
     struct MeshInstance *model = mesh;
     struct meshdef0_inner *node = part;
     struct Turn *turn = &turns[turn_count];
+    Mat4x3 rot;
 
     if (turn_count == MAX_TURNS) {
         return;
@@ -384,7 +397,8 @@ void rs64_far_turn(void *mesh, void *part, const float *pivot, float pitch, floa
     }
     translateMat34(turn->other, pivot[0], pivot[1], pivot[2]);
     if (!yaw_at_pivot) {
-        rotateMat34Y(turn->other, yaw);
+        buildRotationMatrixY(rot, yaw);
+        mat3x4Multiply(turn->other, rot, turn->other);
     }
 }
 
@@ -392,10 +406,12 @@ void rs64_swap_far_turns(void) {
     int i;
 
     for (i = 0; i < turn_count; i++) {
+        struct Turn *turn = &turns[turns_swapped ? turn_count - 1 - i : i];
         Mat4x3 was;
 
-        __builtin_memcpy(was, turns[i].part, sizeof(was));
-        __builtin_memcpy(turns[i].part, turns[i].other, sizeof(was));
-        __builtin_memcpy(turns[i].other, was, sizeof(was));
+        __builtin_memcpy(was, turn->part, sizeof(was));
+        __builtin_memcpy(turn->part, turn->other, sizeof(was));
+        __builtin_memcpy(turn->other, was, sizeof(was));
     }
+    turns_swapped = !turns_swapped;
 }

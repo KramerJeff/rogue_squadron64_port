@@ -11,6 +11,7 @@
 #include "main/terrain_grid_raster.h"
 #include "main/texture_loader.h"
 #include "main/video_types.h"
+#include "../far_props.h"
 #include "../mission_hooks.h"
 #include "draw_limits.h"
 
@@ -48,6 +49,7 @@ struct Limits {
     int tiles_drawn, tiles_busy, tiles_missing;
     int shore;
     int heap_used;
+    int stand_ins;
 };
 
 extern struct CellView *gGridCells;
@@ -185,6 +187,7 @@ static struct Limits read_limits(void) {
     now.ordered = ordered_draws();
     now.depth = depth_draws();
     now.commits = gMeshCommitCount;
+    now.stand_ins = rs64_far_props_shown();
     now.matrices = (int)(gMtxBufferHead - gFrameMtxBuffers[gFrameRenderState.frameIndex ^ 1]) / MATRIX_WORDS;
     now.shore = gWaterBlendCountMax;
     now.heap_used = (int)(rs64_rdram_end() - rs64_rdram_base() - getTotalFreeHeapSize());
@@ -237,6 +240,7 @@ static void report(void) {
             peak.tiles_missing, (int)gTerrainTexCacheSize - FIRST_CELL);
     fprintf(stderr, "limits: shore cells %d, heap %d KiB of %d\n", peak.shore, peak.heap_used / 1024,
             (int)(rs64_rdram_end() - rs64_rdram_base()) / 1024);
+    fprintf(stderr, "limits: stand-ins %d\n", peak.stand_ins);
 }
 
 void rs64_draw_limits_install(void) {

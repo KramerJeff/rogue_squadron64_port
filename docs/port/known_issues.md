@@ -39,7 +39,7 @@ struct layout, never seen in a run), `test` (a test fails).
 | At Far and Max, a walker outside the N64 view does not move its legs or guns: it keeps the pose it last had, and slides if it walks. | the same files | code | 2026-12-23 |
 | At Far and Max, things that move, and the power generators and the debris field, still pop in at the N64 distance: they get no stand-in. | `port/src/far_props.c` | code | 2026-12-23 |
 | At Far and Max, a far building or turret drawn by a stand-in has no blinking lights until the real one takes over: they need `rand()`. | `port/src/far_props.c` | code | 2026-12-23 |
-| `releaseMeshInstance` does not free a model from the heap (made when the 96-entry pool is empty) if its detail level is odd: it reads `flags` and the bytes after it as one big-endian word. | `src/main/mesh_objects.c` | code | 2026-12-23 |
+| `releaseMeshInstance` does not free a model from the heap (made when the 96-entry pool is empty) if its detail level is odd: it reads `flags` and the bytes after it as one big-endian word. For the same reason tow cable segments, which are not heap blocks, are handed to `rs_free`; it finds no such block, so nothing happens. | `src/main/mesh_objects.c` | code | 2026-12-23 |
 | Pausing is refused while under 15,000 bytes of display lists are free, and tried again each frame, so START could come late in a very full scene at Max. Never seen; not measured. | `src/mission_overlay/mission_flow.c`, `pauseMission` | code | 2026-12-23 |
 | A few display lists differ by one command between two runs of the same build. Cause not found; pictures and mission state match. | display lists | game | 2026-12-23 |
 
