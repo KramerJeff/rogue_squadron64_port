@@ -109,7 +109,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | Test | What it does |
 |---|---|
 | `boot_title` | Boots headless to `title_screen`; fails on any opcode `handled no`, silent audio or a list at the command limit |
-| `boot_gfx_tasks`, `boot_audio`, `boot_audio_capture` | Graphics tasks reach the renderer; the WAV dump is audible; capture works |
+| `boot_gfx_tasks`, `boot_audio`, `boot_audio_capture` | Graphics tasks reach the renderer; the WAV dump is audible; capture works (it writes to `TMPDIR` or `/tmp`: on a busy `/mnt/c` the writes hold up the game until it times out) |
 | `boot_demo_repeat`, `mission_fixed_repeat` | The demo, and a fixed-step mission, reach the same frame with the same craft position twice |
 | `boot_pause`, `mission_app_pause` | Pause and resume, in the menus and in a mission |
 | `boot_run_log`, `settings_startup`, `title_rate` | The run log; settings at start-up; the title's frame rate |
@@ -119,7 +119,8 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
-| `look_n64_same_picture`, `texture_filter`, `debug_logs` | The LOOK preset changes nothing yet; the SHARP filter; the debug logs |
+| `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
+| `look_grading` | REMASTER grades the scene of levels 0 and 18, not the HUD, other levels or a paused picture twice |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

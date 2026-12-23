@@ -6,6 +6,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "grade.h"
 #include "../gfx/hd_pack.h"
 #include "../gfx/mips.h"
 #include "../hash.h"
@@ -987,6 +988,12 @@ static void finish_frame(void) {
     }
 }
 
+static void grade_scene(const DrawCache *c, const Rs64Grade *g, GLuint fbo, int out_w, int out_h) {
+    rs64_gles_grade(g, fbo, out_w, out_h);
+    RS64_GL(glBindVertexArray)(c->vao[c->ring]);
+    memset(&sh, 0xFF, sizeof(sh));
+}
+
 static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int mode) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
@@ -1001,6 +1008,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     float view_w;
     float zoom;
     int wide;
+    const Rs64Grade *grade = mode == RS64_PASS_TOP && f->scene_end != 0 ? rs64_grade_for(f->scene_look) : NULL;
     u32 i;
 
     if (rs64_gles_frame_hook != NULL) {
@@ -1057,6 +1065,10 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         set_depth_mask(1);
         RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
+    if (grade != NULL) {
+        const GLint whole[4] = {0, 0, out_w, out_h};
+        clear_black(whole);
+    }
     black_bands(&pl, out_w);
     black_sides(&pl, fb_w);
     c->ring = (c->ring + 1) % RING;
@@ -1068,6 +1080,11 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         const Rs64GfxDraw *d = &f->draws[i];
         const DrawState *s = &c->states[i];
 
+        if (grade != NULL && i == f->scene_end) {
+            submit(c, pending, pending_first, pending_count);
+            pending = NULL;
+            grade_scene(c, grade, fbo, out_w, out_h);
+        }
         if (d->vertex_count == 0) {
             continue;
         }
@@ -1088,6 +1105,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         pending_count = d->vertex_count;
     }
     submit(c, pending, pending_first, pending_count);
+    if (grade != NULL && f->scene_end == f->draw_count) {
+        grade_scene(c, grade, fbo, out_w, out_h);
+    }
     finish_frame();
     if (mode == RS64_PASS_TOP) {
         rs64_gles_msaa_resolve();

@@ -335,6 +335,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `shader.c` | Builds a shader per combiner and blender mode on demand, cached by mode |
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
+| `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `scale.c` | Scaling rules for sizes above 320x240 |
 | `gpu_timer.c` | GPU time for the performance numbers |
 
@@ -492,7 +493,8 @@ binding table (covers missions only) and a remap in Java (the desktop would not 
 - Select always opens and closes the settings panel and cannot be bound. Panel navigation is fixed.
 - The N64 D-pad follows the pad's D-pad unless a direction is bound to a button.
 - The left stick is always the N64 stick. Dead zone, response curve (linear or smooth) and invert Y are settings.
-- BOTTOM PAGE is an extra bindable action that switches the bottom screen's page.
+- BOTTOM PAGE is an extra bindable action that switches the bottom screen's page. LOOK TOGGLE is another: it swaps
+  between the N64 look and the player's.
 
 Defaults, keyboard keys and how to rebind are in [`running.md`](running.md).
 
@@ -527,8 +529,9 @@ command line overrides a setting for that run and is not written back.
 | `menu_art` | `wide`, `original` | Only matters with an HD pack that has wide backdrops |
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
-| `look` | `n64`, `remaster`, `custom` | No effect is built yet; see `../PLANS.md` |
-| `look_bloom`, `look_hdr`, `look_grading`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
+| `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
+| `look_grading` | `off`, `on` | Colour grading on levels 0 and 18; read at `custom` |
+| `look_bloom`, `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by

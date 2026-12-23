@@ -1,0 +1,126 @@
+#include <stdio.h>
+#include <string.h>
+
+#include <GLES3/gl3.h>
+
+#include "gles.h"
+#include "grade.h"
+
+static const Rs64Grade mos_eisley = {0.385f, 1.09f, 1.045f, 0.95f, {1.02f, 0.97f, 0.93f}, {1.07f, 1.0f, 0.88f}};
+static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}};
+
+static const char *const vertex_source =
+    "#version 300 es\n"
+    "void main() {\n"
+    "    gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);\n"
+    "}\n";
+
+static const char fragment_source[] =
+    "#version 300 es\n"
+    "precision highp float;\n"
+    "precision highp sampler2D;\n"
+    "uniform sampler2D u_scene;\n"
+    "uniform vec4 u_curve;\n"
+    "uniform vec3 u_shadow;\n"
+    "uniform vec3 u_light;\n"
+    "out vec4 colour;\n"
+    "void main() {\n"
+    "    vec3 c = texelFetch(u_scene, ivec2(gl_FragCoord.xy), 0).rgb;\n"
+    "    vec3 v = pow(c, vec3(u_curve.z));\n"
+    "    vec3 o = v + (v * v * (3.0 - 2.0 * v) - v) * u_curve.x;\n"
+    "    float luma = dot(o, vec3(0.2126, 0.7152, 0.0722));\n"
+    "    vec3 tint = mix(u_shadow, u_light, smoothstep(0.1, 0.8, luma));\n"
+    "    tint = mix(tint, vec3(1.0), u_curve.w * smoothstep(-0.05, 0.2, c.b - c.r));\n"
+    "    colour = vec4(clamp((luma + (o - luma) * u_curve.y) * tint, 0.0, 1.0), 1.0);\n"
+    "}\n";
+
+static struct {
+    GLuint program, vao, fbo, texture;
+    GLint curve, shadow, light;
+    int width, height;
+    int failed;
+} pass;
+
+const Rs64Grade *rs64_grade_for(u8 scene_look) {
+    switch (scene_look) {
+        case 1:
+            return &mos_eisley;
+        case 19:
+            return &hoth;
+        default:
+            return NULL;
+    }
+}
+
+void rs64_gles_grade_forget(void) {
+    memset(&pass, 0, sizeof(pass));
+}
+
+static int make_program(void) {
+    if (pass.program != 0) {
+        return 1;
+    }
+    pass.program = rs64_gles_link(&vertex_source, 1, fragment_source);
+    if (pass.program == 0) {
+        return 0;
+    }
+    pass.curve = RS64_GL(glGetUniformLocation)(pass.program, "u_curve");
+    pass.shadow = RS64_GL(glGetUniformLocation)(pass.program, "u_shadow");
+    pass.light = RS64_GL(glGetUniformLocation)(pass.program, "u_light");
+    RS64_GL(glGenVertexArrays)(1, &pass.vao);
+    return 1;
+}
+
+static int make_copy(int width, int height) {
+    if (pass.width == width && pass.height == height) {
+        return 1;
+    }
+    if (pass.fbo == 0) {
+        RS64_GL(glGenFramebuffers)(1, &pass.fbo);
+        RS64_GL(glGenTextures)(1, &pass.texture);
+    }
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, pass.texture);
+    RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, pass.fbo);
+    RS64_GL(glFramebufferTexture2D)(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pass.texture, 0);
+    if (RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        return 0;
+    }
+    pass.width = width;
+    pass.height = height;
+    return 1;
+}
+
+int rs64_gles_grade(const Rs64Grade *g, unsigned int fbo, int width, int height) {
+    if (pass.failed) {
+        return 0;
+    }
+    RS64_GL(glActiveTexture)(GL_TEXTURE0);
+    if (!make_program() || !make_copy(width, height)) {
+        fprintf(stderr, "gles: no colour grading: the pass cannot be made\n");
+        pass.failed = 1;
+        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+        return 0;
+    }
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
+    RS64_GL(glBindFramebuffer)(GL_READ_FRAMEBUFFER, fbo);
+    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, pass.fbo);
+    RS64_GL(glBlitFramebuffer)(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    RS64_GL(glDisable)(GL_BLEND);
+    RS64_GL(glDisable)(GL_DEPTH_TEST);
+    RS64_GL(glColorMask)(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    RS64_GL(glBindSampler)(0, 0);
+    RS64_GL(glBindSampler)(1, 0);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, pass.texture);
+    RS64_GL(glUseProgram)(pass.program);
+    RS64_GL(glUniform4f)(pass.curve, g->contrast, g->saturation, g->gamma, g->sky);
+    RS64_GL(glUniform3fv)(pass.shadow, 1, g->shadow);
+    RS64_GL(glUniform3fv)(pass.light, 1, g->light);
+    RS64_GL(glBindVertexArray)(pass.vao);
+    RS64_GL(glDrawArrays)(GL_TRIANGLES, 0, 3);
+    return 1;
+}

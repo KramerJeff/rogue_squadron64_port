@@ -180,6 +180,19 @@ void rs64_look_step(int dir) {
     store_value(RS64_SET_LOOK, v);
 }
 
+void rs64_look_toggle(void) {
+    int shown = rs64_settings_get(RS64_SET_LOOK);
+    int preset = __atomic_load_n(&stored[RS64_SET_LOOK], __ATOMIC_ACQUIRE);
+    int empty = custom_is_empty();
+
+    if (shown == RS64_LOOK_REMASTER || (shown == RS64_LOOK_CUSTOM && !empty)) {
+        preset = RS64_LOOK_N64;
+    } else if (preset == RS64_LOOK_N64 || (preset == RS64_LOOK_CUSTOM && empty)) {
+        preset = RS64_LOOK_REMASTER;
+    }
+    rs64_settings_override(RS64_SET_LOOK, preset);
+}
+
 void rs64_settings_reset(void) {
     rs64_controls_reset();
     int i;

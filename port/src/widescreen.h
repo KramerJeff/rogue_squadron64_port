@@ -5,6 +5,7 @@
 #define RS64_WIDE_MARK_SHIFT 0x00575302u
 #define RS64_WIDE_MARK_STRETCH 0x00575303u
 #define RS64_FAR_SKY_MARK 0x00575401u
+#define RS64_SCENE_END_MARK 0x00575402u
 #define RS64_AREA_WIDE 1u
 #define RS64_AREA_ZOOM 2u
 #define RS64_AREA_SIDES 4u
@@ -50,5 +51,10 @@ int rs64_cutscene_cells(int n64_cells);
 float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);
 void rs64_fit_screen_wipe(float m[4][3]);
 int rs64_boot_logos_showing(void);
+void rs64_scene_marks_set(int on);
+void rs64_scene_marks_latch(void);
+int rs64_scene_marks(void);
+void rs64_scene_end_next(void);
+int rs64_scene_end_take(void);
 
 #endif

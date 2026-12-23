@@ -152,7 +152,7 @@ static void vertices(Rs64GfxFrame *f, u32 w0, u32 w1) {
 
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
     Rs64GfxDraw *d;
-    if (f->draw_count != 0) {
+    if (f->draw_count != 0 && (f->scene_look == 0 || f->scene_end != f->draw_count)) {
         Rs64GfxDraw same;
         d = &f->draws[f->draw_count - 1];
         same = *proto;

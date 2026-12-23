@@ -232,9 +232,9 @@ Never stretch a picture, logo or text. The original stays pixel-exact in the mid
 ## Remaster look
 
 **Status: for review; partly done.** Written 2026-12-20 for the owner, updated 2026-12-21 and 2026-12-22. The owner
-answered its open questions (below) but has not approved the plan as a whole. Built so far: full screen everywhere
-(milestone W0) and the LOOK page of the settings panel, with its effect rows hidden. No remaster effect exists yet:
-the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset.
+answered its open questions (below) but has not approved the plan as a whole; on 2026-12-23 they approved a first
+version of [colour grading](#3-colour-grading), with bloom next. Built so far: full screen everywhere
+(milestone W0), the LOOK page of the settings panel, colour grading for levels 0 and 18, and the LOOK TOGGLE button.
 
 **Intent:** the polish roadmap makes the same game cleaner. This is the next step: the original art and levels, lit
 and finished the way a 2026 remaster would be. Glowing lasers and engines, smooth per-pixel lighting with highlights
@@ -253,8 +253,8 @@ maps and shadows.
 - **The N64's highlight slip is left out of the remaster look (2026-12-21).** Highlights use the light's full colour
   there. The N64 look keeps the slip (item 5).
 - **Full screen came first (2026-12-21).** Built.
-- **LOOK page (2026-12-22):** the plain look is called N64 everywhere, never CLASSIC. The quick toggle button waits
-  for the first real effect. The N64 preset does not turn HD TEXTURES off for now; decide again when packs can be
+- **LOOK page (2026-12-22):** the plain look is called N64 everywhere, never CLASSIC. The quick toggle button came
+  with the first real effect. The N64 preset does not turn HD TEXTURES off for now; decide again when packs can be
   swapped live. The full rulings are in [`port/decisions.md`](port/decisions.md), "LOOK page".
 
 ### Rules particular to this plan
@@ -412,6 +412,17 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
 - **Thor cost:** under 0.2 ms (fused with tonemap). **Risk:** low technically; the risk is taste. The owner picks
   each look. **Size:** S for the code; the LUTs are an afternoon per level.
 
+**First version: built (2026-12-23)** for Mos Eisley (level 0) and Hoth (level 18), in flight and in cutscenes. Each look
+is a few numbers in a shader formula, not a LUT. The formula, the numbers and the rulings are in
+[`port/decisions.md`](port/decisions.md), "Colour grading". It replaces the text above and the foundation's steps 3 and 4
+for this item. Left over:
+
+- **The other levels, and the menus:** the owner picks each look from pictures. A new look is one row in
+  `rs64_grade_for` (`port/src/gles/grade.c`).
+- **Film grain and vignette,** as their own rows.
+- **Before bloom:** measure the GPU time of the grading pass on the Thor ([`ISSUES.md`](ISSUES.md), guess 166).
+- **Bloom** can start from the same "scene ends" word. In a mock-up of 2026-12-23 the laser bolts looked solid, not
+  additive: check that first, since bloom expects to find glowing things by their additive draws.
 #### 4. Per-pixel fog and height fog
 
 - **Player sees:** fog that is smooth across big terrain triangles instead of banded, thicker in valleys and thinner
@@ -590,7 +601,7 @@ today's drawing at 1920x1080, so 60 fps holds with room for Fill (2400x1080) and
 |---|---|---|---|
 | W0 Full screen | Item 0 | No black bars on any screen at 16:9 and FILL, and a swipe that covers the display | Built; owner check of every screen at FILL still owed |
 | R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the texture memory cap | Nothing changes yet; the LOOK page exists. Proves the defaults are untouched | LOOK page built; a survey tool exists; the rest not started |
-| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Not started |
+| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Colour grading for levels 0 and 18 and the toggle built; the rest not started |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted | Not started |
 | R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack | Not started as a milestone; the owner has a Tatooine pack |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at | Not started |
@@ -600,23 +611,14 @@ R3's tools can start any time after R0 in parallel, since the art takes longest.
 
 ### N64 / remaster toggle
 
-- **What the player gets:** one press swaps the whole picture between the N64 look and their remaster settings, in
-  flight, menus and cutscenes, with no pause or reload. Pressing it again swaps back. A short label (`N64` or
-  `REMASTER`) shows for a second in the corner.
-- **Input:** a new bindable action on the Controls page (`LOOK TOGGLE`), not an N64 button. It defaults to **Y**,
-  which the Controls page leaves unbound, so the N64 controls are unchanged. It can be rebound or cleared like any
-  row. The page binds N64 buttons only today, so this is its first row for a port action.
-- **Rules:** the toggle changes only drawing. It does not save a new preset: it flips between N64 and the LOOK page's
-  current choice. If the LOOK page is set to N64, the toggle swaps to the REMASTER preset.
-- **Built in:** R1, with the first effect (owner ruling, 2026-12-22), and grows with each milestone. The swap must be
-  instant, so every remaster resource (targets, shaders, pack textures, LUTs) stays loaded while the toggle is on
-  N64. Swapping pack textures live is new work: today HD TEXTURES takes effect only at startup, and a frame's
-  textures are chosen on the RCP thread. The toggle must pick one look per frame there, or a frame can mix both.
-- **Later enhancement: toggle individual parts.** The player picks which effects the button swaps (for example only
-  the art pack, or only lighting). A list of tick boxes on the LOOK page. Not in the first version.
-- **Tests (written first):** the toggle swaps and swaps back with byte-identical N64 frames on the N64 side; unbound
-  means no effect; scripted input never presses it; the label shows and clears.
+**Built (2026-12-23)** with colour grading: LOOK TOGGLE, on Y by default. How it works is in
+[`port/decisions.md`](port/decisions.md), "Look toggle". Left over:
 
+- **Each new effect must swap at once.** Its targets, shaders and textures stay loaded while the toggle is on N64.
+- **Swapping pack textures live** is new work: today HD TEXTURES takes effect only at startup, and a frame's textures are
+  chosen on the RCP thread. The toggle must pick one look per frame there, or a frame can mix both.
+- **Later enhancement: toggle individual parts.** The player picks which effects the button swaps (for example only
+  the art pack, or only lighting). A list of tick boxes on the LOOK page.
 ### Thor models: what could struggle
 
 The Base, Pro and Max all have the Snapdragon 8 Gen 2 with the Adreno 740, the same screens, battery and active

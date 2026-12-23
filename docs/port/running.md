@@ -143,7 +143,7 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 
 **Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, LB is L, the right stick is the four
 C buttons, Start is Start, the D-pad is the N64 D-pad. RB switches the bottom screen's page. Select opens the settings
-panel. X and Y are unbound.
+panel. Y swaps between the N64 look and the remaster look. X is unbound.
 
 **Keyboard.**
 

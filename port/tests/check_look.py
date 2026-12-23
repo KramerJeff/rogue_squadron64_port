@@ -1,0 +1,92 @@
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "port"))
+from compare_png import read_png
+
+GRADED_SHARE = 0.5
+HUD_PIXELS = 10
+HUD_SHARE = 0.9
+CORNER = 24
+
+
+def pixel(image, x, y):
+    at = (y * image[0] + x) * 4
+    return image[2][at:at + 3]
+
+
+def apart(a, b):
+    return max(abs(p - q) for p, q in zip(a, b))
+
+
+def changed_share(n64, look):
+    spots = [(x, y) for y in range(0, n64[1], 4) for x in range(0, n64[0], 4)]
+    return sum(apart(pixel(n64, *s), pixel(look, *s)) > 2 for s in spots) / len(spots)
+
+
+def check_differ(n64, look):
+    share = changed_share(n64, look)
+    print(f"{share:.2f} of the picture changed")
+    if share < GRADED_SHARE:
+        raise SystemExit("the scene is not graded")
+
+
+def is_white(p):
+    return min(p) >= 240
+
+
+def is_red(p):
+    return p[0] > 150 and p[1] < 20 and p[2] < 20
+
+
+def check_kept(name, n64, look, columns, rows, wanted):
+    spots = [(x, y) for y in rows for x in columns if wanted(pixel(n64, x, y))]
+    if len(spots) < HUD_PIXELS:
+        raise SystemExit(f"no {name} on screen")
+    kept = sum(apart(pixel(n64, *s), pixel(look, *s)) == 0 for s in spots) / len(spots)
+    print(f"{kept:.2f} of the {len(spots)} {name} pixels kept their colour")
+    if kept < HUD_SHARE:
+        raise SystemExit(f"the {name} is graded")
+
+
+def check_edge(look):
+    width, height = look[:2]
+    edge = [pixel(look, width - 1, y) for y in range(height)]
+    burnt = sum(p[0] == p[1] == 255 and p[2] == 0 or p[1] == p[2] == 255 for p in edge)
+    if burnt:
+        raise SystemExit(f"{burnt} pixels at the right edge are graded over and over")
+
+
+def check_flight(n64, look):
+    check_differ(n64, look)
+    check_edge(look)
+    width, height = n64[:2]
+    check_kept("lives digit", n64, look, range(width // 11, width // 8), range(height // 9, height // 6), is_white)
+    check_kept("radar ring", n64, look, range(width * 2 // 3, width), range(height // 3), is_red)
+
+def check_corners(n64, look, later):
+    width, height = n64[:2]
+    spots = [(x, y) for x in (*range(16, 16 + CORNER), *range(width - 16 - CORNER, width - 16))
+             for y in range(height - 40 - CORNER, height - 40)]
+    drift = max(apart(pixel(look, *s), pixel(later, *s)) for s in spots)
+    graded = sum(apart(pixel(n64, *s), pixel(look, *s)) > 2 for s in spots) / len(spots)
+    print(f"paused corners: {graded:.2f} graded, {drift} steps of drift")
+    if graded < GRADED_SHARE:
+        raise SystemExit("the paused scene is not graded")
+    if drift != 0:
+        raise SystemExit("the grading builds up while paused")
+
+
+def main(kind, *paths):
+    images = [read_png(p) for p in paths]
+    if kind == "flight":
+        check_flight(*images)
+    elif kind == "differ":
+        check_differ(*images)
+    elif kind == "corners":
+        check_corners(*images)
+    elif images[0] != images[1]:
+        raise SystemExit("a level without a look changed")
+
+
+main(*sys.argv[1:])

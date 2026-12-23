@@ -332,6 +332,19 @@ TEST(page_button_row_captures_and_swaps) {
     tap(RS64_PAD_B, 0);
 }
 
+TEST(look_toggle_row_follows_the_page_button) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    start();
+    open_controls();
+    go_ctl(RS64_N64_LOOK);
+    rs64_panel_lines(lines);
+    check(strcmp(lines[12], "> LOOK TOGGLE                Y") == 0, "the row follows BOTTOM PAGE and shows Y");
+    tap(RS64_PAD_A, 0);
+    tap(RS64_PAD_X, 0);
+    check(rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_X, "it can be moved to X");
+    tap(RS64_PAD_B, 0);
+}
+
 TEST(close_saves_only_when_changed) {
     char dir[512];
     char path[600];
@@ -542,12 +555,12 @@ TEST(controls_rows_render) {
     check(n >= 2 && strcmp(lines[3] + n - 2, "LT") == 0, "the Z row ends in LT");
     n = strlen(lines[10]);
     check(n >= 7 && strcmp(lines[10] + n - 7, "R-RIGHT") == 0, "the C-RIGHT row ends in R-RIGHT");
-    n = strlen(lines[12]);
-    check(strstr(lines[12], "STICK DEAD ZONE") != NULL && strcmp(lines[12] + n - 3, "24%") == 0,
+    n = strlen(lines[13]);
+    check(strstr(lines[13], "STICK DEAD ZONE") != NULL && strcmp(lines[13] + n - 3, "24%") == 0,
           "the dead zone row ends in 24%");
-    check(strstr(lines[13], "LINEAR") != NULL, "response row");
-    check(strstr(lines[14], "OFF") != NULL, "invert row");
-    check(strstr(lines[15], "RESET CONTROLS") != NULL, "reset row");
+    check(strstr(lines[14], "LINEAR") != NULL, "response row");
+    check(strstr(lines[15], "OFF") != NULL, "invert row");
+    check(strstr(lines[16], "RESET CONTROLS") != NULL, "reset row");
     for (i = 0; i < RS64_PANEL_LINES; i++) {
         check(strlen(lines[i]) <= RS64_PANEL_COLUMNS, "no line is longer than the box");
         for (p = lines[i]; *p; p++) {

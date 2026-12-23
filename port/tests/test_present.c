@@ -9,6 +9,7 @@
 #include "../src/png.h"
 #include "../src/present.h"
 #include "../src/settings.h"
+#include "../src/widescreen.h"
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -247,6 +248,31 @@ TEST(texture_filter_follows_the_setting_live) {
     again = stripes_shown(RS64_FILTER_N64);
     checkf(first > 40 && sharp >= 0 && sharp < first / 10, "the stripes shimmer by %ld at N64 and %ld at SHARP", first, sharp);
     checkf(again == first, "back at N64: %ld, want %ld", again, first);
+}
+
+static int marks(void *arg) {
+    rs64_scene_marks_latch();
+    return rs64_scene_marks();
+}
+
+static int marks_after_a_frame(int look) {
+    static Rs64GfxFrame frame;
+
+    rs64_settings_set(RS64_SET_LOOK, look);
+    green_frame(&frame);
+    rs64_present_submit(&frame);
+    rs64_present_show(0x10100000);
+    return rs64_present_run(marks, NULL);
+}
+
+TEST(scene_marks_follow_the_look) {
+    if (skipped) {
+        return;
+    }
+    rs64_settings_reset();
+    check(marks_after_a_frame(RS64_LOOK_N64) == 0, "marks: off at N64");
+    check(marks_after_a_frame(RS64_LOOK_REMASTER) == 1, "marks: on at REMASTER");
+    check(marks_after_a_frame(RS64_LOOK_N64) == 0, "marks: off again");
 }
 
 int main(void) {

@@ -5,6 +5,7 @@
 
 #include "../src/font.h"
 #include "../src/gfx/gfx.h"
+#include "../src/look_toggle.h"
 #include "../src/overlay.h"
 #include "../src/panel.h"
 #include "../src/settings.h"
@@ -185,4 +186,32 @@ TEST(panel_draws_over_frame_times) {
           "the panel comes last");
     check(frame.texture_count == 1, "both share one font texture");
     tap(RS64_PAD_BACK);
+}
+
+static long long fake_ms = 1000;
+
+static long long fake_now(void) {
+    return fake_ms;
+}
+
+TEST(look_label_in_the_top_left_corner) {
+    const Rs64GfxDraw *text;
+
+    rs64_panel_now_ms = fake_now;
+    rs64_look_toggle_input(0, 0);
+    rs64_look_toggle_input(1, 0);
+    rs64_window_text_build(&frame, NULL, W, H, 1440, 1080);
+    check(frame.draw_count == 2, "a box and one draw of text");
+    if (frame.draw_count == 2) {
+        const Rs64GfxVertex *corner = &frame.vertices[frame.draws[0].first_vertex];
+        text = &frame.draws[1];
+        check(corner->x < W / 20 && corner->y < H / 20, "the box is in the top left corner");
+        check(text->vertex_count == 6 * strlen("REMASTER"), "the label is REMASTER");
+        check(glyphs_match_font(text), "every quad shows its glyph from the font");
+    }
+    fake_ms += 1000;
+    rs64_window_text_build(&frame, NULL, W, H, 1440, 1080);
+    check(frame.draw_count == 0, "nothing is drawn a second later");
+    rs64_look_toggle_input(0, 0);
+    rs64_settings_reset();
 }

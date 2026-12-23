@@ -35,6 +35,7 @@ int rs64_gles_msaa_set(int setting);
 unsigned int rs64_gles_draw_framebuffer(void);
 void rs64_gles_msaa_resize(int width, int height);
 void rs64_gles_msaa_resolve(void);
+unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fragment);
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp);
 void rs64_gles_test_break_next_shader(void);
 void rs64_gles_context_lost(void);

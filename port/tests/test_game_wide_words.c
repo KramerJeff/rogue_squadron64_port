@@ -142,3 +142,80 @@ TEST(no_widescreen_words_at_off) {
            (unsigned)mark_count(RS64_WIDE_MARK_AREA), (unsigned)mark_count(RS64_WIDE_MARK_SHIFT),
            (unsigned)mark_count(RS64_WIDE_MARK_STRETCH));
 }
+
+static Gfx *scene_end_word(void) {
+    int i;
+    int j;
+
+    for (i = 0; i < CHUNKS; i++) {
+        for (j = 0; j < 0x20; j++) {
+            if (chunks[i].displayList[j].words.w0 == RS64_SCENE_END_MARK) {
+                return &chunks[i].displayList[j];
+            }
+        }
+    }
+    return NULL;
+}
+
+static void scene_marks(int on) {
+    rs64_scene_marks_set(on);
+    rs64_scene_marks_latch();
+}
+
+static void marked_frame(int marks) {
+    gCurrentLevel = LEVEL_HOTH;
+    scene_marks(marks);
+    rs64_scene_end_next();
+    wide_words_in_a_frame(4.0f / 3.0f);
+}
+
+TEST(scene_end_is_silent_when_off) {
+    gCinematicActive = 1;
+    marked_frame(0);
+    beginFrameDLChunk();
+    check(mark_count(RS64_SCENE_END_MARK) == 0, "scene end: no word with marks off");
+    gCinematicActive = 0;
+    scene_marks(1);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SCENE_END_MARK) == 0, "scene end: a request made with marks off does not linger");
+    scene_marks(0);
+}
+
+TEST(flight_marks_only_the_camera_asked_for) {
+    Gfx *word;
+
+    marked_frame(1);
+    beginFrameDLChunk();
+    word = scene_end_word();
+    check(mark_count(RS64_SCENE_END_MARK) == 1, "scene end: one word in flight");
+    check(word != NULL && word->words.w1 == LEVEL_HOTH + 1, "scene end: the word names the level");
+    check(word != NULL && (Gfx *)(uintptr_t)gOrderedDrawDl[0].dl <= word && word < (Gfx *)(uintptr_t)gOrderedDrawDl[0].dl + 0x20,
+          "scene end: the word is in the first camera's own setup list");
+    scene_marks(0);
+}
+
+TEST(cutscenes_mark_before_the_late_text) {
+    Gfx *word;
+
+    gCinematicActive = 1;
+    scene_marks(1);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    beginFrameDLChunk();
+    word = scene_end_word();
+    check(mark_count(RS64_SCENE_END_MARK) == 2, "scene end: one word for each cutscene pass");
+    check(word != NULL && word[1].words.w0 >> 24 == (u8)G_DL && word[1].words.w1 == (u32)gTextDLs[0] - 8,
+          "scene end: the late text follows the word");
+    gMenuOverlayActive = 1;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    beginFrameDLChunk();
+    check(mark_count(RS64_SCENE_END_MARK) == 0, "scene end: no word in a menu");
+    gCinematicActive = gMenuOverlayActive = 0;
+    scene_marks(0);
+}
+TEST(marks_keep_one_value_for_a_whole_frame) {
+    scene_marks(1);
+    rs64_scene_marks_set(0);
+    check(rs64_scene_marks() == 1, "scene end: a change waits for the next frame");
+    rs64_scene_marks_latch();
+    check(rs64_scene_marks() == 0, "scene end: the next frame takes it");
+}

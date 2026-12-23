@@ -184,9 +184,8 @@ static GLuint compile(GLenum kind, const char *const *sources, int count) {
     return s;
 }
 
-static GLuint link(const char *fragment) {
-    static const char *const vertex[] = {vertex_head, draw_block, vertex_body};
-    GLuint vs = compile(GL_VERTEX_SHADER, vertex, 3);
+unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fragment) {
+    GLuint vs = compile(GL_VERTEX_SHADER, vertex, count);
     GLuint fs = fragment != NULL ? compile(GL_FRAGMENT_SHADER, &fragment, 1) : 0;
     GLuint p;
     GLint ok = 0;
@@ -209,6 +208,12 @@ static GLuint link(const char *fragment) {
         return 0;
     }
     return p;
+}
+
+static GLuint link(const char *fragment) {
+    static const char *const vertex[] = {vertex_head, draw_block, vertex_body};
+
+    return rs64_gles_link(vertex, 3, fragment);
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {

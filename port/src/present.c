@@ -610,6 +610,10 @@ static void follow_texture_filter(void) {
     rs64_gles_set_sharp_textures(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP);
 }
 
+static void follow_look(void) {
+    rs64_scene_marks_set(rs64_look_value(RS64_SET_LOOK_GRADING));
+}
+
 static void follow_size(void) {
     int w;
     int h;
@@ -627,6 +631,7 @@ static void follow_size(void) {
     follow_anti_aliasing();
     follow_aspect();
     follow_texture_filter();
+    follow_look();
 }
 
 static int open_context(int mode) {

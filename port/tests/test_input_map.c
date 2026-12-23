@@ -411,3 +411,57 @@ int main(void) {
     rs64_controls_reset();
     return rs64_test_run();
 }
+
+static int tap_look(u32 buttons) {
+    RS64InputState in;
+    int before = rs64_settings_get(RS64_SET_LOOK);
+
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    in.buttons = buttons;
+    map(&in);
+    map(&in);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    return rs64_settings_get(RS64_SET_LOOK) != before;
+}
+
+TEST(look_button_swaps_the_look) {
+    rs64_settings_reset();
+    check(tap_look(RS64_PAD_Y), "Y swaps the look once");
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "to REMASTER");
+    check(tap_look(RS64_PAD_Y), "Y swaps it back");
+    check(!tap_look(RS64_PAD_X | RS64_PAD_A), "other buttons do not");
+    pad_button(RS64_PAD_Y, 0, "Y sends no N64 button");
+    rs64_settings_reset();
+    rs64_controls_bind(RS64_N64_LOOK, RS64_SRC_X);
+    check(!tap_look(RS64_PAD_Y), "moved to X: Y does nothing");
+    check(tap_look(RS64_PAD_X), "moved to X: X swaps");
+    rs64_settings_reset();
+}
+
+TEST(look_button_is_swallowed_by_the_panel) {
+    RS64InputState in;
+
+    rs64_settings_reset();
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    check(rs64_panel_open(), "the panel is open");
+    check(!tap_look(RS64_PAD_Y), "Y does nothing with the panel open");
+    if (rs64_panel_page() != RS64_PANEL_PAGE_CONTROLS) {
+        tap_look(RS64_PAD_RB);
+    }
+    tap_look(RS64_PAD_A);
+    check(rs64_panel_capturing(), "the first row waits for a button");
+    check(!tap_look(RS64_PAD_Y), "Y is only the new binding");
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_Y, "and is bound");
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_BACK;
+    map(&in);
+    memset(&in, 0, sizeof(in));
+    map(&in);
+    check(!rs64_panel_open(), "the panel is closed");
+    rs64_settings_reset();
+}

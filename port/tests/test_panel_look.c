@@ -140,6 +140,18 @@ TEST(note_goes_when_an_effect_shows) {
     expect_line(lines, 9, "SELECT OR B TO CLOSE");
 }
 
+TEST(grading_alone_has_its_row) {
+    Lines lines;
+    int sel;
+    open_look(1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_GRADING, 0);
+    tap(RS64_PAD_DPAD_RIGHT);
+    check(rs64_panel_text(lines, &sel) == 7, "one effect row");
+    expect_line(lines, 1, "> PRESET              REMASTER");
+    expect_line(lines, 2, "  COLOUR GRADING            ON");
+    expect_line(lines, 3, "  REMASTER USES MORE BATTERY");
+}
+
 TEST(effect_edit_shows_custom) {
     Lines lines;
     open_look(0);

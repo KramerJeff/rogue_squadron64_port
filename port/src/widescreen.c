@@ -18,6 +18,9 @@ typedef struct {
 static unsigned current_bits;
 static float flight_lines;
 static int original_art;
+static int scene_marks_wanted;
+static int scene_marks;
+static int scene_end_asked;
 static Shift shifts[SHIFT_SLOTS];
 static const void *stretched[STRETCH_SLOTS];
 
@@ -173,4 +176,27 @@ int rs64_widescreen_stretched(const void *key) {
 void rs64_widescreen_shift_clear(void) {
     memset(shifts, 0, sizeof(shifts));
     memset(stretched, 0, sizeof(stretched));
+}
+
+void rs64_scene_marks_set(int on) {
+    __atomic_store_n(&scene_marks_wanted, on != 0, __ATOMIC_RELAXED);
+}
+
+void rs64_scene_marks_latch(void) {
+    scene_marks = __atomic_load_n(&scene_marks_wanted, __ATOMIC_RELAXED);
+}
+
+int rs64_scene_marks(void) {
+    return scene_marks;
+}
+
+void rs64_scene_end_next(void) {
+    scene_end_asked = 1;
+}
+
+int rs64_scene_end_take(void) {
+    int asked = scene_end_asked;
+
+    scene_end_asked = 0;
+    return asked && rs64_scene_marks();
 }
