@@ -6,8 +6,11 @@
 #include "../src/bottom/art.h"
 #include "../src/bottom/build.h"
 #include "../src/bottom/layout.h"
+#include "../src/bottom/logo.h"
+#include "../src/settings.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
+#include "../src/quads.h"
 
 #define GLYPH_W 6
 #define GLYPH_H 8
@@ -21,6 +24,12 @@ static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
 
 void rs64_gfx_texture_epoch_bump(void) {
+}
+
+static int logo_loaded;
+
+int rs64_bottom_logo_texture(Rs64GfxFrame *f) {
+    return logo_loaded ? rs64_quads_texture(f, calloc(2, sizeof(u32)), 2, 1, 0, 0x1060) : -1;
 }
 
 static u32 image_colour(u16 id) {
@@ -491,6 +500,111 @@ TEST(mission_exit_fade_ends_at_the_menu_picture) {
     check(f.draw_count == 0 && f.vertex_count == 0, "exit fade: the last frame is the menus' plain black");
 }
 
+static const Rs64GfxDraw *logo_draw(const Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->draw_count; i++) {
+        const Rs64GfxTexture *t = texture_of(f, &f->draws[i]);
+        if (t != NULL && t->key == 0x1060) {
+            return &f->draws[i];
+        }
+    }
+    return NULL;
+}
+
+static int logo_alpha(const Rs64GfxFrame *f) {
+    const Rs64GfxDraw *d = logo_draw(f);
+
+    return d == NULL ? 0 : f->vertices[d->first_vertex].a;
+}
+
+static int only_the_logo(const Rs64GfxFrame *f) {
+    return f->draw_count == 1 && f->texture_count == 1 && logo_alpha(f) == 255;
+}
+
+TEST(outside_mission_shows_the_logo_at_full_brightness) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    u32 i;
+    int wrong = 0;
+
+    logo_loaded = 1;
+    s.in_mission = 0;
+    s.hud_opacity = 0.0f;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    if (check(only_the_logo(&f), "outside a mission only the logo is drawn")) {
+        Bounds b = bounds(&f, logo_draw(&f));
+        check(b.x0 == 44 && b.y0 == 396 && b.x1 == 1196 && b.y1 == 684, "the logo is 1152x288 in the middle");
+        for (i = 0; i < f.vertex_count; i++) {
+            const Rs64GfxVertex *v = &f.vertices[i];
+            wrong += v->r != 255 || v->g != 255 || v->b != 255 || v->a != 255;
+        }
+        check(wrong == 0, "the logo is not dimmed");
+    }
+    logo_loaded = 0;
+}
+
+TEST(flight_never_shows_the_logo) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &f);
+    check(logo_draw(&f) == NULL && f.draw_count > 0, "flight has the HUD and no logo");
+    s.hud_opacity = 0.0f;
+    rs64_bottom_build(&s, &f);
+    check(logo_draw(&f) == NULL, "flight with the HUD switched off has no logo");
+    logo_loaded = 0;
+}
+
+TEST(the_logo_fades_over_the_hud) {
+    static const float amounts[3] = {0.25f, 0.5f, 0.75f};
+    Rs64GfxFrame f;
+    int k;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+
+        s.logo = amounts[k];
+        s.hud_opacity = 1.0f - amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(logo_alpha(&f) == (int)(amounts[k] * 255.0f), "cutscene %.2f: the logo has that share, not %d of 255",
+               amounts[k], logo_alpha(&f));
+        check(f.draw_count > 1 && logo_draw(&f) == &f.draws[f.draw_count - 1], "the logo is drawn last");
+        check(draws_inside(&f, RS64_HUD_SHIELDS) > 0, "the HUD is still under it");
+        s = full_state();
+        s.exit_fade = amounts[k];
+        rs64_bottom_build(&s, &f);
+        checkf(logo_alpha(&f) == (int)(amounts[k] * 255.0f), "exit %.2f: the logo has that share, not %d of 255",
+               amounts[k], logo_alpha(&f));
+        check(f.draw_count > 1 && logo_draw(&f) == &f.draws[f.draw_count - 1], "the logo is over the black cover");
+        s.logo = 1.0f;
+        rs64_bottom_build(&s, &f);
+        check(only_the_logo(&f), "an exit from a cutscene keeps the logo steady");
+    }
+    logo_loaded = 0;
+}
+
+TEST(every_way_out_of_flight_ends_at_the_menu_picture) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    logo_loaded = 1;
+    memset(&f, 0, sizeof(f));
+    s.logo = 1.0f;
+    rs64_bottom_build(&s, &f);
+    check(only_the_logo(&f), "a cutscene ends as the menus' logo");
+    s = full_state();
+    s.exit_fade = 1.0f;
+    rs64_bottom_build(&s, &f);
+    check(only_the_logo(&f), "a mission exit ends as the menus' logo");
+    logo_loaded = 0;
+}
+
 static void free_frame(Rs64GfxFrame *f) {
     u32 i;
 
@@ -555,4 +669,38 @@ int main(void) {
         glyph_pixels[i] = RS64_RGBA(255, 255, 255, 255);
     }
     return rs64_test_run();
+}
+
+TEST(the_logo_setting_off_is_black_with_the_same_fades) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame on;
+    Rs64GfxFrame off;
+
+    logo_loaded = 1;
+    memset(&on, 0, sizeof(on));
+    memset(&off, 0, sizeof(off));
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    s.in_mission = 0;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0 && off.texture_count == 0, "off: black outside a mission");
+    s = full_state();
+    s.logo = 1.0f;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0, "off: black in a cutscene");
+    s = full_state();
+    s.exit_fade = 1.0f;
+    rs64_bottom_build(&s, &off);
+    check(off.draw_count == 0, "off: black after an exit");
+    s = full_state();
+    s.logo = 0.5f;
+    s.hud_opacity = 0.5f;
+    s.exit_fade = 0.25f;
+    rs64_bottom_build(&s, &off);
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    rs64_bottom_build(&s, &on);
+    check(logo_draw(&off) == NULL && logo_draw(&on) != NULL, "a fade has the logo only when it is on");
+    check(off.vertex_count + 6 == on.vertex_count &&
+              memcmp(off.vertices, on.vertices, off.vertex_count * sizeof(*off.vertices)) == 0,
+          "the rest of the fade is the same");
+    logo_loaded = 0;
 }

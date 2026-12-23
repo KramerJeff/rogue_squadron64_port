@@ -305,7 +305,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/screen_area.c
-    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c)
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -658,6 +658,8 @@ if(NOT ANDROID)
         ARGS -DNAME=wide_pause -DCHECK=dim -DVIEWS=${wide_views} -DPYTHON=${Python3_EXECUTABLE}
             -DARGS=--mission@@0@@--input@@${RS64_ROOT}/port/tests/scripts/pause.txt@@--exit-at@@pause_menu
             "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
+    rs64_add_rom_test(bottom_logo SCRIPT bottom_logo.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_logo -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_exit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_exit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=mission_complete
             -DARGS=--mission@@1@@--complete-mission@@30)

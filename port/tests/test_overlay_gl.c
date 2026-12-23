@@ -182,7 +182,7 @@ TEST(settings_panel_blends_over_the_picture) {
 TEST(look_page_pixel_for_pixel) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     int s;
-    for (s = RS64_SET_LOOK + 1; s < RS64_SET_COUNT; s++) {
+    for (s = RS64_SET_LOOK + 1; s < RS64_SET_BOTTOM_LOGO; s++) {
         rs64_panel_set_hidden((Rs64Setting)s, 1);
     }
     tap(RS64_PAD_BACK);
@@ -190,12 +190,13 @@ TEST(look_page_pixel_for_pixel) {
     tap(RS64_PAD_RB);
     rs64_panel_lines(lines);
     check(strcmp(lines[2], "  NO REMASTER EFFECTS YET") == 0, "the page is LOOK, with its note");
+    check(strcmp(lines[3], "  BOTTOM LOGO               ON") == 0, "and the logo's row under it");
     check_panel("LOOK page");
     write_screen("panel_look.png");
     tap(RS64_PAD_LB);
     tap(RS64_PAD_LB);
     tap(RS64_PAD_BACK);
-    for (s = RS64_SET_LOOK + 1; s < RS64_SET_COUNT; s++) {
+    for (s = RS64_SET_LOOK + 1; s < RS64_SET_BOTTOM_LOGO; s++) {
         rs64_panel_set_hidden((Rs64Setting)s, 0);
     }
 }

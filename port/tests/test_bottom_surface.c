@@ -8,6 +8,7 @@
 #include <PR/ultratypes.h>
 
 #include "../src/bottom/placement.h"
+#include "../src/settings.h"
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
 #include "../src/perf.h"
@@ -360,6 +361,27 @@ TEST(top_lost_and_bottom_lost_both_stop_drawing) {
     check(on_bottom(), "both_lost: the items move to the bottom again");
     rs64_present_bottom_surface_window(NULL);
     check(on_top(), "both_lost: and back on top when it goes");
+}
+
+TEST(a_changed_setting_waits_for_the_top_surface) {
+    int o = load(&opens);
+    int shown;
+
+    rs64_present_bottom_surface_window(&win_a);
+    check(wait_for(&opens, o + 1, 1000) && on_bottom(), "setting_change: the bottom is open");
+    next_snapshot();
+    check(show_frame() && show_frame(), "setting_change: the bottom is drawn");
+    rs64_present_surface_lost();
+    store(&forbidden, 1);
+    shown = load(&shows);
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    sleep_ms(60);
+    check(load(&violations) == 0 && load(&shows) == shown, "setting_change: nothing drawn with the top lost");
+    store(&forbidden, 0);
+    rs64_present_surface_restored();
+    check(wait_for(&shows, shown + 1, 1000), "setting_change: the bottom follows once the top is back");
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    rs64_present_bottom_surface_window(NULL);
 }
 
 static unsigned long long rebuilds_after_frame(void) {

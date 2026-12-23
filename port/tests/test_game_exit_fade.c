@@ -19,6 +19,7 @@ u16 **gTextureTluts;
 u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
+f32 gMissionElapsedTime;
 
 #include "rs64_test.h"
 

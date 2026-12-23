@@ -29,6 +29,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_grading", "COLOUR GRADING", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_fog", "SMOOTH FOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 
 static int stored[RS64_SET_COUNT];
@@ -120,7 +121,7 @@ unsigned rs64_settings_generation(void) {
 }
 
 static int is_effect(Rs64Setting s) {
-    return valid_setting(s) && s > RS64_SET_LOOK;
+    return s > RS64_SET_LOOK && s < RS64_SET_BOTTOM_LOGO;
 }
 
 static int is_ready(Rs64Setting s) {
@@ -152,7 +153,7 @@ void rs64_look_set(Rs64Setting effect, int value) {
     if (!is_ready(effect) || !valid_value(effect, value) || value == rs64_look_value(effect)) {
         return;
     }
-    for (i = RS64_SET_LOOK + 1; i < RS64_SET_COUNT; i++) {
+    for (i = RS64_SET_LOOK + 1; i < RS64_SET_BOTTOM_LOGO; i++) {
         store_value((Rs64Setting)i, rs64_look_value((Rs64Setting)i));
     }
     store_value(effect, value);
@@ -161,7 +162,7 @@ void rs64_look_set(Rs64Setting effect, int value) {
 
 static int custom_is_empty(void) {
     int i;
-    for (i = RS64_SET_LOOK + 1; i < RS64_SET_COUNT; i++) {
+    for (i = RS64_SET_LOOK + 1; i < RS64_SET_BOTTOM_LOGO; i++) {
         if (is_ready((Rs64Setting)i) && rs64_settings_get((Rs64Setting)i) != 0) {
             return 0;
         }

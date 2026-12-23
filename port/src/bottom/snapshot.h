@@ -24,9 +24,14 @@ typedef struct {
     float map_u, map_v;
     float hud_opacity;
     float exit_fade;
+    float logo;
     u16 image_ids[RS64_IMAGE_COUNT];
     u32 art_version;
     u32 sequence;
+    float mission_time;
+    float pause_time;
+    int cutscene;
+    int hud_hidden;
 } Rs64BottomState;
 
 void rs64_bottom_capture(void *hud, void *radar);

@@ -487,3 +487,71 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 1);
     rs64_settings_reset();
 }
+
+TEST(bottom_logo_defaults_to_on) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "the logo starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_BOTTOM_LOGO), "BOTTOM LOGO") == 0, "the row is BOTTOM LOGO");
+    check(rs64_settings_values(RS64_SET_BOTTOM_LOGO) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON), "ON") == 0, "ON label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF), "OFF") == 0, "OFF label");
+}
+
+TEST(bottom_logo_file_values) {
+    char text[2048];
+    check(load_text("bottom_logo=off\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "bottom_logo=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "bottom_logo=off\n") != NULL, "it is saved by name");
+    check(load_text("bottom_logo=on\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON,
+          "bottom_logo=on loads");
+    check(load_text("bottom_logo=maybe\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON,
+          "an unknown value means ON");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_keeps_everything_and_gains_the_logo_on) {
+    static const char *const older[] = {
+        "resolution=n64\n", "anti_aliasing=4x\n", "widescreen=fill\n", "frame_rate=60\n", "draw_distance=far\n",
+        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "texture_filter=sharp\n", "look=custom\n",
+        "look_bloom=on\n", "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
+    };
+    char file[1024] = "";
+    char text[2048];
+    size_t i;
+
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        strcat(file, older[i]);
+    }
+    check(load_text(file) == 1, "the older file loads");
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "a file without the key means ON");
+    saved_text(text, sizeof text);
+    for (i = 0; i < sizeof older / sizeof older[0]; i++) {
+        checkf(strstr(text, older[i]) != NULL, "saving keeps %s", older[i]);
+    }
+    check(strstr(text, "bottom_logo=on\n") != NULL, "the file gains bottom_logo=on");
+    rs64_settings_reset();
+}
+
+TEST(the_bottom_logo_is_not_part_of_the_preset) {
+    int i;
+
+    rs64_settings_reset();
+    for (i = 0; i < EFFECTS; i++) {
+        rs64_look_set_ready(effects[i], 1);
+    }
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "turning the logo off keeps the preset");
+    for (i = 0; i < 4; i++) {
+        rs64_look_step(1);
+        check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF, "a preset step keeps the logo off");
+        check(rs64_settings_get(RS64_SET_LOOK) != RS64_LOOK_CUSTOM, "the logo does not bring CUSTOM into the choices");
+    }
+    rs64_look_set(RS64_SET_LOOK_BLOOM, 1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "an effect edit keeps the logo off");
+    rs64_look_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    check(rs64_look_value(RS64_SET_BOTTOM_LOGO) == 0 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "the logo is not an effect");
+    rs64_settings_reset();
+}

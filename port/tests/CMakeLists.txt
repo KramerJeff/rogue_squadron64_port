@@ -147,7 +147,9 @@ rs64_add_test(test_bottom_surface perf.c ${PRESENT} bottom/snapshot.c DEFS F3DEX
 rs64_add_test(test_bottom_placement bottom/placement.c)
 rs64_add_run(bottom_window_flags COMMAND ${CMAKE_COMMAND} -DROOT=${RS64_ROOT} -P ${CMAKE_CURRENT_LIST_DIR}/bottom_window_flags.cmake)
 rs64_add_test(test_bottom_layout bottom/layout.c)
-rs64_add_test(test_bottom_build bottom/build.c quads.c bottom/layout.c gfx/frame.c)
+rs64_add_test(test_bottom_build bottom/build.c quads.c bottom/layout.c gfx/frame.c settings.c controls.c)
+rs64_add_test(test_bottom_logo bottom/logo.c quads.c gfx/frame.c)
+rs64_add_test(test_bottom_logo_gl bottom/logo.c quads.c gfx/frame.c ${GLES_NEEDS} DEFS F3DEX_GBI GL)
 
 rs64_add_test(test_viewport viewport.c settings.c controls.c)
 rs64_add_test(test_widescreen viewport.c settings.c controls.c widescreen.c LIBS Threads::Threads SANITIZE thread)

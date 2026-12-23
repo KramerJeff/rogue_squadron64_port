@@ -91,6 +91,7 @@ static Rs64GfxFrame bottom_frame;
 static Rs64BottomState bottom_state;
 static u32 bottom_sequence;
 static unsigned int bottom_generation;
+static unsigned int bottom_settings;
 static int bottom_drawn;
 static int bottom_blit;
 static const Rs64BottomSurfaceOps *bottom_ops;
@@ -659,6 +660,7 @@ static int write_screenshot(void *path) {
 }
 
 static int bottom_refresh(void) {
+    unsigned int settings = rs64_settings_generation();
     Rs64BottomLatest latest;
     Rs64BottomBuild build;
 
@@ -677,13 +679,15 @@ static int bottom_refresh(void) {
         bottom_drawn = 0;
     }
     latest(&bottom_state);
-    if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_generation == rs64_gles_generation()) {
+    if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_settings == settings &&
+        bottom_generation == rs64_gles_generation()) {
         return 0;
     }
     rs64_perf_count(RS64_PERF_BOTTOM_REBUILDS, 1);
     build(&bottom_state, &bottom_frame);
     rs64_gles_draw_frame_to(bottom_target, &bottom_frame);
     bottom_sequence = bottom_state.sequence;
+    bottom_settings = settings;
     bottom_generation = rs64_gles_generation();
     bottom_drawn = 1;
     bottom_blit = 1;
@@ -721,6 +725,13 @@ static void bottom_present(void) {
         bottom_worst_ns = took;
     }
     bottom_shows++;
+}
+
+static void bottom_follow_settings(void) {
+    if (bottom_drawn && bottom_settings != rs64_settings_generation() && !surface_released &&
+        rs64_present_surface_ok()) {
+        bottom_present();
+    }
 }
 
 static int write_bottom_screenshot(void *path) {
@@ -938,6 +949,7 @@ static void *present_main(void *unused) {
                 panel_tick();
             }
 #endif
+            bottom_follow_settings();
             continue;
         }
         item = queue[queue_head];
