@@ -2,7 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/app_pause.h"
 #include "../src/input/input.h"
+#include "../src/panel.h"
 #include "../src/present.h"
 
 #undef errno
@@ -82,6 +84,44 @@ TEST(every_idle_wait_is_bounded) {
     check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, -5) == 0, "a past idle swap is due now");
     check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, 4000000LL) == 4000000LL, "an idle swap waits until it is due");
     check(rs64_present_idle_wait_ns(RS64_IDLE_SWAP, 400000000LL) == frame, "a far idle swap still polls every frame");
+}
+
+static void tap_select(void) {
+    RS64InputState in;
+
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    in.buttons = 0;
+    rs64_panel_input(&in);
+}
+
+TEST(going_away_asks_for_the_pause_menu) {
+    rs64_app_pause_take(0);
+    rs64_present_app_event(SDL_APP_WILLENTERBACKGROUND);
+    check(rs64_app_pause_take(1), "going to the background asks for the pause menu");
+    rs64_present_app_event(SDL_APP_DIDENTERFOREGROUND);
+    check(!rs64_app_pause_take(1), "coming back does not ask again");
+    rs64_present_window_event(SDL_WINDOWEVENT_MINIMIZED);
+    check(rs64_app_pause_take(1), "minimising asks for the pause menu");
+    rs64_present_window_event(SDL_WINDOWEVENT_RESTORED);
+    check(!rs64_app_pause_take(1), "restoring does not ask again");
+}
+
+TEST(going_away_from_the_panel_asks_for_the_pause_menu) {
+    tap_select();
+    check(rs64_panel_open(), "the panel is open");
+    rs64_present_window_event(SDL_WINDOWEVENT_MINIMIZED);
+    check(rs64_app_pause_take(1), "minimising with the panel open asks for the pause menu");
+    rs64_present_window_event(SDL_WINDOWEVENT_RESTORED);
+    check(last_request == 1, "the panel keeps the game stopped");
+    check(!rs64_app_pause_take(1), "coming back to the panel does not ask again");
+    rs64_present_app_event(SDL_APP_WILLENTERBACKGROUND);
+    rs64_present_app_event(SDL_APP_DIDENTERFOREGROUND);
+    check(last_request == 1, "coming back from the background keeps the game stopped behind the panel");
+    tap_select();
+    check(!rs64_panel_open() && last_request == 0, "closing the panel starts the game");
+    check(rs64_app_pause_take(1), "the pause menu asked for while away is still to come");
 }
 
 TEST(window_events_pause_and_resume) {

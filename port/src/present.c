@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app_pause.h"
 #include "bottom/layout.h"
 #include "bottom/placement.h"
 #include "frame_stats.h"
@@ -381,6 +382,7 @@ static int window_present(int timed) {
 void rs64_present_window_event(int event) {
     if (window_shown(event) == 0) {
         rs64_present_surface_lost();
+        rs64_app_pause_request();
         rs64_game_request_pause(1);
     } else if (window_shown(event) == 1) {
         rs64_present_surface_restored();
@@ -421,10 +423,11 @@ void rs64_present_app_event(unsigned int type) {
     if (type == SDL_APP_WILLENTERBACKGROUND) {
         rs64_present_surface_lost();
         rs64_game_hush();
+        rs64_app_pause_request();
         rs64_game_request_pause(1);
     } else if (type == SDL_APP_DIDENTERFOREGROUND) {
         rs64_present_surface_restored();
-        rs64_game_request_pause(0);
+        rs64_game_request_pause(rs64_panel_open());
     }
 }
 

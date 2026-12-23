@@ -65,14 +65,14 @@ struct HudCockpitPart {
     /* 0x2E */ u16 vertIdxMaxXMinY;
     /* 0x30 */ u16 vertIdxMaxXMaxY;
     /* 0x32 */ u16 vertIdxMinXMaxY;
-    /* 0x34 */ u16 texS0; // texture coordinates of the four corners, 0x1000 = one texture span
-    /* 0x36 */ u16 texT0;
-    /* 0x38 */ u16 texS1;
-    /* 0x3A */ u16 texT1;
-    /* 0x3C */ u16 texS2;
-    /* 0x3E */ u16 texT2;
-    /* 0x40 */ u16 texS3;
-    /* 0x42 */ u16 texT3;
+    /* 0x34 */ u16 texT0; // texture coordinates of the four corners, 0x1000 = one texture span
+    /* 0x36 */ u16 texS0;
+    /* 0x38 */ u16 texT1;
+    /* 0x3A */ u16 texS1;
+    /* 0x3C */ u16 texT2;
+    /* 0x3E */ u16 texS2;
+    /* 0x40 */ u16 texT3;
+    /* 0x42 */ u16 texS3;
     /* 0x44 */ u32 color;
 }; // size = 0x48
 

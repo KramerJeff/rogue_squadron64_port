@@ -65,6 +65,10 @@ unsigned rs64_screen_area(int mission_camera) {
     return 0;
 }
 
+int rs64_far_sky(int mission_camera) {
+    return mission_camera || (gCinematicActive && !gMenuOverlayActive);
+}
+
 float rs64_camera_wide_scale(int mission_camera, float picture_aspect) {
     float scale = rs64_widescreen_wide_scale();
 

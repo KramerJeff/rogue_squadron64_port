@@ -16,6 +16,7 @@
 #include "../src/audio/sink.h"
 #include "../src/input/rumble.h"
 #include "../src/lifecycle.h"
+#include "../src/panel.h"
 #include "../src/os/os_internal.h"
 #include "fixtures.h"
 
@@ -468,17 +469,28 @@ static void run_without_os(void (*entry)(void)) {
     entry();
 }
 
-static void case_request_pause_asks_the_mission_to_pause(void) {
+static void tap_select(void) {
+    RS64InputState in;
+    memset(&in, 0, sizeof(in));
+    in.buttons = RS64_PAD_BACK;
+    rs64_panel_input(&in);
+    in.buttons = 0;
+    rs64_panel_input(&in);
+}
+
+static void case_the_panel_goes_straight_back_to_flight(void) {
     rs64_lifecycle_thread_create = no_thread;
     rs64_app_pause_take(0);
-    rs64_game_request_pause(0);
-    if (rs64_app_pause_take(1)) {
-        fail("a resume asked the mission to pause");
+    tap_select();
+    if (!rs64_panel_open() || !rs64_game_paused()) {
+        fail("opening the panel did not stop the game");
     }
-    rs64_game_request_pause(1);
-    rs64_game_request_pause(0);
-    if (!rs64_app_pause_take(1)) {
-        fail("going away did not ask the mission to pause");
+    tap_select();
+    if (rs64_panel_open() || rs64_game_paused()) {
+        fail("closing the panel did not start the game again");
+    }
+    if (rs64_app_pause_take(1)) {
+        fail("the panel asked the mission for its pause menu");
     }
     exit(0);
 }
@@ -504,7 +516,7 @@ static const struct test_case cases[] = {
     {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
     {"rumble_stops_while_paused", case_rumble_stops_while_paused, 0},
     {"hush_does_not_wait_for_the_game", case_hush_does_not_wait_for_the_game, 1},
-    {"request_pause_asks_the_mission_to_pause", case_request_pause_asks_the_mission_to_pause, 0},
+    {"the_panel_goes_straight_back_to_flight", case_the_panel_goes_straight_back_to_flight, 0},
 };
 
 static void run_case(const void *arg) {

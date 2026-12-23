@@ -268,12 +268,12 @@ void initCockpitPartFace(u8 *part, u8 **nodePtr, s32 flag) {
     *(u16 *)(part + 0x32) = corner;
     *(u16 *)(part + 0x34) = 0;
     *(u16 *)(part + 0x36) = 0;
-    *(u16 *)(part + 0x38) = 0x1000;
-    *(u16 *)(part + 0x3A) = 0;
+    *(u16 *)(part + 0x38) = 0;
+    *(u16 *)(part + 0x3A) = 0x1000;
     *(u16 *)(part + 0x3C) = 0x1000;
     *(u16 *)(part + 0x3E) = 0x1000;
-    *(u16 *)(part + 0x40) = 0;
-    *(u16 *)(part + 0x42) = 0x1000;
+    *(u16 *)(part + 0x40) = 0x1000;
+    *(u16 *)(part + 0x42) = 0;
     *(s32 *)(part + 0x20) = flags | 0x180;
     if (flag & 0xFF) {
         *(s32 *)(part + 0x20) = flags | 0x182;

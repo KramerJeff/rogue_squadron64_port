@@ -10,7 +10,6 @@
 
 RS64_ZERO_STUB(guScale);
 RS64_ZERO_STUB(guMtxCatL);
-RS64_ZERO_STUB(rs64_long_view);
 
 u8 gMenuOverlayActive;
 u16 gMenuOverlayScreen;
