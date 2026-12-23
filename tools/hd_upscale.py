@@ -21,7 +21,8 @@ smooths away is put back, and lines and panel edges are sharpened without halos.
 by side in the game: a JSON file {"sheets": [{"overlap": 1, "wrap_x": true, "grid": [["a.png", "b.png"], ...]}]} names
 them row by row from the top (null for a gap), "overlap" being the source pixels neighbours share. Each one is then
 upscaled with its real neighbours around it, and edges that match in the source match in the output. A sheet can name
-its own --strong recipe with "look": "sky".
+its own --strong recipe with "look": "sky". --no-grain leaves the grain out of the textures it names: on flat, man-made
+surfaces such as walls it shows up as fine lines.
 
 Needs numpy and Pillow. The neural categories also need torch and spandrel plus a 4x ESRGAN checkpoint
 (--model); without them use --method lanczos for a quick preview.
@@ -579,12 +580,18 @@ def load_sheets(path, jobs):
     return found
 
 
-def upscale_group(group, sheet, images, engine, strong):
+def skips_grain(rel, no_grain):
+    return any(part in rel for part in no_grain)
+
+
+def upscale_group(group, sheet, images, engine, strong, no_grain=()):
     """Upscale one texture, or all the tiles of a sheet together. Returns {rel: output array}."""
     out = {}
     for j, method in group:
         rel = j["rel"]
         look = STRONG.get(sheet.get("look", j["category"]) if sheet else j["category"]) if strong else None
+        if look and skips_grain(rel, no_grain):
+            look = dict(look, grain=0.0)
         around = pad_from_sheet(sheet, images, rel, PAD) if sheet else None
         out[rel] = process(images[rel], j["scale"], method, j["modes"], engine, look, around, zlib.crc32(rel.encode()))
     return match_edges(sheet, images, out, group[0][0]["scale"]) if sheet else out
@@ -602,6 +609,8 @@ def main(argv):
     ap.add_argument("--terrain-pad", choices=("game", "wrap", "clamp", "mirror"), default="wrap",
                     help="edge mode used to pad terrain tiles ('game' uses the game's own flags: clamp)")
     ap.add_argument("--strong", action="store_true", help="bolder colour, grain and lines for the neural categories")
+    ap.add_argument("--no-grain", action="append", default=[],
+                    help="with --strong, add no grain to files whose path contains this text (repeatable)")
     ap.add_argument("--layout", help="JSON file of textures that sit side by side in the game (see above)")
     ap.add_argument("--only", action="append", help="only files whose path contains this text (repeatable)")
     ap.add_argument("--limit", type=int, help="stop after this many files (for trials)")
@@ -676,6 +685,8 @@ def main(argv):
         for j in members:
             used = j["method"] if (j["method"] != NEURAL or engine is not None) else "lanczos"
             look = f"|{STRONG_VERSION}" if args.strong and j["category"] in STRONG else ""
+            if look and skips_grain(j["rel"], args.no_grain):
+                look += "|no grain"
             group.append((j, used))
             prints[j["rel"]] = fingerprint(data[j["rel"]], j["category"], used, j["scale"], j["modes"],
                                            model_name if used == NEURAL else "-", look + joint)
@@ -686,7 +697,7 @@ def main(argv):
         images = {r: load_rgba(os.path.join(args.src, r)) for r in data}
         if sheet and len({(images[j["rel"]].shape, j["scale"]) for j in members}) != 1:
             raise SystemExit("--layout: the tiles of a sheet must share one size and scale")
-        results = upscale_group(group, sheet, images, engine, args.strong)
+        results = upscale_group(group, sheet, images, engine, args.strong, args.no_grain)
         for j, used in group:
             rel, out = j["rel"], out_name(j["rel"])
             rgba, res = images[rel], results[rel]

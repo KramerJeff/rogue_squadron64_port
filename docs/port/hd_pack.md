@@ -89,6 +89,7 @@ The base pack smooths fine grain away, which shows most on snow and sand. A leve
 |---|---|---|
 | 0 Mos Eisley | `tools/hd/build_tatooine.sh` | `a_rogue_hd_tatooine.zip` |
 | 18 Battle of Hoth | `tools/hd/build_hoth.sh` | `a_rogue_hd_hoth.zip`, made on top of `a_rogue_hd_tatooine_wide_sky.zip`, so it holds that pack's work too |
+| 3 Defection at Corellia | `tools/hd/build_corellia.sh` | `a_rogue_hd_corellia.zip`, made on top of `a_rogue_hd_hoth.zip` |
 
 To add a level:
 
@@ -96,4 +97,9 @@ To add a level:
    the character in its `lv_` folder name: 0 to 9, then `a` for 10 to `k` for 20.
 2. Copy `build_hoth.sh`, and list the level's model textures in it. `RS64_ASSET_TRACE=1` with `--mission <level>` prints
    the size of each texture file the level loads, which tells you which files they are.
-3. Run it on the newest pack, so earlier levels and the joined skies are kept. Leave the level's sky out.
+3. Name flat, man-made textures (walls, hulls) with `--no-grain`: on them the added grain shows up as fine lines.
+4. Look for ground tiles that another level's sheet already has, and set them to `null` in the new sheet, or the other
+   level's joined tile is replaced. In `corellia_layout.json` that is `0367.png`, a landing pad Hoth also uses.
+5. Run it on the newest pack, so earlier levels and the joined skies are kept. Leave the level's sky out.
+
+The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish.
