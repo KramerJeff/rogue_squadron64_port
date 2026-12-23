@@ -1316,6 +1316,9 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         } else {
             releaseMeshInstanceId((void *)ctx->mesh);
             buildMat34FromFrame(ctx->mesh->mtx, (f32 (*)[3])ctx, ctx->scale);
+            if (rs64_long_view()) {
+                submitMeshInstanceIfVisible(draw->render, (void *)ctx->mesh, ctx->frame.m[0], ctx->radius);
+            }
         }
         /* no braces: the call is a statement of this block, which moves the matrices above out to the switch level
            (message 5's ht then goes above them, at sp+0xB8) */

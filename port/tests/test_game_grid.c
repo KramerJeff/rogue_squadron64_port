@@ -132,6 +132,7 @@ TEST(shore_cells_have_room_for_every_drawn_cell) {
 
 TEST(a_shore_cell_past_the_map_takes_the_edge_tile) {
     draw_step = RS64_DIST_MAX;
+    rs64_mission_cells(2048);
     rs64_draw_ratio(20.0f);
     check(rs64t_shore_land(4, 1) == 10, "a cell on the map reads its own tile");
     checkf(rs64t_shore_land(8, 1) == 11, "east: tile %d", rs64t_shore_land(8, 1));

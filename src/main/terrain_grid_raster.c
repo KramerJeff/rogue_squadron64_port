@@ -1200,7 +1200,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             }
             updateTerrainViewDistance(drawArg->camera);
             far = ((struct SceneViewCamera *) drawArg->camera)->farPlane;
-            near = far * gFogStartFraction;
+            near = (rs64_n64_far(far) + far) * 0.5f * gFogStartFraction;
             setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
             setFogEnabled(1);
             checkView = 0;

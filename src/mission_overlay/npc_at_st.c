@@ -965,6 +965,9 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
             releaseMeshInstanceId((void *)ctx->mesh);
             buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+            if (rs64_long_view()) {
+                submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
+            }
         }
         if (ctx->shadow != NULL) {
             updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->shadow);

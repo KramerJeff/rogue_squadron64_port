@@ -18,9 +18,9 @@
 #define N64_FAR 38.0f
 #define DROID_GROWTH 0.02f
 
-void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
-void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
-void rs64t_far_at_at_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 z);
+void rs64t_far_at_st_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
+void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
+void rs64t_far_at_at_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
 
 struct SceneViewSlot gSceneViewSlots[1];
 u8 gMenuOverlayActive;
@@ -82,6 +82,7 @@ static struct SceneViewCamera *look(int step) {
     gSceneViewSlots[0].camera = &scene_camera;
     gMeshInstanceIdFreeTop = 0xFFFF;
     draw_step = step;
+    rs64_mission_cells(2048);
     rs64_draw_ratio(LOW_CAMERA_REACH);
     cam->farPlane = rs64_long_far(N64_FAR);
     return cam;
@@ -108,20 +109,22 @@ TEST(a_shadow_draws_random_numbers_only_in_the_n64_view) {
     }
 }
 
-static int walker_poses(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32), int step, f32 z) {
+static int walker_poses(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), int step, f32 z) {
     static struct MeshInstance mesh;
+    static struct object_entry entry;
 
     __builtin_memset(&mesh, 0, sizeof(mesh));
+    mesh.object_entry = &entry;
     rays = 0;
     stop_at_ray = 1;
     if (setjmp(posing) == 0) {
-        draw((struct UnkRenderCtx *)look(step), &mesh, z);
+        draw((struct UnkRenderCtx *)look(step), &mesh, 0.0f, z);
     }
     stop_at_ray = 0;
     return rays;
 }
 
-static void walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32), const char *name) {
+static void walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), const char *name) {
     int step;
 
     for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
@@ -134,6 +137,84 @@ TEST(walkers_are_posed_only_in_the_n64_view) {
     walker(rs64t_far_at_st_draw, "AT-ST");
     walker(rs64t_far_at_pt_draw, "AT-PT");
     walker(rs64t_far_at_at_draw, "AT-AT");
+}
+
+#define WALKER_PARTS 3
+
+struct walker {
+    struct MeshInstance mesh;
+    struct meshdef0_inner more[WALKER_PARTS];
+    struct meshdef1 meshes[WALKER_PARTS];
+};
+
+static struct walker walker_model;
+
+static int walker_drawn(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), int step, f32 x, f32 z) {
+    static struct meshdef1 source;
+    static struct {
+        struct meshdef1_prelude list;
+        struct meshdef1 *ends[WALKER_PARTS];
+    } detail;
+    static struct meshdef0_prelude parts;
+    static struct object_entry entry;
+    struct MeshInstance *mesh = &walker_model.mesh;
+    struct walker before;
+    void *cam = look(step);
+    int i;
+
+    __builtin_memset(&walker_model, 0, sizeof(walker_model));
+    __builtin_memset(&detail, 0, sizeof(detail));
+    __builtin_memset(&entry, 0, sizeof(entry));
+    parts.meshdef0_count = WALKER_PARTS;
+    parts.meshdef1_count = WALKER_PARTS;
+    detail.list.meshdef0_count = WALKER_PARTS;
+    detail.list.meshdef1_count = 1;
+    detail.list.meshdef1_offsets_mostly[0] = &source;
+    entry.meshdef0_prelude_offset = &parts;
+    entry.offs.lod_scan[0] = &detail.list;
+    entry.offs.lod_scan[1] = &detail.list;
+    mesh->object_entry = &entry;
+    for (i = 1; i < WALKER_PARTS; i++) {
+        __builtin_memset(mesh->meshdef0[i].mtx, 0x3E + i, sizeof(mesh->meshdef0[i].mtx));
+    }
+    before = walker_model;
+    rays = 0;
+    rands = 0;
+    gFrameCounter++;
+    draw(cam, mesh, x, z);
+    checkf(rays == 0 && rands == 0, "step %d: a walker at %.0f, %.0f is not posed", step, x, z);
+    for (i = 1; i < WALKER_PARTS; i++) {
+        checkf(__builtin_memcmp(mesh->meshdef0[i].mtx, before.mesh.meshdef0[i].mtx, sizeof(mesh->meshdef0[i].mtx)) == 0,
+               "step %d: part %d of a walker at %.0f, %.0f keeps its place", step, i, x, z);
+    }
+    checkf(mesh->meshdef0[0].mtx[3][0] == x && mesh->meshdef0[0].mtx[3][2] == z, "step %d: a walker at %.0f, %.0f is placed", step, x, z);
+    if (*(void **)cam == NULL) {
+        checkf(step != RS64_DIST_N64 || (mesh->flags == 0 && mesh->currentLod == 0), "step %d: a walker at %.0f, %.0f is left alone as on the N64", step, x, z);
+        return 0;
+    }
+    checkf(*(void **)cam == &mesh->meshdef0[0] && mesh->meshdef0[0].next_meshdef0_pointer == NULL, "step %d: a walker is drawn once", step);
+    checkf(mesh->currentLod == 1, "step %d: a walker at %.0f, %.0f has step %d of detail", step, x, z, mesh->currentLod);
+    return 1;
+}
+
+static void far_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), const char *name) {
+    f32 side = 25.0f * 0.41421356f * 2.05f;
+
+    checkf(!walker_drawn(draw, RS64_DIST_N64, 0.0f, 45.0f), "n64: an %s past the far plane is not drawn", name);
+    checkf(walker_drawn(draw, RS64_DIST_FAR, 0.0f, 45.0f), "far: an %s at 45 is drawn", name);
+    checkf(!walker_drawn(draw, RS64_DIST_FAR, 0.0f, 70.0f), "far: an %s at 70 is not", name);
+    checkf(walker_drawn(draw, RS64_DIST_MAX, 0.0f, 70.0f), "max: an %s at 70 is drawn", name);
+    checkf(!walker_drawn(draw, RS64_DIST_MAX, 60.0f, 45.0f), "max: an %s out of the picture is not", name);
+    rs64_widescreen_set_current(20.0f / 9.0f);
+    checkf(!walker_drawn(draw, RS64_DIST_N64, side, 25.0f), "n64 at fill: nothing changes for an %s at the side", name);
+    checkf(walker_drawn(draw, RS64_DIST_FAR, side, 25.0f), "far at fill: an %s at the side is drawn", name);
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}
+
+TEST(walkers_outside_the_n64_view_are_drawn_without_being_posed) {
+    far_walker(rs64t_far_at_st_draw, "AT-ST");
+    far_walker(rs64t_far_at_pt_draw, "AT-PT");
+    far_walker(rs64t_far_at_at_draw, "AT-AT");
 }
 
 struct droid {

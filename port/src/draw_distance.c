@@ -19,11 +19,14 @@ static float step_ratio(void) {
     if (gCurrentLevel == LEVEL_NONNAH || gCinematicActive || (gMissionFlags & MISSION_CUTSCENE)) {
         return 1.0f;
     }
+    if (cells < LONG_CELLS && gCurrentLevel != LEVEL_TALORAAN) {
+        return 1.0f;
+    }
     switch (rs64_settings_get(RS64_SET_DRAW_DISTANCE)) {
         case RS64_DIST_FAR:
             return 1.5f;
         case RS64_DIST_MAX:
-            return cells >= LONG_CELLS ? 2.0f : 1.5f;
+            return 2.0f;
         default:
             return 1.0f;
     }
@@ -43,6 +46,10 @@ float rs64_draw_ratio(float ground_reach) {
         }
     }
     return ratio;
+}
+
+int rs64_long_view(void) {
+    return ratio > 1.0f;
 }
 
 float rs64_long_far(float n64_far) {

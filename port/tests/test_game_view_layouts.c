@@ -195,6 +195,7 @@ TEST(a_longer_far_plane_is_for_drawing_only) {
     for (draw_step = RS64_DIST_FAR; draw_step <= RS64_DIST_MAX; draw_step++) {
         n64 = cam;
         n64.farPlane = 38.0f;
+        rs64_mission_cells(2048);
         rs64_draw_ratio(LOW_CAMERA_REACH);
         cam.farPlane = rs64_long_far(38.0f);
         check(cam.farPlane > 38.0f, "the camera's far plane is longer");

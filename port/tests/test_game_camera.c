@@ -44,7 +44,7 @@ int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
 }
 
-__attribute__((constructor)) static void load_a_level_at_max(void) {
+static void load_a_long_level(void) {
     draw_step = RS64_DIST_MAX;
     rs64_mission_cells(2048);
     draw_step = RS64_DIST_N64;
@@ -168,6 +168,7 @@ TEST(a_longer_far_plane_keeps_the_random_sequence) {
     gViewAspectScale = 1.0f;
     gCurrentLevel = 0;
     gCinematicActive = 0;
+    load_a_long_level();
     rs64_widescreen_set_current(4.0f / 3.0f);
     rs64t_cloud_far = 38.0f;
     drawn = rs64t_cloud_run(cam, 224, WIDE_ANGLE, CLOUD_FRAMES, n64, &most);
@@ -414,6 +415,7 @@ TEST(the_ground_is_longer_by_the_setting_at_every_angle) {
     int step;
     int i;
 
+    load_a_long_level();
     terrain_fov = 65.0f;
     for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
         for (i = 0; i < 3; i++) {
@@ -497,6 +499,7 @@ TEST(the_far_plane_and_the_fog_s_end_follow_the_ground) {
     int step;
     int i;
 
+    load_a_long_level();
     gCurrentLevel = 0;
     for (i = 0; i < 3; i++) {
         struct FlightView n64;
@@ -518,6 +521,8 @@ TEST(the_far_plane_and_the_fog_s_end_follow_the_ground) {
             checkf(2.0f * view_depth(&now) > now.far_plane, "step %d, shape %d: ground ends at %f, before the far plane at %f",
                    step, i, 2.0f * view_depth(&now), now.far_plane);
             checkf(fabsf(now.fog_end - now.far_plane) < 0.01f, "step %d, shape %d: fog ends at %f, far plane %f", step, i, now.fog_end, now.far_plane);
+            checkf(fabsf(now.fog_start - (n64.fog_start + 0.9f * now.far_plane) / 2.0f) < 0.01f, "step %d, shape %d: fog starts at %f, not halfway from %f to %f",
+                   step, i, now.fog_start, n64.fog_start, 0.9f * now.far_plane);
             checkf(now.fog_start * now.fog_start / 4.0f > gTerrainNearListDistSq, "step %d, shape %d: fog starts at %f, inside the near list",
                    step, i, now.fog_start);
         }
@@ -528,6 +533,7 @@ TEST(the_far_plane_and_the_fog_s_end_follow_the_ground) {
 TEST(a_descent_leaves_the_ground_one_frame_behind_as_on_the_n64) {
     int step;
 
+    load_a_long_level();
     gCurrentLevel = 0;
     for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
         float ratio = 1.0f + 0.5f * (float)step;
@@ -544,6 +550,9 @@ TEST(a_descent_leaves_the_ground_one_frame_behind_as_on_the_n64) {
         checkf(fabsf(first.far_plane - (2.0f + 36.0f * ratio)) < 0.01f, "step %d: the first frame's far plane is the low camera's, %f", step, first.far_plane);
         checkf(near_ratio(view_depth(&second), view_depth(&first), 1.5f), "step %d: the ground catches up in the next frame", step);
         checkf(second.far_plane == first.far_plane, "step %d: the far plane stays, %f", step, second.far_plane);
+        checkf(fabsf(first.fog_start - 0.9f * (38.0f + first.far_plane) / 2.0f) < 0.01f && fabsf(first.fog_end - first.far_plane) < 0.01f, "step %d: fog from %f to %f in the first frame",
+               step, first.fog_start, first.fog_end);
+        checkf(n64.fog_start == 26.0f * 0.9f, "high up fog starts at %f", n64.fog_start);
     }
     draw_step = RS64_DIST_N64;
 }
@@ -567,6 +576,7 @@ TEST(cutscenes_and_level_2_keep_the_n64_view) {
     struct FlightView n64;
     struct FlightView now;
 
+    load_a_long_level();
     gCurrentLevel = 0;
     gCinematicActive = 1;
     same_view("a cutscene");

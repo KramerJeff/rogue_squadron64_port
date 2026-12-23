@@ -145,12 +145,46 @@ TEST(a_longer_distance_loads_more_ground_cells) {
     check(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "max: more cells");
 }
 
-TEST(max_in_a_level_loaded_at_n64_waits_for_the_next_level) {
-    flight(RS64_DIST_N64);
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
-    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "far fits the N64's cells");
+TEST(a_level_loaded_at_n64_keeps_its_distance_until_the_next_load) {
+    int step;
+
+    for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
+        flight(RS64_DIST_N64);
+        rs64_settings_set(RS64_SET_DRAW_DISTANCE, step);
+        checkf(rs64_draw_ratio(REACH_4_3) == 1.0f, "step %d: the n64's cells hold only the n64's ground, ratio %f", step, rs64_draw_ratio(REACH_4_3));
+        checkf(rs64_long_far(38.0f) == 38.0f, "step %d: and the n64's far plane", step);
+        rs64_mission_cells(N64_CELLS);
+        checkf(rs64_draw_ratio(REACH_4_3) > 1.4f, "step %d: whole after the next load", step);
+    }
+}
+
+TEST(a_level_loaded_at_a_longer_distance_changes_at_once) {
+    flight(RS64_DIST_FAR);
     rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_MAX);
-    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "max draws as far for now");
-    rs64_mission_cells(N64_CELLS);
-    check(rs64_draw_ratio(REACH_4_3) == 2.0f, "and is whole after the next load");
+    check(rs64_draw_ratio(REACH_4_3) == 2.0f, "far to max");
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
+    check(rs64_draw_ratio(REACH_4_3) == 1.0f, "max to n64");
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
+    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "n64 to far");
+}
+
+TEST(level_10_has_no_cells_to_wait_for) {
+    flight(RS64_DIST_N64);
+    gCurrentLevel = LEVEL_TALORAAN;
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
+    check(rs64_draw_ratio(0.0f) == 1.5f, "far at once");
+    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_MAX);
+    check(rs64_draw_ratio(0.0f) == 2.0f, "max at once");
+}
+
+TEST(the_game_can_ask_if_the_view_is_long) {
+    flight(RS64_DIST_N64);
+    rs64_draw_ratio(REACH_4_3);
+    check(!rs64_long_view(), "not at n64");
+    flight(RS64_DIST_FAR);
+    rs64_draw_ratio(REACH_4_3);
+    check(rs64_long_view(), "at far");
+    gCinematicActive = 1;
+    rs64_draw_ratio(REACH_4_3);
+    check(!rs64_long_view(), "not in a cutscene");
 }
