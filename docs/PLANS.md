@@ -528,6 +528,12 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
   show seams (see [`ISSUES.md`](ISSUES.md)).
 - **Size:** S for the missing tools; XL for the art.
 
+**Next level: approved (owner, 2026-12-23); not started.** The base pack has a plain 4x picture for the textures of
+every level. Tatooine (level 0) and Hoth (level 18) also have the bolder second pass. Next is **Defection at Corellia
+(level 3, `data/level/lv_3`)**: its ground, its buildings and the craft it uses that have not had the pass yet. How to
+add a level is in [`port/hd_pack.md`](port/hd_pack.md), "Levels with the bolder pass". Show the owner before and after
+pictures of a few textures before making the full set, then have them look at it on the Thor.
+
 #### 13. Normal maps
 
 - **Player sees:** panel lines, rivets and rock detail that catch the light and move with it.

@@ -79,3 +79,21 @@ The tiles were then packed with `tools/build_hd_pack.py --base`. The scripts are
 
 Take the old zip out of `texture_packs` when you add this one: only the first zip by name is used, and
 `a_rogue_hd_tatooine_wide.zip` comes before `a_rogue_hd_tatooine_wide_sky.zip`.
+
+## Levels with the bolder pass
+
+The base pack smooths fine grain away, which shows most on snow and sand. A level with its own build script gets the
+`--strong` recipes and joined ground tiles instead:
+
+| Level | Script | Pack |
+|---|---|---|
+| 0 Mos Eisley | `tools/hd/build_tatooine.sh` | `a_rogue_hd_tatooine.zip` |
+| 18 Battle of Hoth | `tools/hd/build_hoth.sh` | `a_rogue_hd_hoth.zip`, made on top of `a_rogue_hd_tatooine_wide_sky.zip`, so it holds that pack's work too |
+
+To add a level:
+
+1. Make its ground sheet: `python3 tools/hd/ground_layout.py assets/blob/files i tools/hd/hoth_layout.json`. The level is
+   the character in its `lv_` folder name: 0 to 9, then `a` for 10 to `k` for 20.
+2. Copy `build_hoth.sh`, and list the level's model textures in it. `RS64_ASSET_TRACE=1` with `--mission <level>` prints
+   the size of each texture file the level loads, which tells you which files they are.
+3. Run it on the newest pack, so earlier levels and the joined skies are kept. Leave the level's sky out.
