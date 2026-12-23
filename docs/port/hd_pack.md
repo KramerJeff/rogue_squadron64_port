@@ -15,10 +15,11 @@ intended; without a pack, or with HD TEXTURES off, WIDESCREEN OFF still shows th
 |---|---|---|---|---|
 | `title`, `back1` to `back7` | title, main menu, results | 512x448 | 640x448 | 800x448 |
 | `credits` | credits | 640x300 | 640x300 | 656x300 |
-| `music`, `team` | Concert Hall | 512x300 | 512x300 | 524x300 |
+| `music`, `team` | Concert Hall | 512x300 | 512x300 | 528x300 |
 | `planet_0` to `planet_3` | opening crawls | 640x128 | 640x128 | 656x128 |
 
-The sizes are rounded up a little. The exact width is `original x display shape / (4/3) / zoom`: the original covers a 4:3
+The sizes are rounded up, `music` and `team` to a width MENU ART can cut cleanly (below). The
+exact width is `original x display shape / (4/3) / zoom`: the original covers a 4:3
 screen, and with WIDESCREEN on the picture is zoomed. The title shows 221 of 240 lines, zoom 240 / 221, so it needs 629 at 16:9
 and 786 at FILL. The other screens show 147 lines, zoom 240 / 147 at FILL, so they need 653 (from 640) and 522 (from 512); at
 16:9 their zoom stops where the original already fills the width.
@@ -46,10 +47,10 @@ Menus and text do not move.
 
 The settings panel's GRAPHICS page has a row MENU ART (`menu_art=wide|original` in `settings.ini`). WIDE, the default,
 shows the wide art as above. ORIGINAL shows only the middle of each backdrop, the N64 picture's size, with black sides,
-exactly as a pack without wide art does. It applies from the next frame the game draws; no restart. It changes nothing with
-WIDESCREEN off, with HD TEXTURES off, without a pack, or for a picture that is not wide.
+as a pack without wide art does. It needs no restart; the first one or two frames after the panel closes can still show the
+old choice. It changes nothing with WIDESCREEN off, with HD TEXTURES off, without a pack, or for a picture that is not wide.
 
 ORIGINAL cuts the middle out of the picture and out of its smaller copies. An ASTC picture can be cut only on its 4-pixel
 blocks, and each smaller copy halves the side. So make each side a multiple of 32 pixels, better 64: at 4x scale that is
-8 or 16 N64 columns. The 144 columns of an 800 wide title are fine. The 6 columns of a 524 wide `music` or `team` leave
-only one smaller copy, which can look rough at RESOLUTION N64; 528 wide (8 columns) leaves three.
+8 or 16 N64 columns. The 144 columns of an 800 wide title are fine. The 8 columns of a 528 wide `music` or `team` leave
+three smaller copies; 524 wide (6 columns) leaves only one, which can look rough at RESOLUTION N64.

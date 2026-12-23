@@ -409,9 +409,11 @@ Select and the desktop's F3 cannot be bound. The D-pad keeps working as the N64 
 
 ## Menu art
 
-The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows when the panel closes. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
 
 ### Owner check (menu art)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and ORIGINAL (decisions.md, "Owner check on the Thor").
 
 1. With WIDESCREEN at FILL and HD TEXTURES on, open the panel (Select) on the main menu and set MENU ART to ORIGINAL.
 2. Close the panel with B: the sides should be black and the middle unchanged.
@@ -423,6 +425,8 @@ The GRAPHICS page's last row, MENU ART (WIDE or ORIGINAL; `menu_art=wide|origina
 The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.
 
 ### Owner check (LOOK page)
+
+Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there. The steps below were not reported one by one.
 
 1. Open the panel (Select) and press RB until LOOK is in brackets.
 2. Press right on PRESET to show REMASTER, then close the panel with B.

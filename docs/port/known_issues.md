@@ -54,6 +54,6 @@ struct layout, never seen in a run), `test` (a test fails).
 | A World Devastator falling after a player shoots its parts off (level 15), and the tilt before it falls. | Seen only with three parts marked dead by a debug edit; the tilt and the win were not seen. | 2026-12-22 |
 | A World Devastator's turrets on screen (level 15). | Their spawning, aiming and firing were seen only as log lines of a run; no picture shows them, and no player has shot one. | 2026-12-22 |
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
-| Every full-screen change on the Thor itself. | Only seen in desktop screenshots. | 2026-12-22 |
-| MENU ART changed in the open panel during a run. | The switch between two frames is unit-tested, and each value is tested in the game from its start; input scripts cannot open the panel. | 2026-12-22 |
+| The full-screen changes on the Thor itself, other than the menu wipe and the wide pack backdrops, which the owner saw there on 2026-12-22. | Only seen in desktop screenshots. | 2026-12-22 |
+| MENU ART changed in the open panel during a run. | The switch between two frames is unit-tested, and each value is tested in the game from its start; input scripts cannot open the panel. The owner has not yet said whether this was tried on the Thor. | 2026-12-22 |
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |

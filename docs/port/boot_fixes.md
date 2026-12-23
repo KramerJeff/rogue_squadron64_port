@@ -532,6 +532,7 @@ one late final wakeup (decisions.md, 3c audio clock).
 | File | What | Status |
 |---|---|---|
 | `port/tests/test_os_ai.c` | the buffer-rate, drift, event and length cases checked wall-clock windows a few ms wide, narrower than scheduler delays under load | fixed: `rs64_ai_set_clock` (`port/src/os/ai.c`) lets the test drive a fake clock; the deadlines must chain exactly when every wakeup is 5 ms late, an underrun must restart from the time the buffer is queued, and one real-clock case only checks that 6 long buffers never finish early or take twice as long; 0 of 50 failures under each load above |
+| `port/tests/test_os_ai.c` | the one real-clock case kept an upper bound of twice the expected time, which a busy machine broke in a full `ctest -j4` run on 2026-12-22 (1045.8 ms for 418.0) | fixed: the real clock is checked only for finishing early (`real_clock_never_finishes_early`). What the upper bound was for is proved without timing: on the fake clock every buffer waits once for the end of the last (`every_buffer_waits_for_its_end`) and ends at the exact time (`deadlines_chain_despite_late_wakeups`), and with the real clock the end time asked for lies between two readings taken around it (`real_clock_gives_the_end_time`). A case is stopped as hung after 60 s, not 5. With 600 busy loops on 12 cores, 4 at a time: 0 of 40 runs failed, 1 of 40 with the old test; held still for 1.5 s mid-run: 0 of 3 against 3 of 3. Devices that never wait, run at half or double speed, restart from the wakeup, read another clock or sleep too long all fail |
 
 ### Code first met when flying by hand (Task 3)
 
@@ -853,6 +854,8 @@ cutscene camera is off its target.
 The owner saw several vertical lines on the Thor (16:9, HD textures on) during the transition after START. On the
 desktop at 1920x1080 a wipe from right to left (the game picks the direction at random) showed a line of the old
 picture, one or two pixels wide, at one tile column after another, and a strip four pixels wide at the right edge.
+The owner saw the fixed wipe on the Thor on 2026-12-22 (START transition, 16:9, HD textures on, build aa5a8022):
+"everything there looks good".
 
 | File | What | Why | Test |
 |---|---|---|---|

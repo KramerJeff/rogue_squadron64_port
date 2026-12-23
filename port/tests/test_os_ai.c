@@ -15,6 +15,7 @@
 
 #define NS_PER_S 1000000000LL
 #define NS_PER_MS 1000000LL
+#define HANG_S 60
 
 static OSMesgQueue queue;
 static OSMesg queue_buf[64];
@@ -55,6 +56,20 @@ static void fake_sleep_until(const struct timespec *t) {
         pthread_cond_wait(&fake_changed, &fake_lock);
     }
     pthread_mutex_unlock(&fake_lock);
+}
+
+static int sleeps_so_far(void) {
+    int n;
+    pthread_mutex_lock(&fake_lock);
+    n = sleeps;
+    pthread_mutex_unlock(&fake_lock);
+    return n;
+}
+
+static long long real_ns(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * NS_PER_S + t.tv_nsec;
 }
 
 static long long wait_for_sleep(int n) {
@@ -159,7 +174,53 @@ static void case_underrun_restarts_from_now(void) {
     exit(0);
 }
 
-static void case_real_clock_paces_in_real_time(void) {
+static void case_every_buffer_waits_for_its_end(void) {
+    OSMesg m;
+    int queued = 2;
+    int k;
+    use_fake_clock();
+    events_on();
+    released = 6;
+    osAiSetFrequency(22050);
+    osAiSetNextBuffer(buffers[0], 0x300);
+    osAiSetNextBuffer(buffers[1], 0x300);
+    for (k = 1; k <= 6; k++) {
+        osRecvMesg(&queue, &m, OS_MESG_BLOCK);
+        if (sleeps_so_far() < k - 1) {
+            fprintf(stderr, "buffer %d started after %d waits\n", k, sleeps_so_far());
+            fail("a buffer starts only after the wait for the end of the last one");
+        }
+        if (k >= 2 && queued < 6) {
+            osAiSetNextBuffer(buffers[queued & 3], 0x300);
+            queued++;
+        }
+    }
+    wait_until_ai_idle();
+    if (sleeps_so_far() != 6) {
+        fprintf(stderr, "6 buffers, %d waits\n", sleeps_so_far());
+        fail("one wait for each buffer");
+    }
+    exit(0);
+}
+
+static void case_real_clock_gives_the_end_time(void) {
+    long long before;
+    long long end;
+    long long after;
+    rs64_ai_set_clock(NULL, fake_sleep_until);
+    osAiSetFrequency(22050);
+    before = real_ns();
+    osAiSetNextBuffer(buffers[0], 0x300);
+    end = wait_for_sleep(1) - buffer_ns(1, 0x300, 22050);
+    after = real_ns();
+    if (end < before - 1000 || end > after + 1000) {
+        fprintf(stderr, "the buffer starts at %lld ns, not between %lld and %lld\n", end, before, after);
+        fail("the real clock gives the end time");
+    }
+    exit(0);
+}
+
+static void case_real_clock_never_finishes_early(void) {
     static u8 big[2][0x1800];
     OSMesg m;
     int queued = 2;
@@ -182,9 +243,9 @@ static void case_real_clock_paces_in_real_time(void) {
     }
     wait_until_ai_idle();
     took = now_ms() - start;
-    if (took < expect - 1.0 || took > expect * 2) {
-        fprintf(stderr, "6 buffers took %.1f ms, expected %.1f\n", took, expect);
-        fail("real clock");
+    if (took < expect - 1.0) {
+        fprintf(stderr, "6 buffers took %.1f ms, expected at least %.1f\n", took, expect);
+        fail("the real clock never finishes early");
     }
     exit(0);
 }
@@ -265,14 +326,21 @@ static void case_sink_hears_each_buffer(void) {
 static const FxCase cases[] = {
     {"deadlines_chain_despite_late_wakeups", case_deadlines_chain_despite_late_wakeups},
     {"underrun_restarts_from_now", case_underrun_restarts_from_now},
-    {"real_clock_paces_in_real_time", case_real_clock_paces_in_real_time},
+    {"every_buffer_waits_for_its_end", case_every_buffer_waits_for_its_end},
+    {"real_clock_gives_the_end_time", case_real_clock_gives_the_end_time},
+    {"real_clock_never_finishes_early", case_real_clock_never_finishes_early},
     {"event_when_buffer_starts", case_event_when_buffer_starts},
     {"rejects_third_buffer", case_rejects_third_buffer},
     {"length_counts_down", case_length_counts_down},
     {"sink_hears_each_buffer", case_sink_hears_each_buffer},
 };
 
+static void run_patiently(void (*entry)(void)) {
+    alarm(HANG_S);
+    rs64_os_run(entry);
+}
+
 int main(int argc, char **argv) {
-    int failures = fx_run_cases(cases, sizeof(cases) / sizeof(cases[0]), argc, argv, rs64_os_run);
+    int failures = fx_run_cases(cases, sizeof(cases) / sizeof(cases[0]), argc, argv, run_patiently);
     return failures != 0;
 }

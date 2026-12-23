@@ -688,9 +688,9 @@ TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
 #define CUT_ROWS 16
 #define CUT_LEVELS 4
 
-static u8 *cut_ktx(int width, int first, int astc, u32 *size) {
+static u8 *cut_ktx(int width, int first, int astc, int levels, u32 *size) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
-    u32 at = 80 + 24 * CUT_LEVELS + 4;
+    u32 at = 80 + 24 * (u32)levels + 4;
     u8 *ktx = calloc(1, 0x4000);
     int level;
 
@@ -700,8 +700,8 @@ static u8 *cut_ktx(int width, int first, int astc, u32 *size) {
     wr32(ktx + 20, (u32)width);
     wr32(ktx + 24, CUT_ROWS);
     wr32(ktx + 36, 1);
-    wr32(ktx + 40, CUT_LEVELS);
-    for (level = 0; level < CUT_LEVELS; level++) {
+    wr32(ktx + 40, (u32)levels);
+    for (level = 0; level < levels; level++) {
         int unit = astc ? 4 : 1;
         int columns = ((width >> level) + unit - 1) / unit;
         int rows = ((CUT_ROWS >> level) + unit - 1) / unit;
@@ -736,49 +736,71 @@ static u8 *cut_ktx(int width, int first, int astc, u32 *size) {
     return ktx;
 }
 
-static void cut_picture(int cut, int astc, float shown, int side) {
+typedef struct {
+    int stored, first, astc, levels;
+    int width, crop_x, n64_width, picture_s;
+    u32 key;
+} CutPicture;
+
+static void show_picture(const CutPicture *p, float shown) {
     u32 size;
-    int stored = cut ? CUT_WIDTH + 2 * side : CUT_WIDTH;
-    u8 *ktx = cut_ktx(stored, cut ? 0 : side, astc, &size);
+    u8 *ktx = cut_ktx(p->stored, p->first, p->astc, p->levels, &size);
     Rs64GfxDraw *d;
 
     begin();
     memset(&textures[0], 0, sizeof(textures[0]));
-    textures[0].width = CUT_WIDTH;
+    textures[0].width = (u16)p->width;
     textures[0].height = CUT_ROWS;
-    textures[0].n64_width = CUT_WIDTH;
+    textures[0].n64_width = (u16)p->n64_width;
     textures[0].n64_height = CUT_ROWS;
     textures[0].clamp_s = textures[0].clamp_t = 1;
-    textures[0].crop_x = (u16)(cut ? side : 0);
+    textures[0].crop_x = (u16)p->crop_x;
     textures[0].ktx2 = ktx;
     textures[0].ktx2_size = size;
-    textures[0].key = 0xC07000 + (u32)(cut + astc * 2 + side * 4);
+    textures[0].key = p->key;
     frame.texture_count = 1;
     d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
     d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
     d->texture_count = 1;
     d->texture[0] = 0;
     d->st_in_texels = 1;
+    d->picture_s[0] = (float)p->picture_s;
     screen_quad(0, 0, shown, shown / 2, CUT_WIDTH, CUT_ROWS, 255, 255, 255, 255);
     render();
     free(ktx);
     textures[0].ktx2 = NULL;
 }
 
+static void cut_picture(int cut, int astc, float shown, int side, int levels) {
+    CutPicture p = {CUT_WIDTH, side, astc, levels, CUT_WIDTH, 0, CUT_WIDTH, 0, 0};
+
+    if (cut) {
+        p.stored += 2 * side;
+        p.first = 0;
+        p.crop_x = side;
+    }
+    p.key = 0xC07000 + (u32)(cut + astc * 2 + side * 4 + levels * 0x1000);
+    show_picture(&p, shown);
+}
+
+static int astc_works(void) {
+    const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+    return extensions != NULL && strstr(extensions, "GL_KHR_texture_compression_astc_ldr") != NULL;
+}
+
 TEST(a_cut_picture_is_the_picture_without_its_sides) {
     static const float sizes[] = {64, 41, 20, 11, 6};
     static u8 want[sizeof(pixels)];
-    const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
-    int with_astc = extensions != NULL && strstr(extensions, "GL_KHR_texture_compression_astc_ldr") != NULL;
+    int with_astc = astc_works();
     int astc;
     int i;
 
     for (astc = 0; astc <= with_astc; astc++) {
         for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++) {
-            cut_picture(0, astc, sizes[i], CUT_WIDE);
+            cut_picture(0, astc, sizes[i], CUT_WIDE, CUT_LEVELS);
             memcpy(want, pixels, sizeof(want));
             check(want[1] != want[0] || want[2] != 0, "the picture is drawn");
-            cut_picture(1, astc, sizes[i], CUT_WIDE);
+            cut_picture(1, astc, sizes[i], CUT_WIDE, CUT_LEVELS);
             checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s at %.0f pixels: cut and stored alone are the same",
                    astc ? "ASTC" : "RGBA", sizes[i]);
         }
@@ -787,19 +809,45 @@ TEST(a_cut_picture_is_the_picture_without_its_sides) {
 }
 
 TEST(a_cut_picture_uses_only_the_levels_that_split_cleanly) {
+    static const float sizes[] = {32, 16, 8, 4};
+    static const int sides[] = {2, 8};
     static u8 want[sizeof(pixels)];
+    int with_astc = astc_works();
+    int astc;
+    int i;
 
-    cut_picture(0, 0, 32, 2);
-    memcpy(want, pixels, sizeof(want));
-    cut_picture(1, 0, 32, 2);
-    check(memcmp(want, pixels, sizeof(want)) == 0, "level 0 is right");
-    cut_picture(0, 0, 16, 2);
-    memcpy(want, pixels, sizeof(want));
-    cut_picture(1, 0, 16, 2);
-    check(memcmp(want, pixels, sizeof(want)) == 0, "level 1 is right");
-    cut_picture(1, 0, 4, 2);
-    checkf(pixel(1, 1)[0] + pixel(1, 1)[1] == 255, "a small picture still draws from the last clean level, not %d,%d",
-           pixel(1, 1)[0], pixel(1, 1)[1]);
+    for (astc = 0; astc <= with_astc; astc++) {
+        for (i = 0; i < 4; i++) {
+            cut_picture(0, astc, sizes[i], sides[astc], 2);
+            memcpy(want, pixels, sizeof(want));
+            cut_picture(1, astc, sizes[i], sides[astc], CUT_LEVELS);
+            checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s at %.0f pixels: only the two clean levels are used",
+                   astc ? "ASTC" : "RGBA", sizes[i]);
+        }
+    }
+}
+
+TEST(a_picture_that_cannot_be_cut_as_its_index_says_shows_its_middle) {
+    static const struct {
+        const char *what;
+        CutPicture cut, whole;
+    } cases[] = {
+        {"narrower than the index says", {80, 0, 0, 4, 32, 64, 32, 8, 0xC17001}, {80, 0, 0, 4, 80, 0, 160, 72, 0xC17002}},
+        {"wider than the index says", {96, 0, 0, 4, 32, 8, 32, 0, 0xC17003}, {96, 0, 0, 4, 96, 0, 48, 8, 0xC17004}},
+        {"ASTC whose side is inside a block", {36, 0, 1, 1, 32, 2, 32, 0, 0xC17005}, {36, 0, 1, 1, 36, 0, 36, 2, 0xC17006}},
+    };
+    static u8 want[sizeof(pixels)];
+    int count = astc_works() ? 3 : 2;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        show_picture(&cases[i].whole, 40);
+        memcpy(want, pixels, sizeof(want));
+        check(want[0] != 255 || want[1] != 255, "the whole picture is drawn");
+        show_picture(&cases[i].cut, 40);
+        checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s: the middle of the whole picture shows, not %d,%d,%d",
+               cases[i].what, pixel(4, 4)[0], pixel(4, 4)[1], pixel(4, 4)[2]);
+    }
 }
 
 static u8 display[128 * SIZE * 4];

@@ -23,6 +23,8 @@
 #define WRAPS 3
 #define MIN_FILTERS 3
 #define SAMPLERS (WRAPS * WRAPS * MIN_FILTERS * 2 * 2)
+#define UPLOAD_MIPS 1
+#define UPLOAD_WHOLE 2
 #define DEFAULT_WIDTH 320
 #define DEFAULT_HEIGHT 240
 
@@ -30,7 +32,7 @@ typedef struct {
     u64 key;
     u16 width, height;
     GLuint name;
-    u8 has_mips;
+    u8 upload_flags;
     u8 pack;
     u32 last_used;
 } CachedTexture;
@@ -45,7 +47,7 @@ typedef struct {
     u32 ring;
     GLuint white;
     GLuint *frame_textures;
-    u8 *frame_texture_mips;
+    u8 *frame_texture_flags;
     u32 frame_texture_cap;
     struct DrawState *states;
     u32 state_cap;
@@ -239,7 +241,7 @@ static int upload_middle(const Rs64GfxTexture *t, const u8 *data, const Rs64Ktx2
         }
         free(middle);
     }
-    return count > 1 ? 1 : 0;
+    return count > 1 ? UPLOAD_MIPS : 0;
 }
 
 static int upload_ktx2(const Rs64GfxTexture *t) {
@@ -272,9 +274,11 @@ static int upload_ktx2(const Rs64GfxTexture *t) {
         return -1;
     }
     if (t->crop_x != 0) {
-        int mips = upload_middle(t, ktx_data, &kinfo, levels);
-        free(owned_ktx);
-        return mips;
+        int flags = upload_middle(t, ktx_data, &kinfo, levels);
+        if (flags >= 0) {
+            free(owned_ktx);
+            return flags;
+        }
     }
     RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
     RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(kinfo.level_count - 1));
@@ -289,7 +293,7 @@ static int upload_ktx2(const Rs64GfxTexture *t) {
         }
     }
     free(owned_ktx);
-    return kinfo.level_count > 1 ? 1 : 0;
+    return (kinfo.level_count > 1 ? UPLOAD_MIPS : 0) | (t->crop_x != 0 ? UPLOAD_WHOLE : 0);
 }
 
 static u32 slot_of(u64 key, u16 width, u16 height, u32 cap) {
@@ -373,17 +377,17 @@ static CachedTexture *new_texture(DrawCache *cache, const Rs64GfxTexture *t) {
     return &cache->textures[at];
 }
 
-static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips) {
+static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_flags) {
     CachedTexture *slot = find_texture(cache, t);
 
     if (slot != NULL) {
         slot->last_used = cache->frame_number;
-        *out_has_mips = slot->has_mips;
+        *out_flags = slot->upload_flags;
         return slot->name;
     }
     slot = new_texture(cache, t);
     if (slot == NULL) {
-        *out_has_mips = 0;
+        *out_flags = 0;
         return cache->white;
     }
     rs64_perf_count(RS64_PERF_TEX_UPLOADS, 1);
@@ -393,13 +397,13 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips
     slot->last_used = cache->frame_number;
     RS64_GL(glBindTexture)(GL_TEXTURE_2D, slot->name);
     RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
-    slot->has_mips = 0;
+    slot->upload_flags = 0;
     slot->pack = t->ktx2 != NULL || t->hd_key[0] != '\0';
     if (t->ktx2 != NULL || t->hd_key[0] != '\0') {
-        int mips = upload_ktx2(t);
-        if (mips >= 0) {
-            slot->has_mips = (u8)mips;
-            *out_has_mips = slot->has_mips;
+        int flags = upload_ktx2(t);
+        if (flags >= 0) {
+            slot->upload_flags = (u8)flags;
+            *out_flags = slot->upload_flags;
             return slot->name;
         }
         RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
@@ -410,7 +414,7 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, u8 *out_has_mips
         static const u8 fallback_white[4] = {255, 255, 255, 255};
         RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, fallback_white);
     }
-    *out_has_mips = 0;
+    *out_flags = 0;
     return slot->name;
 }
 
@@ -419,16 +423,16 @@ static void upload_frame_textures(DrawCache *c, const Rs64GfxFrame *f) {
 
     if (f->texture_count > c->frame_texture_cap) {
         GLuint *grown = realloc(c->frame_textures, f->texture_count * sizeof(*grown));
-        u8 *grown_mips;
+        u8 *grown_flags;
         if (grown == NULL) {
             return;
         }
         c->frame_textures = grown;
-        grown_mips = realloc(c->frame_texture_mips, f->texture_count * sizeof(*grown_mips));
-        if (grown_mips == NULL) {
+        grown_flags = realloc(c->frame_texture_flags, f->texture_count * sizeof(*grown_flags));
+        if (grown_flags == NULL) {
             return;
         }
-        c->frame_texture_mips = grown_mips;
+        c->frame_texture_flags = grown_flags;
         c->frame_texture_cap = f->texture_count;
     }
     for (i = 0; i < f->texture_count; i++) {
@@ -439,13 +443,13 @@ static void upload_frame_textures(DrawCache *c, const Rs64GfxFrame *f) {
     }
     for (i = 0; i < f->texture_count; i++) {
         const Rs64GfxTexture *t = &f->textures[i];
-        u8 mips = 0;
+        u8 flags = 0;
         if ((t->rgba != NULL || t->ktx2 != NULL || t->hd_key[0] != '\0') && t->width != 0 && t->height != 0) {
-            c->frame_textures[i] = upload(c, t, &mips);
+            c->frame_textures[i] = upload(c, t, &flags);
         } else {
             c->frame_textures[i] = c->white;
         }
-        c->frame_texture_mips[i] = mips;
+        c->frame_texture_flags[i] = flags;
     }
 }
 
@@ -511,7 +515,9 @@ static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
         float to_texel_t = d->st_in_texels ? 1.0f : d->texture_scale_t / 65536.0f / 32.0f;
         float w = t != NULL ? (t->n64_width != 0 ? t->n64_width : t->width) : 1.0f;
         float h = t != NULL ? (t->n64_height != 0 ? t->n64_height : t->height) : 1.0f;
-        u8 mips = t != NULL ? c->frame_texture_mips[index] : 0;
+        u8 flags = t != NULL ? c->frame_texture_flags[index] : 0;
+        int mips = (flags & UPLOAD_MIPS) != 0;
+        float side = flags & UPLOAD_WHOLE ? t->crop_x * w / t->width : 0.0f;
         float ms = to_texel_s * shift_scale(tile->shifts);
         float mt = to_texel_t * shift_scale(tile->shiftt);
         float centre = filter == GL_LINEAR && !d->screen_space ? 0.5f : 0.0f;
@@ -529,9 +535,10 @@ static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
                                                 linear && mips ? 2 : linear, linear, mips && max_aniso > 1.0f)
                                       : sampler(2, 2, 0, 0, 0);
         }
+        w += 2 * side;
         k->tc[i][0] = ms / w;
         k->tc[i][1] = mt / h;
-        k->tc[i][2] = (centre + d->picture_s[i] - tile->uls / 4.0f) / w;
+        k->tc[i][2] = (centre + side + d->picture_s[i] - tile->uls / 4.0f) / w;
         k->tc[i][3] = (centre + d->picture_t[i] - tile->ult / 4.0f) / h;
     }
 }
@@ -1133,7 +1140,7 @@ void rs64_gles_target_destroy(Rs64GlesTarget *t) {
     delete_target_objects(t);
     free(t->cache.textures);
     free(t->cache.frame_textures);
-    free(t->cache.frame_texture_mips);
+    free(t->cache.frame_texture_flags);
     free(t->cache.states);
     free(t->cache.staging);
     free(t);
