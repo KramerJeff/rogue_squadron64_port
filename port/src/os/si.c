@@ -10,10 +10,17 @@
 
 void (*rs64_cont_read_hook)(OSContPad *pad);
 void (*rs64_cont_consume_hook)(void);
+int (*rs64_cont_fresh_hook)(OSContPad *pad);
 
 void rs64_cont_consumed(void) {
     if (rs64_cont_consume_hook != NULL) {
         rs64_cont_consume_hook();
+    }
+}
+
+void rs64_cont_fresh(void *pad) {
+    if (rs64_cont_fresh_hook != NULL) {
+        rs64_cont_fresh_hook(pad);
     }
 }
 

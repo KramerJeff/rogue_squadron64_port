@@ -135,3 +135,14 @@ TEST(test_the_mission_step_hook_sees_every_frame) {
     expect_int("the hook is called on each step", hook_calls, 2);
     expect_int("the hook gets the frame number", hook_frame, 2);
 }
+
+TEST(test_a_fixed_step_stands_for_whole_retraces) {
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
+    rs64_frame_rate_set_in_flight(1);
+    expect_int("retraces at 30 in flight", rs64_frame_rate_fixed_retraces(), 2);
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_60);
+    expect_int("retraces at 60 in flight", rs64_frame_rate_fixed_retraces(), 1);
+    rs64_frame_rate_set_in_flight(0);
+    expect_int("retraces at 60 in the menus", rs64_frame_rate_fixed_retraces(), 2);
+    rs64_settings_set(RS64_SET_FRAME_RATE, RS64_FPS_30);
+}

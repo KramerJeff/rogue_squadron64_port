@@ -26,6 +26,10 @@ float rs64_frame_rate_fixed_step(void) {
     return flying_at_60(in_flight) ? 1.0f / 60.0f : 1.0f / 30.0f;
 }
 
+int rs64_frame_rate_fixed_retraces(void) {
+    return (int)(rs64_frame_rate_fixed_step() * 60.0f + 0.5f);
+}
+
 static int half_frames;
 void (*rs64_mission_step_hook)(int frame);
 

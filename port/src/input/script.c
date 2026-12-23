@@ -47,7 +47,9 @@ static int reads;
 static int polled_op = -1;
 static int polled_releasing;
 static int active;
+static int (*per_read)(void);
 static int done;
+static int let_go;
 static char pending[MAX_PENDING][NAME_MAX_LEN];
 static int pending_count;
 static int announced = -1;
@@ -228,6 +230,7 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
 }
 
 static void reset(void) {
+    let_go = 0;
     free(ops);
     ops = NULL;
     op_count = 0;
@@ -337,14 +340,18 @@ static void finish_if_done(void) {
     }
 }
 
-int rs64_script_poll(OSContPad *out) {
-    if (!active) {
-        return 0;
-    }
+static void neutral(OSContPad *out) {
     out->button = 0;
     out->stick_x = 0;
     out->stick_y = 0;
     out->errno = 0;
+}
+
+static int step(OSContPad *out) {
+    if (!active) {
+        return 0;
+    }
+    neutral(out);
     while (op_index < op_count) {
         Op *op = &ops[op_index];
         if (announced != op_index) {
@@ -373,7 +380,7 @@ int rs64_script_poll(OSContPad *out) {
             out->stick_x = op->x;
             out->stick_y = op->y;
         }
-        tick++;
+        tick += per_read ? per_read() : 1;
         if (tick >= op->polls) {
             advance();
         }
@@ -383,7 +390,17 @@ int rs64_script_poll(OSContPad *out) {
     return 1;
 }
 
-void rs64_script_consumed(void) {
+int rs64_script_poll(OSContPad *out) {
+    if (!per_read) {
+        return step(out);
+    }
+    if (active) {
+        neutral(out);
+    }
+    return active;
+}
+
+static void count_read(void) {
     if (!active || op_index >= op_count || ops[op_index].kind != OP_PRESS || polled_op != op_index ||
         polled_releasing != releasing) {
         return;
@@ -396,6 +413,33 @@ void rs64_script_consumed(void) {
         advance();
         finish_if_done();
     }
+}
+
+void rs64_script_consumed(void) {
+    if (!per_read) {
+        count_read();
+    }
+}
+
+void rs64_script_per_read(int (*polls)(void)) {
+    per_read = polls;
+}
+
+int rs64_script_read(OSContPad *out) {
+    if (!per_read) {
+        return 0;
+    }
+    if (!step(out)) {
+        if (!let_go) {
+            return 0;
+        }
+        let_go = 0;
+        neutral(out);
+        return 1;
+    }
+    let_go = 1;
+    count_read();
+    return 1;
 }
 
 int rs64_script_done(void) {

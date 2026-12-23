@@ -1,7 +1,7 @@
 #include "app_start.h"
 #include "debug/debug.h"
 #include "debug/mission_event.h"
-#include "debug/mission_state.h"
+#include "debug/state_print.h"
 
 int main(int argc, char **argv) {
     rs64_debug_install();

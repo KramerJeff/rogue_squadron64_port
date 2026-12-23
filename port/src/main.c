@@ -14,6 +14,7 @@
 #include "gfx/hd_pack.h"
 #include "os/os_internal.h"
 #include "os/si.h"
+#include "frame_rate.h"
 #include "input/input.h"
 #ifndef __ANDROID__
 #include "input/script.h"
@@ -110,6 +111,7 @@ static int load_input(const char *path) {
     }
     rs64_script_echo(stdout);
     rs64_cont_consume_hook = rs64_script_consumed;
+    rs64_cont_fresh_hook = rs64_script_read;
     rs64_os_timeout_hook = input_timed_out;
     return 0;
 }
@@ -466,6 +468,9 @@ int rs64_main(int argc, char **argv) {
     if (mode == RS64_PRESENT_WINDOW) {
         rs64_input_start();
     }
+#ifndef __ANDROID__
+    rs64_script_per_read(rs64_fixed_step() ? rs64_frame_rate_fixed_retraces : NULL);
+#endif
     rs64_cont_read_hook = rs64_input_read;
     rs64_overlay_snapshot();
     rs64_os_run(rs_main);

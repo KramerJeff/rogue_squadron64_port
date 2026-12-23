@@ -406,3 +406,30 @@ TEST(max_fits_the_game_s_own_ground_at_every_angle) {
     draw_step = RS64_DIST_N64;
     terrain_fov = 75.0f;
 }
+
+TEST(level_10_gets_a_fresh_ratio_without_ground) {
+    struct SceneViewCamera cam;
+    static struct TerrainRenderNode node;
+    struct TerrainRenderNode *head = NULL;
+    struct TerrainRenderArg arg;
+    struct NpcContext *ctx[2];
+
+    terrain_setup();
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&node, 0, sizeof(node));
+    cam.fov = 65.0f;
+    node.childNpc = 0xFFFF;
+    ctx[0] = NULL;
+    ctx[1] = (struct NpcContext *)&node;
+    arg.camera = (u8 *)&cam;
+    arg.sceneListHead = &head;
+    draw_step = RS64_DIST_MAX;
+    rs64_draw_ratio(40.0f);
+    gCurrentLevel = 10;
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    checkf(rs64_long_far(38.0f) == 74.0f, "max on level 10 is 2 times, far plane %f", rs64_long_far(38.0f));
+    draw_step = RS64_DIST_N64;
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    checkf(rs64_long_far(38.0f) == 38.0f, "a change of setting is taken up, far plane %f", rs64_long_far(38.0f));
+    gCurrentLevel = 0;
+}

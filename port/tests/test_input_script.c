@@ -211,3 +211,104 @@ TEST(read_prefers_the_script) {
     rs64_input_read(&pad);
     check(rs64_script_done() && pad.button == 0 && pad.errno == 0, "after the script the live pad (neutral here)");
 }
+
+static int polls_in_a_read = 1;
+
+static int read_polls(void) {
+    return polls_in_a_read;
+}
+
+static void expect_reads(int n, u16 button, s8 x, s8 y, const char *what) {
+    int i;
+    int j;
+
+    for (i = 0; i < n; i++) {
+        OSContPad pad;
+        int active;
+
+        for (j = 0; j < i % 4; j++) {
+            memset(&pad, 0x55, sizeof(pad));
+            checkf(rs64_script_poll(&pad) == 1 && pad.button == 0 && pad.stick_x == 0 && pad.stick_y == 0,
+                   "%s, read %d: a poll between reads is neutral", what, i);
+        }
+        memset(&pad, 0x55, sizeof(pad));
+        active = rs64_script_read(&pad);
+        rs64_script_consumed();
+        checkf(active && pad.button == button && pad.stick_x == x && pad.stick_y == y && pad.errno == 0,
+               "%s, read %d: active %d button 0x%04x stick %d,%d", what, i, active, pad.button, pad.stick_x, pad.stick_y);
+    }
+}
+
+TEST(per_read_the_script_moves_only_when_the_game_reads) {
+    OSContPad pad;
+
+    load_ok("wait mission_start\nidle 5\nstick 60 -20 7\npress A 4\nstick -60 0 6\n");
+    rs64_script_per_read(read_polls);
+    expect_reads(9, 0, 0, 0, "waiting");
+    rs64_script_milestone("mission_start");
+    expect_reads(5, 0, 0, 0, "idle");
+    expect_reads(7, 0, 60, -20, "stick");
+    expect_reads(4, A_BUTTON, 0, 0, "press");
+    expect_reads(3, 0, 0, 0, "release");
+    expect_reads(6, 0, -60, 0, "last stick");
+    check(rs64_script_done(), "done after the last read");
+    memset(&pad, 0x55, sizeof(pad));
+    check(rs64_script_read(&pad) == 1 && pad.button == 0 && pad.stick_x == 0 && pad.stick_y == 0,
+          "the first read after the end does not hold the last stick");
+    check(rs64_script_read(&pad) == 0 && rs64_script_poll(&pad) == 0, "the live pad is back");
+    rs64_script_per_read(NULL);
+}
+
+TEST(without_per_read_polls_move_the_script) {
+    OSContPad pad;
+
+    load_ok("stick 60 0 2\n");
+    check(rs64_script_read(&pad) == 0, "a game read leaves the pad to the polls");
+    expect_polls(2, 0, 60, 0, "stick counts polls");
+    check(rs64_script_done(), "done after two polls");
+}
+
+static int frames_of(const char *line, int polls_a_frame, int by_read) {
+    char text[64];
+    OSContPad pad;
+    int frames = 0;
+    int i;
+
+    snprintf(text, sizeof(text), "%s\nstick 1 1 1000\n", line);
+    load_ok(text);
+    polls_in_a_read = polls_a_frame;
+    rs64_script_per_read(by_read ? read_polls : NULL);
+    for (;;) {
+        for (i = 0; i < polls_a_frame; i++) {
+            rs64_script_poll(&pad);
+        }
+        if (by_read) {
+            rs64_script_read(&pad);
+        }
+        rs64_script_consumed();
+        if (pad.stick_x == 1) {
+            break;
+        }
+        frames++;
+    }
+    rs64_script_per_read(NULL);
+    polls_in_a_read = 1;
+    return frames;
+}
+
+TEST(per_read_a_line_covers_as_many_frames_as_with_polls) {
+    static const char *const lines[] = { "idle 10", "idle 20", "idle 30", "idle 60", "stick -100 0 40", "stick 60 0 60", "press A 30" };
+    int polls_a_frame;
+    unsigned i;
+
+    for (polls_a_frame = 1; polls_a_frame <= 2; polls_a_frame++) {
+        for (i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+            int polled = frames_of(lines[i], polls_a_frame, 0);
+            int read = frames_of(lines[i], polls_a_frame, 1);
+
+            checkf(polled == read, "%s at %d polls a frame: %d frames by polls, %d by reads", lines[i], polls_a_frame, polled, read);
+        }
+    }
+    check(frames_of("idle 60", 2, 1) == 30 && frames_of("idle 60", 1, 1) == 60, "idle 60 is one second at 30 and at 60");
+    check(frames_of("idle 15", 2, 1) == 8, "an odd count rounds up");
+}

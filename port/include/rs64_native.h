@@ -48,6 +48,7 @@ void rs64_mission_note(int level, int craft);
 int rs64_first_demo(int current);
 void rs64_overlay_restore(int overlay);
 void rs64_cont_consumed(void);
+void rs64_cont_fresh(void *pad);
 void rs64_exit(int code);
 void rs64_os_idle(void);
 void rs64_swap32(void *p, unsigned long nwords);

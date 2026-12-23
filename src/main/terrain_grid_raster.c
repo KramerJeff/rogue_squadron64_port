@@ -1184,6 +1184,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             if (gCurrentLevel == 10) {
                 farthest = NULL;
                 gTerrainViewDistance = 22.0f;
+                rs64_draw_ratio(0.0f);
             } else {
                 farthest = (void *) (uintptr_t) (u32) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, ((struct SceneViewCamera *) drawArg->camera)->fov);
             }
