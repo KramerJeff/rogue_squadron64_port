@@ -22,6 +22,7 @@ u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 struct player_struct gPlayers[1];
 u32 gMissionMode;
+f32 gMissionElapsedTime;
 
 static struct CameraObject camera;
 
@@ -136,6 +137,7 @@ static void setup(void) {
     gMissionState.completedObjectiveFlags = 0x5;
     gMissionState.hiddenObjectiveFlags = 0x8;
     gHudOpacity = 1.0f;
+    gMissionElapsedTime = 1000.0f;
     vehicle = 1;
     ammo = 12;
 }
@@ -475,17 +477,184 @@ TEST(mission_exit_fade_runs_over_a_paused_mission) {
     gHudFadeColor.a = 0;
 }
 
-TEST(cutscene_fade_is_captured) {
+static void at(f32 time) {
+    gMissionElapsedTime = time;
+    draw();
+}
+
+static int shows(f32 hud_part, f32 logo_part) {
+    Rs64BottomState s = latest();
+
+    return near(s.hud_opacity, hud_part, 1e-3f) && near(s.logo, logo_part, 1e-3f);
+}
+
+TEST(a_mission_fades_in_from_the_logo) {
+    int run;
+
+    for (run = 0; run < 2; run++) {
+        rs64_bottom_mission_ended();
+        setup();
+        at(0.0f);
+        checkf(shows(0.0f, 1.0f), "run %d: a mission starts at the logo", run);
+        at(0.125f);
+        checkf(shows(0.25f, 0.75f), "run %d: a quarter of the way", run);
+        at(0.375f);
+        checkf(shows(0.75f, 0.25f), "run %d: three quarters", run);
+        at(0.5f);
+        checkf(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "run %d: the HUD alone after half a second", run);
+        at(60.0f);
+        checkf(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "run %d: and for the rest of the flight", run);
+    }
+    at(0.25f);
+    check(shows(0.5f, 0.5f), "a clock that starts again is a new mission");
+}
+
+TEST(a_mission_cutscene_fades_to_the_logo_and_back) {
     setup();
     draw();
-    check(latest().hud_opacity == 1.0f, "play: hud opacity 1");
-    gMissionFlags = 0x180;
+    check(shows(1.0f, 0.0f), "flight: the HUD");
+    gMissionFlags = 0x104;
     gHudOpacity = 0.0f;
     draw();
-    check(latest().hud_opacity == 0.0f, "cutscene: hud opacity 0");
-    gHudOpacity = 0.25f;
+    check(shows(1.0f, 0.0f), "the cutscene's first frame does not cut");
+    at(1000.25f);
+    check(shows(0.5f, 0.5f), "half way in a quarter of a second");
+    at(1001.0f);
+    check(latest().hud_opacity == 0.0f && latest().logo == 1.0f, "then the logo alone");
+    gMissionFlags = 0;
+    gHudOpacity = 0.5f;
+    at(1001.25f);
+    check(shows(0.5f, 0.5f), "and back with the game's own HUD fade");
+    gHudOpacity = 1.0f;
+    at(1001.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "to the HUD alone");
+}
+
+static void pause_at(u8 state, f32 fade) {
+    gMissionFlags |= 0x101;
+    hud.dimState = state;
+    ((struct PauseScreenHud *)&hud)->dimFade = fade;
+    gHudOpacity = gHudOpacity > 0.2f ? gHudOpacity - 0.2f : 0.0f;
+    rs64_bottom_capture(&hud, &radar);
+}
+
+static void unpause(void) {
+    gMissionFlags &= ~0x101;
+    hud.dimState = 0;
+    gHudOpacity = 1.0f;
+    rs64_bottom_capture(&hud, &radar);
+}
+
+TEST(a_pause_at_mission_start_lets_the_fade_finish) {
+    u32 seq;
+
+    rs64_bottom_mission_ended();
+    setup();
+    at(0.1f);
+    check(shows(0.2f, 0.8f), "paused a tenth of a second in");
+    gMissionState.numLives[0] = 1;
+    pause_at(1, 0.0f);
+    check(shows(0.2f, 0.8f), "the pause opens on that picture");
+    pause_at(1, 0.2f);
+    check(shows(0.6f, 0.4f), "the fade goes on while the mission clock stands still");
+    pause_at(1, 0.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "and ends at the HUD alone");
+    check(latest().paused == 1 && latest().lives == 3, "over the frozen mission picture");
+    seq = latest().sequence;
+    pause_at(1, 0.9f);
+    pause_at(3, 1.0f);
+    pause_at(2, 0.5f);
+    check(latest().sequence == seq, "then nothing more is published");
+    unpause();
+    check(shows(1.0f, 0.0f) && latest().lives == 1, "resuming keeps the HUD and is live again");
+}
+
+TEST(a_pause_just_after_a_cutscene_ends_at_the_hud) {
+    rs64_bottom_mission_ended();
+    setup();
     draw();
-    check(near(latest().hud_opacity, 0.25f, 1e-4f), "fading: hud opacity follows");
+    gMissionFlags = 0x104;
+    gHudOpacity = 0.0f;
+    at(1001.0f);
+    check(shows(0.0f, 1.0f), "the cutscene shows the logo");
+    gMissionFlags = 0;
+    gHudOpacity = 0.2f;
+    at(1001.1f);
+    check(shows(0.2f, 0.8f), "the HUD is on its way back");
+    pause_at(1, 0.1f);
+    check(shows(0.4f, 0.6f), "the pause does not stop it");
+    pause_at(1, 0.6f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "it ends at the HUD at full strength");
+    unpause();
+}
+
+TEST(resuming_in_mid_fade_goes_on_from_there) {
+    rs64_bottom_mission_ended();
+    setup();
+    at(0.1f);
+    pause_at(1, 0.1f);
+    check(shows(0.4f, 0.6f), "part way when the pause ends");
+    unpause();
+    check(shows(0.4f, 0.6f), "no jump on resuming");
+    at(0.2f);
+    check(shows(0.6f, 0.4f), "the mission clock takes over");
+    at(0.5f);
+    check(latest().hud_opacity == 1.0f && latest().logo == 0.0f, "to the HUD alone");
+}
+
+TEST(a_pause_with_no_fade_publishes_once) {
+    static const u32 flags[2] = {0, 0x80};
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        f32 part = flags[i] == 0 ? 1.0f : 0.0f;
+        u32 seq;
+
+        rs64_bottom_mission_ended();
+        setup();
+        gMissionFlags = flags[i];
+        gHudOpacity = part;
+        draw();
+        seq = latest().sequence;
+        pause_at(1, 0.1f);
+        pause_at(1, 0.6f);
+        pause_at(3, 1.0f);
+        checkf(latest().sequence == seq + 1, "flags %x: only the pause itself is published", flags[i]);
+        checkf(latest().hud_opacity == part && latest().logo == 0.0f, "flags %x: the picture stays", flags[i]);
+        pause_at(2, 0.4f);
+        checkf(latest().sequence == seq + 1, "flags %x: closing the menu publishes nothing", flags[i]);
+    }
+    setup();
+    draw();
+}
+
+TEST(a_hud_hidden_in_flight_brings_no_logo) {
+    static const u32 flags[2] = {0x80, 0x100};
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        setup();
+        draw();
+        gMissionFlags = flags[i];
+        gHudOpacity = 0.5f;
+        at(1000.25f);
+        checkf(shows(0.5f, 0.0f), "flag %x: the HUD fades with the game's", flags[i]);
+        gHudOpacity = 0.0f;
+        at(1010.0f);
+        checkf(latest().hud_opacity == 0.0f && latest().logo == 0.0f, "flag %x: and no logo comes", flags[i]);
+        rs64_bottom_mission_ended();
+    }
+}
+
+TEST(the_clock_alone_publishes_nothing) {
+    u32 seq;
+
+    setup();
+    draw();
+    seq = latest().sequence;
+    at(1000.5f);
+    at(1001.0f);
+    check(latest().sequence == seq, "the same picture later is not drawn again");
 }
 
 #define ROUNDS 10000

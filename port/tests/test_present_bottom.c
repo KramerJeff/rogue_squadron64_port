@@ -11,6 +11,7 @@
 #include "../src/bottom/placement.h"
 #include "../src/png.h"
 #include "../src/present.h"
+#include "../src/settings.h"
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -173,6 +174,30 @@ TEST(screenshot_bottom_writes_a_1240x1080_png) {
         check(0, "screenshot_bottom_writes_a_1240x1080_png: second PNG read");
     }
     free(rgba);
+}
+
+static int wait_built(int want) {
+    int i;
+
+    for (i = 0; i < 2000 && built() < want; i++) {
+        struct timespec t = {0, 1000000L};
+        nanosleep(&t, NULL);
+    }
+    return built();
+}
+
+TEST(a_changed_setting_redraws_a_still_bottom) {
+    int before;
+
+    set_state(0, 9);
+    check(show_frame() && show_frame(), "a_changed_setting_redraws_a_still_bottom: the bottom is still");
+    before = built();
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF);
+    check(wait_built(before + 1) == before + 1, "a_changed_setting_redraws_a_still_bottom: off redraws with no new game frame");
+    rs64_settings_set(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON);
+    check(wait_built(before + 2) == before + 2, "a_changed_setting_redraws_a_still_bottom: on redraws too");
+    check(show_frame() && show_frame() && built() == before + 2,
+          "a_changed_setting_redraws_a_still_bottom: frames after it build nothing");
 }
 
 int main(void) {

@@ -103,14 +103,17 @@ TEST(note_shows_while_effects_are_hidden) {
     Lines lines;
     int sel;
     open_look(1);
-    check(rs64_panel_text(lines, &sel) == 5, "title, preset, note, gap and hint");
+    check(rs64_panel_text(lines, &sel) == 6, "title, preset, note, logo, gap and hint");
     expect_line(lines, 2, "  NO REMASTER EFFECTS YET");
-    expect_line(lines, 3, "");
-    expect_line(lines, 4, "SELECT OR B TO CLOSE");
+    expect_line(lines, 3, "  BOTTOM LOGO               ON");
+    expect_line(lines, 4, "");
+    expect_line(lines, 5, "SELECT OR B TO CLOSE");
     tap(RS64_PAD_DPAD_DOWN);
-    check(rs64_panel_selected() == RS64_SET_LOOK, "down does not select the note");
+    check(rs64_panel_selected() == RS64_SET_BOTTOM_LOGO, "down passes the note");
+    rs64_panel_text(lines, &sel);
+    check(sel == 3, "the logo is the selected line");
     tap(RS64_PAD_DPAD_UP);
-    check(rs64_panel_selected() == RS64_SET_LOOK, "up does not select the note");
+    check(rs64_panel_selected() == RS64_SET_LOOK, "up passes the note");
     rs64_panel_text(lines, &sel);
     check(sel == 1, "the preset is the selected line");
 }
@@ -120,20 +123,21 @@ TEST(note_goes_when_an_effect_shows) {
     int sel;
     open_look(1);
     rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 0);
-    check(rs64_panel_text(lines, &sel) == 6, "one more row");
+    check(rs64_panel_text(lines, &sel) == 7, "one more row");
     expect_line(lines, 2, "  BLOOM                    OFF");
     expect_line(lines, 3, "  REMASTER USES MORE BATTERY");
     hide_effects(0);
     tap(RS64_PAD_DPAD_RIGHT);
-    check(rs64_panel_text(lines, &sel) == 9, "every row");
+    check(rs64_panel_text(lines, &sel) == 10, "every row");
     expect_line(lines, 1, "> PRESET              REMASTER");
     expect_line(lines, 2, "  BLOOM                     ON");
     expect_line(lines, 3, "  HDR                       ON");
     expect_line(lines, 4, "  COLOUR GRADING            ON");
     expect_line(lines, 5, "  SMOOTH FOG                ON");
     expect_line(lines, 6, "  REMASTER USES MORE BATTERY");
-    expect_line(lines, 7, "");
-    expect_line(lines, 8, "SELECT OR B TO CLOSE");
+    expect_line(lines, 7, "  BOTTOM LOGO               ON");
+    expect_line(lines, 8, "");
+    expect_line(lines, 9, "SELECT OR B TO CLOSE");
 }
 
 TEST(effect_edit_shows_custom) {
@@ -154,7 +158,7 @@ TEST(effect_edit_shows_custom) {
     tap(RS64_PAD_RB);
     check(rs64_panel_selected() == RS64_SET_LOOK_HDR, "the page keeps its row");
     hide_effects(1);
-    check(rs64_panel_selected() == RS64_SET_LOOK, "hiding the selected row moves back to PRESET");
+    check(rs64_panel_selected() == RS64_SET_BOTTOM_LOGO, "hiding the selected row moves to the next one shown");
 }
 
 TEST(height_matches_the_lines) {
@@ -198,6 +202,7 @@ TEST(every_character_has_a_glyph) {
 TEST(hiding_a_row_turns_its_effect_off) {
     Lines lines;
     open_look(1);
+    go_to(RS64_SET_LOOK);
     rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 0);
     tap(RS64_PAD_DPAD_RIGHT);
     check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1 && rs64_look_value(RS64_SET_LOOK_HDR) == 0,
@@ -212,4 +217,36 @@ TEST(hiding_a_row_turns_its_effect_off) {
     expect_line(lines, 1, "> PRESET                   N64");
     hide_effects(0);
     check(rs64_settings_get(RS64_SET_LOOK_HDR) == 0, "an effect that lands later was not turned on by the edit");
+}
+
+TEST(bottom_logo_row_changes_only_itself) {
+    char dir[512], path[600];
+    Lines lines;
+    make_temp_dir(dir, sizeof dir, "rs64_panel_look");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    open_look(1);
+    rs64_settings_set_path(path);
+    go_to(RS64_SET_LOOK);
+    tap(RS64_PAD_DPAD_RIGHT);
+    go_to(RS64_SET_BOTTOM_LOGO);
+    tap(RS64_PAD_DPAD_RIGHT);
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF, "right gives OFF at once");
+    rs64_panel_lines(lines);
+    expect_line(lines, 1, "  PRESET              REMASTER");
+    expect_line(lines, 3, "> BOTTOM LOGO              OFF");
+    tap(RS64_PAD_DPAD_LEFT);
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "left gives ON");
+    tap(RS64_PAD_A);
+    check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF, "A steps too");
+    go_to(RS64_SET_LOOK);
+    tap(RS64_PAD_DPAD_RIGHT);
+    rs64_panel_lines(lines);
+    expect_line(lines, 1, "> PRESET                   N64");
+    expect_line(lines, 3, "  BOTTOM LOGO              OFF");
+    tap(RS64_PAD_B);
+    rs64_settings_reset();
+    check(rs64_settings_load(path) == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
+          "closing the panel saved it");
+    rs64_settings_set_path(NULL);
+    rs64_settings_reset();
 }

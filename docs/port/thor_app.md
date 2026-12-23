@@ -333,11 +333,13 @@ frame-time display and both run logs. Still to run on the Thor, in this order (t
 
 Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md`. The Thor's top screen draws the game
 without the radar, objectives, shields, lives and secondary weapon; the bottom screen draws them. On the Thor the app
-shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom is
-plain black outside missions.
+shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom shows
+the game's logo outside flight: in the boot screens, menus, films and results, on the secret level and in cutscenes inside a mission.
+A demo counts as flight and shows the HUD. The logo is read from the ROM, or from the HD pack when one is loaded.
 
-When a level ends (complete, failed or quit from the pause menu), the bottom fades evenly to that black while the black
-swipe crosses the top screen: same start, same half second.
+When a level ends (complete, failed or quit from the pause menu), the bottom fades evenly to the logo while the black
+swipe crosses the top screen: same start, same half second. It also takes half a second to change between the logo
+and the HUD when a mission starts and when a cutscene inside it starts or ends; a pause does not stop that change.
 
 On the desktop the bottom screen opens as a second window. `--one-screen` keeps everything on the top screen as
 before (no second window, the HUD stays on top). `--screenshot-bottom <file>` writes the bottom picture off screen
@@ -447,6 +449,12 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there.
 2. Press right on PRESET to show REMASTER, then close the panel with B.
 3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
 4. The picture should be the same at N64 and REMASTER.
+
+### Bottom logo
+
+BOTTOM LOGO on the same page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and PRESET does not change it. A `settings.ini` from an older build has no such line and means ON.
+
+To check it: in a menu, open LOOK and change BOTTOM LOGO. The logo should go and come back on the bottom screen while the panel is still open, and PRESET should not change.
 
 ## Pacing log
 

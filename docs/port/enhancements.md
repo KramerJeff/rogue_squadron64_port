@@ -72,7 +72,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 - **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
 - **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
 - **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check on 2026-12-20 confirmed 1240x1080.
-- **Logo on the bottom screen outside missions.** Today the bottom is plain black outside missions. Showing the game's logo needs a startup-time image loader on the game thread (milestone 6 Task 5 ruling).
+- **Logo on the bottom screen outside flight: done (2026-12-23).** Full width at normal brightness, from the ROM or the HD pack; BOTTOM LOGO on the LOOK page turns it off (ON by default); it also shows in cutscenes inside a mission (decisions.md, "Bottom screen logo").
 - ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
 - ⚑ **A whole-level map** beside the close-up radar.
 

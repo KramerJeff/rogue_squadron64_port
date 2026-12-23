@@ -694,6 +694,10 @@ void rs64_bottom_read_game(void *hudPtr, void *radarPtr, Rs64BottomState *out) {
     out->in_mission = gCurrentLevel != 0x14;
     out->paused = hud->dimState != 0;
     out->hud_opacity = gHudOpacity;
+    out->mission_time = gMissionElapsedTime;
+    out->pause_time = out->paused ? ((struct PauseScreenHud *)hud)->dimFade : 0.0f;
+    out->cutscene = (gMissionFlags & 4) != 0;
+    out->hud_hidden = (gMissionFlags & 0x180) != 0;
     if (hud->fade > 0.0f && gHudFadeColor.a != 0) {
         out->exit_fade = hud->fade > 0.001f ? 1.0f - hud->fade : 1.0f;
     }

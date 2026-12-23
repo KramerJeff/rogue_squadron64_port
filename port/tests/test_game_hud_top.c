@@ -19,6 +19,7 @@ u16 **gTextureTluts;
 u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
+f32 gMissionElapsedTime;
 
 static struct CameraObject camera;
 

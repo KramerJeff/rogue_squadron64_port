@@ -133,7 +133,7 @@ static void step_value(int dir) {
     if (n <= 0 || hidden[s]) {
         return;
     }
-    if (page == RS64_PANEL_PAGE_LOOK) {
+    if (page == RS64_PANEL_PAGE_LOOK && s != RS64_SET_BOTTOM_LOGO) {
         step_look(s, dir);
         return;
     }
@@ -396,25 +396,30 @@ static int controls_lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS
     return RS64_PANEL_LINES;
 }
 
+static int look_row_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int n, Rs64Setting s, int v,
+                           int *sel_line) {
+    int selected = selection[RS64_PANEL_PAGE_LOOK] == (int)s;
+
+    if (!shown(s, RS64_PANEL_PAGE_LOOK)) {
+        return n;
+    }
+    put_row(lines[n], selected, rs64_settings_label(s), rs64_settings_value_label(s, v));
+    if (selected) {
+        *sel_line = n;
+    }
+    return n + 1;
+}
+
 static int look_lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {
-    int selected = selection[RS64_PANEL_PAGE_LOOK];
     int i;
-    int n = 1;
-    for (i = RS64_SET_LOOK; i < RS64_SET_COUNT; i++) {
-        Rs64Setting s = (Rs64Setting)i;
-        int v = s == RS64_SET_LOOK ? rs64_settings_get(s) : rs64_look_value(s);
-        if (!shown(i, RS64_PANEL_PAGE_LOOK)) {
-            continue;
-        }
-        put_row(lines[n], i == selected, rs64_settings_label(s), rs64_settings_value_label(s, v));
-        if (i == selected) {
-            *sel_line = n;
-        }
-        n++;
+    int n = look_row_locked(lines, 1, RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK), sel_line);
+    for (i = RS64_SET_LOOK + 1; i < RS64_SET_BOTTOM_LOGO; i++) {
+        n = look_row_locked(lines, n, (Rs64Setting)i, rs64_look_value((Rs64Setting)i), sel_line);
     }
     snprintf(lines[n], RS64_PANEL_COLUMNS + 1, "  %s", n == 2 ? "NO REMASTER EFFECTS YET" : "REMASTER USES MORE BATTERY");
-    snprintf(lines[n + 2], RS64_PANEL_COLUMNS + 1, "SELECT OR B TO CLOSE");
-    return n + 3;
+    n = look_row_locked(lines, n + 1, RS64_SET_BOTTOM_LOGO, rs64_settings_get(RS64_SET_BOTTOM_LOGO), sel_line);
+    snprintf(lines[n + 1], RS64_PANEL_COLUMNS + 1, "SELECT OR B TO CLOSE");
+    return n + 2;
 }
 
 static int lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], int *sel_line) {

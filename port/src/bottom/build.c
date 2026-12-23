@@ -6,9 +6,11 @@
 
 #include "../hash.h"
 #include "../quads.h"
+#include "../settings.h"
 #include "art.h"
 #include "build.h"
 #include "layout.h"
+#include "logo.h"
 #include "placement.h"
 
 #define PI 3.14159265f
@@ -503,12 +505,33 @@ static void weapon(Rs64Quads *b, const Rs64BottomState *s) {
     }
 }
 
+static float logo_share(const Rs64BottomState *s) {
+    if (!s->in_mission || s->exit_fade >= 1.0f || s->logo >= 1.0f) {
+        return 1.0f;
+    }
+    return 1.0f - (1.0f - s->logo) * (1.0f - s->exit_fade);
+}
+
+static void logo(Rs64Quads *b, float share) {
+    int on = rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON;
+    int texture = on && share > 0.0f ? rs64_bottom_logo_texture(b->f) : -1;
+
+    if (texture < 0) {
+        return;
+    }
+    b->opacity = share;
+    rs64_quads_image(b, texture, RS64_LAYOUT_LOGO_X, RS64_LAYOUT_LOGO_Y, RS64_LAYOUT_LOGO_X + RS64_LAYOUT_LOGO_W,
+                     RS64_LAYOUT_LOGO_Y + RS64_LAYOUT_LOGO_H, WHITE);
+}
+
 void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
+    float share = logo_share(s);
     Rs64Quads b;
 
     rs64_quads_begin(&b, f, RS64_BOTTOM_W, RS64_BOTTOM_H,
                      s->hud_opacity < 0.0f ? 0.0f : s->hud_opacity > 1.0f ? 1.0f : s->hud_opacity);
-    if (!s->in_mission || s->exit_fade >= 1.0f) {
+    if (share >= 1.0f) {
+        logo(&b, share);
         return;
     }
     if (s->has_radar) {
@@ -524,4 +547,5 @@ void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {
         b.opacity = s->exit_fade;
         rs64_quads_rect(&b, 0, 0, RS64_BOTTOM_W, RS64_BOTTOM_H, BLACK);
     }
+    logo(&b, share);
 }

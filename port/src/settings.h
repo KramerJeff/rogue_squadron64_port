@@ -16,6 +16,7 @@ typedef enum {
     RS64_SET_LOOK_HDR,
     RS64_SET_LOOK_GRADING,
     RS64_SET_LOOK_FOG,
+    RS64_SET_BOTTOM_LOGO,
     RS64_SET_COUNT
 } Rs64Setting;
 
@@ -27,6 +28,7 @@ enum { RS64_DIST_N64, RS64_DIST_FAR, RS64_DIST_MAX };
 enum { RS64_ART_WIDE, RS64_ART_ORIGINAL };
 enum { RS64_FILTER_N64, RS64_FILTER_SHARP };
 enum { RS64_LOOK_N64, RS64_LOOK_REMASTER, RS64_LOOK_CUSTOM };
+enum { RS64_LOGO_ON, RS64_LOGO_OFF };
 
 int rs64_settings_get(Rs64Setting s);
 void rs64_settings_set(Rs64Setting s, int value);
