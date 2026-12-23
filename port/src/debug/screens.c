@@ -5,7 +5,7 @@
 #include "debug.h"
 
 #define STEP (1.0f / 30.0f)
-#define HELD_STEP 1e-6f
+#define HELD_STEP 1e-12f
 
 void rs64_milestone(const char *name);
 
