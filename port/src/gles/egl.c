@@ -6,6 +6,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "grade.h"
 #include "../gfx/hd_pack.h"
 
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
@@ -150,6 +151,7 @@ void rs64_gles_context_lost(void) {
     colour_rb = 0;
     depth_rb = 0;
     rs64_gles_draw_forget();
+    rs64_gles_grade_forget();
     rs64_gles_shader_forget();
     generation++;
 }

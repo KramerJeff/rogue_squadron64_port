@@ -624,3 +624,64 @@ TEST(the_bottom_logo_is_not_part_of_the_preset) {
           "the logo is not an effect");
     rs64_settings_reset();
 }
+
+static void check_toggle(int preset, int other) {
+    char text[2048];
+    char line[32];
+
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK_GRADING, 1);
+    rs64_settings_set(RS64_SET_LOOK, preset);
+    rs64_look_toggle();
+    checkf(rs64_settings_get(RS64_SET_LOOK) == other, "preset %d swaps to %d", preset, other);
+    saved_text(text, sizeof text);
+    snprintf(line, sizeof line, "look=%s\n", preset == RS64_LOOK_N64 ? "n64" : preset == RS64_LOOK_REMASTER ? "remaster" : "custom");
+    checkf(strstr(text, line) != NULL, "a save after a swap keeps preset %d", preset);
+    rs64_look_toggle();
+    checkf(rs64_settings_get(RS64_SET_LOOK) == preset, "preset %d comes back", preset);
+    rs64_settings_reset();
+}
+
+TEST(toggle_swaps_and_keeps_the_saved_preset) {
+    check_toggle(RS64_LOOK_N64, RS64_LOOK_REMASTER);
+    check_toggle(RS64_LOOK_REMASTER, RS64_LOOK_N64);
+    check_toggle(RS64_LOOK_CUSTOM, RS64_LOOK_N64);
+}
+
+TEST(an_empty_custom_swaps_like_n64) {
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_CUSTOM);
+    rs64_look_toggle();
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "CUSTOM with every effect off swaps to REMASTER");
+    rs64_look_toggle();
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "then to N64");
+    rs64_look_toggle();
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "and never back to an empty CUSTOM");
+    rs64_settings_reset();
+}
+
+TEST(the_preset_row_steps_from_what_is_shown) {
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    rs64_look_toggle();
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "right from a swapped N64 gives REMASTER");
+    rs64_look_step(1);
+    rs64_look_toggle();
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER, "a stored N64 swaps to REMASTER");
+    rs64_settings_reset();
+}
+
+TEST(an_older_file_that_uses_y_keeps_it) {
+    static const char *const binds = "bind_a=pad_y\nbind_b=pad_b\n";
+    char text[2048];
+
+    check(load_text("bind_a=pad_x\n") == 1 && rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_Y,
+          "a file without the binding means Y");
+    check(load_text(binds) == 1, "the older file loads");
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_Y && rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_A,
+          "A keeps Y and the toggle takes the input left over");
+    saved_text(text, sizeof text);
+    check(strstr(text, "bind_look=pad_a\n") != NULL, "the file gains the key");
+    rs64_settings_reset();
+}

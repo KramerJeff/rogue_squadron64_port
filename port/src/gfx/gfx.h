@@ -112,6 +112,8 @@ typedef struct Rs64GfxFrame {
     u8 original_art;
     u8 boot_logos;
     u8 area;
+    u8 scene_look;
+    u32 scene_end;
     Rs64ViPlace vi;
     const void *open_state;
     u8 open_terrain;

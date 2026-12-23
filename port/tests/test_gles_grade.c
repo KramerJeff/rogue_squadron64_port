@@ -1,0 +1,293 @@
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
+
+#include <PR/ultratypes.h>
+#include <PR/mbi.h>
+
+#include "../src/gfx/gfx.h"
+#include "../src/gles/gles.h"
+#include "../src/gles/grade.h"
+#include "../src/settings.h"
+
+#define SIZE 64
+#define SMALL 32
+
+#define RS64_TEST_OWN_MAIN
+#include "rs64_test.h"
+
+static const u8 scene[3] = {190, 160, 110};
+static const u8 sky[3] = {70, 120, 200};
+static const u8 black[3] = {0, 0, 0};
+static const u8 hud[3] = {40, 200, 60};
+
+static Rs64GfxVertex vertices[16];
+static Rs64GfxDraw draws[4];
+static Rs64GfxFrame frame;
+static u8 pixels[SIZE * SIZE * 4];
+
+static void begin(int size) {
+    memset(&frame, 0, sizeof(frame));
+    memset(draws, 0, sizeof(draws));
+    frame.vertices = vertices;
+    frame.draws = draws;
+    frame.width = size;
+    frame.height = size;
+}
+
+static void corner(Rs64GfxDraw *d, float x, float y, const u8 rgb[3]) {
+    Rs64GfxVertex *v = &vertices[frame.vertex_count++];
+
+    memset(v, 0, sizeof(*v));
+    v->x = x;
+    v->y = y;
+    v->w = 1;
+    v->r = rgb[0];
+    v->g = rgb[1];
+    v->b = rgb[2];
+    v->a = 255;
+    d->vertex_count++;
+}
+
+static void quad(float x1, float y1, const u8 rgb[3]) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+    Rs64GfxDraw *d = &draws[frame.draw_count++];
+
+    d->othermode_h = G_CYC_1CYCLE | G_TF_POINT;
+    d->othermode_l = G_RM_OPA_SURF | G_RM_OPA_SURF2;
+    d->combine_hi = cc.words.w0 & 0xFFFFFF;
+    d->combine_lo = cc.words.w1;
+    d->texture[0] = d->texture[1] = -1;
+    d->screen_space = 1;
+    d->first_vertex = frame.vertex_count;
+    corner(d, 0, 0, rgb);
+    corner(d, x1, 0, rgb);
+    corner(d, x1, y1, rgb);
+    corner(d, 0, 0, rgb);
+    corner(d, x1, y1, rgb);
+    corner(d, 0, y1, rgb);
+}
+
+static void mark(u8 look) {
+    frame.scene_end = frame.draw_count;
+    frame.scene_look = look;
+}
+
+static void scene_and_hud(int size, const u8 rgb[3], u8 look) {
+    begin(size);
+    quad(size, size, rgb);
+    mark(look);
+    quad(size / 2, size, hud);
+}
+
+static void render(void) {
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(pixels);
+}
+
+static double smooth(double a, double b, double v) {
+    v = fmin(1, fmax(0, (v - a) / (b - a)));
+    return v * v * (3 - 2 * v);
+}
+
+static void expected(const u8 in[3], u8 look, int out[3]) {
+    static const double mos[] = {0.385, 1.09, 1.045, 0.95, 1.02, 0.97, 0.93, 1.07, 1.0, 0.88};
+    static const double hoth[] = {0.28, 0.72, 0.98, 0, 0.90, 0.99, 1.06, 0.955, 1.01, 1.02};
+    const double *n = look == 1 ? mos : hoth;
+    double o[3];
+    double luma;
+    double blue = n[3] * smooth(-0.05, 0.2, (in[2] - in[0]) / 255.0);
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        double v = pow(in[i] / 255.0, n[2]);
+        o[i] = v + (v * v * (3 - 2 * v) - v) * n[0];
+    }
+    luma = 0.2126 * o[0] + 0.7152 * o[1] + 0.0722 * o[2];
+    for (i = 0; i < 3; i++) {
+        double tint = n[4 + i] + (n[7 + i] - n[4 + i]) * smooth(0.1, 0.8, luma);
+        tint += (1 - tint) * blue;
+        out[i] = (int)lround(255 * fmin(1, fmax(0, (luma + (o[i] - luma) * n[1]) * tint)));
+    }
+}
+
+static int pixel_near(int size, int x, int r, int g, int b, int tolerance) {
+    const u8 *p = &pixels[(size / 2 * size + x) * 4];
+    int ok = abs(p[0] - r) <= tolerance && abs(p[1] - g) <= tolerance && abs(p[2] - b) <= tolerance;
+
+    if (!ok) {
+        fprintf(stderr, "  pixel %d is %d,%d,%d, expected %d,%d,%d\n", x, p[0], p[1], p[2], r, g, b);
+    }
+    return ok;
+}
+
+static int graded(int size, const u8 rgb[3], u8 look) {
+    int want[3];
+
+    expected(rgb, look, want);
+    return pixel_near(size, size * 3 / 4, want[0], want[1], want[2], 1);
+}
+
+static int hud_kept(int size) {
+    return pixel_near(size, size / 4, hud[0], hud[1], hud[2], 0);
+}
+
+static int new_context(void) {
+    EGLDisplay d = eglGetCurrentDisplay();
+    EGLSurface s = eglGetCurrentSurface(EGL_DRAW);
+    EGLContext c = eglGetCurrentContext();
+    EGLint id = 0;
+    EGLint n = 0;
+    EGLConfig config;
+    const EGLint context_attrs[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    EGLint config_attrs[] = {EGL_CONFIG_ID, 0, EGL_NONE};
+
+    if (!eglQueryContext(d, c, EGL_CONFIG_ID, &id)) {
+        return 0;
+    }
+    config_attrs[1] = id;
+    if (!eglChooseConfig(d, config_attrs, &config, 1, &n) || n < 1) {
+        return 0;
+    }
+    eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroyContext(d, c);
+    c = eglCreateContext(d, config, EGL_NO_CONTEXT, context_attrs);
+    return c != EGL_NO_CONTEXT && eglMakeCurrent(d, s, s, c);
+}
+
+static void check_scene_and_hud(int size, const char *name) {
+    scene_and_hud(size, scene, 1);
+    render();
+    checkf(graded(size, scene, 1), "%s: the scene is graded", name);
+    checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
+}
+
+TEST(looks_exist_for_two_levels) {
+    int look;
+    int found = 0;
+
+    for (look = 0; look < 256; look++) {
+        found += rs64_grade_for((u8)look) != NULL;
+    }
+    check(found == 2, "looks: two levels have one");
+    check(rs64_grade_for(1) != NULL && rs64_grade_for(19) != NULL, "looks: levels 0 and 18");
+}
+
+TEST(scene_is_graded_and_2d_is_not) {
+    check_scene_and_hud(SIZE, "mos eisley");
+    scene_and_hud(SIZE, scene, 19);
+    render();
+    check(graded(SIZE, scene, 19), "hoth: the scene is graded");
+    check(pixels[3] == 255, "hoth: the picture stays opaque");
+    check(hud_kept(SIZE), "hoth: the 2D keeps its colour");
+}
+
+TEST(blue_sky_is_spared_the_warm_tint) {
+    scene_and_hud(SIZE, sky, 1);
+    render();
+    check(graded(SIZE, sky, 1), "sky: mos eisley follows the formula");
+}
+
+TEST(black_stays_black) {
+    scene_and_hud(SIZE, black, 1);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: mos eisley");
+    scene_and_hud(SIZE, black, 19);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: hoth");
+}
+
+TEST(no_look_changes_nothing) {
+    static const u8 looks[] = {0, 6, 255};
+    size_t i;
+
+    for (i = 0; i < sizeof(looks); i++) {
+        scene_and_hud(SIZE, scene, looks[i]);
+        render();
+        checkf(pixel_near(SIZE, 48, scene[0], scene[1], scene[2], 0), "no look: %d leaves the scene", looks[i]);
+        checkf(hud_kept(SIZE), "no look: %d leaves the 2D", looks[i]);
+    }
+}
+
+TEST(mark_at_either_end) {
+    begin(SIZE);
+    mark(1);
+    quad(SIZE, SIZE, scene);
+    render();
+    check(pixel_near(SIZE, 48, scene[0], scene[1], scene[2], 0), "ends: a mark first grades nothing drawn after it");
+    begin(SIZE);
+    quad(SIZE, SIZE, scene);
+    mark(1);
+    render();
+    check(graded(SIZE, scene, 1), "ends: a mark last grades the whole picture");
+}
+
+TEST(same_frame_twice_is_the_same) {
+    static u8 first[sizeof(pixels)];
+
+    scene_and_hud(SIZE, scene, 1);
+    render();
+    memcpy(first, pixels, sizeof(first));
+    render();
+    check(memcmp(first, pixels, sizeof(first)) == 0, "twice: nothing drifts");
+}
+
+TEST(places_the_scene_leaves_out_do_not_build_up) {
+    static u8 first[sizeof(pixels)];
+    int i;
+
+    begin(SIZE);
+    quad(SIZE, SIZE, scene);
+    render();
+    begin(SIZE);
+    quad(SIZE / 2, SIZE, scene);
+    mark(1);
+    render();
+    memcpy(first, pixels, sizeof(first));
+    for (i = 0; i < 20; i++) {
+        render();
+    }
+    check(memcmp(first, pixels, sizeof(first)) == 0, "left out: twenty more frames change nothing");
+}
+
+TEST(only_the_top_screen_is_graded) {
+    Rs64GlesTarget *t = rs64_gles_target_create(SIZE, SIZE);
+
+    scene_and_hud(SIZE, scene, 1);
+    rs64_gles_draw_frame_to(t, &frame);
+    rs64_gles_target_read_rgba(t, pixels);
+    check(pixel_near(SIZE, 48, scene[0], scene[1], scene[2], 0), "target: another target keeps its colours");
+    rs64_gles_target_destroy(t);
+}
+
+TEST(msaa_grades_too) {
+    rs64_gles_msaa_set(RS64_AA_4X);
+    check_scene_and_hud(SIZE, "4x");
+    rs64_gles_msaa_set(RS64_AA_OFF);
+    check_scene_and_hud(SIZE, "4x off again");
+}
+
+TEST(resize_and_lost_context) {
+    rs64_gles_target_init(SMALL, SMALL);
+    check_scene_and_hud(SMALL, "small");
+    rs64_gles_target_init(SIZE, SIZE);
+    check_scene_and_hud(SIZE, "back to full size");
+    rs64_gles_context_lost();
+    check(new_context(), "a second context is made current");
+    rs64_gles_target_init(SIZE, SIZE);
+    check_scene_and_hud(SIZE, "after a lost context");
+    check(glGetError() == GL_NO_ERROR, "no GL error in the second context");
+}
+
+int main(void) {
+    int r = rs64_gles_offscreen_init(SIZE, SIZE);
+
+    if (r != 0) {
+        return r;
+    }
+    return rs64_test_run();
+}

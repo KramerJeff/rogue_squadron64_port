@@ -6,6 +6,7 @@
 // frameStartReset, setupCameraMatrices (one camera pass), beginFrameDLChunk, submitGfxFrame.
 #include "hob.h"
 #include "common.h"
+#include "levels.h"
 #include "main/scene_slots.h"
 
 #include "PR/sptask.h"
@@ -855,6 +856,7 @@ s32 frameStartReset(void) {
     s32 pass;
     s32 bucket;
 
+    rs64_scene_marks_latch();
     gViewportX0 = 0;
     gViewportY0 = 0;
     gFrameDLChunkLink = NULL;
@@ -965,6 +967,12 @@ s32 beginFrameDLChunk(void) {
                 DL_ENSURE_ROOM();
                 gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
             }
+        }
+        if (rs64_scene_marks() && rs64_far_sky(0)) {
+            DL_ENSURE_ROOM();
+            gDisplayListHead->words.w0 = RS64_SCENE_END_MARK;
+            gDisplayListHead->words.w1 = gCurrentLevel + 1;
+            gDisplayListHead++;
         }
         for (j = gPassOrderedDrawStart[k].lateStart; j < gPassOrderedDrawStart[k].lateEnd; j++) {
             DL_ENSURE_ROOM();
@@ -3831,6 +3839,12 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     gDisplayListHead->words.w0 = RS64_FAR_SKY_MARK;
     gDisplayListHead->words.w1 = rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
     gDisplayListHead++;
+    if (rs64_scene_end_take()) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_SCENE_END_MARK;
+        gDisplayListHead->words.w1 = gCurrentLevel + 1;
+        gDisplayListHead++;
+    }
 
     if (frameStateF32(&gFrameRenderState.fogNear) <= gNearPlane) {
         scale = gNearPlane * 256.0f;

@@ -104,6 +104,10 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
         case OP(G_SPNOOP):
             wide_words += (w0 >> 8) == (RS64_WIDE_MARK_AREA >> 8);
             widescreen_mark(d, w0, w1);
+            if (w0 == RS64_SCENE_END_MARK) {
+                f->scene_end = f->draw_count;
+                f->scene_look = (u8)w1;
+            }
             f->area |= d->area;
             break;
         case OP(G_RDPLOADSYNC):

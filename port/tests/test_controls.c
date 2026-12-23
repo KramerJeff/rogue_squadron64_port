@@ -23,7 +23,7 @@ TEST(startup_state_is_default) {
     static const Rs64Source expected[RS64_N64_COUNT] = {
         RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
         RS64_SRC_START, RS64_SRC_RS_UP, RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
-        RS64_SRC_RB,
+        RS64_SRC_RB,    RS64_SRC_Y,
     };
     int i;
     for (i = 0; i < RS64_N64_COUNT; i++) {
@@ -47,7 +47,7 @@ TEST(defaults_match_today) {
     check(rs64_controls_binding(RS64_N64_CL) == RS64_SRC_RS_LEFT, "default C-LEFT");
     check(rs64_controls_binding(RS64_N64_CR) == RS64_SRC_RS_RIGHT, "default C-RIGHT");
     check(rs64_controls_bound_to(RS64_SRC_X) == RS64_N64_COUNT, "X unbound");
-    check(rs64_controls_bound_to(RS64_SRC_Y) == RS64_N64_COUNT, "Y unbound");
+    check(rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_Y, "default look toggle");
     check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_RB, "default bottom page");
     check(rs64_controls_dead_zone_step() == 3, "default step");
     check(rs64_controls_dead_zone() == 8000, "default dead zone");
@@ -189,4 +189,6 @@ TEST(names) {
     check(rs64_controls_n64_bit(RS64_N64_CR) == R_CBUTTONS, "C-RIGHT bit");
     check(rs64_controls_n64_bit(RS64_N64_PAGE) == 0, "the page button is no N64 button");
     check(strcmp(rs64_controls_button_name(RS64_N64_PAGE), "BOTTOM PAGE") == 0, "page button name");
+    check(rs64_controls_n64_bit(RS64_N64_LOOK) == 0, "the look toggle is no N64 button");
+    check(strcmp(rs64_controls_button_name(RS64_N64_LOOK), "LOOK TOGGLE") == 0, "look toggle name");
 }

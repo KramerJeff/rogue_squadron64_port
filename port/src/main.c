@@ -455,7 +455,6 @@ int rs64_main(int argc, char **argv) {
     }
     rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 1);
     rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
-    rs64_panel_set_hidden(RS64_SET_LOOK_GRADING, 1);
     rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
     fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));
     if (timeout > 0) {

@@ -182,6 +182,29 @@ TEST(far_sky_mark_reaches_the_draw_and_ends) {
     check(frame.draw_count == 1 && frame.draws[0].far_sky == 0, "far sky: a new list starts without it");
 }
 
+TEST(scene_end_records_the_last_mark) {
+    Gfx *list = begin(4);
+    Gfx *p = list;
+    u32 before = rs64_gfx_wide_words();
+
+    fill_screen(&p);
+    cmd(&p, 0x00575402, 1);
+    fill_screen(&p);
+    cmd(&p, 0x00575402, 19);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 3, "scene end: equal draws on both sides of a mark stay apart");
+    check(frame.scene_end == 2, "scene end: the last mark counts");
+    check(frame.scene_look == 19, "scene end: the mark names the look");
+    check(rs64_gfx_wide_words() == before, "scene end: the mark is not a widescreen word");
+    list = begin(2);
+    p = list;
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.scene_look == 0 && frame.scene_end == 0, "scene end: a frame without a mark has none");
+}
 TEST(widescreen_words_are_counted) {
     Gfx *list = begin(7);
     Gfx *p = list;

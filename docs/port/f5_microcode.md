@@ -248,3 +248,9 @@ level cutscenes, 0 for other cameras and menus. Under it, draws with a fixed dep
 depth test, which in effect is only the sky, are put at the far plane (`rs64_gfx_at_far_plane`); screen-space rectangles
 never are. `RS64_GFX_STATS=1` prints their number at exit (`gfx: far sky draws`). The word is also cleared at the start
 of every list.
+
+A fifth word, `w0` 0x00575402 (scene ends), says that the draws after it are 2D; `w1` is the level + 1. It is written only
+while colour grading is on. In flight `renderSceneViewSlots` asks for it at the camera that draws the HUD, and
+`setupCameraMatrices` writes it. In level cutscenes `beginFrameDLChunk` writes it before each pass's late text. The last one
+in a list wins (`scene_end` and `scene_look` in `Rs64GfxFrame`), and the renderer grades what was drawn before it. It is not
+in the 0x005753xx range, so it does not count as a widescreen word.

@@ -3,6 +3,7 @@
 
 #include "bottom/snapshot.h"
 #include "font.h"
+#include "look_toggle.h"
 #include "overlay.h"
 #include "panel.h"
 #include "quads.h"
@@ -11,6 +12,7 @@
 #define FIRST 32
 #define GLYPHS 96
 #define ATLAS_W (GLYPHS * RS64_FONT_W)
+#define LABEL_GAP 16
 #define BLACK RS64_RGBA(0, 0, 0, 255)
 #define SHADOW RS64_RGBA(0, 0, 0, 200)
 #define WHITE RS64_RGBA(255, 255, 255, 255)
@@ -91,13 +93,26 @@ static void panel(Rs64Quads *b, int font, int w, int h) {
     }
 }
 
+static void look_label(Rs64Quads *b, int font, const char *label, int w, int h) {
+    int scale = (w < h ? w : h) / 360;
+    int columns = (int)strlen(label);
+    int at = LABEL_GAP;
+
+    scale = scale < 1 ? 1 : scale > 3 ? 3 : scale;
+    rs64_quads_rect(b, at, at, at + (columns * (RS64_FONT_W + 1) - 1 + 2 * RS64_OVERLAY_MARGIN) * scale,
+                    at + (RS64_FONT_H + 2 * RS64_OVERLAY_MARGIN) * scale, SHADOW);
+    at += RS64_OVERLAY_MARGIN * scale;
+    text(b, rs64_quads_draw(b, font), label, columns, at, at, scale, WHITE);
+}
+
 void rs64_window_text_build(Rs64GfxFrame *f, const Rs64FrameStats *stats, int w, int h, int tw, int th) {
     Rs64Quads b;
+    const char *label = rs64_look_toggle_label();
     int open = rs64_panel_open();
     int font;
 
     rs64_quads_begin(&b, f, w, h, 1.0f);
-    if (stats == NULL && !open) {
+    if (stats == NULL && label == NULL && !open) {
         return;
     }
     font = atlas_texture(f);
@@ -106,6 +121,9 @@ void rs64_window_text_build(Rs64GfxFrame *f, const Rs64FrameStats *stats, int w,
     }
     if (stats != NULL) {
         frame_times(&b, font, stats, w, h, tw, th);
+    }
+    if (label != NULL) {
+        look_label(&b, font, label, w, h);
     }
     if (open) {
         panel(&b, font, w, h);

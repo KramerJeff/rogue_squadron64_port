@@ -2489,6 +2489,7 @@ void renderSceneViewSlots(void) {
         node->cam.scene = node->layers[3];
         save = node->cam.mtx;
         setMat34Identity((void *)&node->cam.mtx);
+        rs64_scene_end_next();
         setupCameraMatrices((struct CameraSetup *)&node->cam.scene);
         node->cam.mtx = save;
     }

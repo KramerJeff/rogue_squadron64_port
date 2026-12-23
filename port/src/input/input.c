@@ -5,6 +5,7 @@
 #include "input.h"
 #include "../bottom/page.h"
 #include "../controls.h"
+#include "../look_toggle.h"
 #include "../panel.h"
 
 #ifndef __ANDROID__
@@ -42,6 +43,7 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     swallowing = rs64_panel_swallowing();
     rs64_bottom_page_input(rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_PAGE)) || (k & RS64_KEY_TAB),
                            swallowing || (k & RS64_KEY_ALT));
+    rs64_look_toggle_input(rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_LOOK)), swallowing);
     if (swallowing) {
         out->button = 0;
         out->stick_x = 0;

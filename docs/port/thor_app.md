@@ -397,11 +397,11 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
 
 1. Press Select to open the panel, then RB or LB to reach CONTROLS.
-2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), LOOK TOGGLE (swaps between the N64 look and the remaster look), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
-6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, 24%, LINEAR, OFF.
+6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, Y to LOOK TOGGLE, 24%, LINEAR, OFF.
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
 Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
@@ -453,7 +453,7 @@ The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `set
 
 ## Look
 
-The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). There are no remaster effects yet, so the page says `NO REMASTER EFFECTS YET` and the picture is the same at every preset. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect can be changed.
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0) and Hoth (level 18) and nothing else yet. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
 
 ### Owner check (LOOK page)
 
@@ -462,8 +462,15 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there.
 1. Open the panel (Select) and press RB until LOOK is in brackets.
 2. Press right on PRESET to show REMASTER, then close the panel with B.
 3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
-4. The picture should be the same at N64 and REMASTER.
+4. In the menus the picture should be the same at N64 and REMASTER.
 
+### Owner check (colour grading and LOOK TOGGLE)
+
+1. With PRESET at N64, fly level 0 (Mos Eisley) and press Y: the colours change at once and `REMASTER` shows in the top left corner for a second. Press Y again: `N64`, and the old colours.
+2. Check that the HUD keeps its colours. Then press Y in the pause menu and in a cutscene.
+3. Do the same on level 18 (Hoth).
+4. Close the app and start it again: PRESET is still what you last chose on the LOOK page, not what Y left.
+5. For the cost, note the GPU time in `RS64_PERF=1` (or AVG in FRAME TIMES) at N64 and at REMASTER in the same place.
 ### Bottom logo
 
 BOTTOM LOGO on the same page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and PRESET does not change it. A `settings.ini` from an older build has no such line and means ON.
