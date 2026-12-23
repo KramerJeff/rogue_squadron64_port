@@ -131,3 +131,35 @@ int rs64t_cloud_run(struct SceneViewCamera *cam, int height, float fov, int fram
     }
     return drawn;
 }
+
+void *rs_malloc(u32 size, u16 flags) {
+    static u8 clouds[sizeof(struct CloudLayers)] __attribute__((aligned(16)));
+
+    (void)flags;
+    return size <= sizeof(clouds) ? clouds : NULL;
+}
+
+u16 *loadAssetAndIterateSubchunks(char *name, char *part, u16 *out, s32 first, s32 flags) {
+    static u16 materials[7];
+
+    (void)name;
+    (void)part;
+    (void)out;
+    (void)first;
+    (void)flags;
+    return materials;
+}
+
+void rs64t_cloud_face(int k, u32 st[4], s16 corner[4][2]) {
+    static struct SkyState walker;
+    struct CloudFace *f;
+    int i;
+
+    loadTopCloudsAsset(&walker);
+    f = &((struct CloudLayers *)walker.particles)->faces[k];
+    __builtin_memcpy(st, (u8 *)f + (f->stuffed_data & 0x3F) * 4, 16);
+    for (i = 0; i < 4; i++) {
+        corner[i][0] = gCloudQuadVertices[f->indices[i]].x;
+        corner[i][1] = gCloudQuadVertices[f->indices[i]].z;
+    }
+}

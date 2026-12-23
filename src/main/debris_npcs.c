@@ -879,10 +879,10 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                         q->vertexIndex0 = j * 2;
                         q->vertexIndex1 = j * 2 + 1;
                         j = (j + 1) % 8;
-                        q->st[0][1] = q->st[1][1] = st;
+                        q->st[0][0] = q->st[1][0] = st;
                         q->vertexIndex3 = j * 2;
                         q->vertexIndex2 = j * 2 + 1;
-                        q->st[2][1] = q->st[3][1] = st - step;
+                        q->st[2][0] = q->st[3][0] = st - step;
                         st -= step;
                         if (c != NULL) {
                             q->col[0].r = q->col[1].r = c->r;
@@ -1255,10 +1255,10 @@ void loadSfxAsset(void) {
         q->flags = 0x9E;
         q->stuffedData = 0x0D0C9005;
         q->material = v;
-        q->st[0][0] = q->st[3][0] = 0;
-        q->st[0][1] = q->st[1][1] = ((7 - i) << 12) / 7;
-        q->st[2][1] = q->st[3][1] = ((6 - i) << 12) / 7;
-        q->st[1][0] = q->st[2][0] = 0x1000;
+        q->st[0][1] = q->st[3][1] = 0;
+        q->st[0][0] = q->st[1][0] = ((7 - i) << 12) / 7;
+        q->st[2][0] = q->st[3][0] = ((6 - i) << 12) / 7;
+        q->st[1][1] = q->st[2][1] = 0x1000;
         q->col[0].r = 0xFF;
         q->col[0].g = 0xFF;
         q->col[0].b = 0xFF;

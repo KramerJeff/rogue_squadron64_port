@@ -19,6 +19,7 @@ s32 gCutsceneFrame;
 RS64_ZERO_STUB(recycleGridCellToFreeList);
 RS64_ZERO_STUB(requestViFlagsClear);
 RS64_ZERO_STUB(requestViFlagsSet);
+RS64_ZERO_STUB(resetMeshFrameStamp);
 RS64_ZERO_STUB(setFogEnabled);
 RS64_ZERO_STUB(slotDispatcherIter);
 RS64_ZERO_STUB(touchGridCell);
@@ -117,6 +118,23 @@ TEST(env_map_uvs_are_words_with_u_high) {
 
 TEST(sky_links_its_meshes_by_their_scene_nodes) {
     check(rs64t_sky_links_meshes(), "sky links the dome and its bodies by their scene nodes");
+}
+
+void rs64t_cloud_face(int k, u32 st[4], s16 corner[4][2]);
+
+TEST(cloud_tiles_run_across_and_away) {
+    u32 st[4];
+    s16 corner[4][2];
+    int k;
+    int i;
+
+    for (k = 0; k < 14; k++) {
+        rs64t_cloud_face(k, st, corner);
+        for (i = 0; i < 4; i++) {
+            u32 want = (corner[i][0] > 0 ? 0x10000000 : 0) | (corner[i][1] > 0 ? 0x1000 : 0);
+            checkf(st[i] == want, "cloud %d corner %d: texture word %08x, want %08x", k, i, (unsigned)st[i], (unsigned)want);
+        }
+    }
 }
 
 u32 gScreenWidth;

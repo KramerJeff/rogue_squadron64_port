@@ -10,3 +10,23 @@ _Static_assert(offsetof(struct DebrisParams, variant) == 0x90, "debris variant a
 _Static_assert(offsetof(struct DebrisParams, noSecondSlot) == 0xA4, "debris second slot flag at 0xA4");
 _Static_assert(sizeof(((struct DebrisParams *)0)->name) == 4, "debris mesh name is a 32-bit arena address");
 _Static_assert(offsetof(struct Rs64DebrisView, item) == offsetof(struct DebrisState, params), "the debug view reads the building's level item");
+
+void rs64t_shadow_face(int texture, int whole, int k, u16 vertex[4], u32 st[4], u8 *alpha) {
+    struct CraftShadow *shadow;
+    u8 *f;
+    u32 layout;
+    int i;
+
+    for (i = 0; i < 14; i++) {
+        gCraftShadowTextureIds[i] = 0x10 + i;
+    }
+    shadow = allocateCraftShadow(1.0f, 1.0f, whole ? texture : 2);
+    shadow->alphaScale = 0.5f;
+    shadow->occlusionTestDelay = 100;
+    updateCraftShadow(NULL, NULL, NULL, shadow);
+    f = (u8 *)&shadow->quads[k];
+    layout = *(u32 *)(f + 4);
+    __builtin_memcpy(vertex, f + ((layout >> 16) & 0xFC), 8);
+    __builtin_memcpy(st, f + (layout & 0x3F) * 4, 16);
+    *alpha = f[((layout >> 10) & 0xFC) + 3];
+}

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rs64_test.h"
@@ -84,4 +85,44 @@ TEST(structure_spawn_reads_its_target_by_name) {
     u16 slot = rs64t_structure_spawn(params, &arg);
     check(slot == 0x21 && arg == (void *)params, "structure spawn picks the handler from its target's type");
     check(target[3] == 0x21, "structure spawn writes the slot into its target");
+}
+
+RS64_ZERO_STUB(resetMeshFrameStamp);
+
+void *rs_malloc(u32 size, u16 flags) {
+    (void)flags;
+    return calloc(1, size);
+}
+
+void zmemcpy(void *to, void *from, u32 size) {
+    memcpy(to, from, size);
+}
+
+void rs64t_shadow_face(int texture, int whole, int k, u16 vertex[4], u32 st[4], u8 *alpha);
+
+static void shadow_faces(int texture, int whole, u32 middle, u32 right, const char *name) {
+    static const u16 want[4][4] = { { 0, 3, 4, 1 }, { 1, 4, 5, 2 }, { 3, 6, 7, 4 }, { 4, 7, 8, 5 } };
+    u16 vertex[4];
+    u32 st[4];
+    u8 alpha;
+    int k;
+    int i;
+
+    for (k = 0; k < 4; k++) {
+        rs64t_shadow_face(texture, whole, k, vertex, st, &alpha);
+        for (i = 0; i < 4; i++) {
+            u32 column = want[k][i] % 3;
+            u32 word = (column == 0 ? 0 : column == 1 ? middle : right) << 16 | (u32)(want[k][i] / 3) * 0x800;
+            checkf(vertex[i] == want[k][i], "%s shadow, face %d corner %d: vertex %u, want %u", name, k, i, vertex[i], want[k][i]);
+            checkf(st[i] == word, "%s shadow, face %d corner %d: texture word %08x, want %08x", name, k, i,
+                   (unsigned)st[i], (unsigned)word);
+        }
+        checkf(alpha == 0x7F, "%s shadow, face %d: alpha %d, want 127", name, k, alpha);
+    }
+}
+
+TEST(craft_shadows_face_up_and_run_across_the_craft) {
+    shadow_faces(2, 0, 0x1000, 0, "mirrored");
+    shadow_faces(5, 1, 0x800, 0x1000, "Falcon");
+    shadow_faces(12, 1, 0x800, 0x1000, "whole");
 }

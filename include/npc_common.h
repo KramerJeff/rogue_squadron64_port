@@ -52,14 +52,15 @@ struct CraftShadowQuad {
     u8 pad0[8];
     s32 tex;  /* 0x08 */
     u8 padC[8];
-    s16 u14;  /* 0x14 */
-    s16 pad16;
-    s16 u18;  /* 0x18 */
-    s16 pad1A;
-    s16 u1C;  /* 0x1C */
-    s16 pad1E;
-    s16 u20;  /* 0x20 */
-    u8 pad22[5];
+    s16 texT0; /* 0x14 */
+    s16 texS0;
+    s16 texT1; /* 0x18 */
+    s16 texS1;
+    s16 texT2; /* 0x1C */
+    s16 texS2;
+    s16 texT3; /* 0x20 */
+    s16 texS3;
+    u8 pad24[3];
     u8 alpha; /* 0x27 */
 }; // size 0x28
 
