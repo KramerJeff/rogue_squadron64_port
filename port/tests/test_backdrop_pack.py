@@ -14,11 +14,14 @@ EARLIEST, LATEST = 0.125, 8.875
 PROGRESS = (EARLIEST, 1.5, FIRST, MILESTONE, LAST, 6.75, LATEST)
 
 
-def wipe(width, height, wide, progress, direction, corner=False, gap=0.0):
+def wipe(width, height, wide, progress, direction, corner=False, gap=0.0, black_sides=False):
     pixels = bytearray()
     for y in range(height):
         for x in range(width):
             column, row = bp.picture_place(x, y, width, height, wide)
+            if black_sides and not (bp.WIPE_WIDTH - bp.ORIGINAL) / 2 <= column < (bp.WIPE_WIDTH + bp.ORIGINAL) / 2:
+                pixels += bytes((0, 0, 0, 255))
+                continue
             place = (column - (bp.WIPE_WIDTH - bp.ORIGINAL) / 2) / COLUMN
             along = place if direction == 0 else COLUMNS - place
             if progress - 2 < along < 0 and progress < 1:
@@ -62,6 +65,13 @@ class WipeFaultsTest(unittest.TestCase):
         for progress in (0.0, 9.0):
             with self.subTest(progress=progress):
                 self.assertEqual(bp.wipe_faults(wipe(*SHAPES[0], progress, 0), False), ["band"])
+
+    def test_lit_sides_fail_only_when_they_should_be_black(self):
+        shape = SHAPES[1]
+        lit = wipe(*shape, MILESTONE, 1)
+        self.assertEqual(bp.wipe_faults(lit, True), [])
+        self.assertEqual(bp.wipe_faults(lit, True, black_sides=True), ["side"])
+        self.assertEqual(bp.wipe_faults(wipe(*shape, MILESTONE, 1, black_sides=True), True, black_sides=True), [])
 
 
 if __name__ == "__main__":

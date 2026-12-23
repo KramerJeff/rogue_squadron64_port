@@ -209,6 +209,55 @@ TEST(test_fill_label_and_file_value) {
     check(rs64_settings_get(RS64_SET_WIDESCREEN) == 2, "widescreen=fill loads as 2");
 }
 
+static int load_text(const char *text) {
+    char dir[512], path[600];
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    write_file(path, text);
+    return rs64_settings_load(path);
+}
+
+TEST(menu_art_defaults_to_wide) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "menu art starts WIDE");
+    check(strcmp(rs64_settings_label(RS64_SET_MENU_ART), "MENU ART") == 0, "the row is MENU ART");
+    check(rs64_settings_values(RS64_SET_MENU_ART) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_WIDE), "WIDE") == 0, "WIDE label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_MENU_ART, RS64_ART_ORIGINAL), "ORIGINAL") == 0, "ORIGINAL label");
+    check(RS64_SET_MENU_ART + 1 == RS64_SET_LOOK, "it is the last row before the LOOK page");
+}
+
+TEST(menu_art_file_values) {
+    rs64_settings_reset();
+    check(load_text("menu_art=original\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL,
+          "menu_art=original loads");
+    check(load_text("menu_art=wide\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "menu_art=wide loads");
+    check(load_text("menu_art=narrow\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE,
+          "an unknown value means WIDE");
+    check(load_text("widescreen=fill\n") == 1 && rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE,
+          "a file without the key means WIDE");
+    rs64_settings_reset();
+}
+
+TEST(menu_art_is_saved_by_name) {
+    char dir[512], path[600], text[2048];
+    size_t n;
+    FILE *f;
+    make_temp_dir(dir, sizeof dir, "rs64_settings");
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
+    check(rs64_settings_save(path) == 1, "save works");
+    f = fopen(path, "rb");
+    n = f != NULL ? fread(text, 1, sizeof text - 1, f) : 0;
+    text[n] = 0;
+    if (f != NULL) {
+        fclose(f);
+    }
+    check(strstr(text, "menu_art=original\n") != NULL, "the file has menu_art=original");
+    rs64_settings_reset();
+}
+
 static const Rs64Setting effects[] = {RS64_SET_LOOK_BLOOM, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG};
 enum { EFFECTS = sizeof(effects) / sizeof(effects[0]) };
 

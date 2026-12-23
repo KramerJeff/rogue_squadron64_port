@@ -22,6 +22,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
+    {"menu_art", "MENU ART", 2, {"wide", "original", 0}, {"WIDE", "ORIGINAL", 0}},
     {"look", "PRESET", 3, {"n64", "remaster", "custom"}, {"N64", "REMASTER", "CUSTOM"}},
     {"look_bloom", "BLOOM", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},

@@ -6797,7 +6797,7 @@ struct ScreenWipeState {
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
 void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, struct TextureContext *oldImage, struct TextureContext *newImage) {
-    wipe->direction = rand() & 1;
+    wipe->direction = rs64_wipe_direction(rand() & 1);
     wipe->progress = 0;
     wipe->oldImage = oldImage;
     wipe->newImage = newImage;

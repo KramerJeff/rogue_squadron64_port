@@ -38,10 +38,11 @@ def picture(width):
     return ktx2(width // SCALE_DOWN, HEIGHT // SCALE_DOWN, bytes(row) * (HEIGHT // SCALE_DOWN))
 
 
-def ramp(red):
+def ramp(red, width):
     w, h = WIPE_WIDTH // SCALE_DOWN, HEIGHT // SCALE_DOWN
-    return ktx2(w, h, bytes(v for y in range(h) for x in range(w)
-                            for v in (red, round(255 * (x + 0.5) / w), round(255 * (y + 0.5) / h), 255)))
+    cut = (WIPE_WIDTH - width) // 2 // SCALE_DOWN
+    return ktx2(w - 2 * cut, h, bytes(v for y in range(h) for x in range(cut, w - cut)
+                                      for v in (red, round(255 * (x + 0.5) / w), round(255 * (y + 0.5) / h), 255)))
 
 
 def write(path, width, pictures):
@@ -111,7 +112,17 @@ def line_columns(image, wide):
     return [x for (_, before), (x, red) in zip(middle, middle[1:]) if abs(red - before) > step]
 
 
-def wipe_faults(image, wide):
+def lit_sides(image, wide):
+    width, height, pixels = image
+    side = (WIPE_WIDTH - ORIGINAL) / 2
+    outside = [x for x in range(width)
+               if not side - 2 < picture_place(x, 0, width, height, wide)[0] < side + ORIGINAL + 2]
+    lit = [x for x in outside if any(max(pixels[(y * width + x) * 4:(y * width + x) * 4 + 3]) > 0 for y in range(height))]
+    print(f"{len(outside)} columns beside the picture, {len(lit)} not black")
+    return bool(lit) or not outside
+
+
+def wipe_faults(image, wide, black_sides=False):
     width, height, pixels = image
     side = (WIPE_WIDTH - ORIGINAL) / 2
     bad = blended = total = 0
@@ -134,6 +145,8 @@ def wipe_faults(image, wide):
     if lines:
         print(f"lines of the other picture at x {lines}")
         faults.append("line")
+    if black_sides and lit_sides(image, wide):
+        faults.append("side")
     return faults
 
 
@@ -141,8 +154,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "write":
         write(sys.argv[2], int(sys.argv[3]), {"title": picture(int(sys.argv[3]))})
     elif sys.argv[1] == "write_wipe":
-        write(sys.argv[2], WIPE_WIDTH, {"title": ramp(0), **{name: ramp(255) for name in BACKS}})
+        wide = int(sys.argv[3])
+        write(sys.argv[2], wide, {"title": ramp(0, wide), **{name: ramp(255, wide) for name in BACKS}})
     elif sys.argv[1] == "check_wipe":
-        sys.exit(1 if wipe_faults(read_png(sys.argv[2]), sys.argv[3] != "off") else 0)
+        sys.exit(1 if wipe_faults(read_png(sys.argv[2]), sys.argv[3] != "off", sys.argv[4] == "black") else 0)
     else:
         sys.exit(check(sys.argv[2], int(sys.argv[3]), sys.argv[4] != "off"))

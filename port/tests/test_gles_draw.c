@@ -1,3 +1,4 @@
+#include <GLES3/gl3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -680,6 +681,125 @@ TEST(hd_ktx2_corrupt_mip_falls_back_cleanly) {
     textures[0].ktx2 = NULL;
 
     check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
+}
+
+#define CUT_WIDE 64
+#define CUT_WIDTH 32
+#define CUT_ROWS 16
+#define CUT_LEVELS 4
+
+static u8 *cut_ktx(int width, int first, int astc, u32 *size) {
+    static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+    u32 at = 80 + 24 * CUT_LEVELS + 4;
+    u8 *ktx = calloc(1, 0x4000);
+    int level;
+
+    memcpy(ktx, magic, 12);
+    wr32(ktx + 12, astc ? RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK : RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 16, 1);
+    wr32(ktx + 20, (u32)width);
+    wr32(ktx + 24, CUT_ROWS);
+    wr32(ktx + 36, 1);
+    wr32(ktx + 40, CUT_LEVELS);
+    for (level = 0; level < CUT_LEVELS; level++) {
+        int unit = astc ? 4 : 1;
+        int columns = ((width >> level) + unit - 1) / unit;
+        int rows = ((CUT_ROWS >> level) + unit - 1) / unit;
+        u32 start = at;
+        int x;
+        int y;
+
+        for (y = 0; y < rows; y++) {
+            for (x = 0; x < columns; x++) {
+                int column = (first >> level) / unit + x;
+                int shade = (column * 37 + y * 11 + level * 60) & 0xFF;
+                if (astc) {
+                    static const u8 plain[8] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+                    memcpy(ktx + at, plain, 8);
+                    ktx[at + 8] = ktx[at + 9] = (u8)shade;
+                    ktx[at + 10] = ktx[at + 11] = (u8)(255 - shade);
+                    ktx[at + 14] = ktx[at + 15] = 255;
+                    at += 16;
+                } else {
+                    ktx[at] = (u8)shade;
+                    ktx[at + 1] = (u8)(255 - shade);
+                    ktx[at + 3] = 255;
+                    at += 4;
+                }
+            }
+        }
+        wr64(ktx + 80 + level * 24, start);
+        wr64(ktx + 88 + level * 24, at - start);
+        wr64(ktx + 96 + level * 24, at - start);
+    }
+    *size = at;
+    return ktx;
+}
+
+static void cut_picture(int cut, int astc, float shown, int side) {
+    u32 size;
+    int stored = cut ? CUT_WIDTH + 2 * side : CUT_WIDTH;
+    u8 *ktx = cut_ktx(stored, cut ? 0 : side, astc, &size);
+    Rs64GfxDraw *d;
+
+    begin();
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = CUT_WIDTH;
+    textures[0].height = CUT_ROWS;
+    textures[0].n64_width = CUT_WIDTH;
+    textures[0].n64_height = CUT_ROWS;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].crop_x = (u16)(cut ? side : 0);
+    textures[0].ktx2 = ktx;
+    textures[0].ktx2_size = size;
+    textures[0].key = 0xC07000 + (u32)(cut + astc * 2 + side * 4);
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, shown, shown / 2, CUT_WIDTH, CUT_ROWS, 255, 255, 255, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+}
+
+TEST(a_cut_picture_is_the_picture_without_its_sides) {
+    static const float sizes[] = {64, 41, 20, 11, 6};
+    static u8 want[sizeof(pixels)];
+    const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+    int with_astc = extensions != NULL && strstr(extensions, "GL_KHR_texture_compression_astc_ldr") != NULL;
+    int astc;
+    int i;
+
+    for (astc = 0; astc <= with_astc; astc++) {
+        for (i = 0; i < (int)(sizeof(sizes) / sizeof(sizes[0])); i++) {
+            cut_picture(0, astc, sizes[i], CUT_WIDE);
+            memcpy(want, pixels, sizeof(want));
+            check(want[1] != want[0] || want[2] != 0, "the picture is drawn");
+            cut_picture(1, astc, sizes[i], CUT_WIDE);
+            checkf(memcmp(want, pixels, sizeof(want)) == 0, "%s at %.0f pixels: cut and stored alone are the same",
+                   astc ? "ASTC" : "RGBA", sizes[i]);
+        }
+    }
+    printf("ASTC pictures %s\n", with_astc ? "checked" : "not supported here, skipped");
+}
+
+TEST(a_cut_picture_uses_only_the_levels_that_split_cleanly) {
+    static u8 want[sizeof(pixels)];
+
+    cut_picture(0, 0, 32, 2);
+    memcpy(want, pixels, sizeof(want));
+    cut_picture(1, 0, 32, 2);
+    check(memcmp(want, pixels, sizeof(want)) == 0, "level 0 is right");
+    cut_picture(0, 0, 16, 2);
+    memcpy(want, pixels, sizeof(want));
+    cut_picture(1, 0, 16, 2);
+    check(memcmp(want, pixels, sizeof(want)) == 0, "level 1 is right");
+    cut_picture(1, 0, 4, 2);
+    checkf(pixel(1, 1)[0] + pixel(1, 1)[1] == 255, "a small picture still draws from the last clean level, not %d,%d",
+           pixel(1, 1)[0], pixel(1, 1)[1]);
 }
 
 static u8 display[128 * SIZE * 4];

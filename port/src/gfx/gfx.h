@@ -31,6 +31,7 @@ typedef struct {
     u32 *rgba;
     u8 *ktx2;
     u32 ktx2_size;
+    u16 crop_x;
     char hd_key[128];
     u64 key;
 } Rs64GfxTexture;
@@ -99,6 +100,7 @@ typedef struct Rs64GfxFrame {
     u32 hd_new;
     u8 hd_all;
     u8 hd_begun;
+    u8 original_art;
     u8 area;
     Rs64ViPlace vi;
     const void *open_state;
