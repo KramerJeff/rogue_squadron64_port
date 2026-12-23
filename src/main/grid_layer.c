@@ -37,7 +37,9 @@ typedef struct SelCell {
     u8 pad16[2];
     s16 x;
     s16 z;
-    u8 pad1C[0x28];
+    u8 pad1C[4];
+    void *faceLinks[2];
+    u8 pad28[0x44 - 0x28];
     u8 *heights;
 } SelCell;
 

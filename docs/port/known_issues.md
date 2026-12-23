@@ -19,15 +19,13 @@ struct layout, never seen in a run), `test` (a test fails).
 | Glow flags are written into a model's child pointer; glow lights on models are probably wrong or missing. | `src/main/debris_npcs.c` about line 1168 | code | 2026-12-22 |
 | The radar map sits left of its ring with widescreen on (3.4 N64 columns at FILL in high resolution, 6.2 in low). One-screen mode only; the Thor draws the radar on the bottom screen. | `src/mission_overlay/hud_and_pause_menu.c` about line 662 | game | 2026-12-22 |
 | Level 2's cutscene has a sky gap 3 pixels high in both top corners at FILL (guess 157). | level 2 opening | game | 2026-12-22 |
-| Level 2's near water is missing in some runs, with widescreen off too. | level 2 | game | 2026-12-22 |
-| Corellia (level 3) shows dark square gaps in the sea. | level 3 | game | 2026-12-21 |
 | With no HD pack, and widescreen off or on a display that is 4:3 or narrower, the menu wipe shows a line of the old picture one or two pixels wide behind the moving band when it moves from right to left. With widescreen on a wider display, or with a pack, it is fixed (`boot_fixes.md`, "Lines in the menu wipe"); this case was left because nothing may change there. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
 | With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. With MENU ART at ORIGINAL there is no side art, so no step. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
 | With widescreen on and no HD pack, the menu wipe's moving band shows 63 of each tile's 64 texels, so a step of up to half a texel can show at tile edges while it moves. It is not the old picture. | the same wipe | code | 2026-12-22 |
 | With anti-aliasing and widescreen on, the column at each edge of the 4:3 picture can keep some of the old picture until its tile changes, when the edge falls inside a pixel. Not at 1920x1080 or 2400x1080. | the same wipe, `scissor` in `port/src/gles/draw.c` | code | 2026-12-22 |
 | Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
-| Raw N64 offsets in the terrain debug view; only with the WOISTHAN cheat on. | `src/main/terrain_grid_raster.c` about lines 588-613 | code | 2026-12-22 |
+| Shore cells drawn past the map edge take their land heights from a wrong tile: `applyWaterTileHeights` indexes the map with the position outside it. The N64 code does the same. | `src/main/grid_layer.c` | code | 2026-12-22 |
 
 ## Memory
 

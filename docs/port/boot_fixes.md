@@ -901,3 +901,13 @@ crash for the 1100 frames after; a second World Devastator with 26 turrets appea
 
 Not seen: a turret or a shot in a picture, a turret destroyed by the player, a part shot off by the player, the tilt
 before the fall, and the level being won (`known_issues.md`).
+
+## Water levels: missing sea and broken ground (2026-12-22)
+
+On the levels with water (2, 3, 4 and 15: the only ones whose `level.dat` sets a water height) parts of the sea were
+missing and the ground had hard dark shapes.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/grid_layer.c` | `SelCell`, the water code's view of a grid cell, has the cell's two list links, like `LblCell` and `GridVariantSrc` beside it | its padding was right only with 4-byte pointers: natively `applyWaterTileHeights` wrote the heights pointer at 0x48 instead of 0x50, over the cell's side and spacing. The renderer refused the tile, and the cell stayed broken when it was used again for land | `test_game_grid` (`a_sea_cell_takes_the_water_heights`, `a_shore_cell_takes_land_below_the_water_level_and_waves_above`, `grid_cell_views_line_up`: 9 failures before) |
+| `src/main/terrain_grid_raster.c` | the terrain debug view (bit 27 of the settings flags, which no code sets; it is not the WOISTHAN cheat) writes its corner colours through `GridMesh.litColors` | it used the N64 offsets 0x54 to 0xB6; natively the first ones are inside the heights pointer | `test_game_grid` (`debug_view_colours_the_corners_of_flat_cells`: 10 failures before) |

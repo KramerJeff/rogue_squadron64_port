@@ -335,6 +335,11 @@ struct GridMesh {
     u16 flags;             /* 0x14 */
     u8 pad16[0xA];
     struct GridFace face;  /* 0x20 */
+    u8 pad40[4];
+    s8 *heights;
+    void *colors;
+    u8 pad4C[8];
+    u8 litColors[25][4];
 };
 
 struct GridNode {
@@ -587,32 +592,32 @@ s32 buildGridCellMeshForFace(struct GridNode *farthest, struct GridFace **nearLi
             level = 1;
             if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0xB6] = 0;
-                ((u8 *) meshBytes)[0xB5] = 0;
-                ((u8 *) meshBytes)[0xA6] = 0;
-                ((u8 *) meshBytes)[0xA4] = 0;
-                ((u8 *) meshBytes)[0x66] = 0;
-                ((u8 *) meshBytes)[0x64] = 0;
-                ((u8 *) meshBytes)[0x56] = 0;
-                ((u8 *) meshBytes)[0x55] = 0;
+                meshBytes->litColors[24][2] = 0;
+                meshBytes->litColors[24][1] = 0;
+                meshBytes->litColors[20][2] = 0;
+                meshBytes->litColors[20][0] = 0;
+                meshBytes->litColors[4][2] = 0;
+                meshBytes->litColors[4][0] = 0;
+                meshBytes->litColors[0][2] = 0;
+                meshBytes->litColors[0][1] = 0;
             }
         } else if (flags & 4) {
             level = 2;
             if (gGameSettings.unlockAndSettingsFlags[0] & 0x08000000) {
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0x56] = 0xFF;
-                ((u8 *) meshBytes)[0x55] = 0xFF;
-                ((u8 *) meshBytes)[0x54] = 0xFF;
+                meshBytes->litColors[0][2] = 0xFF;
+                meshBytes->litColors[0][1] = 0xFF;
+                meshBytes->litColors[0][0] = 0xFF;
                 meshBytes = node->mesh;
-                ((u8 *) meshBytes)[0x66] = 0;
-                ((u8 *) meshBytes)[0x65] = 0;
-                ((u8 *) meshBytes)[0x64] = 0;
-                ((u8 *) node->mesh)[0xA4] = 0xFF;
-                ((u8 *) node->mesh)[0xA5] = 0xFF;
-                ((u8 *) node->mesh)[0xA6] = 0;
-                ((u8 *) node->mesh)[0xB4] = 0xFF;
-                ((u8 *) node->mesh)[0xB5] = 0;
-                ((u8 *) node->mesh)[0xB6] = 0xFF;
+                meshBytes->litColors[4][2] = 0;
+                meshBytes->litColors[4][1] = 0;
+                meshBytes->litColors[4][0] = 0;
+                node->mesh->litColors[20][0] = 0xFF;
+                node->mesh->litColors[20][1] = 0xFF;
+                node->mesh->litColors[20][2] = 0;
+                node->mesh->litColors[24][0] = 0xFF;
+                node->mesh->litColors[24][1] = 0;
+                node->mesh->litColors[24][2] = 0xFF;
             }
         }
         face->lod[4] = level;
