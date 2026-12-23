@@ -49,7 +49,7 @@ static long long clock_at_milestone;
 static struct Rs64ExitAt pause_at;
 static double resume_after = -1;
 #endif
-static int draw_distance = RS64_DIST_N64;
+static int draw_distance = -1;
 
 static void sleep_seconds(double seconds) {
     struct timespec wait;
@@ -438,8 +438,9 @@ int rs64_main(int argc, char **argv) {
     } else {
         fprintf(stderr, "settings: defaults\n");
     }
-    rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 1);
-    rs64_settings_override(RS64_SET_DRAW_DISTANCE, draw_distance);
+    if (draw_distance >= 0) {
+        rs64_settings_override(RS64_SET_DRAW_DISTANCE, draw_distance);
+    }
     if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
         rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
     }
