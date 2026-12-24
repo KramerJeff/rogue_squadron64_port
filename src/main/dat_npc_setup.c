@@ -103,7 +103,7 @@ s32 load_dat_file_assets(void) {
             subtype = ((struct LdDatItem *)RS64_DAT_ITEM(((struct LdDatList *)gLevelDat.file)->items, i))->header.subtype;
             prefix = "";
             copyMesh = 1;
-            if (gDatSubtypeAssetsLoaded[subtype] == 0) {
+            if (subtype < (s32)sizeof(gDatSubtypeAssetsLoaded) && gDatSubtypeAssetsLoaded[subtype] == 0) {
                 gDatSubtypeAssetsLoaded[subtype] = 1;
                 switch (subtype) {
                     case 0xC:

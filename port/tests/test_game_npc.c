@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 
 #include "rs64_test.h"
 
@@ -125,4 +126,38 @@ TEST(craft_shadows_face_up_and_run_across_the_craft) {
     shadow_faces(2, 0, 0x1000, 0, "mirrored");
     shadow_faces(5, 1, 0x800, 0x1000, "Falcon");
     shadow_faces(12, 1, 0x800, 0x1000, "whole");
+}
+
+u16 rs64t_spawned_shadow(int fading, f32 pos[3], f32 size[2]);
+
+TEST(spawned_shadows_keep_their_size_place_and_picture) {
+    int fading;
+
+    for (fading = 0; fading < 2; fading++) {
+        const char *name = fading ? "fading" : "static";
+        f32 pos[3];
+        f32 size[2];
+        u16 tex = rs64t_spawned_shadow(fading, pos, size);
+
+        checkf(size[0] == 0.25f && size[1] == 0.5f, "%s shadow: size %g x %g, want 0.25 x 0.5", name, size[0], size[1]);
+        checkf(pos[0] == 3.0f && pos[2] == 5.0f, "%s shadow: at %g, %g, want 3, 5", name, pos[0], pos[2]);
+        checkf(tex == 0x10 + 12, "%s shadow: picture %x, want 1c", name, tex);
+    }
+}
+
+void rs_memset(void *p, u8 v, u32 n) {
+    memset(p, v, n);
+}
+
+u8 *rs64t_loaded_subtypes(void);
+u8 *rs64t_load_item_of_subtype(u16 subtype);
+
+TEST(items_without_a_subtype_leave_memory_alone) {
+    u8 *past = rs64t_loaded_subtypes() + 0xFFFF;
+
+    mmap((void *)((uintptr_t)past & ~(uintptr_t)0xFFF), 0x1000, PROT_READ | PROT_WRITE,
+         MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    *past = 0;
+    rs64t_load_item_of_subtype(0xFFFF);
+    check(*past == 0, "an item of subtype 0xFFFF writes nothing past the loaded table");
 }

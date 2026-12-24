@@ -21,6 +21,9 @@ int rs64t_cockpit_nudge(f32 *sway);
 
 struct MissionState gMissionState;
 struct GameSettings gGameSettings;
+enum Level gCurrentLevel;
+
+RS64_ZERO_STUB(spawnNpcOfType);
 
 u32 rs64t_radar_centre_st_word(void);
 
@@ -171,4 +174,17 @@ TEST(health_indicator_writes_the_hud_colours) {
     updateHudHealthIndicator((struct HudContext *)&hud, 0.0f);
     check(hud.colors[2].a == 0xB9 && hud.colors[3].a == 0x5C, "health indicator colours in the hud");
     check(hud.playerHealthPercentage == 1.0f && hud.damageFlashTimer == 0.0f, "health indicator state in the hud");
+}
+
+TEST(hidden_at_st_level_lists_no_objectives) {
+    s32 i;
+
+    check(sizeof(missionObjectiveTextIds) / sizeof(missionObjectiveTextIds[0]) > 0x14, "objective texts: a row for level 0x14");
+    gCurrentLevel = 0x14;
+    gMissionState.numMissionObjectives = 9;
+    spawnHudNpc();
+    check(gMissionState.numMissionObjectives == 0, "objective count of level 0x14");
+    for (i = 0; i < 4; i++) {
+        checkf(missionObjectiveTextIds[gCurrentLevel][i] == 0, "objective text %d of level 0x14", i);
+    }
 }

@@ -2,8 +2,16 @@
 
 static u32 lastSpawnFlags;
 
+struct LevelDat gLevelDat;
+struct GameSettings gGameSettings;
+enum Level gCurrentLevel;
+struct NpcContext *rs64t_spawn_into;
+
 u16 spawnNpcOfType(npc_update handler, void *arg, u32 flags, u8 priority) {
     lastSpawnFlags = flags;
+    if (rs64t_spawn_into != NULL) {
+        handler(rs64t_spawn_into, 1, arg);
+    }
     return 0xFFFF;
 }
 
@@ -31,4 +39,22 @@ u16 rs64t_structure_spawn(void **params, void **spawnedArg) {
     u16 slot = spawnDatStructureNpcByType(params);
     *spawnedArg = lastSubtypeArg;
     return slot;
+}
+
+u8 *rs64t_load_item_of_subtype(u16 subtype) {
+    static struct LdDatItem item;
+    static u32 items[1];
+    static struct LdDatList list;
+    __builtin_memset(&item, 0, sizeof(item));
+    item.header.subtype = subtype;
+    items[0] = RS64_U32(&item);
+    list.count = 1;
+    list.items = RS64_U32(items);
+    gLevelDat.file = (void *)&list;
+    load_dat_file_assets();
+    return gDatSubtypeAssetsLoaded;
+}
+
+u8 *rs64t_loaded_subtypes(void) {
+    return gDatSubtypeAssetsLoaded;
 }

@@ -891,3 +891,9 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Fast clock for the game tests (2026-12-23)
 
 - **Fast clock:** the `boot` and `menus` tests run with `RS64_CLOCK_SPEED=8`, which speeds up the video, audio and game clocks together (`port/src/os/host_clock.c`). Tests about real time, and tests that match the bottom screen during a flight or a held screen between runs, keep normal speed (`docs/port/testing.md`), and no test or frame count was removed. `look_grading` takes up to 8 pictures of level 5 at each look and needs one exact match between them, because two flight pictures can be one frame apart (it failed on `master` too, 1 run in 5 under load) — why: about nine tenths of a game test was waiting for the 60 Hz clock, and a fixed-step mission gives the same 600 state lines at 1 and at 8 — cost if wrong: a fault that shows only at normal speed is left to the real-time tests and play on the device
+
+## Reads past the end of game tables (2026-12-23)
+
+- **Values from the ROM:** a table the game reads past its end gets the N64's following words as entries of its own, and the variables that follow it stay — why: the port's memory order differs per platform — cost if wrong: none for the preset tables and the objective row, which are ROM data that nothing writes
+- **Hangar second distance is 0:** on the N64 it is the camera state byte followed by zero bytes, a number far below any distance — why: the comparison gives the same answer
+- **Left as they are:** reads past a table that stay inside the same struct, 2-D tables walked as one list, and the variable-length `[1]` arrays of the model files — why: they do not depend on what the linker puts next. The AT-PT and AT-ST detail tables are read one entry too far only without the Expansion Pak, which the port always has, and 0 follows them on both sides

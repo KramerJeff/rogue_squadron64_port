@@ -975,3 +975,17 @@ normal speed at the same address.
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/present.c` | the three frames drawn before an exit picture are counted only from frames asked for after the milestone | frames already waiting for the present thread counted too, so on a busy machine a held screen was sometimes caught one frame before it stood still, and two equal runs gave different pictures (`look_n64_same_picture` failed at normal speed in a full run) | `test_present_lifecycle` (`exit_counts_only_frames_asked_for_after_it`) |
+
+## Reads past the end of game tables (2026-12-23)
+
+Found with a `-fsanitize=array-bounds` build and an AddressSanitizer build of the whole game. The N64 values come from
+the ROM.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/display_list_builder.c` | `gMaterialRenderPresetModeTable` and `gMaterialSecondaryPresetModeTable` have 8 entries, the words that follow them on the N64 | both had one entry and are read with a 3-bit index from the mesh flags. The desktop build gave 0 for secondary preset 1 (HUD text, craft shadows; N64 0x30) and 0x30 for preset 4 (explosions; N64 0x20), and render presets came from unrelated variables on the desktop and on Android. The results screen's emblem uses render preset 5 (0x400000 and 0x1000000 set together). The words pick the RDP dither, which the renderer does not draw, so nothing changes to see; a stray word could have set other mode bits for the rest of the frame | `test_game_lit_faces` (`material_presets_emit_the_n64_mode_bits`) |
+| `src/mission_overlay/hud_and_pause_menu.c` | `missionObjectiveTextIds` has a row of zeros for level 0x14 | the hidden AT-ST level read the speech ids 0, 1, 2, 3, so its pause menu listed three objectives; the N64 reads the zero word that follows | `test_game_hud` (`hidden_at_st_level_lists_no_objectives`) |
+| `src/menu_overlay/intro_crawl.c` | `SndListener` has two pointers and 0x80 bytes, as in `hangar_scene.c` | the native listener is 0x90 bytes, so its sound speed and volume were kept in the variables after it | `test_game_intro_crawl` (`crawl_listener_holds_the_native_sound_struct`) |
+| `src/main/dat_npc_setup.c` | items of subtype 0xFFFF skip `gDatSubtypeAssetsLoaded` | every level wrote a 1 at 65535 bytes past its start: free space on the N64, a thread stack or thread struct here. Such items load nothing | `test_game_npc` (`items_without_a_subtype_leave_memory_alone`) |
+| `src/main/craft_npc_spawning.c` | `spawnStaticShadowNpc` and `spawnFadingShadowNpc` fill the structs their handlers read | the handlers' structs have 8-byte float-or-pointer fields, the spawners packed 4-byte floats. Scorch marks got a wrong length and a random shadow picture (once index 14 of 14), and the marks of the player's shots landed at the wrong place | `test_game_npc` (`spawned_shadows_keep_their_size_place_and_picture`) |
+| `src/menu_overlay/hangar_scene.c` | `gHangarCraftLodDistances` has a second entry, 0 | the TIE Interceptor has two more detail levels. No change to be seen: the N64 reads a number near 0 and the port read 0.5, both below the 100 needed to get there | `test_game_hangar` (`ship_lod_distances_end_like_the_n64`) |

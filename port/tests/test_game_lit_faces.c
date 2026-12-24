@@ -142,3 +142,37 @@ TEST(bucket_pool_holds_as_many_nodes_as_on_the_n64) {
     check(sizeof(gVideoThreadStack) / sizeof(struct FaceBucketNode) >= 0x2000 / 8, "bucket pool: face nodes");
     check(sizeof(gVideoThreadStack) / sizeof(struct GlyphBucketNode) >= 0x2000 / 8, "bucket pool: glyph nodes");
 }
+
+
+static u32 emitted_mode(u32 flags) {
+    Gfx dl[32];
+    u8 alpha = 0;
+    u8 mode = 0;
+    Gfx *end = appendRdpStateDl(dl, flags, &alpha, &mode);
+    Gfx *p;
+
+    for (p = dl; p < end; p++) {
+        if (p->words.w0 == 0xBE000000) {
+            return p->words.w1;
+        }
+    }
+    return 0xFFFFFFFF;
+}
+
+TEST(material_presets_emit_the_n64_mode_bits) {
+    static const u32 render[8] = { 0, 0xC0, 0, 0x40, 0x80, 0x30, 0, 0x10 };
+    static const u32 secondary[8] = { 0, 0x30, 0, 0x10, 0x20, 0x10000, 0, 1 };
+    u32 base;
+    u32 i;
+
+    gRenderPresetModeBits = 0;
+    gSecondaryPresetModeBits = 0;
+    base = emitted_mode(0);
+    for (i = 1; i < 8; i++) {
+        u32 r = emitted_mode(i << 22);
+        u32 s = emitted_mode(i << 25);
+
+        checkf(r == (base | render[i]), "render preset %u: mode %08x, want %08x", i, r, base | render[i]);
+        checkf(s == (base | secondary[i]), "secondary preset %u: mode %08x, want %08x", i, s, base | secondary[i]);
+    }
+}

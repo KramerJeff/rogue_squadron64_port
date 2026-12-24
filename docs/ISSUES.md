@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (167 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (168 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -329,6 +329,12 @@ picture".
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
 | 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Only a software renderer has run it | Fly levels 0 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0 and 18 |
 
+### Tables
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 167 | An explosion ring drawn with its life under about 0.00000003 reads one picture past `gIonExplosionTextures` (`src/main/debris_npcs.c`, index 6 of 6; the N64 reads the first smoke picture there). Left alone: no run met it, and it would last one frame (reads past tables) | A bounds-checked run that reports `debris_npcs.c` | One frame at the end of an ion explosion |
+
 ### Settled guesses
 
 Kept as a record, because other documents cite the numbers. One line each; the full story is in
@@ -415,6 +421,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Input after a touch on the Thor's bottom screen, since its window takes no input focus (`FLAG_NOT_FOCUSABLE`). | Without the flag, Android's public source says a touch there can move the focus to the bottom screen and take the controls from the game; neither was seen on the Thor. Only the Thor can confirm the fix. Owner check: touch the bottom screen in flight, then steer; the ship should answer. Then swipe up from the bottom edge: the navigation bar should not stay over the picture (a window that cannot take focus may lose control of it). | 2026-12-23 |
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |
 | The desktop's second window on screen. Its picture has only been seen in screenshots (guess 134). | Only the Thor's bottom screen has been watched live. | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
+| The scorch marks of destroyed walkers, tanks and transports, the marks of the player's shots on the ground, and the pause menu of the hidden AT-ST level after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Reads past the end of game tables"). | 2026-12-23 |
 
 ### Measurements and reference pictures
 
