@@ -16,6 +16,7 @@ static const Rs64Grade yards = {0.18f, 1.20f, 0.64f, 0.0f, {0.95f, 0.99f, 1.08f}
 static const Rs64Grade kile = {0.20f, 1.20f, 0.68f, 0.9f, {1.04f, 0.98f, 0.94f}, {1.04f, 1.0f, 0.95f}, 0.0f};
 static const Rs64Grade kessel = {0.35f, 1.0f, 0.80f, 0.0f, {0.92f, 0.97f, 1.22f}, {1.06f, 1.03f, 0.92f}, 0.0f};
 static const Rs64Grade kessel_prison = {0.30f, 1.0f, 0.70f, 0.0f, {0.92f, 0.97f, 1.22f}, {1.06f, 1.03f, 0.92f}, 0.0f};
+static const Rs64Grade taloraan = {0.35f, 1.1f, 0.85f, 0.0f, {1.02f, 0.94f, 0.96f}, {1.08f, 1.0f, 0.90f}, 0.0f};
 static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}, 0.0f};
 
 static const char *const vertex_source =
@@ -76,6 +77,8 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
             return &kessel;
         case 10:
             return &kessel_prison;
+        case 11:
+            return &taloraan;
         case 19:
             return &hoth;
         default:
