@@ -388,3 +388,23 @@ TEST(the_boot_logos_are_not_filtered) {
     rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
     check(strstr(report(), "world draws 1 triangles 1 textures 1 sharp no additive 0\n") != NULL, report());
 }
+
+TEST(a_model_is_counted_with_its_own_triangles) {
+    static Rs64GfxModelView models[2];
+    Rs64GfxDraw *d;
+    char line[256];
+
+    begin();
+    models[1].index_count = 300;
+    frame.models = models;
+    frame.model_count = 2;
+    d = world();
+    d->vertex_count = 0;
+    d->model = 2;
+    CHECK(class_of(d) == RS64_DRAW_WORLD);
+    memset(&survey, 0, sizeof(survey));
+    rs64_survey_frame(&survey, &frame, RS64_PASS_TOP);
+    CHECK(survey.now[RS64_DRAW_WORLD].draws == 1 && survey.now[RS64_DRAW_WORLD].triangles == 100);
+    rs64_survey_line(&survey, line, sizeof(line));
+    check(strstr(line, "1/100/1") != NULL, line);
+}

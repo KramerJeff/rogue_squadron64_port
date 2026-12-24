@@ -7,6 +7,8 @@
 #include <PR/mbi.h>
 #include <PR/os_vi.h>
 
+#include "static_model.h"
+
 typedef struct {
     float x, y, z, w;
     float s, t;
@@ -76,6 +78,7 @@ typedef struct Rs64GfxDraw {
     u8 water, water_view;
     float water_mix;
     u8 sunlit;
+    u32 model;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -130,6 +133,15 @@ typedef struct {
     float eye[3], ahead[3], towards[3];
 } Rs64GfxSun;
 
+typedef struct {
+    u32 model;
+    u32 first_index, index_count;
+    float modelview[16], projection[16];
+    s32 fog_multiplier, fog_offset;
+    u8 fogged;
+    Rs64ModelLighting lighting;
+} Rs64GfxModelView;
+
 typedef struct Rs64GfxFrame {
     Rs64GfxVertex *vertices;
     u32 vertex_count, vertex_cap;
@@ -158,6 +170,8 @@ typedef struct Rs64GfxFrame {
     u32 cast_count, cast_cap;
     Rs64GfxVertex *cast_vertices;
     u32 cast_vertex_count, cast_vertex_cap;
+    Rs64GfxModelView *models;
+    u32 model_count, model_cap;
     Rs64ViPlace vi;
     const void *open_state;
     u8 open_terrain;
@@ -175,6 +189,8 @@ typedef struct {
     u32 water;
     u8 casting;
     u32 sun_words[16];
+    u8 covered;
+    Rs64ModelLighting lighting;
     u8 draw_clean;
 } Rs64GfxState;
 
@@ -184,8 +200,12 @@ void rs64_gfx_task_begin(void);
 void rs64_gfx_frame_reset(Rs64GfxFrame *f);
 Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count);
 Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f);
+Rs64GfxModelView *rs64_gfx_frame_add_model(Rs64GfxFrame *f);
 Rs64GfxVertex *rs64_gfx_frame_add_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
+Rs64GfxDraw *rs64_gfx_frame_add_model_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
 void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
+void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
+int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);

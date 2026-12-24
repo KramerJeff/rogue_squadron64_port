@@ -269,6 +269,13 @@ in the 0x005753xx range, so it does not count as a widescreen word.
 A sixth word, `w0` 0x00575403 (water), says which slot of `port/src/water.c` holds this frame's waves; `w1` is the slot + 1.
 `setupCameraMatrices` writes it for each camera on a level with a sea, and never while the look's WATER is N64.
 
+`w0` 0x00575405 (static model) draws one group of a static model with the state of that moment (`port/src/gfx/static_model.h`).
+`w1` is what `rs64_model_mark` gave: the model's number in the high 24 bits, the group in the low 8. The triangles after it, up
+to the next such word or the end of that list, are stepped over if the model exists and drawn if it does not. 0 draws the
+triangles after it. `w0` 0x00575600 to 0x00575647 carry the lights of the next model, one 32-bit word of
+`Rs64ModelLighting` each; only the words in use are written, and an unlit model has none. `rs64_mesh_cover` writes both, only
+while the static model path is on.
+
 Two more words carry the sun shadows (`port/src/sun.h`), and neither is written while SUN SHADOWS is off. `w0` 0x00575404
 (casts) with `w1` 1 or 0 says whether the draws after it cast a shadow; `beginFrameDLChunk` writes it when the answer
 changes. `w0` 0x00575500 to 0x0057550F (sun) are 16 words `setupCameraMatrices` writes for the mission camera and level

@@ -1,10 +1,12 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <PR/mbi.h>
 
 #include "../gfx/gfx.h"
+#include "../gfx/static_model.h"
 #include "../mission_hooks.h"
 #include "extra_triangles.h"
 
@@ -27,6 +29,7 @@ static Corner corners[STRIPS][ACROSS * 2];
 static u8 colours[COLOURS][4];
 static u32 matrices[2][16];
 static int triangles;
+static u32 model;
 static int owed;
 static void (*next_hook)(int frame);
 
@@ -117,16 +120,55 @@ static void state(Gfx **p) {
     put(p, 0x02000000 | (sizeof(colours) - 1), address(colours));
 }
 
-static void triangle(Gfx **p, int n) {
+static void corners_of(int n, int at[3]) {
     int i = n % PER_STRIP / 2;
-    int a = i;
-    int b = n % 2 ? i + ACROSS + 1 : i + ACROSS;
-    int c = n % 2 ? i + 1 : i + ACROSS + 1;
 
-    put(p, 0xBF000002, (u32)(a * 5 << 16 | b * 5 << 8 | c * 5));
+    at[0] = i;
+    at[1] = n % 2 ? i + ACROSS + 1 : i + ACROSS;
+    at[2] = n % 2 ? i + 1 : i + ACROSS + 1;
+}
+
+static void triangle(Gfx **p, int n) {
+    int at[3];
+
+    corners_of(n, at);
+
+    put(p, 0xBF000002, (u32)(at[0] * 5 << 16 | at[1] * 5 << 8 | at[2] * 5));
     put(p, (u32)((n * 4 & 0xFC) << 16 | (n * 8 & 0xFC) << 8 | (n * 12 & 0xFC)), 0);
     put(p, (u32)n << 16 | (u32)(n & 0xFF), (u32)(n + 32) << 16);
     put(p, 0, 0);
+}
+
+static u32 stored(int count) {
+    Rs64ModelVertex *vertices = calloc((size_t)count * 3, sizeof(*vertices));
+    u16 *indices = malloc((size_t)count * 3 * sizeof(*indices));
+    Rs64ModelGroup group = {0, (u32)count * 3};
+    Rs64ModelShape shape = {vertices, (u32)count * 3, indices, (u32)count * 3, &group, 1};
+    u32 made = 0;
+    int n;
+    int k;
+
+    if (vertices != NULL && indices != NULL) {
+        for (n = 0; n < count; n++) {
+            int at[3];
+
+            corners_of(n, at);
+            for (k = 0; k < 3; k++) {
+                Rs64ModelVertex *v = &vertices[n * 3 + k];
+                const Corner *c = &corners[n / PER_STRIP][at[k]];
+
+                v->x = c->x;
+                v->y = c->y;
+                v->z = c->z;
+                memcpy(&v->r, colours[n * (k + 1) % COLOURS], 4);
+                indices[n * 3 + k] = (u16)(n * 3 + k);
+            }
+        }
+        made = rs64_model_add(&shape);
+    }
+    free(vertices);
+    free(indices);
+    return made;
 }
 
 void rs64_extra_triangles_set(int count) {
@@ -135,6 +177,10 @@ void rs64_extra_triangles_set(int count) {
     int i;
 
     triangles = count;
+    if (model != 0) {
+        rs64_model_remove(model);
+        model = 0;
+    }
     __atomic_store_n(&owed, 0, __ATOMIC_RELAXED);
     if (count == 0) {
         return;
@@ -147,6 +193,12 @@ void rs64_extra_triangles_set(int count) {
     }
     place_corners(strips);
     state(&p);
+    if (rs64_models_on()) {
+        model = stored(count);
+        put(&p, RS64_MODEL_MARK, rs64_model_mark(model, 0));
+        put(&p, OP(G_ENDDL), 0);
+        return;
+    }
     for (i = 0; i < count; i++) {
         if (i % PER_STRIP == 0) {
             put(&p, 0x04000000 | (ACROSS * 2) << 10 | (sizeof(corners[0]) - 1), address(corners[i / PER_STRIP]));

@@ -98,6 +98,7 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_SCENE_END_MARK 0x00575402u
 #define RS64_WATER_MARK 0x00575403u
 #define RS64_CAST_MARK 0x00575404u
+#define RS64_MODEL_MARK 0x00575405u
 #define RS64_SUN_MARK 0x00575500u
 #define RS64_SUN_WORDS 16
 #define RS64_CUTSCENE_FOV 49.330357f
@@ -139,6 +140,9 @@ int rs64_water_height(const signed char *heights, unsigned int point);
 void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
 int rs64_sun_hides_flat(int player, const float *pos);
+void rs64_mesh_cover(const void *mesh, const void *faces, const void *ctx);
+void rs64_mesh_uncover(const void *mesh);
+void rs64_mesh_forget(const void *from, unsigned int size);
 void rs64_sun_submit(const void *node, int player, const char *name);
 void rs64_sun_object(const void *node);
 void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted);

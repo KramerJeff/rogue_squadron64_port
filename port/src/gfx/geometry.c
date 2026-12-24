@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "static_model.h"
 #include "../sun.h"
 #include "../water.h"
 
@@ -284,21 +285,26 @@ static int culled(const Rs64GfxState *s, int a, int b, int c) {
     return culled_clip(s, p, q, r);
 }
 
-static void cast(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 st[3], int textured) {
-    static const Rs64GfxDraw solid;
+static const Rs64GfxDraw solid_cast;
+
+static int casts(const Rs64GfxState *s) {
     u32 l = s->draw.othermode_l;
-    int cut = textured && (l & 3) != G_AC_NONE;
+
+    return s->casting && s->draw.sunlit && (l & Z_UPD) && (l & ZMODE_DEC) != ZMODE_DEC && !rs64_gfx_at_far_plane(&s->draw);
+}
+
+static void cast(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 st[3], int textured) {
+    int cut = textured && (s->draw.othermode_l & 3) != G_AC_NONE;
     Rs64GfxVertex *v;
     int i;
 
-    if (!s->casting || !s->draw.sunlit || !(l & Z_UPD) || (l & ZMODE_DEC) == ZMODE_DEC ||
-        rs64_gfx_at_far_plane(&s->draw)) {
+    if (!casts(s)) {
         return;
     }
     if (cut) {
         rs64_gfx_bind_textures(f, s);
     }
-    v = rs64_gfx_frame_add_cast(f, cut ? &s->draw : &solid);
+    v = rs64_gfx_frame_add_cast(f, cut ? &s->draw : &solid_cast);
     for (i = 0; i < 3; i++) {
         const Slot *p = &slots[idx[i]];
         memset(&v[i], 0, sizeof(v[i]));
@@ -322,6 +328,9 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
     u32 off[4];
     int k;
 
+    if (s->covered) {
+        return textured ? 4 : 2;
+    }
     if (textured) {
         st[0] = cmd[2].words.w0;
         st[1] = cmd[2].words.w1;
@@ -575,6 +584,48 @@ static int sun_view(Rs64GfxFrame *f, const u32 words[RS64_SUN_WORDS]) {
     }
     f->sun.on = 1;
     return 1;
+}
+
+int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
+    Rs64GfxModelView *m;
+    Rs64GfxDraw *d;
+    Rs64ModelGroup group;
+    u32 model;
+
+    if (!rs64_model_find(mark, &model, &group)) {
+        s->lighting.lit = 0;
+        return 0;
+    }
+    rs64_gfx_bind_textures(f, s);
+    m = rs64_gfx_frame_add_model(f);
+    m->model = model;
+    m->first_index = group.first_index;
+    m->index_count = group.index_count;
+    memcpy(m->modelview, modelview, sizeof(m->modelview));
+    memcpy(m->projection, projection, sizeof(m->projection));
+    m->fog_multiplier = s->fog_multiplier;
+    m->fog_offset = s->fog_offset;
+    m->fogged = (s->draw.geometry_mode & G_FOG) != 0;
+    m->lighting = s->lighting;
+    s->lighting.lit = 0;
+    d = rs64_gfx_frame_add_draw(f);
+    *d = s->draw;
+    d->model = f->model_count;
+    d->first_vertex = f->vertex_count;
+    d->vertex_count = 0;
+    if (casts(s)) {
+        rs64_gfx_frame_add_model_cast(f, d->texture_count > 0 && (d->othermode_l & 3) != G_AC_NONE ? d : &solid_cast);
+    }
+    return 1;
+}
+
+void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word) {
+    if (at < RS64_MODEL_LIGHT_WORDS) {
+        memcpy((u8 *)&s->lighting + at * sizeof(word), &word, sizeof(word));
+    }
+    if (s->lighting.lit > 1 + RS64_MODEL_LIGHTS) {
+        s->lighting.lit = 0;
+    }
 }
 
 void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word) {

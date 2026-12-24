@@ -7,6 +7,7 @@
 #include "rs64_native.h"
 #include "../src/debug/extra_triangles.h"
 #include "../src/gfx/gfx.h"
+#include "../src/gfx/static_model.h"
 #include "../src/gles/gles.h"
 #include "../src/perf.h"
 
@@ -145,6 +146,38 @@ TEST(the_mesh_stays_in_the_middle_of_the_picture) {
         }
     }
     CHECK(frame.vertices[3].x != frame.vertices[5].x && frame.vertices[3].y != frame.vertices[4].y);
+}
+
+TEST(the_mesh_is_one_stored_model_when_that_path_is_on) {
+    static const int counts[] = {1, 31, 100, 10000, RS64_EXTRA_TRIANGLES_MAX};
+    static u8 plain[SIZE * SIZE * 4];
+    static u8 stored[SIZE * SIZE * 4];
+    u32 list = game_list();
+    u32 commands = 0;
+    u32 i;
+
+    for (i = 0; i < sizeof(counts) / sizeof(counts[0]); i++) {
+        rs64_models_set(0);
+        rs64_extra_triangles_set(counts[i]);
+        rs64_extra_triangles_step(1);
+        interpret(rs64_extra_triangles_list(list));
+        rs64_gles_draw_frame(&frame);
+        rs64_gles_read_rgba(plain);
+        rs64_models_set(1);
+        rs64_extra_triangles_set(counts[i]);
+        rs64_extra_triangles_step(1);
+        interpret(rs64_extra_triangles_list(list));
+        rs64_gles_draw_frame(&frame);
+        rs64_gles_read_rgba(stored);
+        checkf(frame.errors == 0 && frame.vertex_count == 3 && frame.model_count == 1, "%d triangles: %u vertices, %u models",
+               counts[i], frame.vertex_count, frame.model_count);
+        checkf(frame.model_count == 1 && frame.models[0].index_count == (u32)counts[i] * 3, "%d triangles in the model", counts[i]);
+        checkf(memcmp(plain, stored, sizeof(plain)) == 0, "%d triangles: the same picture", counts[i]);
+        checkf(i == 0 || frame.commands == commands, "%d triangles: %u commands", counts[i], frame.commands);
+        commands = frame.commands;
+    }
+    rs64_models_set(0);
+    rs64_extra_triangles_set(0);
 }
 
 int main(void) {

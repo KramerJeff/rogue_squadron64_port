@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (178 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (182 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -338,6 +338,9 @@ picture".
 | 175 | Only Hoth's transports have a shadow painted on the ground, and no object that should cast is left out (Sun shadows). Checked on still pictures of all 19 levels, one or two moments each | Fly every level at ALL | An object with two shadows, or none; a name to add or remove in `never_casts`, `port/src/sun.c` |
 | 176 | The sun shadows hold still in flight and do not pop in badly at the screen's edges (Sun shadows). Only still pictures were looked at | Fly low past buildings at ALL | Edges crawl or flicker, or shadows appear suddenly |
 | 177 | Building 10 more shaders for sun shadows does not make the app start visibly slower on the Thor: about 0.05 to 0.25 s, worked out from the time a link takes, not timed (Sun shadows) | Start the app on the Thor at REMASTER and at N64 and compare the time to the first logo | The app starts visibly slower at REMASTER |
+| 179 | A replacement building can be split by the original's materials, so the original's state and texture commands are enough to draw it (Drawing models on the GPU, phase 3) | Fit the first replacement building in phase 4 | A replacement needs a texture or a render state the original does not have: the group must then carry its own |
+| 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
+| 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
 
 ### Tables
 
@@ -380,6 +383,7 @@ Kept as a record, because other documents cite the numbers. One line each; the f
 | 135 | Android hides the `Presentation` when the activity stops | Disproved by the owner (2026-12-20): the bottom stayed lit over the lock screen. 6 Task 8 dismisses it in `onStop` and shows it again in `onStart` |
 | 151 | The NEON resampler and mixer give the same samples as the scalar ones | Confirmed (D5) on the Thor: `test_audio_resample` passes and `audio_mixer_replay` writes the same bytes as the desktop for all 32 captures |
 | 155 | The picture growing 5 to 9% when flight takes over from a cutscene is not noticed | No longer applies: since FS4 such a cutscene gets flight's zoom (`port/decisions.md`, "FS4 with FS9") |
+| 178 | On the Thor's Adreno the static model shader compiles, and culling drops the same faces as on the CPU | Confirmed on the Thor 2026-12-24: `test_gles_model` passes (at most 3 pixels of 65,536 differ, by 1 step), and levels 0, 5 and 18 match with the N64, REMASTER, sun and glow looks |
 
 ## Port: checks still to run
 
