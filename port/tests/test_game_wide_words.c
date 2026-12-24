@@ -4,12 +4,13 @@
 #include <string.h>
 
 #include "levels.h"
+#include "../src/sun.h"
 #include "../src/water.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
 
-#define CHUNKS 128
+#define CHUNKS 256
 
 struct FaceBuckets gMaterialBuckets;
 struct FaceBucketNode *gDepthBucketHeads[0x400];
@@ -23,6 +24,7 @@ u8 gMenuOverlayActive;
 u16 gMenuOverlayScreen;
 u8 gCinematicActive;
 enum Level gCurrentLevel;
+struct hmp_context gLevelTerrain;
 
 RS64_ZERO_STUB(guPerspective);
 RS64_ZERO_STUB(guScale);
@@ -219,6 +221,81 @@ TEST(marks_keep_one_value_for_a_whole_frame) {
     check(rs64_scene_marks() == 1, "scene end: a change waits for the next frame");
     rs64_scene_marks_latch();
     check(rs64_scene_marks() == 0, "scene end: the next frame takes it");
+}
+
+static void sun(int mode) {
+    rs64_sun_set(mode);
+    rs64_sun_latch();
+}
+
+TEST(the_scene_camera_sends_the_sun) {
+    static struct light_object light = { .location = { 0.0f, 1.0f, 0.0f } };
+
+    gLevelTerrain.lights[0] = &light;
+    sun(RS64_SUN_OFF);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SUN_MARK + 15) == 0, "sun: no words at OFF");
+    sun(RS64_SUN_ALL);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SUN_MARK) == 1 && mark_count(RS64_SUN_MARK + 14) == 1, "sun: the flight camera sends them all");
+    check(mark_count(RS64_SUN_MARK + 15) == 2, "sun: the other camera only says off");
+    gLevelTerrain.lights[0] = NULL;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SUN_MARK) == 0 && mark_count(RS64_SUN_MARK + 15) == 2, "sun: a level without a light says off");
+    sun(RS64_SUN_OFF);
+}
+
+static int setup_list_ends_in_bounds(u32 list) {
+    const struct DisplayListBuffer *chunk =
+        (const struct DisplayListBuffer *)(uintptr_t)(list - (u32)offsetof(struct DisplayListBuffer, displayList));
+    const u32 room = sizeof(chunk->displayList) / sizeof(chunk->displayList[0]);
+    u32 i = 0;
+
+    while (chunk != NULL && i < room) {
+        u32 op = chunk->displayList[i].words.w0 >> 24;
+        if (op == (u8)G_ENDDL) {
+            return 1;
+        }
+        i++;
+        if (op == (u8)G_LINE3D) {
+            chunk = chunk->next;
+            i = 0;
+        }
+    }
+    return 0;
+}
+
+TEST(the_sun_leaves_room_for_the_rest_of_the_setup) {
+    static struct light_object light = { .location = { 0.0f, 1.0f, 0.0f } };
+
+    gLevelTerrain.lights[0] = &light;
+    sun(RS64_SUN_ALL);
+    wide_words_in_a_frame(16.0f / 9.0f);
+    check(setup_list_ends_in_bounds(gOrderedDrawDl[0].dl), "sun: the setup list stays inside its chunks");
+    gLevelTerrain.lights[0] = NULL;
+    sun(RS64_SUN_OFF);
+}
+
+static u32 cast_marks(int mode) {
+    static struct DisplayListBuffer mesh;
+    u16 last;
+
+    sun(mode);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    last = gPassOrderedDrawStart[1].orderedEnd;
+    gOrderedDrawDl[last].dl = gOrderedDrawDl[last + 1].dl = (u32)(uintptr_t)(mesh.displayList + 1);
+    gOrderedDrawDl[last].mtx = gOrderedDrawDl[last + 1].mtx = 0;
+    gPassOrderedDrawStart[1].orderedEnd += 2;
+    rs64_sun_object(&mesh);
+    rs64_sun_drawn(last, last + 2, 0, 0);
+    beginFrameDLChunk();
+    sun(RS64_SUN_OFF);
+    return mark_count(RS64_CAST_MARK);
+}
+
+TEST(casters_are_marked_in_the_list) {
+    check(cast_marks(RS64_SUN_ALL) == 2, "sun: one word before the casters and one after");
+    check(cast_marks(RS64_SUN_OFF) == 0, "sun: no caster words at OFF");
 }
 
 TEST(a_sea_marks_each_camera) {

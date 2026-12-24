@@ -1,0 +1,297 @@
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <GLES3/gl3.h>
+
+#include "gles.h"
+#include "sun.h"
+#include "../sun.h"
+
+#define MAP_SIZE 2048
+#define DEPTH_REACH 30.0f
+
+static const float map_reach[RS64_GLES_SUN_MAPS] = {2.5f, RS64_SUN_REACH};
+static const float map_ahead[RS64_GLES_SUN_MAPS] = {1.9f, RS64_SUN_AHEAD};
+
+const char rs64_gles_sun_block[] =
+    "layout(std140) uniform Sun {\n"
+    "    highp mat4 u_world;\n"
+    "    highp mat4 u_light[2];\n"
+    "    highp vec4 u_towards;\n"
+    "    highp vec4 u_sun_eye;\n"
+    "};\n";
+
+const char rs64_gles_sun_fragment[] =
+    "in vec3 v_world;\n"
+    "uniform highp sampler2DArrayShadow u_sun_map;\n"
+    "uniform highp sampler2DArray u_sun_depth;\n"
+    "vec2 sun_spot(int i, float count, float turn) {\n"
+    "    float a = turn + float(i) * 2.3999632;\n"
+    "    return vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / count);\n"
+    "}\n"
+    "float sun_seen(float solid) {\n"
+    "    vec3 n = normalize(cross(dFdx(v_world), dFdy(v_world)));\n"
+    "    n = dot(n, u_sun_eye.xyz - v_world) < 0.0 ? -n : n;\n"
+    "    float up = dot(n, u_towards.xyz);\n"
+    "    float facing = solid > 0.5 ? smoothstep(0.02, 0.3, up) : smoothstep(-0.05, 0.2, up);\n"
+    "    vec3 p = (u_light[0] * vec4(v_world, 1.0)).xyz * 0.5 + 0.5;\n"
+    "    vec2 e = abs(p.xy - 0.5);\n"
+    "    float map = 0.0;\n"
+    "    float wide = 5.0;\n"
+    "    float shown = facing;\n"
+    "    if (max(e.x, e.y) > 0.47) {\n"
+    "        p = (u_light[1] * vec4(v_world, 1.0)).xyz * 0.5 + 0.5;\n"
+    "        e = abs(p.xy - 0.5);\n"
+    "        map = 1.0;\n"
+    "        wide = 32.0;\n"
+    "        shown *= 1.0 - smoothstep(0.42, 0.49, max(e.x, e.y));\n"
+    "    }\n"
+    "    if (shown <= 0.0) return 1.0;\n"
+    "    float slope = min(sqrt(max(1.0 - up * up, 0.0)) / max(up, 0.1), 6.0);\n"
+    "    float at = p.z - ((solid > 0.5 ? 0.004 : 0.006) + 2.0 * wide / 2048.0 * slope) / 60.0;\n"
+    "    float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;\n"
+    "    float depth = 0.0;\n"
+    "    float found = 0.0;\n"
+    "    for (int i = 0; i < 8; i++) {\n"
+    "        float d = textureLod(u_sun_depth, vec3(p.xy + sun_spot(i, 8.0, turn) * 0.1 / wide, map), 0.0).r;\n"
+    "        float hit = step(d, at);\n"
+    "        depth += d * hit;\n"
+    "        found += hit;\n"
+    "    }\n"
+    "    if (found == 0.0) return 1.0;\n"
+    "    float soft = clamp((p.z - depth / found) * 60.0 * 0.022, wide / 2048.0, 0.1) / wide;\n"
+    "    float lit = 0.0;\n"
+    "    for (int i = 0; i < 16; i++) {\n"
+    "        lit += texture(u_sun_map, vec4(p.xy + sun_spot(i, 16.0, turn) * soft, map, at));\n"
+    "    }\n"
+    "    return mix(1.0, lit / 16.0, shown);\n"
+    "}\n";
+
+static const char caster_vertex[] =
+    "layout(location = 0) in vec4 a_pos;\n"
+    "layout(location = 1) in vec2 a_st;\n"
+    "uniform int u_map;\n"
+    "uniform vec4 u_tc;\n"
+    "out highp vec2 v_uv;\n"
+    "void main() {\n"
+    "    v_uv = a_st * u_tc.xy + u_tc.zw;\n"
+    "    gl_Position = u_light[u_map] * vec4((u_world * a_pos).xyz, 1.0);\n"
+    "    gl_Position.z = max(gl_Position.z, -0.9999);\n"
+    "}\n";
+
+static const char solid_fragment[] =
+    "#version 300 es\n"
+    "void main() {}\n";
+
+static const char cut_fragment[] =
+    "#version 300 es\n"
+    "precision mediump float;\n"
+    "in highp vec2 v_uv;\n"
+    "uniform sampler2D u_picture;\n"
+    "void main() { if (texture(u_picture, v_uv).a < 0.5) discard; }\n";
+
+typedef struct {
+    GLuint program;
+    GLint map, tc;
+} Caster;
+
+static struct {
+    Caster solid, cut;
+    GLuint texture;
+    GLuint fbo[RS64_GLES_SUN_MAPS];
+    GLuint compare, depth;
+    int map;
+} pass;
+static int broken;
+
+int rs64_gles_sun_works(void) {
+    return !__atomic_load_n(&broken, __ATOMIC_RELAXED);
+}
+
+void rs64_gles_sun_forget(void) {
+    memset(&pass, 0, sizeof(pass));
+}
+
+int rs64_gles_sunlit(const Rs64GfxDraw *d) {
+    u32 l = d->othermode_l;
+    int see_through = (l & FORCE_BL) && ((l >> 20) & 3) == G_BL_CLR_MEM && ((l >> 16) & 3) != 2;
+
+    if (!d->sunlit || d->screen_space || d->light || !(l & Z_UPD) || see_through || rs64_gfx_at_far_plane(d)) {
+        return RS64_SUNLIT_NONE;
+    }
+    return d->terrain ? RS64_SUNLIT_GROUND : RS64_SUNLIT_OBJECT;
+}
+
+static void light_matrix(float out[16], const Rs64GfxSun *sun, int map) {
+    const float *l = sun->towards;
+    float reach = map_reach[map];
+    float texel = 2.0f * reach / MAP_SIZE;
+    float flat = sqrtf(l[0] * l[0] + l[2] * l[2]);
+    float across[3] = {1, 0, 0};
+    float along[3];
+    float middle[3] = {0, 0, 0};
+    int i;
+
+    if (flat > 0.0001f) {
+        across[0] = l[2] / flat;
+        across[2] = -l[0] / flat;
+    }
+    along[0] = l[1] * across[2] - l[2] * across[1];
+    along[1] = l[2] * across[0] - l[0] * across[2];
+    along[2] = l[0] * across[1] - l[1] * across[0];
+    for (i = 0; i < 3; i++) {
+        float at = sun->eye[i] + sun->ahead[i] * map_ahead[map];
+        middle[0] += across[i] * at;
+        middle[1] += along[i] * at;
+        middle[2] += l[i] * at;
+    }
+    middle[0] = floorf(middle[0] / texel) * texel;
+    middle[1] = floorf(middle[1] / texel) * texel;
+    for (i = 0; i < 3; i++) {
+        out[i * 4] = across[i] / reach;
+        out[i * 4 + 1] = along[i] / reach;
+        out[i * 4 + 2] = -l[i] / DEPTH_REACH;
+        out[i * 4 + 3] = 0.0f;
+    }
+    out[12] = -middle[0] / reach;
+    out[13] = -middle[1] / reach;
+    out[14] = middle[2] / DEPTH_REACH;
+    out[15] = 1.0f;
+}
+
+void rs64_gles_sun_constants(const Rs64GfxSun *sun, Rs64SunConstants *k) {
+    int map;
+
+    memset(k, 0, sizeof(*k));
+    memcpy(k->world, sun->world, sizeof(k->world));
+    memcpy(k->towards, sun->towards, sizeof(sun->towards));
+    memcpy(k->eye, sun->eye, sizeof(sun->eye));
+    for (map = 0; map < RS64_GLES_SUN_MAPS; map++) {
+        light_matrix(k->light[map], sun, map);
+    }
+}
+
+static int make_caster(Caster *c, const char *fragment) {
+    const char *vertex[] = {"#version 300 es\n", rs64_gles_sun_block, caster_vertex};
+    GLint picture;
+
+    c->program = rs64_gles_link(vertex, 3, fragment);
+    if (c->program == 0) {
+        return 0;
+    }
+    RS64_GL(glUniformBlockBinding)(c->program, RS64_GL(glGetUniformBlockIndex)(c->program, "Sun"), RS64_GLES_SUN_BLOCK);
+    c->map = RS64_GL(glGetUniformLocation)(c->program, "u_map");
+    c->tc = RS64_GL(glGetUniformLocation)(c->program, "u_tc");
+    picture = RS64_GL(glGetUniformLocation)(c->program, "u_picture");
+    if (picture >= 0) {
+        RS64_GL(glUseProgram)(c->program);
+        RS64_GL(glUniform1i)(picture, 0);
+    }
+    return 1;
+}
+
+static GLuint make_sampler(GLint filter, int compare) {
+    GLuint s = 0;
+
+    RS64_GL(glGenSamplers)(1, &s);
+    RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_MIN_FILTER, filter);
+    RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_MAG_FILTER, filter);
+    RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (compare) {
+        RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        RS64_GL(glSamplerParameteri)(s, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    }
+    return s;
+}
+
+static int make_maps(void) {
+    GLenum none = GL_NONE;
+    int i;
+
+    RS64_GL(glGenTextures)(1, &pass.texture);
+    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_SUN_UNIT);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D_ARRAY, pass.texture);
+    RS64_GL(glTexStorage3D)(GL_TEXTURE_2D_ARRAY, 1, GL_DEPTH_COMPONENT16, MAP_SIZE, MAP_SIZE, RS64_GLES_SUN_MAPS);
+    pass.compare = make_sampler(GL_LINEAR, 1);
+    pass.depth = make_sampler(GL_NEAREST, 0);
+    RS64_GL(glGenFramebuffers)(RS64_GLES_SUN_MAPS, pass.fbo);
+    for (i = 0; i < RS64_GLES_SUN_MAPS; i++) {
+        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, pass.fbo[i]);
+        RS64_GL(glFramebufferTextureLayer)(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, pass.texture, 0, i);
+        RS64_GL(glDrawBuffers)(1, &none);
+        RS64_GL(glReadBuffer)(GL_NONE);
+        if (RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int rs64_gles_sun_begin(void) {
+    if (!rs64_gles_sun_works()) {
+        return 0;
+    }
+    if (pass.texture == 0 &&
+        (!make_caster(&pass.solid, solid_fragment) || !make_caster(&pass.cut, cut_fragment) || !make_maps())) {
+        fprintf(stderr, "gles: no sun shadows on this device\n");
+        __atomic_store_n(&broken, 1, __ATOMIC_RELAXED);
+        return 0;
+    }
+    RS64_GL(glViewport)(0, 0, MAP_SIZE, MAP_SIZE);
+    RS64_GL(glDisable)(GL_SCISSOR_TEST);
+    RS64_GL(glDisable)(GL_BLEND);
+    RS64_GL(glDisable)(GL_SAMPLE_ALPHA_TO_COVERAGE);
+    RS64_GL(glDisable)(GL_POLYGON_OFFSET_FILL);
+    RS64_GL(glEnable)(GL_DEPTH_TEST);
+    RS64_GL(glDepthFunc)(GL_LEQUAL);
+    RS64_GL(glDepthMask)(GL_TRUE);
+    RS64_GL(glClearDepthf)(1.0f);
+    return 1;
+}
+
+static void use(const Caster *c) {
+    RS64_GL(glUseProgram)(c->program);
+    RS64_GL(glUniform1i)(c->map, pass.map);
+}
+
+void rs64_gles_sun_map(int map) {
+    pass.map = map;
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, pass.fbo[map]);
+    RS64_GL(glClear)(GL_DEPTH_BUFFER_BIT);
+}
+
+void rs64_gles_sun_cut(const float *tc, unsigned int texture, unsigned int sampler) {
+    if (tc == NULL) {
+        use(&pass.solid);
+        return;
+    }
+    use(&pass.cut);
+    RS64_GL(glUniform4fv)(pass.cut.tc, 1, tc);
+    RS64_GL(glActiveTexture)(GL_TEXTURE0);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, texture);
+    RS64_GL(glBindSampler)(0, sampler);
+}
+
+void rs64_gles_sun_end(void) {
+    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_SUN_UNIT);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D_ARRAY, pass.texture);
+    RS64_GL(glBindSampler)(RS64_GLES_SUN_UNIT, pass.compare);
+    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_SUN_DEPTH_UNIT);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D_ARRAY, pass.texture);
+    RS64_GL(glBindSampler)(RS64_GLES_SUN_DEPTH_UNIT, pass.depth);
+    RS64_GL(glActiveTexture)(GL_TEXTURE0);
+    RS64_GL(glDisable)(GL_DEPTH_TEST);
+}
+
+void rs64_gles_sun_unbind(void) {
+    int unit;
+
+    for (unit = RS64_GLES_SUN_UNIT; unit <= RS64_GLES_SUN_DEPTH_UNIT; unit++) {
+        RS64_GL(glActiveTexture)(GL_TEXTURE0 + unit);
+        RS64_GL(glBindTexture)(GL_TEXTURE_2D_ARRAY, 0);
+        RS64_GL(glBindSampler)(unit, 0);
+    }
+    RS64_GL(glActiveTexture)(GL_TEXTURE0);
+}

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "../sun.h"
 #include "../water.h"
 
 #define MAX_SLOTS 32
@@ -11,6 +12,7 @@
 #define TRIGEN_SLOTS 5
 #define TRIGEN_MAX_SIDE 33
 #define TRIGEN_FLAT 0x200
+#define WORLD_UNIT 256.0f
 
 typedef struct {
     float x, y, z, w;
@@ -282,6 +284,33 @@ static int culled(const Rs64GfxState *s, int a, int b, int c) {
     return culled_clip(s, p, q, r);
 }
 
+static void cast(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 st[3], int textured) {
+    static const Rs64GfxDraw solid;
+    u32 l = s->draw.othermode_l;
+    int cut = textured && (l & 3) != G_AC_NONE;
+    Rs64GfxVertex *v;
+    int i;
+
+    if (!s->casting || !s->draw.sunlit || !(l & Z_UPD) || (l & ZMODE_DEC) == ZMODE_DEC ||
+        rs64_gfx_at_far_plane(&s->draw)) {
+        return;
+    }
+    if (cut) {
+        rs64_gfx_bind_textures(f, s);
+    }
+    v = rs64_gfx_frame_add_cast(f, cut ? &s->draw : &solid);
+    for (i = 0; i < 3; i++) {
+        const Slot *p = &slots[idx[i]];
+        memset(&v[i], 0, sizeof(v[i]));
+        v[i].x = p->x;
+        v[i].y = p->y;
+        v[i].z = p->z;
+        v[i].w = p->w;
+        v[i].s = cut ? (float)(s16)(st[i] >> 16) : 0.0f;
+        v[i].t = cut ? (float)(s16)(st[i] & 0xFFFF) : 0.0f;
+    }
+}
+
 static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
     u32 w0 = cmd[0].words.w0;
     u32 w1 = cmd[0].words.w1;
@@ -316,6 +345,7 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
         int a[3] = {slot[0], slot[1], slot[2]};
         u32 o[3] = {off[0], off[1], off[2]};
         u32 t[3] = {st[0], st[1], st[2]};
+        cast(f, s, a, t, textured);
         if (!culled(s, a[0], a[1], a[2])) {
             emit(f, s, a, o, t, textured);
         }
@@ -324,6 +354,7 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
         int a[3] = {slot[0], slot[2], slot[3]};
         u32 o[3] = {off[0], off[2], off[3]};
         u32 t[3] = {st[0], st[2], st[3]};
+        cast(f, s, a, t, textured);
         if (!culled(s, a[0], a[1], a[2])) {
             emit(f, s, a, o, t, textured);
         }
@@ -510,6 +541,47 @@ static int invert(float m[4][4], float out[16]) {
 
 static float row_length(const float row[4]) {
     return sqrtf(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+}
+
+static int sun_view(Rs64GfxFrame *f, const u32 words[RS64_SUN_WORDS]) {
+    static float lens[4][4];
+    static u32 seen[RS64_SUN_WORDS];
+    float w[RS64_SUN_WORDS - 1];
+    float view[4][4];
+    float along;
+    int i;
+    int j;
+
+    if (f->sun.on) {
+        return memcmp(lens, projection, sizeof(lens)) == 0 && memcmp(seen, words, sizeof(seen)) == 0;
+    }
+    memcpy(w, words, sizeof(w));
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            view[i][j] = j < 3 ? w[i * 3 + j] * WORLD_UNIT : i == 3;
+        }
+    }
+    mul(view, projection, view);
+    if (!invert(view, f->sun.world) || f->sun.world[11] == 0.0f) {
+        return 0;
+    }
+    memcpy(lens, projection, sizeof(lens));
+    memcpy(seen, words, sizeof(seen));
+    along = sqrtf(w[2] * w[2] + w[5] * w[5] + w[8] * w[8]);
+    for (i = 0; i < 3; i++) {
+        f->sun.eye[i] = f->sun.world[8 + i] / f->sun.world[11];
+        f->sun.ahead[i] = w[i * 3 + 2] / along;
+        f->sun.towards[i] = w[12 + i];
+    }
+    f->sun.on = 1;
+    return 1;
+}
+
+void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word) {
+    s->sun_words[at] = word;
+    if (at == RS64_SUN_WORDS - 1) {
+        s->draw.sunlit = word != 0 && sun_view(f, s->sun_words);
+    }
 }
 
 static int water_view(Rs64GfxFrame *f, const Rs64WaterView *water) {

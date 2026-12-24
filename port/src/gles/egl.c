@@ -7,6 +7,7 @@
 
 #include "gles.h"
 #include "glow.h"
+#include "sun.h"
 #include "grade.h"
 #include "../gfx/hd_pack.h"
 
@@ -158,6 +159,7 @@ void rs64_gles_context_lost(void) {
     rs64_gles_draw_forget();
     rs64_gles_grade_forget();
     rs64_gles_glow_forget();
+    rs64_gles_sun_forget();
     rs64_gles_shader_forget();
     generation++;
 }

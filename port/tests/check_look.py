@@ -113,6 +113,25 @@ def brighter(a, b):
     return sum(sum(pixel(b, *s)) - sum(pixel(a, *s)) for s in spots) / len(spots)
 
 
+def darker_spots(a, b):
+    return {(x, y) for y in range(0, a[1], 2) for x in range(0, a[0], 2) if sum(pixel(a, x, y)) - sum(pixel(b, x, y)) > 60}
+
+
+def check_sun(off, craft, everything):
+    width, height = off[:2]
+    new = darker_spots(off, craft)
+    gone = {(x, y) for x, y in darker_spots(craft, off) if y > height * 2 // 3}
+    print(f"sun: craft darkened {len(new)} spots and cleared {len(gone)}, all changed {changed_share(craft, everything):.4f}")
+    if len(new) < 200 or changed_share(off, craft) > GRADED_SHARE:
+        raise SystemExit("the craft's sun shadow is missing or covers the picture")
+    if len(gone) < 200:
+        raise SystemExit("the craft's flat shadow is still there")
+    if not 0 < changed_share(craft, everything) < GRADED_SHARE:
+        raise SystemExit("ALL adds nothing or covers the picture")
+    check_edge(everything)
+    check_kept("radar ring", off, everything, range(width * 2 // 3, width), range(height // 3), is_red)
+
+
 def check_glow(off, soft, strong):
     share = changed_share(off, soft)
     print(f"glow: soft changed {share:.3f} and added {brighter(off, soft):.2f}, strong {brighter(off, strong):.2f}")
@@ -133,6 +152,8 @@ def main(kind, *paths):
         check_night(*images)
     elif kind == "water":
         check_water(*images)
+    elif kind == "sun":
+        check_sun(*images)
     elif kind == "glow":
         check_glow(*images)
     elif kind == "differ":

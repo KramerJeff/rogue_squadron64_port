@@ -16,6 +16,7 @@ u16 gMenuOverlayScreen;
 s32 gCutsceneFrame;
 u8 gCinematicActive;
 enum Level gCurrentLevel;
+struct hmp_context gLevelTerrain;
 struct SceneViewSlot gSceneViewSlots[1];
 
 static struct DisplayListBuffer chunks[8];

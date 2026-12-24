@@ -1,0 +1,34 @@
+#ifndef RS64_GLES_SUN_H
+#define RS64_GLES_SUN_H
+
+#include <PR/ultratypes.h>
+
+#include "../gfx/gfx.h"
+
+#define RS64_GLES_SUN_BLOCK 2
+#define RS64_GLES_SUN_UNIT 2
+#define RS64_GLES_SUN_DEPTH_UNIT 3
+#define RS64_GLES_SUN_MAPS 2
+
+enum { RS64_SUNLIT_NONE, RS64_SUNLIT_GROUND, RS64_SUNLIT_OBJECT };
+
+typedef struct {
+    float world[16];
+    float light[RS64_GLES_SUN_MAPS][16];
+    float towards[4];
+    float eye[4];
+} Rs64SunConstants;
+
+extern const char rs64_gles_sun_block[];
+extern const char rs64_gles_sun_fragment[];
+
+int rs64_gles_sunlit(const Rs64GfxDraw *d);
+void rs64_gles_sun_constants(const Rs64GfxSun *sun, Rs64SunConstants *k);
+int rs64_gles_sun_begin(void);
+void rs64_gles_sun_map(int map);
+void rs64_gles_sun_cut(const float *tc, unsigned int texture, unsigned int sampler);
+void rs64_gles_sun_end(void);
+void rs64_gles_sun_unbind(void);
+void rs64_gles_sun_forget(void);
+
+#endif

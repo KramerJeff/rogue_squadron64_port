@@ -96,6 +96,9 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_FAR_SKY_MARK 0x00575401u
 #define RS64_SCENE_END_MARK 0x00575402u
 #define RS64_WATER_MARK 0x00575403u
+#define RS64_CAST_MARK 0x00575404u
+#define RS64_SUN_MARK 0x00575500u
+#define RS64_SUN_WORDS 16
 #define RS64_CUTSCENE_FOV 49.330357f
 #define RS64_CUTSCENE_FULL_FOV 62.354587f
 static inline int rs64_cutscene_height(int full) {
@@ -132,6 +135,13 @@ void rs64_water_origin(float x, float z);
 void rs64_water_picture_list(unsigned int list, const unsigned short *map, unsigned int count, float at);
 unsigned int rs64_water_mark(int level);
 int rs64_water_height(const signed char *heights, unsigned int point);
+void rs64_sun_latch(void);
+int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
+int rs64_sun_hides_flat(int player, const float *pos);
+void rs64_sun_submit(const void *node, int player, const char *name);
+void rs64_sun_object(const void *node);
+void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted);
+int rs64_sun_casts(int sorted, int index);
 float rs64_camera_wide_scale(int mission_camera, float picture_aspect);
 int rs64_cutscene_cells(int n64_cells);
 float rs64_terrain_wide_scale(int mission_camera, float picture_aspect);

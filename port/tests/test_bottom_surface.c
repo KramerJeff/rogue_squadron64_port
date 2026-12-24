@@ -70,7 +70,7 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
-int rs64_gles_warm_shaders(void) {
+int rs64_gles_warm_shaders(int sun) {
     gl_used();
     return 0;
 }
@@ -120,6 +120,10 @@ void rs64_gles_set_grading(int on) {
 
 void rs64_gles_set_glow(int strength) {
     (void)strength;
+}
+
+int rs64_gles_sun_works(void) {
+    return 1;
 }
 
 unsigned int rs64_gles_generation(void) {

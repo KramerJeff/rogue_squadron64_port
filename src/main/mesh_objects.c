@@ -6,6 +6,7 @@
 // (rebuildMeshInstanceNodesInline) and link it into the render list. Also: named node and attach-point lookups.
 #include "common.h"
 #include "game_settings.h"
+#include "player.h"
 
 #include "main/main_heap.h"
 #include "main/string_utils.h"
@@ -861,6 +862,7 @@ check:
     }
     inst->meshdef0[0].prev_meshdef0_pointer = NULL;
     ctx->head = &inst->meshdef0[0];
+    rs64_sun_submit(&inst->meshdef0[0], inst == gPlayers[0].inner.object, e->object_name);
     return 1;
 }
 
@@ -917,6 +919,7 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *ctx, struct MeshInstanc
         }
         inst->meshdef0[0].prev_meshdef0_pointer = NULL;
         ctx->head = &inst->meshdef0[0];
+        rs64_sun_submit(&inst->meshdef0[0], 0, e->object_name);
         return 1;
     }
     buildMat34FromFrame(inst->meshdef0[0].mtx, mtx, scale);
