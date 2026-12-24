@@ -140,7 +140,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
 | `extra_triangles` | `RS64_EXTRA_TRIANGLES=10000` adds 30,000 vertices to a mission frame, and none before the mission |
-| `shaders_warm` | No shader is built once level 0 runs |
+| `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 5 and 18, not the HUD, other levels or a paused picture twice |

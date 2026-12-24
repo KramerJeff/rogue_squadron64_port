@@ -333,7 +333,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 |---|---|
 | `draw.c` | Draws a frame: vertex upload, state changes, texture cache, scissors, side bars |
 | `shader.c` | Builds a shader per combiner and blender mode on demand, cached by mode |
-| `warm.c` | Builds the 16 shaders most missions use before the first picture, so none is built as a level starts |
+| `warm.c` | Builds the 16 shaders most missions use, and 10 more with sun shadows on, before the first picture, so none is built as a level starts |
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |

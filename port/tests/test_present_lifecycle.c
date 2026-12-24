@@ -9,6 +9,7 @@
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
 #include "../src/present.h"
+#include "../src/settings.h"
 #include "../src/present_events.h"
 
 #define RS64_TEST_OWN_MAIN
@@ -20,6 +21,7 @@ static int violations;
 static int draws;
 static int warmed;
 static int warmed_late;
+static int warmed_sun;
 static int drawing;
 static int hold_ms;
 static int hold_forever;
@@ -54,8 +56,12 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
-int rs64_gles_warm_shaders(void) {
+int rs64_gles_warm_shaders(int sun) {
     gl_used();
+    if (sun) {
+        __atomic_add_fetch(&warmed_sun, 1, __ATOMIC_SEQ_CST);
+        return 0;
+    }
     __atomic_add_fetch(&warmed, 1, __ATOMIC_SEQ_CST);
     store(&warmed_late, load(&draws) != 0);
     return 0;
@@ -250,6 +256,21 @@ static void note_event(int event) {
     if (at < 32) {
         store(&events[at], event);
     }
+}
+
+TEST(sun_shaders_are_warmed_once_when_sun_shadows_come_on) {
+    int i;
+
+    check(load(&warmed_sun) == 0, "warm shaders: no sun shaders while sun shadows are off");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    for (i = 0; i < 3; i++) {
+        int before = load(&draws);
+
+        submit_and_show();
+        check(wait_for(&draws, before + 1, 1000), "warm shaders: a picture is drawn at REMASTER");
+    }
+    check(load(&warmed_sun) == 1, "warm shaders: the sun shaders once, when sun shadows come on");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_N64);
 }
 
 TEST(the_show_hook_follows_each_frame) {

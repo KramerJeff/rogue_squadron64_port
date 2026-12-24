@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (177 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (178 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -336,6 +336,7 @@ picture".
 | 174 | Building 16 shaders before the first picture does not make the app start visibly slower on the Thor: about 0.2 s, worked out from the time a link takes, not timed (Drawing models on the GPU, phase 2) | Start the app on the Thor before and after the change and compare the time to the first logo | The app starts visibly slower |
 | 175 | Only Hoth's transports have a shadow painted on the ground, and no object that should cast is left out (Sun shadows). Checked on still pictures of all 19 levels, one or two moments each | Fly every level at ALL | An object with two shadows, or none; a name to add or remove in `never_casts`, `port/src/sun.c` |
 | 176 | The sun shadows hold still in flight and do not pop in badly at the screen's edges (Sun shadows). Only still pictures were looked at | Fly low past buildings at ALL | Edges crawl or flicker, or shadows appear suddenly |
+| 177 | Building 10 more shaders for sun shadows does not make the app start visibly slower on the Thor: about 0.05 to 0.25 s, worked out from the time a link takes, not timed (Sun shadows) | Start the app on the Thor at REMASTER and at N64 and compare the time to the first logo | The app starts visibly slower at REMASTER |
 
 ### Tables
 

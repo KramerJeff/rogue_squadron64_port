@@ -70,7 +70,7 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
-int rs64_gles_warm_shaders(void) {
+int rs64_gles_warm_shaders(int sun) {
     gl_used();
     return 0;
 }

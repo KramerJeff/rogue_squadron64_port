@@ -630,10 +630,13 @@ static void follow_look(void) {
 
 static void warm_shaders(void) {
     static int warmed;
+    static int warmed_sun;
+    int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
-    if (!warmed) {
+    if (!warmed || (sun && !warmed_sun)) {
         warmed = 1;
-        rs64_gles_warm_shaders();
+        warmed_sun = sun;
+        rs64_gles_warm_shaders(sun);
     }
 }
 

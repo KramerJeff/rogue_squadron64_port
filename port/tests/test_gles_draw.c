@@ -10,6 +10,7 @@
 #include "../src/gfx/hd_pack.h"
 #include "../src/debug/debug.h"
 #include "../src/gles/gles.h"
+#include "../src/gles/sun.h"
 #include "../src/widescreen.h"
 
 #define SIZE 64
@@ -1271,17 +1272,50 @@ TEST(warmed_shaders_are_not_built_while_drawing) {
     rs64_gles_shader_forget();
     rs64_perf_enable(1);
     rs64_perf_frame_end();
-    count = rs64_gles_warm_shaders();
+    count = rs64_gles_warm_shaders(0);
     rs64_perf_frame_end();
     links = rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS];
     checkf(count > 10 && links == (unsigned long long)count, "warming builds each of its %d shaders once, not %llu", count,
            links);
-    rs64_gles_warm_shaders();
+    rs64_gles_warm_shaders(0);
     rs64_perf_frame_end();
     check(rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS] == 0, "warming again builds nothing");
     check(links_in_a_picture() == 0, "a warmed shader is ready when it is drawn");
     render();
     check(memcmp(cold, pixels, sizeof(cold)) == 0, "a warmed shader draws the same picture");
+}
+
+static unsigned long long links_in_a_warming(int sun) {
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    rs64_gles_warm_shaders(sun);
+    rs64_perf_frame_end();
+    rs64_perf_enable(0);
+    return rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS];
+}
+
+TEST(sun_shaders_are_warmed_only_with_sun_shadows) {
+    unsigned long long links;
+    Rs64GfxDraw d;
+    int kind;
+
+    begin();
+    rs64_gles_shader_forget();
+    links_in_a_warming(0);
+    links = links_in_a_warming(1);
+    checkf(links == 10, "turning sun shadows on builds their 10 shaders, not %llu", links);
+    check(links_in_a_warming(1) == 0, "warming them again builds nothing");
+    memset(&d, 0, sizeof(d));
+    d.combine_hi = 0x00ffffff;
+    d.combine_lo = 0xfffe793c;
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    for (kind = RS64_SUNLIT_GROUND; kind <= RS64_SUNLIT_OBJECT; kind++) {
+        rs64_gles_program(&d, 0, 0, kind);
+    }
+    rs64_perf_frame_end();
+    rs64_perf_enable(0);
+    check(rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS] == 0, "ground and objects in the sun are ready to draw");
 }
 
 #define ZOOM_W 192
