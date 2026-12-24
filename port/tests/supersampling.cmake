@@ -1,0 +1,42 @@
+include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
+rs64_require_rom()
+unset(ENV{DISPLAY})
+unset(ENV{WAYLAND_DISPLAY})
+set(ENV{EGL_PLATFORM} surfaceless)
+
+function(watch name settings out_var)
+    set(save "${WORK}/supersampling_${name}")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${save}")
+    file(WRITE "${save}/settings.ini" "${settings}")
+    execute_process(
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --screen cutscene --exit-at screen_shown
+            --render-size 640x480 --screenshot "${save}/shot.png" --timeout 120
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+    if(result EQUAL 77)
+        set(${out_var} skip PARENT_SCOPE)
+        return()
+    endif()
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "rs64 with the ${name} settings exited with ${result}\n${out}${err}")
+    endif()
+    file(SHA256 "${save}/shot.png" hash)
+    set(${out_var} ${hash} PARENT_SCOPE)
+endfunction()
+
+set(old "resolution=full\nanti_aliasing=off\nwidescreen=off\nmenu_art=wide\ntexture_filter=n64\nlook=n64\n")
+watch(old "${old}" old_file)
+if(old_file STREQUAL "skip")
+    message("SKIP: no EGL display")
+    return()
+endif()
+watch(off "${old}supersampling=off\n" off)
+watch(on "${old}supersampling=on\n" on)
+if(NOT old_file STREQUAL off)
+    message(FATAL_ERROR "a settings file without supersampling does not draw as supersampling=off")
+endif()
+if(on STREQUAL off)
+    message(FATAL_ERROR "supersampling=on changed nothing")
+endif()

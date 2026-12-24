@@ -52,7 +52,7 @@ static int build(int width, int height) {
     if (RS64_GL(glCheckFramebufferStatus)(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         release();
         msaa_samples = 0;
-        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+        RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_scene_framebuffer());
         return 0;
     }
     msaa_width = width;
@@ -64,7 +64,7 @@ static int build(int width, int height) {
     RS64_GL(glClearDepthf)(1);
     RS64_GL(glDepthMask)(GL_TRUE);
     RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_scene_framebuffer());
     return 1;
 }
 
@@ -91,7 +91,7 @@ int rs64_gles_msaa_set(int setting) {
         release();
         return 0;
     }
-    rs64_gles_size(&width, &height);
+    rs64_gles_draw_size(&width, &height);
     build(width, height);
     return msaa_samples;
 }
@@ -101,7 +101,7 @@ int rs64_gles_msaa_on(void) {
 }
 
 unsigned int rs64_gles_draw_framebuffer(void) {
-    return msaa_samples != 0 ? msaa_fbo : rs64_gles_framebuffer();
+    return msaa_samples != 0 ? msaa_fbo : rs64_gles_scene_framebuffer();
 }
 
 void rs64_gles_msaa_resolve(void) {
@@ -110,7 +110,7 @@ void rs64_gles_msaa_resolve(void) {
     }
     RS64_GL(glDisable)(GL_SCISSOR_TEST);
     RS64_GL(glBindFramebuffer)(GL_READ_FRAMEBUFFER, msaa_fbo);
-    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, rs64_gles_scene_framebuffer());
     RS64_GL(glBlitFramebuffer)(0, 0, msaa_width, msaa_height, 0, 0, msaa_width, msaa_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, rs64_gles_scene_framebuffer());
 }

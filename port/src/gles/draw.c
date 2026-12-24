@@ -1125,6 +1125,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     finish_frame();
     if (mode == RS64_PASS_TOP) {
         rs64_gles_msaa_resolve();
+        rs64_gles_supersample_resolve();
     }
 }
 
@@ -1134,7 +1135,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
 
     rs64_perf_begin(RS64_PERF_GL_SUBMIT);
     rs64_gles_gpu_timer_begin();
-    rs64_gles_size(&out_w, &out_h);
+    rs64_gles_draw_size(&out_w, &out_h);
     draw_into(&top, f, rs64_gles_draw_framebuffer(), out_w, out_h, RS64_PASS_TOP);
     rs64_gles_gpu_timer_end();
     rs64_perf_end(RS64_PERF_GL_SUBMIT);

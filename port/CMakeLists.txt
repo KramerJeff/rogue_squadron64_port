@@ -664,6 +664,7 @@ if(NOT ANDROID)
     rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(supersampling SCRIPT supersampling.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"

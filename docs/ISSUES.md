@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (169 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (171 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -328,6 +328,8 @@ picture".
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
 | 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Only a software renderer has run it | Fly levels 0, 1, 2, 3 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0, 1, 2, 3 and 18 |
 | 168 | On the Thor's Adreno, smooth cut-outs look even at 2X and 4X: the driver chooses which samples a part-covered pixel gets, and only Mesa's choice has been seen (Anti-aliasing) | Fly level 18 at 4X past the lattice towers, then level 10 | A dotted or crawling pattern along the edges of cut-outs |
+| 169 | On the Thor, SUPERSAMPLING is quick enough to be worth choosing in flight, at 1920x1080 and at FILL. It shades four times the pixels; only a software renderer has run it (Supersampling) | Fly levels 0, 10 and 18 with it OFF and ON, at ANTI-ALIASING OFF, 2X and 4X, and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES | AVG over 33 ms (16.7 ms at 60 fps), or the device gets hot |
+| 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
 
 ### Tables
 
@@ -393,6 +395,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Check | Heading in `port/thor_app.md` | Guess |
 |---|---|---|
 | Anti-aliasing at 2X and 4X: smooth edges, also inside cut-outs, AVG under 33 ms, OFF as before. The command-line timings of 2026-12-20 do not settle the 33 ms target. | "Anti-aliasing" | 120, 168 |
+| SUPERSAMPLING off and on with ANTI-ALIASING at OFF, 2X and 4X: thin struts, the HUD, and frame times | "Supersampling" | 169, 170 |
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
