@@ -250,9 +250,9 @@ u32 gFrameInitDisplayList[65] = {
     0x00000000, 0x00000000,
     0x00000000,
 };
-s32 gMaterialRenderPresetModeTable[1] = { 0 };
+s32 gMaterialRenderPresetModeTable[8] = { 0, 0xC0, 0, 0x40, 0x80, 0x30, 0, 0x10 };
 s32 gRenderPresetModeTable[3] = { 0xC0, 0, 0x40 };
-s32 gMaterialSecondaryPresetModeTable[1] = { 0x80 };
+s32 gMaterialSecondaryPresetModeTable[8] = { 0x80, 0x30, 0, 0x10, 0x20, 0x00010000, 0, 1 };
 s32 gSecondaryPresetModeTable[4] = { 0x30, 0, 0x10, 0x20 };
 u32 gIdentityFixedMtx[16] = { 0x00010000, 0, 1, 0, 0, 0x00010000, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
 

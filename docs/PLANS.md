@@ -342,7 +342,7 @@ works.
 4. **Scene target and post chain.** `draw_into` in `draw.c` splits its draw list at the marker: the 3D goes to an
    offscreen target, MSAA resolves there, one post pass runs (bloom, grade, tonemap, fog extras), then the 2D is
    drawn on top. At the defaults this path is skipped entirely. The target's depth is a texture, for the items that
-   read it.
+   read it. With SUPERSAMPLING on, the averaging down (`supersample.c`) stays the last step before the 2D.
 5. **Material tags.** Three sources, cheapest first:
    - inferred by the renderer: additive means emissive, `0xBD` means particle, `0x05` means terrain, the sky mesh's
      flags mean sky;
@@ -843,7 +843,7 @@ meant to confirm, and anything that looks wrong, is in [`ISSUES.md`](ISSUES.md).
   pacing waits for it.
 - **TEXTURE FILTER on the Thor:** GPU cost and the look of distant ground at SHARP.
   [`port/thor_app.md`](port/thor_app.md), "Texture filter".
-- **Anti-aliasing, the medal page and the LOOK page:** the step-by-step owner checks in
+- **Anti-aliasing, supersampling, the medal page and the LOOK page:** the step-by-step owner checks in
   [`port/thor_app.md`](port/thor_app.md) have not been reported one by one.
 - **Full screen at FILL on the Thor:** every screen and cutscene (remaster item 0).
 - **GPU time at full resolution on the Thor** (remaster look, "Before R0 starts", step 4).

@@ -664,7 +664,8 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
 }
 
 struct EffectSource {
-    u8 pad00[0x90];
+    void *links[6];
+    u8 pad18[0x90 - 0x18];
     f32 pos[3];
     u8 pad9C[0xD0 - 0x9C];
     f32 radius;
@@ -759,8 +760,8 @@ struct SprayInitMsg {
     f32 size;                /* 0x00 */
     u8 pad04[8];
     struct SpraySrc *src;    /* 0x0C */
-    u8 pad10[7];
-    u8 kind;                 /* 0x17 */
+    u8 pad10[4];
+    s32 kind;                /* 0x14 */
     u16 owner;               /* 0x18 */
     u8 pad1A[2];
     u16 strength;            /* 0x1C */

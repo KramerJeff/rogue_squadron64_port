@@ -110,6 +110,8 @@ int rs64_gles_target_init(int width, int height) {
     RS64_GL(glClearDepthf)(1);
     RS64_GL(glDepthMask)(GL_TRUE);
     RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    rs64_gles_supersample_resize();
+    rs64_gles_draw_size(&width, &height);
     rs64_gles_msaa_resize(width, height);
     return 0;
 }
@@ -150,6 +152,8 @@ void rs64_gles_context_lost(void) {
     fbo = 0;
     colour_rb = 0;
     depth_rb = 0;
+    rs64_gles_supersample_forget();
+    rs64_gles_msaa_forget();
     rs64_gles_draw_forget();
     rs64_gles_grade_forget();
     rs64_gles_shader_forget();

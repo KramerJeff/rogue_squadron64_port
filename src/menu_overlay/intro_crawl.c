@@ -116,7 +116,8 @@ struct EchoConfig gIntroCrawlEchoConfig;
 u8 D_menu_overlay_800D0008[8];
 struct Struct3f gIntroCrawlListenerPrevPos;
 struct SndListener {
-    u8 bytes[0x88];
+    void *link[2];
+    u8 bytes[0x80];
 };
 
 struct SndListener gIntroCrawlListener;

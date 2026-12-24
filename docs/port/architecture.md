@@ -335,6 +335,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `shader.c` | Builds a shader per combiner and blender mode on demand, cached by mode |
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
+| `supersample.c` | The double-size target for supersampling |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `scale.c` | Scaling rules for sizes above 320x240 |
 | `gpu_timer.c` | GPU time for the performance numbers |
@@ -381,7 +382,11 @@ horizon").
 ### Other picture settings
 
 - **Anti-aliasing** (`msaa.c`): 3D is drawn into a multisampled buffer and resolved before anything reads it, so
-  screenshots and the panel are unaffected. Off means no extra buffer.
+  screenshots and the panel are unaffected. Off means no extra buffer. At 2x and 4x the edges inside cut-out textures
+  are smoothed too: `shader.c` gives each edge pixel a share of its samples (`GL_SAMPLE_ALPHA_TO_COVERAGE`).
+- **Supersampling** (`supersample.c`): the game picture, 2D included, is drawn at twice the width and height and
+  averaged down into the usual target as the last step, after grading and anti-aliasing. Screenshots, the window and
+  the panel read the usual target and never see the big one. Off, or too big for the GPU, means no extra buffer.
 - **Texture filter** (`gfx/mips.c`): SHARP gives ground, ships and buildings smaller copies of their textures so they
   shimmer less far away. N64, the default, draws as before.
 
@@ -521,6 +526,7 @@ command line overrides a setting for that run and is not written back.
 |---|---|---|
 | `resolution` | `full`, `n64` | |
 | `anti_aliasing` | `off`, `2x`, `4x` | |
+| `supersampling` | `off`, `on` | Works with `anti_aliasing` at any value |
 | `widescreen` | `off`, `16:9`, `fill` | |
 | `frame_rate` | `30`, `60` | 60 applies in flight only |
 | `draw_distance` | `n64`, `far`, `max` | |

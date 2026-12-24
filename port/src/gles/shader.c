@@ -15,7 +15,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, water;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water;
 } Key;
 
 typedef struct {
@@ -153,7 +153,11 @@ static void fragment_source(char *out, size_t size, const Key *k) {
             at += append_cycle(out + at, size - at, k, 1);
         }
     }
-    if (k->alpha_compare == G_AC_THRESHOLD) {
+    if (k->smooth) {
+        at += snprintf(out + at, size - at,
+                       "    float cover = clamp((c.a - max(u_blend.a, 1.0 / 255.0)) / max(fwidth(c.a), 1.0 / 255.0) + 0.5, 0.0, 1.0);\n"
+                       "    if (cover == 0.0) discard;\n");
+    } else if (k->alpha_compare == G_AC_THRESHOLD) {
         at += snprintf(out + at, size - at, "    if (c.a == 0.0 || c.a < u_blend.a) discard;\n");
     } else if (k->alpha_compare == G_AC_DITHER) {
         at += snprintf(out + at, size - at, "    if (c.a < 0.5) discard;\n");
@@ -166,7 +170,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
     } else if (k->fog == FOG_BY_FOG) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a);\n");
     }
-    at += snprintf(out + at, size - at, "    o = c;\n}\n");
+    at += snprintf(out + at, size - at, "    o = %s;\n}\n", k->smooth ? "vec4(c.rgb, cover)" : "c");
     if (break_next) {
         snprintf(out + at, size - at, "this is not glsl\n");
         break_next = 0;
@@ -264,7 +268,7 @@ static u32 hash(const Key *k) {
     return (u32)rs64_hash_bytes(0, k, sizeof(*k));
 }
 
-const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
+const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int smooth) {
     Key k;
     u32 at;
     u32 probe;
@@ -279,6 +283,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
     k.textures = (u8)d->texture_count;
     k.fog = (u8)fog_on(d);
     k.sharp = (u8)(sharp != 0);
+    k.smooth = (u8)(smooth != 0);
     k.water = d->water;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {

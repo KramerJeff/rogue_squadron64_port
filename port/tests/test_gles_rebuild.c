@@ -12,6 +12,7 @@
 #include "../src/gles/gles.h"
 #include "../src/font.h"
 #include "../src/overlay.h"
+#include "../src/settings.h"
 #include "../src/window_text.h"
 
 #define W 320
@@ -161,6 +162,19 @@ TEST(context_loss_rebuilds_the_picture) {
     check(rs64_gles_target_init(W, H) == 0, "the picture's target is rebuilt in the new context");
     draw_and_read("second context");
     check(glGetError() == GL_NO_ERROR, "no GL error in the new context");
+}
+
+TEST(context_loss_rebuilds_the_anti_aliased_picture) {
+    if (rs64_gles_msaa_set(RS64_AA_4X) == 0) {
+        return;
+    }
+    draw_and_read("4x, first context");
+    rs64_gles_context_lost();
+    check(new_context() && rs64_gles_target_init(W, H) == 0, "4x: another context");
+    draw_and_read("4x, second context");
+    check(rs64_gles_draw_framebuffer() != rs64_gles_framebuffer(), "4x: the new context is still anti-aliased");
+    check(glGetError() == GL_NO_ERROR, "4x: no GL error in the new context");
+    rs64_gles_msaa_set(RS64_AA_OFF);
 }
 
 static void ground_frame(void) {

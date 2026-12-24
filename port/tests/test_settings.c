@@ -262,6 +262,31 @@ TEST(menu_art_is_saved_by_name) {
     rs64_settings_reset();
 }
 
+TEST(supersampling_defaults_to_off) {
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_OFF, "supersampling starts OFF");
+    check(strcmp(rs64_settings_label(RS64_SET_SUPERSAMPLING), "SUPERSAMPLING") == 0, "the row is SUPERSAMPLING");
+    check(rs64_settings_values(RS64_SET_SUPERSAMPLING) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_SUPERSAMPLING, RS64_SS_OFF), "OFF") == 0, "OFF label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_SUPERSAMPLING, RS64_SS_ON), "ON") == 0, "ON label");
+    check(RS64_SET_ANTI_ALIASING + 1 == RS64_SET_SUPERSAMPLING, "it follows ANTI-ALIASING");
+}
+
+TEST(supersampling_file_values) {
+    char text[2048];
+    check(load_text("supersampling=on\n") == 1 && rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_ON,
+          "supersampling=on loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "supersampling=on\n") != NULL, "it is saved by name");
+    check(load_text("supersampling=off\n") == 1 && rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_OFF,
+          "supersampling=off loads");
+    check(load_text("supersampling=8x\n") == 1 && rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_OFF,
+          "an unknown value means OFF");
+    check(load_text("anti_aliasing=4x\n") == 1 && rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_OFF,
+          "a file without the key means OFF");
+    rs64_settings_reset();
+}
+
 TEST(texture_filter_defaults_to_n64) {
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "the filter starts at N64");

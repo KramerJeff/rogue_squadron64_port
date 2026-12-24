@@ -61,6 +61,7 @@ typedef struct {
     FrameTexture *frame_textures;
     u32 frame_texture_cap;
     int sharp_textures;
+    int smooth_cuts;
     struct DrawState *states;
     u32 state_cap;
     u8 *staging;
@@ -91,6 +92,7 @@ typedef struct DrawState {
     u32 offset;
     float offset_factor;
     GLint scissor[4];
+    u32 smooth;
 } DrawState;
 
 typedef struct {
@@ -112,6 +114,7 @@ typedef struct {
     int colour_alpha;
     int clear_black;
     int clear_depth_one;
+    int smooth;
 } Shadow;
 
 struct Rs64GlesTarget {
@@ -640,6 +643,13 @@ static void blend_state(const Rs64GfxDraw *d, u32 cycle, DrawState *s) {
     }
 }
 
+static int smooth_cut(const DrawCache *c, const Rs64GfxDraw *d, u32 cycle, const DrawState *s) {
+    u32 l = d->othermode_l;
+
+    return c->smooth_cuts && !d->screen_space && cycle != G_CYC_FILL && cycle != G_CYC_COPY &&
+           (l & 3) == G_AC_THRESHOLD && (l & Z_CMP) && !s->blend;
+}
+
 static void depth_state(const Rs64GfxDraw *d, u32 cycle, int out_h, DrawState *s) {
     u32 l = d->othermode_l;
     int compare = (l & Z_CMP) != 0;
@@ -894,7 +904,9 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         memset(s, 0, sizeof(*s));
         memset(&k, 0, sizeof(k));
         sharp = d->screen_space && point_filtered(d) && pl->sx > 1.0f;
-        s->program = rs64_gles_program(d, sharp)->program;
+        blend_state(d, cycle, s);
+        s->smooth = (u32)smooth_cut(c, d, cycle, s);
+        s->program = rs64_gles_program(d, sharp, (int)s->smooth)->program;
         colour(k.prim, d->prim_color);
         colour(k.env, d->env_color);
         colour(k.fog, d->fog_color);
@@ -910,7 +922,6 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         k.ymap[0] = pl->y.scale / out_h;
         k.ymap[1] = pl->y.offset / out_h;
         texture_state(c, f, d, sharp, s, &k);
-        blend_state(d, cycle, s);
         depth_state(d, cycle, (int)lroundf(out_h * pl->zoom), s);
         scissor(d, pl, fb_w, s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
@@ -952,6 +963,7 @@ static void apply_state(const DrawCache *c, const DrawState *s) {
         }
     }
     set_enabled(GL_BLEND, &sh.blend, (int)s->blend);
+    set_enabled(GL_SAMPLE_ALPHA_TO_COVERAGE, &sh.smooth, (int)s->smooth);
     if (s->blend && (sh.blend_src != s->blend_src || sh.blend_dst != s->blend_dst)) {
         RS64_GL(glBlendFunc)(s->blend_src, s->blend_dst);
         sh.blend_src = s->blend_src;
@@ -988,6 +1000,7 @@ static void finish_frame(void) {
     u32 i;
 
     set_enabled(GL_SCISSOR_TEST, &sh.scissor_on, 0);
+    set_enabled(GL_SAMPLE_ALPHA_TO_COVERAGE, &sh.smooth, 0);
     set_colour_alpha(0);
     for (i = 0; i < 2; i++) {
         if (sh.sampler[i] != 0 && sh.sampler[i] != (GLuint)-1) {
@@ -1050,6 +1063,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         pl.y.top = 0;
         pl.y.bottom = (float)out_h;
     }
+    c->smooth_cuts = mode == RS64_PASS_TOP && rs64_gles_msaa_on();
     c->sharp_textures = mode == RS64_PASS_TOP && __atomic_load_n(&sharp_textures_on, __ATOMIC_RELAXED);
     rs64_perf_begin(RS64_PERF_TEXTURE);
     upload_frame_textures(c, f);
@@ -1127,6 +1141,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     finish_frame();
     if (mode == RS64_PASS_TOP) {
         rs64_gles_msaa_resolve();
+        rs64_gles_supersample_resolve();
     }
 }
 
@@ -1136,7 +1151,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
 
     rs64_perf_begin(RS64_PERF_GL_SUBMIT);
     rs64_gles_gpu_timer_begin();
-    rs64_gles_size(&out_w, &out_h);
+    rs64_gles_draw_size(&out_w, &out_h);
     draw_into(&top, f, rs64_gles_draw_framebuffer(), out_w, out_h, RS64_PASS_TOP);
     rs64_gles_gpu_timer_end();
     rs64_perf_end(RS64_PERF_GL_SUBMIT);

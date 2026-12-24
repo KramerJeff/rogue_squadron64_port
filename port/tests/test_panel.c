@@ -184,11 +184,11 @@ TEST(down_wraps) {
     start();
     open_panel();
     go_to(RS64_SET_MEDAL_PAGE);
-    check(rs64_panel_selected() == 9, "reached row 9");
+    check(rs64_panel_selected() == 10, "reached row 10");
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == 0, "down from row 9 wraps to row 0");
+    check(rs64_panel_selected() == 0, "down from row 10 wraps to row 0");
     tap(0, RS64_KEY_UP);
-    check(rs64_panel_selected() == 9, "up from row 0 wraps to row 9");
+    check(rs64_panel_selected() == 10, "up from row 0 wraps to row 10");
     tap(0, RS64_KEY_DOWN);
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
@@ -237,10 +237,10 @@ TEST(lines_show_values) {
     tap(RS64_PAD_B, 0);
     rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_16_9);
     rs64_panel_lines(lines);
-    n = strlen(lines[3]);
+    n = strlen(lines[4]);
     check(strcmp(lines[0], "LB [GRAPHICS] CONTROLS LOOK RB") == 0, "row 0 is the header");
-    check(strstr(lines[3], "WIDESCREEN") != NULL, "line 3 names widescreen");
-    check(n == RS64_PANEL_COLUMNS && strcmp(lines[3] + n - 4, "16:9") == 0, "line 3 ends 16:9");
+    check(strstr(lines[4], "WIDESCREEN") != NULL, "line 4 names widescreen");
+    check(n == RS64_PANEL_COLUMNS && strcmp(lines[4] + n - 4, "16:9") == 0, "line 4 ends 16:9");
     check(strcmp(lines[RS64_SET_LOOK + 2], "SELECT OR B TO CLOSE") == 0, "last row is the hint");
     check(strncmp(lines[1], "> ", 2) == 0 && strncmp(lines[2], "  ", 2) == 0, "the selected row has the marker");
 }
@@ -249,11 +249,11 @@ TEST(restart_note_for_hd) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     start();
     rs64_panel_lines(lines);
-    check(strstr(lines[6], "RESTART") == NULL, "no restart note while HD matches startup");
+    check(strstr(lines[7], "RESTART") == NULL, "no restart note while HD matches startup");
     rs64_settings_set(RS64_SET_HD_TEXTURES, 1);
     rs64_panel_lines(lines);
-    check(strstr(lines[6], "HD TEXTURES") != NULL, "line 6 is HD textures");
-    check(strstr(lines[6], "RESTART") != NULL, "line 6 notes the restart");
+    check(strstr(lines[7], "HD TEXTURES") != NULL, "line 7 is HD textures");
+    check(strstr(lines[7], "RESTART") != NULL, "line 7 notes the restart");
 }
 
 TEST(menu_art_row_applies_at_once) {
@@ -263,14 +263,33 @@ TEST(menu_art_row_applies_at_once) {
     open_panel();
     go_to(RS64_SET_MENU_ART);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[8], "> MENU ART                WIDE") == 0, "the row follows FRAME TIMES and shows WIDE");
-    check(sel == 8, "it can be selected");
+    check(strcmp(lines[9], "> MENU ART                WIDE") == 0, "the row follows FRAME TIMES and shows WIDE");
+    check(sel == 9, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL, "right gives ORIGINAL at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[8], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
+    check(strcmp(lines[9], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "left gives WIDE back");
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_B, 0);
+}
+
+TEST(supersampling_row_applies_at_once) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_SUPERSAMPLING);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[3], "> SUPERSAMPLING            OFF") == 0, "the row follows ANTI-ALIASING and shows OFF");
+    check(sel == 3, "it can be selected");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_ON, "right gives ON at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[3], "> SUPERSAMPLING             ON") == 0, "the row shows ON, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    check(rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_OFF, "left gives OFF back");
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_B, 0);
 }
@@ -282,12 +301,12 @@ TEST(texture_filter_row_applies_at_once) {
     open_panel();
     go_to(RS64_SET_TEXTURE_FILTER);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[9], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
-    check(sel == 9, "it can be selected");
+    check(strcmp(lines[10], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
+    check(sel == 10, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP, "right gives SHARP at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[9], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
+    check(strcmp(lines[10], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "left gives N64 back");
     go_to(RS64_SET_RESOLUTION);
@@ -303,12 +322,12 @@ TEST(medal_page_row_is_on_and_turns_off) {
     open_panel();
     go_to(RS64_SET_MEDAL_PAGE);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[10], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
-    check(sel == 10, "it can be selected");
+    check(strcmp(lines[11], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
+    check(sel == 11, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF, "right gives OFF at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[10], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
+    check(strcmp(lines[11], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "left gives ON back");
     check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "and OFF put the bottom back on its first page");
@@ -476,9 +495,9 @@ TEST(hidden_option_is_skipped) {
     rs64_panel_set_hidden(RS64_SET_ANTI_ALIASING, 1);
     go_to(RS64_SET_RESOLUTION);
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == RS64_SET_WIDESCREEN, "the hidden option is skipped");
+    check(rs64_panel_selected() == RS64_SET_SUPERSAMPLING, "the hidden option is skipped");
     rs64_panel_lines(lines);
-    check(strstr(lines[2], "WIDESCREEN") != NULL, "the hidden option is left out of the lines");
+    check(strstr(lines[2], "SUPERSAMPLING") != NULL, "the hidden option is left out of the lines");
     check(strcmp(lines[RS64_SET_LOOK + 1], "SELECT OR B TO CLOSE") == 0, "the hint moves up a row");
     rs64_panel_place(320, 240, &x, &y, &pw, &ph);
     check(ph < full_ph, "the box shrinks");

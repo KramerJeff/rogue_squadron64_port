@@ -238,7 +238,7 @@ struct HangarSongCmd {
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", D_menu_overlay_800A5130);
 
-f32 gHangarCraftLodDistances[1] = { 100.0f };
+f32 gHangarCraftLodDistances[2] = { 100.0f, 0.0f };
 u8 hangarCameraState = 0;
 f32 gHangarCraftWobbleAmp = 0.5f;
 Vec3f gHangarCameraPos = { 1.0f, -27.0f, 1.0f };

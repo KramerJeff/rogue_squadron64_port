@@ -20,8 +20,8 @@ This folder documents the port only. How the original game works (file formats, 
 - The Thor's bottom screen shows the radar, objectives, shields, lives and weapon, a medal page, and the game's logo
   outside flight. On the desktop it is a second window.
 - Options beyond the N64's picture, each with an N64 setting to go back to: full-resolution rendering,
-  anti-aliasing, widescreen (16:9 and fill), 60 fps in flight, longer draw distance, a sharper texture filter and HD
-  texture packs.
+  anti-aliasing, supersampling, widescreen (16:9 and fill), 60 fps in flight, longer draw distance, a sharper texture
+  filter and HD texture packs.
 - The Android app asks for the ROM once and then starts straight into the game.
 - This repository does not promise a matching ROM. Game code in `src/` and `include/` is edited in place.
 

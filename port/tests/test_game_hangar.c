@@ -216,3 +216,8 @@ TEST(shadow_faces_read_in_native_order) {
         check(col[3] == 0x6E, "shadow face alpha");
     }
 }
+
+TEST(ship_lod_distances_end_like_the_n64) {
+    check(sizeof(gHangarCraftLodDistances) == 2 * sizeof(f32), "hangar lod distances: a second entry");
+    check(((volatile f32 *)gHangarCraftLodDistances)[1] == 0.0f, "hangar lod distances: the second entry is 0");
+}

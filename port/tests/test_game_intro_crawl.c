@@ -103,3 +103,8 @@ TEST(text_mesh_links_glyph_faces_by_name) {
     freeIntroCrawlTextMesh((struct UnkModelViewer *)&page);
     check(frees == 4, "free walks the lines, their vertices and the glyph faces");
 }
+
+TEST(crawl_listener_holds_the_native_sound_struct) {
+    check(sizeof(struct SndListener) >= 2 * sizeof(void *) + 0x80, "crawl listener: room for the native SndListener");
+    check(_Alignof(struct SndListener) >= _Alignof(void *), "crawl listener: pointer aligned");
+}

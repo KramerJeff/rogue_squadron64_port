@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (167 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (172 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -327,7 +327,16 @@ picture".
 | 164 | A friendly that is lost stays lost, so a medal crossed out for too few friendlies can never come back: no level data in the ROM and no game code lowers a counter used for friendlies (Medal page; found by a scan, not a test) | Watch SAVED on the medal page while flying levels 0, 9 and 14 | SAVED rises during a mission, or a crossed-out medal becomes whole |
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
 | 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Only a software renderer has run it | Fly levels 0, 1, 2, 3 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0, 1, 2, 3 and 18 |
-| 167 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
+| 168 | On the Thor's Adreno, smooth cut-outs look even at 2X and 4X: the driver chooses which samples a part-covered pixel gets, and only Mesa's choice has been seen (Anti-aliasing) | Fly level 18 at 4X past the lattice towers, then level 10 | A dotted or crawling pattern along the edges of cut-outs |
+| 169 | On the Thor, SUPERSAMPLING is quick enough to be worth choosing in flight, at 1920x1080 and at FILL. It shades four times the pixels; only a software renderer has run it (Supersampling) | Fly levels 0, 10 and 18 with it OFF and ON, at ANTI-ALIASING OFF, 2X and 4X, and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES | AVG over 33 ms (16.7 ms at 60 fps), or the device gets hot |
+| 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
+| 171 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
+
+### Tables
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 167 | An explosion ring drawn with its life under about 0.00000003 reads one picture past `gIonExplosionTextures` (`src/main/debris_npcs.c`, index 6 of 6; the N64 reads the first smoke picture there). Left alone: no run met it, and it would last one frame (reads past tables) | A bounds-checked run that reports `debris_npcs.c` | One frame at the end of an ion explosion |
 
 ### Settled guesses
 
@@ -386,12 +395,13 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 
 | Check | Heading in `port/thor_app.md` | Guess |
 |---|---|---|
-| Anti-aliasing at 2X and 4X: smooth edges, AVG under 33 ms, OFF as before. The command-line timings of 2026-12-20 do not settle the 33 ms target. | "Anti-aliasing" | 120 |
+| Anti-aliasing at 2X and 4X: smooth edges, also inside cut-outs, AVG under 33 ms, OFF as before. The command-line timings of 2026-12-20 do not settle the 33 ms target. | "Anti-aliasing" | 120, 168 |
+| SUPERSAMPLING off and on with ANTI-ALIASING at OFF, 2X and 4X: thin struts, the HUD, and frame times | "Supersampling" | 169, 170 |
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
 | Colour grading and LOOK TOGGLE (Y) on levels 0, 1, 2, 3 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
-| WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 167 |
+| WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |
@@ -416,6 +426,8 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Input after a touch on the Thor's bottom screen, since its window takes no input focus (`FLAG_NOT_FOCUSABLE`). | Without the flag, Android's public source says a touch there can move the focus to the bottom screen and take the controls from the game; neither was seen on the Thor. Only the Thor can confirm the fix. Owner check: touch the bottom screen in flight, then steer; the ship should answer. Then swipe up from the bottom edge: the navigation bar should not stay over the picture (a window that cannot take focus may lose control of it). | 2026-12-23 |
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |
 | The desktop's second window on screen. Its picture has only been seen in screenshots (guess 134). | Only the Thor's bottom screen has been watched live. | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
+| The scorch marks of destroyed walkers, tanks and transports, the marks of the player's shots on the ground, and the pause menu of the hidden AT-ST level after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Reads past the end of game tables"). | 2026-12-23 |
+| Bomb blasts hurting things nearby, the sound of the player's and wingmen's bombs, and lock-on points on AT-ATs and the power generator's coils after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Spawn messages read at N64 places"). | 2026-12-23 |
 
 ### Measurements and reference pictures
 

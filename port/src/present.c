@@ -579,6 +579,10 @@ static void wanted_size(int *w, int *h) {
     rs64_render_size_for(rs64_settings_get(RS64_SET_RESOLUTION), rs64_settings_get(RS64_SET_WIDESCREEN), fw, fh, windowed, dw, dh, w, h);
 }
 
+static void follow_supersampling(void) {
+    rs64_gles_supersample_set(rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_ON);
+}
+
 static void follow_anti_aliasing(void) {
     static int applied;
     static unsigned seen;
@@ -631,6 +635,7 @@ static void follow_size(void) {
     if (w != cw || h != ch || rs64_gles_framebuffer() == 0) {
         rs64_gles_target_init(w, h);
     }
+    follow_supersampling();
     follow_anti_aliasing();
     follow_aspect();
     follow_texture_filter();
