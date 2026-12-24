@@ -1126,6 +1126,13 @@ static void finish_scene(const DrawCache *c, const Rs64GfxFrame *f, const Rs64Gr
     }
 }
 
+static void drop_depth(void) {
+    static const GLenum depth = GL_DEPTH_ATTACHMENT;
+
+    RS64_GL(glInvalidateFramebuffer)(GL_FRAMEBUFFER, 1, &depth);
+    rs64_perf_count(RS64_PERF_TILE_DISCARDS, 1);
+}
+
 static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int mode) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
@@ -1251,6 +1258,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         finish_scene(c, f, grade, glow, fbo, out_w, out_h);
     }
     finish_frame();
+    if (mode == RS64_PASS_TARGET) {
+        drop_depth();
+    }
     if (mode == RS64_PASS_TOP) {
         rs64_gles_msaa_resolve();
         rs64_gles_supersample_resolve();

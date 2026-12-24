@@ -101,7 +101,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
-| The Android command-line `rs64` has no `--input`, `--mission`, `--fixed-step` or `--complete-mission` (desktop only in `main.c`), so level 0's frame 300, the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
+| The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 
 ### Game code not converted yet
 
@@ -332,6 +332,8 @@ picture".
 | 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
 | 171 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
 | 172 | GLOW marks the right things on every level, and thin far bolts do not flicker (Glow). Checked on still pictures of 14 levels and a mock-up video | Fight on several levels at SOFT and STRONG | Something glows that should not, a bolt or engine does not, or small lights flicker |
+| 173 | Dropping the bottom screen's depth after each picture saves the Thor's GPU a write to memory (Drawing models on the GPU, phase 2). The pixels are the same; the gain is unmeasured, because the GPU timer covers only the top screen | Watch the GPU load with a system profiler while flying level 0 with the bottom screen on, with and without `drop_depth` in `port/src/gles/draw.c` | No difference: the call can go |
+| 174 | Building 16 shaders before the first picture does not make the app start visibly slower on the Thor: about 0.2 s, worked out from the time a link takes, not timed (Drawing models on the GPU, phase 2) | Start the app on the Thor before and after the change and compare the time to the first logo | The app starts visibly slower |
 
 ### Tables
 
@@ -437,7 +439,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 
 | What | Why it matters | Source |
 |---|---|---|
-| Level 0's frame 300 and the results screen were not timed on the Thor (see the missing flags under "Tests"). | The Thor's numbers in `port/perf_baseline.md` cover fewer points than the desktop's. | `port/perf_baseline.md`, "Thor" |
+| The results screen and the bottom screen were not timed on the Thor (see the missing flags under "Tests"). | The Thor's numbers in `port/perf_baseline.md` cover fewer points than the desktop's. | `port/perf_baseline.md`, "Thor" |
 | The `mission`, `results` and `demo` golden pictures wait for the owner's N64 captures; `golden_bottom` skips until the owner accepts a reference. Recorded 2026-12-19 and 2026-12-20; `build/golden/` is not in git, so check what is there now. | A golden test without a reference exits 77 and skips. | the decomp-era roadmap (git history); `port/thor_app.md`, "Milestone 6: both screens" |
 | Real N64 captures and timings that many guesses wait for: sprites, lit meshes, fog, the hangar craft, name entry, the no-medal results screen, level openings, boot and demo timings. | Each row under "Port: open guesses" names the capture it needs. | guesses 1, 6, 25, 26, 43, 46, 48 to 50, 58, 80 to 86, 89 to 93, 108 to 111 |
 

@@ -96,6 +96,7 @@ test does not supply. Some are built with a sanitizer (address, thread or float-
 | `undefined_symbols_current` | [`undefined_symbols.md`](undefined_symbols.md) is up to date |
 | `undefined_symbols_no_hand_asm` | No hand-written assembly routine is still missing |
 | `rs64_exports_nothing`, `librs64_exports_only_entry_points` | What the binaries export |
+| `android_flags` | Android builds only: of the test options, `rs64` has just `--mission` and `--fixed-step`, and `librs64.so` has none |
 | `shipped_objects_no_debug_code`, `librs64_no_debug_code` | No debug-only code in what ships |
 | `decomp_renames` | Decomp renames were followed (see [`decomp_merge.md`](decomp_merge.md)) |
 | `rom_store_java`, `relaunch_rule_java` | The app's Java unit tests (skip without a JDK) |
@@ -138,6 +139,8 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
+| `extra_triangles` | `RS64_EXTRA_TRIANGLES=10000` adds 30,000 vertices to a mission frame, and none before the mission |
+| `shaders_warm` | No shader is built once level 0 runs |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 5 and 18, not the HUD, other levels or a paused picture twice |

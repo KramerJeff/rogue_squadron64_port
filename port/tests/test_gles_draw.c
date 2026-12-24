@@ -1208,6 +1208,82 @@ TEST(merged_draws_keep_every_triangle) {
     }
 }
 
+TEST(only_the_bottom_target_drops_its_depth) {
+    static u8 first[SIZE * SIZE * 4];
+    static u8 second[SIZE * SIZE * 4];
+    Rs64GlesTarget *target = rs64_gles_target_create(SIZE, SIZE);
+
+    begin();
+    draw(G_CYC_1CYCLE, Z_CMP | Z_UPD | G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE / 2, SIZE, 0, 0, 0, 255, 0, 255);
+    check(frame_counter(RS64_PERF_TILE_DISCARDS, NULL) == 0, "the top screen keeps its depth for the next frame");
+    rs64_gles_draw_frame_to(target, &frame);
+    rs64_gles_target_read_rgba(target, first);
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    rs64_gles_draw_frame_to(target, &frame);
+    rs64_perf_frame_end();
+    rs64_perf_enable(0);
+    check(rs64_perf_last()->counter[RS64_PERF_TILE_DISCARDS] == 1, "a target drops its depth once a picture");
+    rs64_gles_target_read_rgba(target, second);
+    check(memcmp(first, second, sizeof(first)) == 0, "the next picture is the same without the old depth");
+    rs64_gles_target_destroy(target);
+}
+
+TEST(a_shader_is_linked_once) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_PRIMITIVE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    rs64_gles_draw_frame(&frame);
+    rs64_perf_frame_end();
+    check(rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS] == 1, "a new combine links one shader");
+    rs64_gles_draw_frame(&frame);
+    rs64_perf_frame_end();
+    check(rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS] == 0, "the next frame reuses it");
+    rs64_perf_enable(0);
+}
+
+static unsigned long long links_in_a_picture(void) {
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    rs64_gles_draw_frame(&frame);
+    rs64_perf_frame_end();
+    rs64_perf_enable(0);
+    return rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS];
+}
+
+TEST(warmed_shaders_are_not_built_while_drawing) {
+    static u8 cold[SIZE * SIZE * 4];
+    unsigned long long links;
+    int count;
+
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_PRIMITIVE, G_CC_PRIMITIVE));
+    frame.draws[0].combine_hi = 0x00ffffff;
+    frame.draws[0].combine_lo = 0xfffe793c;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    rs64_gles_shader_forget();
+    check(links_in_a_picture() == 1, "a cold shader is built in the middle of the picture");
+    render();
+    memcpy(cold, pixels, sizeof(cold));
+    rs64_gles_shader_forget();
+    rs64_perf_enable(1);
+    rs64_perf_frame_end();
+    count = rs64_gles_warm_shaders();
+    rs64_perf_frame_end();
+    links = rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS];
+    checkf(count > 10 && links == (unsigned long long)count, "warming builds each of its %d shaders once, not %llu", count,
+           links);
+    rs64_gles_warm_shaders();
+    rs64_perf_frame_end();
+    check(rs64_perf_last()->counter[RS64_PERF_SHADER_LINKS] == 0, "warming again builds nothing");
+    check(links_in_a_picture() == 0, "a warmed shader is ready when it is drawn");
+    render();
+    check(memcmp(cold, pixels, sizeof(cold)) == 0, "a warmed shader draws the same picture");
+}
+
 #define ZOOM_W 192
 #define ZOOM_H 108
 

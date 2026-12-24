@@ -1,0 +1,47 @@
+#include <string.h>
+
+#include "gles.h"
+
+#define FOG_SHADE (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_SHADE << 26))
+#define FOG_FOG (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_FOG << 26))
+
+static const struct {
+    u32 combine_hi, combine_lo;
+    u32 cycle;
+    u32 othermode_l;
+    int textures;
+} known[] = {
+    {0x00127e24, 0xffffffff, G_CYC_1CYCLE, 0, 1},
+    {0x00119623, 0xff2fffff, G_CYC_1CYCLE, 0, 1},
+    {0x00ffffff, 0xfffe793c, G_CYC_1CYCLE, 0, 0},
+    {0x00121824, 0xff33ffff, G_CYC_1CYCLE, 0, 1},
+    {0x00127e24, 0xfffff9fc, G_CYC_1CYCLE, 0, 1},
+    {0x00127e24, 0xfffff3f9, G_CYC_1CYCLE, G_AC_THRESHOLD, 1},
+    {0x0011fe23, 0xffffffff, G_CYC_1CYCLE, 0, 1},
+    {0x00119623, 0xff2fffff, G_CYC_FILL, 0, 0},
+    {0x00127fff, 0xfffffe3f, G_CYC_2CYCLE, FOG_SHADE, 2},
+    {0x001217ff, 0xfffffe38, G_CYC_2CYCLE, FOG_SHADE, 2},
+    {0x001227ff, 0xfffffe38, G_CYC_2CYCLE, FOG_SHADE, 2},
+    {0x00127fff, 0xfffff238, G_CYC_2CYCLE, FOG_SHADE | G_AC_THRESHOLD, 2},
+    {0x00ffffff, 0xfffe793c, G_CYC_2CYCLE, FOG_SHADE, 0},
+    {0x00ffffff, 0xfffe7638, G_CYC_2CYCLE, FOG_SHADE, 0},
+    {0x001197ff, 0xfffffe38, G_CYC_2CYCLE, FOG_FOG, 2},
+    {0x0011a7ff, 0xfffffe38, G_CYC_2CYCLE, FOG_FOG, 2},
+};
+
+int rs64_gles_warm_shaders(void) {
+    int count = (int)(sizeof(known) / sizeof(known[0]));
+    Rs64GfxDraw d;
+    int i;
+
+    memset(&d, 0, sizeof(d));
+    for (i = 0; i < count; i++) {
+        d.combine_hi = known[i].combine_hi;
+        d.combine_lo = known[i].combine_lo;
+        d.othermode_h = known[i].cycle;
+        d.othermode_l = known[i].othermode_l;
+        d.texture_count = known[i].textures;
+        rs64_gles_program(&d, 0, rs64_gles_msaa_on() && (d.othermode_l & 3) == G_AC_THRESHOLD);
+    }
+    return count;
+}

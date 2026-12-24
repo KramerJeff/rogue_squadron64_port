@@ -29,6 +29,8 @@ static u32 wide_words;
 static u8 op_unknown[256];
 static const ListPos *current;
 
+u32 (*rs64_gfx_list_hook)(u32 list);
+
 const Rs64GfxState *rs64_gfx_debug_state(void) {
     return &state;
 }
@@ -212,6 +214,9 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.water = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
+    if (rs64_gfx_list_hook != NULL) {
+        list = rs64_gfx_list_hook(list);
+    }
     target = rs64_gfx_resolve(list);
     if (target == NULL) {
         pos.start = NULL;

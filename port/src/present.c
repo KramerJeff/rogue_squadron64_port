@@ -626,6 +626,15 @@ static void follow_look(void) {
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 
+static void warm_shaders(void) {
+    static int warmed;
+
+    if (!warmed) {
+        warmed = 1;
+        rs64_gles_warm_shaders();
+    }
+}
+
 static void follow_size(void) {
     int w;
     int h;
@@ -994,6 +1003,7 @@ static void *present_main(void *unused) {
         } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
             follow_size();
+            warm_shaders();
             draw_start = now_ns();
             rs64_gles_draw_frame(&slots[item.slot]);
             render_ns += now_ns() - draw_start;

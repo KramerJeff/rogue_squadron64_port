@@ -15,12 +15,13 @@ Written 2026-12-23 from the plans and specs that this file replaces. Dates are t
 4. [Wider art for the title, menu and results backdrops](#wider-art-for-the-title-menu-and-results-backdrops)
 5. [Remaster look](#remaster-look)
 6. [Replacement ship models](#replacement-ship-models)
-7. [Enhancement ideas](#enhancement-ideas)
-8. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
-9. [Thor app and release](#thor-app-and-release)
-10. [Game code: names and format converters](#game-code-names-and-format-converters)
-11. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
-12. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
+7. [Drawing models on the GPU](#drawing-models-on-the-gpu)
+8. [Enhancement ideas](#enhancement-ideas)
+9. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
+10. [Thor app and release](#thor-app-and-release)
+11. [Game code: names and format converters](#game-code-names-and-format-converters)
+12. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
+13. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
 
 Status words used below: **approved** (the owner said yes), **for review** (written, waiting for the owner),
 **idea only** (nobody has approved it), **partly done** (some of it is built; the section says what is left),
@@ -680,6 +681,83 @@ to change.** Whoever picks this up asks the owner first.
   live (a local pack, like textures), how a model replaces a HOB mesh without changing collision or game logic, and
   a setting that goes back to the N64 models.
 
+## Drawing models on the GPU
+
+**Status: phases 1 and 2 are done (2026-12-24). The gate says phase 3 is not needed for models near today's sizes; the
+owner decides. Phase 4 waits for the owner's art decisions.** Written 2026-12-24 from a reading of the code.
+
+**Intent:** keep replacement models in GPU buffers and transform, light and fog them in the vertex shader, so the
+CPU cost of a building does not grow with its triangle count. Buildings that do not move or deform come first.
+
+### What the reading found
+
+- **The GPU is idle; the cost is CPU work per draw, not per triangle.** A mission frame is about 3,900 vertices in
+  about 370 draws. On the Thor in level 0 at 1920x1080 the GPU took 0.41 ms against 2.7 ms of `gl_submit` and 6.0 ms
+  of `interpret` ([`port/perf_baseline.md`](port/perf_baseline.md)). The static path pays off only for models
+  of thousands of triangles.
+- **Two owner decisions cut against needing it.** The buildings rework keeps near-original triangle counts (10 to
+  132 a building), and the ship models are not approved ([Replacement ship models](#replacement-ship-models)).
+- **Lighting** is port code, `port/src/lit_faces.c`, in the mesh's own space. It handles ambient, direction and
+  point lights only: spot lights (type 3) are prepared by the game and ignored, and there is no damage or flash
+  effect in it. Quirks to copy: a light factor above 1 leaves the base colour unchanged; with a specular material
+  red takes the blue highlight term; results are cached by normal index, so a point light's result depends on which
+  corner came first.
+- **Most level meshes may be unlit.** Loading ORs 0x100008 into the mesh flags, and 0x100000 makes the game copy
+  face colours instead of lighting them. Not confirmed at run time.
+- **Fog:** objects with a second distance level get the no-fog flag (0x10000) at load. The fog multiplier and offset
+  live in the interpreter's state, not in a draw.
+- **Culling:** `culled_clip` drops a triangle whose (x, y, w) determinant is positive. After the shader's y flip
+  that looks like GL's default rule (cull back, counter-clockwise front). Not confirmed by a pixel test.
+- **Threads:** three (game, the SP worker that interprets, present). The whole `Rs64GfxFrame` struct is swapped into
+  a present slot, so a record kept inside it is safe to read on the present thread.
+- **Face colours are scaled per level at load.** A replacement model needs the same scale.
+- **Destroyed buildings swap the whole instance by object name** (`bld_a_dst` and so on). A replacement keyed by
+  object name and distance level falls back to the N64 model by itself when a name has none.
+- **Instances share geometry.** A second instance of a mesh in a frame reuses the first one's display list.
+- **Missing in the backend today:** it skips draws with no vertices, has no cull state, no index buffers and no
+  vertex-shader variant in the shader key. The frame keeps no matrices.
+
+### The gate's result
+
+**10,000 extra triangles fit a 16.7 ms frame on the Thor:** 3.4 ms more `interpret`, 0.4 ms more `gl_submit`, 0.03 ms
+more GPU time. The longest stage is then 9.4 ms, and the CPU stages add up to 14.0 ms. The made-up mesh leaves out the
+game's own lighting and list-building cost, so a real model of that size costs more. 10,000 is for the whole frame, not
+for each building. Numbers and commands: [`port/perf_baseline.md`](port/perf_baseline.md), "Extra triangles through
+today's path".
+
+Build phase 3 only if the art needs well over 10,000 triangles on screen at once, or a real lit model proves too slow.
+
+Left from phase 2: the bottom screen's saving and the app's start-up time are unconfirmed on the Thor (guesses 173 and
+174 in [`ISSUES.md`](ISSUES.md)).
+
+### Phase 3: the static model path
+
+Not needed at today's model sizes (see the gate's result). With the feature off the output stays identical.
+
+1. **A made-up box**, drawn by both paths in a unit test, compared by pixels. This settles the winding.
+2. **Marker:** a new `G_SPNOOP` word whose `w1` is a slot in a port table, as water does (`port/src/water.c`). The
+   game edit is a line or two in `submitSceneNodeRender`.
+3. **Frame record:** copies of the modelview, the projection, the fog multiplier and offset, the lights in mesh
+   space and the material.
+4. **Backend:** a new file in `port/src/gles/` owns the vertex and index buffers, draws with `glDrawElements` and
+   rebuilds them when `rs64_gles_generation` changes. Cull state joins the state shadow. The glow pass
+   (`draw_lights`) draws static models too.
+5. **Shader:** a vertex variant in the shader key with the same fragment shader. Test each variant on the Thor
+   early: the Adreno compiler has crashed before.
+6. **Lighting and fog tests** against the CPU path: ambient, direction, point, fog.
+7. **One real building:** an original building's own mesh by the new path in level 0, against today's picture.
+8. **Limits:** opaque faces only. Any state the path does not understand falls back to today's path.
+
+### Phase 4: replacement models
+
+A local pack keyed by object name and distance level (`gDefaultMeshLodDistances`), never committed. Measure again
+in the gate's scene (level 0, frame 300) with the same models.
+
+### Not in scope
+
+The N64 models, terrain, sky, HUD, ships and anything animated stay on today's path. No change to collision, hit
+tests or game logic. No Vulkan and no new renderer.
+
 ## Enhancement ideas
 
 **Status: idea only, unless a row says otherwise.** A brainstorm of 2026-12-18 with later additions. ⚑ marks an idea
@@ -722,7 +800,7 @@ lift that rule for it, as they did for the polish roadmap's items.
 |---|---|---|
 | Input recorder | Idea only | Record a hand-flown run and replay it as a test. The input-script player already exists (`--input`). |
 | Automatic builds on GitHub | Idea only | Run the tests that need no ROM. The repository has no workflow today. |
-| Thor measurements at level 0 and the results screen | Idea only | The Android `rs64` has no `--input`, `--mission`, `--fixed-step` or `--complete-mission`, so those points were never measured there ([`port/perf_baseline.md`](port/perf_baseline.md)). |
+| Thor measurements of the results screen and the bottom screen | Idea only | The Android `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom`, so those were never measured there. Level 0 was, on 2026-12-24 ([`port/perf_baseline.md`](port/perf_baseline.md)). |
 | Parallel drawing and sound mixing | Largely overtaken | Planned "only if the Thor proves too slow". Since then drawing has its own present thread and audio tasks run on their own worker (simplify task D3). Nothing more is planned unless the Thor shows a need. |
 
 ## Simplify and speed-up plan: what is left
@@ -748,8 +826,7 @@ A5, B1, B2, B3, B4, B5, C1, C2, C3, C4, D1, D2, D3, D4, D5, E1, E2, E3, E4, E5. 
 - **A5, a merge with real conflicts.** The rehearsal merged a decomp `master` that had no new work: 0 conflicts, so
   conflict handling was not exercised. The first merge with real game changes may find problems in the routine in
   the root `CLAUDE.md` ("Merging from the decomp").
-- **Task 0, the missing Thor numbers.** Level 0 frame 300, the results screen and the bottom screen were not measured
-  on the Thor (see the ideas table above). No "after" table for the whole plan was written either: the gains are
+- **Task 0, the missing Thor numbers.** The results screen and the bottom screen were not measured on the Thor (see the ideas table above). No "after" table for the whole plan was written either: the gains are
   recorded task by task in [`port/decisions.md`](port/decisions.md). **Status unknown** whether the plan's targets
   (port overhead down 5 to 10 times; about 47,000 lines) were met; only the per-task records were checked.
 - **Decomp-only files.** The matching tools, the `Makefile`, the splat files and the matching notes stay in the tree

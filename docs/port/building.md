@@ -93,7 +93,8 @@ The script downloads SDL 2.30.12, checks its sha256 and unpacks it into `build/s
 note and skips the library. Packing, signing and installing the APK is done by `port/android/app/build.ps1`; see
 [`thor_app.md`](thor_app.md).
 
-The desktop-only options and tests (input scripts, `--mission`, the game tests) are left out of Android builds.
+The desktop-only options and tests (input scripts, the game tests) are left out of Android builds. The Android
+command-line `rs64` keeps `--mission` and `--fixed-step`, to time a level on the Thor; the app does not have them.
 
 ## Build options
 
