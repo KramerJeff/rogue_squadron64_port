@@ -107,6 +107,7 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double kessel[] = {0.35, 1.0, 0.80, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
     static const double prison[] = {0.30, 1.0, 0.70, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
     static const double taloraan[] = {0.35, 1.1, 0.85, 0, 1.02, 0.94, 0.96, 1.08, 1.0, 0.90};
+    static const double fest[] = {0.38, 0.75, 0.80, 0, 0.99, 0.985, 1.0, 1.04, 1.02, 0.97};
     const double *n = look == 1   ? mos
                       : look == 2 ? barkhesh
                       : look == 3 ? nonnah
@@ -118,6 +119,7 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
                       : look == 9 ? kessel
                       : look == 10 ? prison
                       : look == 11 ? taloraan
+                      : look == 12 ? fest
                                   : hoth;
     double o[3];
     double luma;
@@ -188,19 +190,20 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_twelve_levels) {
+TEST(looks_exist_for_thirteen_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 12, "looks: twelve levels have one");
+    check(found == 13, "looks: thirteen levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
               rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
               rs64_grade_for(7) != NULL && rs64_grade_for(8) != NULL && rs64_grade_for(9) != NULL &&
-              rs64_grade_for(10) != NULL && rs64_grade_for(11) != NULL && rs64_grade_for(19) != NULL,
-          "looks: levels 0 to 10 and 18");
+              rs64_grade_for(10) != NULL && rs64_grade_for(11) != NULL && rs64_grade_for(12) != NULL &&
+              rs64_grade_for(19) != NULL,
+          "looks: levels 0 to 11 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -378,6 +381,28 @@ TEST(taloraan_has_warmer_clouds_and_keeps_green_gas_and_grey_metal) {
     check(p[0] - p[1] < 12 && p[0] - p[2] < 12, "taloraan: the metal stays grey");
 }
 
+TEST(fest_has_whiter_snow_and_keeps_a_turquoise_shield) {
+    static const u8 snow[3] = {140, 140, 165};
+    static const u8 rock[3] = {60, 50, 55};
+    static const u8 shield[3] = {40, 230, 210};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, snow, 12);
+    render();
+    check(graded(SIZE, snow, 12), "fest: the snow follows the formula");
+    check(p[0] > snow[0] + 15, "fest: the snow is brighter");
+    check(p[2] - p[0] < (snow[2] - snow[0]) / 2, "fest: the snow is whiter");
+    check(hud_kept(SIZE), "fest: the 2D keeps its colour");
+    scene_and_hud(SIZE, rock, 12);
+    render();
+    check(graded(SIZE, rock, 12), "fest: the rock follows the formula");
+    check(p[0] < 80, "fest: the rock stays dark");
+    scene_and_hud(SIZE, shield, 12);
+    render();
+    check(graded(SIZE, shield, 12), "fest: the shield follows the formula");
+    check(p[1] > p[0] + 100 && p[2] > p[0] + 100, "fest: the shield stays turquoise");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -421,10 +446,13 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 11);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: taloraan");
+    scene_and_hud(SIZE, black, 12);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: fest");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 12, 255};
+    static const u8 looks[] = {0, 13, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {
