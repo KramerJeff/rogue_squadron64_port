@@ -102,12 +102,14 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double nonnah[] = {0.50, 1.15, 0.95, 0, 1.02, 0.96, 1.08, 1.05, 0.97, 1.16};
     static const double gerrard[] = {0.30, 1.20, 0.82, 0, 0.84, 0.90, 1.28, 1.10, 0.97, 0.92};
     static const double jade_moon[] = {0.15, 1.35, 0.74, 0, 0.98, 0.96, 1.02, 1.14, 1.03, 0.82};
+    static const double yards[] = {0.18, 1.20, 0.64, 0, 0.95, 0.99, 1.08, 1.06, 1.0, 0.92};
     const double *n = look == 1   ? mos
                       : look == 2 ? barkhesh
                       : look == 3 ? nonnah
                       : look == 4 ? corellia
                       : look == 5 ? gerrard
                       : look == 6 ? jade_moon
+                      : look == 7 ? yards
                                   : hoth;
     double o[3];
     double luma;
@@ -178,18 +180,18 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_seven_levels) {
+TEST(looks_exist_for_eight_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 7, "looks: seven levels have one");
+    check(found == 8, "looks: eight levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
               rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
-              rs64_grade_for(19) != NULL,
-          "looks: levels 0 to 5 and 18");
+              rs64_grade_for(7) != NULL && rs64_grade_for(19) != NULL,
+          "looks: levels 0 to 6 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -274,6 +276,23 @@ TEST(jade_moon_is_lit_under_a_black_sky) {
     check(p[0] - p[2] > lamp[0] - lamp[2], "jade moon: the lamps turn amber");
 }
 
+TEST(construction_yards_have_brighter_rock_and_an_orange_sunset) {
+    static const u8 rock[3] = {14, 14, 14};
+    static const u8 sunset[3] = {210, 110, 55};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, rock, 7);
+    render();
+    check(graded(SIZE, rock, 7), "yards: the rock follows the formula");
+    check(p[0] > rock[0] + 10, "yards: the rock is brighter");
+    check(p[2] > p[0], "yards: the rock is cool");
+    check(hud_kept(SIZE), "yards: the 2D keeps its colour");
+    scene_and_hud(SIZE, sunset, 7);
+    render();
+    check(graded(SIZE, sunset, 7), "yards: the sunset follows the formula");
+    check(p[0] - p[2] > sunset[0] - sunset[2], "yards: the sunset stays orange");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -302,10 +321,13 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 6);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: jade moon");
+    scene_and_hud(SIZE, black, 7);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: yards");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 7, 255};
+    static const u8 looks[] = {0, 8, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {
