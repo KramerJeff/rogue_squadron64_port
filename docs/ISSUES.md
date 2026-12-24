@@ -96,6 +96,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 |---|---|---|---|
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
 | `bottom_medals` can fail at "two presses give the flight page back" on a very busy machine: with ten copies at once, 4 of 5 runs failed on the code before the fast clock and 3 of 5 after it. The bottom screen shows the newest flight data when it is drawn, so two runs can show different frames. | `port/tests/bottom_medals.cmake` | test | 2026-12-23 |
+| `boot_audio_capture` fails now and then with "does not start with RS64AUD1" (2 of 30 runs alone, on the code before exact-frame screenshots): the last capture file is empty, because the game exits while the capture writer still has it open. | `port/src/debug/capture.c` | test | 2026-12-24 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
 | Under `--fixed-step`, the frame on which level 17 respawns the player follows real time (301 to 372 in the same script, on the code before draw distance too), so state files of a run with a respawn can differ between two equal builds. Not traced. | level 17 | test | 2026-12-22 |
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |

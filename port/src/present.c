@@ -55,7 +55,7 @@ typedef struct {
     int kind;
     int slot;
     Run *run;
-    int counts_to_exit;
+    int ends_run;
 } Item;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -74,7 +74,9 @@ static int queue_head;
 static int queue_count;
 static u32 presented;
 static const char *exit_screenshot;
-static int exit_countdown = -1;
+static u32 frames_sent;
+static u32 frames_submitted;
+static u32 exit_frame;
 static int surface_lost;
 static int surface_released;
 static long long last_show_ns;
@@ -816,10 +818,7 @@ static void exit_shot(int (*write)(void *path), const char *path, const char *wh
     fflush(stdout);
 }
 
-static void shown(int counts_to_exit) {
-    const char *path = NULL;
-    const char *bottom_path = NULL;
-    int done = 0;
+static void shown(void) {
     int swapped = 0;
 
     count_frame();
@@ -833,20 +832,20 @@ static void shown(int counts_to_exit) {
     bottom_present();
     pthread_mutex_lock(&lock);
     presented++;
-    if (counts_to_exit && exit_countdown > 0) {
-        exit_countdown--;
-    }
-    if (exit_countdown == 0) {
-        path = exit_screenshot;
-        bottom_path = bottom_shot;
-        done = 1;
-    }
+    pthread_mutex_unlock(&lock);
+}
+
+static void end_run(void) {
+    const char *path;
+    const char *bottom_path;
+
+    pthread_mutex_lock(&lock);
+    path = exit_screenshot;
+    bottom_path = bottom_shot;
     pthread_mutex_unlock(&lock);
     exit_shot(write_screenshot, path, "screenshot");
     exit_shot(write_bottom_screenshot, bottom_path, "bottom screenshot");
-    if (done) {
-        rs64_exit(0);
-    }
+    rs64_exit(0);
 }
 
 static void follow_bottom_surface(void) {
@@ -1012,9 +1011,13 @@ static void *present_main(void *unused) {
             draw_start = now_ns();
             rs64_gles_draw_frame(&slots[item.slot]);
             render_ns += now_ns() - draw_start;
+            if (item.ends_run) {
+                shown();
+                end_run();
+            }
             finish(&item, 0);
         } else if (item.kind == ITEM_SHOW) {
-            shown(item.counts_to_exit);
+            shown();
         } else {
             finish(&item, item.run->fn(item.run->arg));
         }
@@ -1094,6 +1097,8 @@ void rs64_present_submit(Rs64GfxFrame *f) {
     }
     rs64_perf_begin(RS64_PERF_PRESENT_WAIT);
     pthread_mutex_lock(&lock);
+    frames_submitted++;
+    item.ends_run = exit_frame != 0 && frames_submitted >= exit_frame;
     while ((slot_busy[0] && slot_busy[1]) || queue_count == QUEUE) {
         if (surface_lost) {
             break;
@@ -1123,7 +1128,6 @@ void rs64_present_show(u32 colour_image) {
     }
     tell(RS64_SHOW_ASKED);
     pthread_mutex_lock(&lock);
-    item.counts_to_exit = exit_countdown >= 0;
     queued = enqueue_locked(item);
     pthread_mutex_unlock(&lock);
     if (!queued) {
@@ -1142,11 +1146,21 @@ int rs64_present_exit_after_frames(int frames) {
 
     pthread_mutex_lock(&lock);
     armed = running_mode != RS64_PRESENT_HEADLESS && (exit_screenshot != NULL || bottom_shot != NULL);
-    if (armed && exit_countdown < 0) {
-        exit_countdown = frames;
+    if (armed && exit_frame == 0) {
+        exit_frame = frames_sent + (u32)frames;
     }
     pthread_mutex_unlock(&lock);
     return armed;
+}
+
+int rs64_present_frame_sent(void) {
+    int last;
+
+    pthread_mutex_lock(&lock);
+    frames_sent++;
+    last = exit_frame != 0 && frames_sent >= exit_frame;
+    pthread_mutex_unlock(&lock);
+    return last;
 }
 
 int rs64_present_run(int (*fn)(void *arg), void *arg) {

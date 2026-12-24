@@ -135,6 +135,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `boot_run_log`, `settings_startup`, `title_rate` | The run log; settings at start-up; the title's frame rate |
 | `level_load_<nn>` | One per level (`00` to `14` hex, without `13`): `--mission <level>` to mission frame 60, with a screenshot in `build/golden/` |
 | `level_load_falcon`, `_tie`, `_naboo`, `_naboo_nokey`, `_naboo_wrongkey`, `level_load_then_menu` | Other crafts, the Naboo Starfighter's key, and back to the title |
+| `mission_same_picture` | Three runs of demo 4 at two clock speeds write the same picture |
 | `mission_cutscene_mos_eisley`, `mission_slow_same`, `mission_draw_distance`, `mission_draw_limits` | A mission cutscene; state does not depend on speed; draw distance changes only the picture |
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |

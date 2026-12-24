@@ -46,6 +46,8 @@
 
 void rs_main(void);
 
+#define EXIT_FRAMES 2
+
 static struct Rs64ExitAt exit_at;
 static u32 frames_at_milestone;
 static long long clock_at_milestone;
@@ -151,7 +153,7 @@ static void *exit_later(void *unused) {
     sleep_seconds(exit_at.seconds);
     printf("frames: %u time: %.3f\n", rs64_vi_swap_count() - frames_at_milestone,
            (double)(rs64_clock_now_ns() - clock_at_milestone) / 1e9);
-    if (!rs64_present_exit_after_frames(3)) {
+    if (!rs64_present_exit_after_frames(EXIT_FRAMES)) {
         rs64_exit(0);
     }
     return NULL;
@@ -177,8 +179,18 @@ void rs64_milestone(const char *name) {
         if (pthread_create(&t, NULL, exit_later, NULL) == 0) {
             pthread_detach(t);
         }
-    } else if (!rs64_present_exit_after_frames(3)) {
+    } else if (!rs64_present_exit_after_frames(EXIT_FRAMES)) {
         rs64_exit(0);
+    }
+}
+
+void rs64_frame_sent(void) {
+    static OSMesgQueue never;
+    static OSMesg slot;
+
+    if (rs64_present_frame_sent()) {
+        osCreateMesgQueue(&never, &slot, 1);
+        osRecvMesg(&never, NULL, OS_MESG_BLOCK);
     }
 }
 

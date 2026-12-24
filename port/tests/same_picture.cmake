@@ -1,0 +1,30 @@
+include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
+rs64_require_rom()
+set(first "")
+foreach(speed 8 4 8)
+    math(EXPR run "${run} + 1")
+    set(save "${WORK}/same_picture_${run}")
+    set(shot "${save}/shot.png")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${save}")
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -E env RS64_CLOCK_SPEED=${speed} "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings
+            --one-screen --fixed-step --demo 4 --exit-at "mission_frame#3" --screenshot "${shot}" --timeout 200
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+    if(result EQUAL 77)
+        message("SKIP: no EGL display")
+        return()
+    endif()
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "run ${run} exited with ${result}\n${out}${err}")
+    endif()
+    file(SHA256 "${shot}" hash)
+    message("run ${run} at ${speed}x: ${hash}")
+    if(first STREQUAL "")
+        set(first "${hash}")
+    elseif(NOT hash STREQUAL first)
+        message(FATAL_ERROR "run ${run} wrote another picture than run 1")
+    endif()
+endforeach()
