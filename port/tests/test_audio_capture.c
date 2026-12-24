@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <PR/mbi.h>
@@ -139,6 +140,50 @@ static int previous_calls;
 
 static void previous_hook(OSTask *t) {
     previous_calls++;
+}
+
+static void late_task(void) {
+    rs64_audio_task_hook(&task);
+    rs64_audio_capture_flush();
+}
+
+static void capture_and_exit(const char *dir) {
+    atexit(late_task);
+    rs64_audio_task_hook = NULL;
+    setenv("RS64_AUDIO_CAPTURE", dir, 1);
+    rs64_audio_capture_install(list_regions);
+    rs64_audio_task_hook(&task);
+    rs64_audio_capture_flush();
+    rs64_audio_task_hook(&task);
+    exit(0);
+}
+
+TEST(task_after_exit_flush_writes_no_file) {
+    char dir[] = "/tmp/rs64_capture_XXXXXX";
+    char path[256];
+    int status = -1;
+    pid_t pid;
+    fill();
+    if (!check(mkdtemp(dir) != NULL, "mkdtemp")) {
+        return;
+    }
+    fflush(NULL);
+    pid = fork();
+    if (pid == 0) {
+        capture_and_exit(dir);
+    }
+    CHECK(pid > 0 && waitpid(pid, &status, 0) == pid);
+    CHECK(status == 0);
+    snprintf(path, sizeof(path), "%s/task_00000.bin", dir);
+    check_file(path);
+    unlink(path);
+    snprintf(path, sizeof(path), "%s/task_00001.bin", dir);
+    check_file(path);
+    unlink(path);
+    snprintf(path, sizeof(path), "%s/task_00002.bin", dir);
+    CHECK(access(path, F_OK) != 0);
+    unlink(path);
+    rmdir(dir);
 }
 
 TEST(capture_writes_one_file_per_task) {
