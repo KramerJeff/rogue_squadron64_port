@@ -537,6 +537,8 @@ command line overrides a setting for that run and is not written back.
 | `medal_page` | `on`, `off` | |
 | `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
 | `look_grading` | `off`, `on` | Colour grading on levels 0, 1, 2, 3 and 18; read at `custom` |
+| `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
+| `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_bloom`, `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 

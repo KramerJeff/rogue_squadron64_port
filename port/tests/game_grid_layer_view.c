@@ -38,6 +38,7 @@ const void *rs64t_water_heights(int tile, int shore) {
         land.height_values[i] = i;
         gWaterTiles[0].tiles[tile].heights[i] = 100 + i;
     }
+    rs64_water_waves(0, gWaterTiles[0].tiles[0].heights, gWaterLevel, 6.0f, 0.3f, 0.7f, 0.0f);
     return shore ? blend : gWaterTiles[0].tiles[tile].heights;
 }
 

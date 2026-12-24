@@ -975,6 +975,7 @@ normal speed at the same address.
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/present.c` | the three frames drawn before an exit picture are counted only from frames asked for after the milestone | frames already waiting for the present thread counted too, so on a busy machine a held screen was sometimes caught one frame before it stood still, and two equal runs gave different pictures (`look_n64_same_picture` failed at normal speed in a full run) | `test_present_lifecycle` (`exit_counts_only_frames_asked_for_after_it`) |
+| `src/main/display_list_builder.c` | `emitFrameClearDl` makes room before it notes where the colour image command goes | the original notes the place first, so when the chunk is full it notes the link to the next chunk, and the screen address written there later breaks the link (`chunk end without a next chunk`). It needs a camera set-up of just the wrong length; the water word (`decisions.md`, "Water") made one every frame | `test_game_wide_words` (`the_clear_keeps_its_place_at_the_end_of_a_chunk`), `look_water_*` |
 
 ## Reads past the end of game tables (2026-12-23)
 

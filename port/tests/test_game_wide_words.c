@@ -4,11 +4,12 @@
 #include <string.h>
 
 #include "levels.h"
+#include "../src/water.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
 
-#define CHUNKS 32
+#define CHUNKS 128
 
 struct FaceBuckets gMaterialBuckets;
 struct FaceBucketNode *gDepthBucketHeads[0x400];
@@ -218,4 +219,35 @@ TEST(marks_keep_one_value_for_a_whole_frame) {
     check(rs64_scene_marks() == 1, "scene end: a change waits for the next frame");
     rs64_scene_marks_latch();
     check(rs64_scene_marks() == 0, "scene end: the next frame takes it");
+}
+
+TEST(a_sea_marks_each_camera) {
+    static u8 heights[4 * 30];
+
+    gCurrentLevel = LEVEL_CORELLIA;
+    rs64_water_reset();
+    rs64_water_set(RS64_WATER_REAL, RS64_SHINE_MEDIUM);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_WATER_MARK) == 0, "water: no word on a level without a sea");
+    rs64_water_waves(1, heights, 10, 4.0f, 0.0f, 0.0f, 0.1f);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_WATER_MARK) == 2, "water: one word a camera");
+    rs64_water_set(RS64_WATER_N64, RS64_SHINE_MEDIUM);
+    rs64_water_waves(0, heights, 10, 4.0f, 0.0f, 0.0f, 0.1f);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_WATER_MARK) == 0, "water: no word at N64");
+    rs64_water_reset();
+}
+
+TEST(the_clear_keeps_its_place_at_the_end_of_a_chunk) {
+    int at;
+
+    wide_words_in_a_frame(4.0f / 3.0f);
+    for (at = 0; at < 0x1C; at++) {
+        gDisplayListHead = allocateDisplayListBuffer() + at;
+        gColorImageCmdCount = 0;
+        emitFrameClearDl(1, 1);
+        checkf(gColorImageCmdCount == 1 && gColorImageCmds[0]->words.w0 >> 24 == (u8)G_SETCIMG,
+               "clear from command %d: the noted command is %02x", at, (unsigned)(gColorImageCmds[0]->words.w0 >> 24));
+    }
 }

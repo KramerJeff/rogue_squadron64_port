@@ -401,7 +401,8 @@ TEST(an_older_file_that_uses_rb_keeps_it) {
     rs64_settings_reset();
 }
 
-static const Rs64Setting effects[] = {RS64_SET_LOOK_BLOOM, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG};
+static const Rs64Setting effects[] = {RS64_SET_LOOK_BLOOM, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG,
+                                     RS64_SET_LOOK_WATER};
 enum { EFFECTS = sizeof(effects) / sizeof(effects[0]) };
 
 static void store_effects(int value) {
@@ -444,7 +445,7 @@ TEST(n64_reads_every_effect_off) {
 TEST(remaster_reads_the_table) {
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
-    check(all_effects(1), "REMASTER turns bloom, HDR, colour grading and smooth fog on");
+    check(all_effects(1), "REMASTER turns bloom, HDR, colour grading and smooth fog on, and the water SMOOTH");
     check(rs64_settings_get(RS64_SET_LOOK_BLOOM) == 0, "the stored values are untouched");
     rs64_settings_reset();
 }
@@ -557,6 +558,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_HDR, 0);
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 0);
     rs64_look_set_ready(RS64_SET_LOOK_FOG, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_WATER, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -579,6 +581,33 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     check(rs64_look_value(RS64_SET_LOOK_FOG) == 1, "once ready it reads its stored value");
     rs64_look_set_ready(RS64_SET_LOOK_HDR, 1);
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_WATER, 1);
+    rs64_settings_reset();
+}
+
+TEST(water_rows) {
+    char text[2048];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_WATER), "WATER") == 0, "the row is WATER");
+    check(rs64_settings_values(RS64_SET_LOOK_WATER) == 3, "it has three values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_WATER, RS64_WATER_N64), "N64") == 0, "N64 label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_WATER, RS64_WATER_SMOOTH), "SMOOTH") == 0, "SMOOTH label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_WATER, RS64_WATER_REAL), "REAL") == 0, "REAL label");
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_SHINE), "WATER SHINE") == 0, "the row is WATER SHINE");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SHINE, RS64_SHINE_LOW), "LOW") == 0, "LOW label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SHINE, RS64_SHINE_MEDIUM), "MEDIUM") == 0, "MEDIUM label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SHINE, RS64_SHINE_HIGH), "HIGH") == 0, "HIGH label");
+    rs64_look_set(RS64_SET_LOOK_WATER, RS64_WATER_REAL);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_look_value(RS64_SET_LOOK_WATER) == RS64_WATER_REAL,
+          "REAL sets CUSTOM");
+    check(rs64_look_value(RS64_SET_LOOK_SHINE) == RS64_SHINE_MEDIUM, "the shine starts at MEDIUM");
+    rs64_look_set(RS64_SET_LOOK_SHINE, RS64_SHINE_HIGH);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_water=real\n") != NULL && strstr(text, "look_shine=high\n") != NULL, "both are saved by name");
+    rs64_look_set(RS64_SET_LOOK_WATER, RS64_WATER_N64);
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    rs64_look_step(1);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_N64, "a shine alone does not bring CUSTOM");
     rs64_settings_reset();
 }
 

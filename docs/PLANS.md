@@ -556,15 +556,24 @@ few textures before making the full set, then have them look at it on the Thor.
 
 #### 14. Water
 
-- **Player sees:** the seas of levels 2, 3, 4 and 15 move smoothly, reflect the sky and catch the sun.
+**Status: built on 2026-12-23; waits for the owner's check on the Thor** (`port/decisions.md`, "Water"). They chose it from videos of a mock-up on Corellia.
+
+- **Player sees:** the seas of levels 2, 3, 4 and 15 move smoothly, reflect the sky and catch the light.
+- **Settings:** two rows on the LOOK page. WATER is N64, SMOOTH or REAL. WATER SHINE is LOW, MEDIUM or HIGH, works at
+  REAL only, and goes once the owner has settled on a strength. Both change during play. REMASTER uses SMOOTH until
+  the owner approves REAL on the Thor.
+- **N64 stays as it is.** Only drawing changes; flight and crashes do not.
 - **Today (measured 2026-12-23):** the wave heights are whole numbers, so the sea has only 5 to 9 heights and moves in
   steps, and its light jumps by up to 31 of 255. The waves repeat every two ground cells. The texture is a flipbook at
   8 pictures a second, and at most 4 of the 9 to 13 flipbooks change per frame (`src/main/grid_layer.c`).
-- **Renderer fit:** a water material (tagged in `materials.json` or by a marker word) gets an animated normal,
-  Fresnel sky colour and a sun highlight. The waves need heights with fractions, and the flipbook a blend between
-  two pictures.
-- **Data:** which draws are water. **Game code changes:** maybe one marker, if tags cannot find water.
-- **Thor cost:** 0.2 ms. **Risk:** low. **Size:** S to M.
+- **SMOOTH:** heights in 1/16 steps, for near and far tiles alike so no gap opens between them; light from the exact
+  wave; each picture fades into the next, and all flipbooks share one clock.
+- **REAL:** SMOOTH's waves, and a shader in place of the painted water: drifting ripples, more sky reflected at low
+  angles, glints of light. It follows the blue parts of the painted beach tiles, so there is no join at the shore. Each
+  level has its own sky and light colours. Only a sky colour is reflected, not the sky's picture, cliffs or craft.
+- **Thor cost (measured on 2026-12-23 at 1920x1080 with 4X):** REAL adds up to 2.2 ms of GPU time a frame on Corellia and
+  2.7 ms over Calamari's open sea at Fill (4.1 ms in all, of 33). SMOOTH adds up to 0.3 ms.
+- **Turned down:** freezing the flipbook and flattening the waves (lifeless); SMOOTH alone (too small a change).
 
 #### 15. Light shafts
 

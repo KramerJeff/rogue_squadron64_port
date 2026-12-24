@@ -9,6 +9,8 @@ SOLID_RED = 180
 HUD_PIXELS = 10
 HUD_SHARE = 0.9
 CORNER = 24
+SMOOTH_SHARE = 0.002
+REAL_SHARE = 0.01
 
 
 def pixel(image, x, y):
@@ -78,10 +80,18 @@ def check_corners(n64, look, later):
         raise SystemExit("the grading builds up while paused")
 
 
+def check_water(n64, smooth, real):
+    print(f"water: smooth changed {changed_share(n64, smooth):.3f}, real {changed_share(smooth, real):.3f}")
+    if changed_share(n64, smooth) < SMOOTH_SHARE or changed_share(smooth, real) < REAL_SHARE:
+        raise SystemExit("two looks of the water are the same")
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
         check_flight(*images)
+    elif kind == "water":
+        check_water(*images)
     elif kind == "differ":
         check_differ(*images)
     else:

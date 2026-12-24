@@ -4,6 +4,8 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "water.h"
+#include "../settings.h"
 #include "../hash.h"
 
 #define CACHE_SIZE 1024
@@ -13,7 +15,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water;
 } Key;
 
 typedef struct {
@@ -55,6 +57,9 @@ static const char vertex_body[] =
     "out vec2 v_uv1;\n"
     "void main() {\n"
     "    v_col = a_col;\n"
+    "#ifdef WATER\n"
+    "    v_place = (u_inverse * a_pos).xyz;\n"
+    "#endif\n"
     "    v_uv0 = a_st * u_tc0.xy + u_tc0.zw;\n"
     "    v_uv1 = a_st * u_tc1.xy + u_tc1.zw;\n"
     "    if (u_screen == 1) {\n"
@@ -114,6 +119,7 @@ static int append_cycle(char *out, size_t size, const Key *k, int n) {
 
 static void fragment_source(char *out, size_t size, const Key *k) {
     size_t at = 0;
+    int real = k->water == RS64_WATER_REAL;
 
     at += snprintf(out + at, size - at,
                    "#version 300 es\n"
@@ -123,17 +129,20 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "in vec2 v_uv1;\n"
                    "uniform sampler2D u_tex0;\n"
                    "uniform sampler2D u_tex1;\n"
-                   "%s"
+                   "%s%s"
                    "out vec4 o;\n"
-                   "%s"
+                   "%s%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
                    "    vec4 t1 = %s;\n"
+                   "%s"
                    "    vec4 c = vec4(0.0);\n",
-                   draw_block, k->sharp ? sharp_helper : "",
+                   draw_block, real ? rs64_gles_water_block : "", k->sharp ? sharp_helper : "",
+                   real ? rs64_gles_water_fragment : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
-                   k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0");
+                   k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0",
+                   k->water != RS64_WATER_N64 ? "    t0 = t1 = mix(t0, t1, u_lod);\n" : "");
     if (k->cycle == G_CYC_FILL >> G_MDSFT_CYCLETYPE) {
         at += snprintf(out + at, size - at, "    c = shade;\n");
     } else if (k->cycle == G_CYC_COPY >> G_MDSFT_CYCLETYPE) {
@@ -152,6 +161,9 @@ static void fragment_source(char *out, size_t size, const Key *k) {
         at += snprintf(out + at, size - at, "    if (c.a == 0.0 || c.a < u_blend.a) discard;\n");
     } else if (k->alpha_compare == G_AC_DITHER) {
         at += snprintf(out + at, size - at, "    if (c.a < 0.5) discard;\n");
+    }
+    if (real) {
+        at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, water(c.rgb), smoothstep(0.0, 0.05, t0.b - t0.r));\n");
     }
     if (k->fog == FOG_BY_SHADE) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, u_fog.rgb, shade.a);\n");
@@ -214,10 +226,10 @@ unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fr
     return p;
 }
 
-static GLuint link(const char *fragment) {
-    static const char *const vertex[] = {vertex_head, draw_block, vertex_body};
+static GLuint link(const char *fragment, int real) {
+    const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "", vertex_body};
 
-    return rs64_gles_link(vertex, 3, fragment);
+    return rs64_gles_link(vertex, 5, fragment);
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
@@ -226,6 +238,10 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     out->program = p;
     if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_DRAW_BLOCK);
+    }
+    block = RS64_GL(glGetUniformBlockIndex)(p, "Water");
+    if (block != GL_INVALID_INDEX) {
+        RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_WATER_BLOCK);
     }
     out->tex[0] = RS64_GL(glGetUniformLocation)(p, "u_tex0");
     out->tex[1] = RS64_GL(glGetUniformLocation)(p, "u_tex1");
@@ -256,7 +272,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     Key k;
     u32 at;
     u32 probe;
-    char source[4096];
+    char source[8192];
     GLuint p;
 
     memset(&k, 0, sizeof(k));
@@ -268,6 +284,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     k.fog = (u8)fog_on(d);
     k.sharp = (u8)(sharp != 0);
     k.smooth = (u8)(smooth != 0);
+    k.water = d->water;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
         Entry *e = &cache[(at + probe) % CACHE_SIZE];
@@ -279,10 +296,10 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
         }
     }
     fragment_source(source, sizeof(source), &k);
-    p = link(source);
+    p = link(source, k.water == RS64_WATER_REAL);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);
-        p = link(fallback_source);
+        p = link(fallback_source, 0);
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {

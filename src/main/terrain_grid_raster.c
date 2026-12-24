@@ -410,6 +410,7 @@ struct GridNode *streamTerrainGridCellsByDistance(Vec3f *frustum, Vec3f origin) 
     if (gTerrainViewMinCellZ + gTerrainViewCellCountZ >= gLevelTerrain.height) {
         clip = 1;
     }
+    rs64_water_origin((origin[0] - gLevelTerrain.extentX[0]) * 0.5f, (origin[2] - gLevelTerrain.extentZ[0]) * 0.5f);
     for (row = 0; row < rows; row++) {
         dx = ((f32) gTerrainViewMinCellX - frustum[0][0]) + 0.5f;
         for (col = 0; col < cols; col++) {

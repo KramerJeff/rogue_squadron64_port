@@ -171,7 +171,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_pool)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
     rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c)
-    rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
         ${RS64_ROOT}/port/tests/game_actor_pg_view.c
@@ -210,7 +210,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
-    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
@@ -247,7 +247,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     set(RS64_ZLIB_SOURCES ${RS64_GAME_SOURCES})
     list(FILTER RS64_ZLIB_SOURCES INCLUDE REGEX "/src/zlib/")
-    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/perf.c
+    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/perf.c
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
     rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
@@ -293,14 +293,14 @@ if(NOT ANDROID)
     target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
     target_compile_options(test_game_player_render_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
-    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_mission_cutscene ${RS64_ROOT}/port/src/widescreen.c)
-    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
@@ -328,7 +328,7 @@ target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
 
 function(rs64_add_io name with_sdl)
-    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
+    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
@@ -663,6 +663,10 @@ if(NOT ANDROID)
     endforeach()
     rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
+    foreach(sea 2 3 4 15)
+        rs64_add_rom_test(look_water_${sea} SCRIPT look_water.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+            ARGS -DPYTHON=${Python3_EXECUTABLE} -DSEA=${sea})
+    endforeach()
     rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(supersampling SCRIPT supersampling.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")

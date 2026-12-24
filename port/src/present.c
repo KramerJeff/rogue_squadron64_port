@@ -18,6 +18,7 @@
 #include "present.h"
 #include "rs64_native.h"
 #include "settings.h"
+#include "water.h"
 #include "widescreen.h"
 #include "window_text.h"
 
@@ -617,6 +618,7 @@ static void follow_texture_filter(void) {
 
 static void follow_look(void) {
     rs64_scene_marks_set(rs64_look_value(RS64_SET_LOOK_GRADING));
+    rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 
 static void follow_size(void) {

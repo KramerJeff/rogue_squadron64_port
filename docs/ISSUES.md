@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (171 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (172 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -330,6 +330,7 @@ picture".
 | 168 | On the Thor's Adreno, smooth cut-outs look even at 2X and 4X: the driver chooses which samples a part-covered pixel gets, and only Mesa's choice has been seen (Anti-aliasing) | Fly level 18 at 4X past the lattice towers, then level 10 | A dotted or crawling pattern along the edges of cut-outs |
 | 169 | On the Thor, SUPERSAMPLING is quick enough to be worth choosing in flight, at 1920x1080 and at FILL. It shades four times the pixels; only a software renderer has run it (Supersampling) | Fly levels 0, 10 and 18 with it OFF and ON, at ANTI-ALIASING OFF, 2X and 4X, and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES | AVG over 33 ms (16.7 ms at 60 fps), or the device gets hot |
 | 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
+| 171 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
 
 ### Tables
 
@@ -400,6 +401,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
 | Colour grading and LOOK TOGGLE (Y) on levels 0, 1, 2, 3 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
+| WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

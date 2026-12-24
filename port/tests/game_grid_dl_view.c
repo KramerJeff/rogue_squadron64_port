@@ -14,11 +14,15 @@ void rs64t_grid_dl_view(size_t *o) {
     o[7] = offsetof(struct UnlitMat, flags);
 }
 
-u32 rs64t_unlit_first_word(const u8 *lods) {
+static u32 cmd[10];
+
+const u32 *rs64t_unlit_words(void) {
+    return cmd;
+}
+
+u32 rs64t_unlit_first_word(const u8 *lods, s8 *heights) {
     static struct UnlitMat m;
-    static u32 cmd[10];
     static struct DisplayListBuffer chunk;
-    static s8 heights[0x20];
     static u8 colors[0x70];
     static struct gMaterialSlots slot0;
     struct UnlitMesh mesh;

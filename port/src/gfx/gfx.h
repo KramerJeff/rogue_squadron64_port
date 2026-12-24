@@ -72,6 +72,8 @@ typedef struct Rs64GfxDraw {
     u8 area;
     u8 far_sky;
     float x_shift;
+    u8 water, water_view;
+    float water_mix;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -92,6 +94,16 @@ typedef struct {
     float offset, scale;
     float top, bottom;
 } Rs64ViOutput;
+
+#define RS64_GFX_WATER_VIEWS 4
+
+typedef struct {
+    float inverse[16];
+    float eye[3];
+    float tall;
+    float origin_x, origin_z, time;
+    int shine, level;
+} Rs64GfxWaterView;
 
 typedef struct Rs64GfxFrame {
     Rs64GfxVertex *vertices;
@@ -114,6 +126,8 @@ typedef struct Rs64GfxFrame {
     u8 area;
     u8 scene_look;
     u32 scene_end;
+    Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
+    u32 water_view_count;
     Rs64ViPlace vi;
     const void *open_state;
     u8 open_terrain;
@@ -128,6 +142,7 @@ typedef struct {
     u8 cimg_fmt, cimg_siz;
     u32 zimg;
     s32 fog_multiplier, fog_offset;
+    u32 water;
     u8 draw_clean;
 } Rs64GfxState;
 
@@ -171,6 +186,7 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile);
 int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxPictureView *out);
 void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
+int rs64_gfx_bind_water(Rs64GfxFrame *f, Rs64GfxState *s);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
 Rs64GfxDraw *rs64_gfx_open_state_draw(Rs64GfxFrame *f, Rs64GfxState *s, u8 terrain);

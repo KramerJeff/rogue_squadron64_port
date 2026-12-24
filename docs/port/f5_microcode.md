@@ -265,3 +265,6 @@ while colour grading is on. In flight `renderSceneViewSlots` asks for it at the 
 `setupCameraMatrices` writes it. In level cutscenes `beginFrameDLChunk` writes it before each pass's late text. The last one
 in a list wins (`scene_end` and `scene_look` in `Rs64GfxFrame`), and the renderer grades what was drawn before it. It is not
 in the 0x005753xx range, so it does not count as a widescreen word.
+
+A sixth word, `w0` 0x00575403 (water), says which slot of `port/src/water.c` holds this frame's waves; `w1` is the slot + 1.
+`setupCameraMatrices` writes it for each camera on a level with a sea, and never while the look's WATER is N64.

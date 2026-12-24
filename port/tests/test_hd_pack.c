@@ -14,6 +14,7 @@
 #include "rs64_native.h"
 #include "../src/gfx/gfx.h"
 #include "../src/gfx/hd_pack.h"
+#include "../src/water.h"
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -802,6 +803,28 @@ TEST(drawn_pack_textures_are_remembered) {
     check(!rs64_hd_pack_trim_drawn(), "a texture that comes and goes takes one place");
 }
 
+static void sea_fades_between_pack_pictures(Rs64GfxFrame *frame) {
+    static u8 heights[4 * 30];
+    static const u16 map[6] = {1, 0, 2, 0, 3, 0};
+    Rs64GfxState s;
+
+    rs64_water_reset();
+    rs64_water_set(RS64_WATER_SMOOTH, RS64_SHINE_MEDIUM);
+    rs64_water_waves(0, heights, 10, 4.0f, 0.0f, 0.0f, 0.1f);
+    rs64_water_picture_list(0, map, 3, 2.75f);
+    load_tagged_tile(rs64_rdram_base() + 0x460000, (Gfx *)(rs64_rdram_base() + 0x470000), "data/level/tex/0002", frame);
+    memset(&s, 0, sizeof(s));
+    s.water = rs64_water_mark(3);
+    s.draw.texture[0] = rs64_gfx_texture_for_tile(frame, G_TX_RENDERTILE);
+    s.draw.texture_count = 1;
+    check(rs64_gfx_bind_water(frame, &s) && s.draw.texture_count == 2, "a sea with a pack has two pictures");
+    checkf(strcmp(frame->textures[s.draw.texture[0]].hd_key, "data/level/tex/0003") == 0 &&
+               strcmp(frame->textures[s.draw.texture[1]].hd_key, "data/level/tex/0001") == 0 && s.draw.water_mix == 0.75f,
+           "the pack's pictures are %s and %s, mix %f", frame->textures[s.draw.texture[0]].hd_key,
+           frame->textures[s.draw.texture[1]].hd_key, s.draw.water_mix);
+    rs64_water_reset();
+}
+
 TEST(new_pack_textures_come_in_a_few_per_frame) {
     static Rs64GfxFrame frame;
     char tmp[512];
@@ -842,6 +865,7 @@ TEST(new_pack_textures_come_in_a_few_per_frame) {
     check(pack_tiles_drawn(&frame, keys) == 4, "textures the renderer dropped come back four at a time");
     check(pack_tiles_drawn(&frame, keys) == 8, "four more dropped ones come back");
     check(pack_tiles_drawn(&frame, keys) == PACK_TILES, "all dropped ones come back");
+    sea_fades_between_pack_pictures(&frame);
 
     rs64_gfx_frame_reset(&frame);
     rs64_gfx_clear_texture_tags();

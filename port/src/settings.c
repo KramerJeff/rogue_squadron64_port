@@ -31,6 +31,8 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_grading", "COLOUR GRADING", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_fog", "SMOOTH FOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_water", "WATER", 3, {"n64", "smooth", "real"}, {"N64", "SMOOTH", "REAL"}, RS64_WATER_SMOOTH},
+    {"look_shine", "WATER SHINE", 3, {"medium", "high", "low"}, {"MEDIUM", "HIGH", "LOW"}, RS64_SHINE_MEDIUM},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 
@@ -165,7 +167,7 @@ void rs64_look_set(Rs64Setting effect, int value) {
 static int custom_is_empty(void) {
     int i;
     for (i = RS64_SET_LOOK + 1; i < RS64_SET_BOTTOM_LOGO; i++) {
-        if (is_ready((Rs64Setting)i) && rs64_settings_get((Rs64Setting)i) != 0) {
+        if (i != RS64_SET_LOOK_SHINE && is_ready((Rs64Setting)i) && rs64_settings_get((Rs64Setting)i) != 0) {
             return 0;
         }
     }

@@ -158,6 +158,7 @@ void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
     u16 *entry;
 
     gWaterEnabled = 0;
+    rs64_water_reset();
     item = getLevelDatItemByName("player_StartPosition");
     if (item == 0) {
         return;
@@ -318,6 +319,14 @@ void updateWaterWaves(f32 dt) {
         lightGridCellVertices((struct GridCell *)&gWaterCells[j]);
         gWaterCells[j].colors[0].rgba[3] = 1;
     }
+    if (rs64_water_waves(gWaterBufferIndex, gWaterTiles[gWaterBufferIndex].tiles[0].heights, gWaterLevel, gWaterWaveAmplitude,
+                         gWaterWavePhaseX, gWaterWavePhaseZ, dt)) {
+        for (j = 0; j < 4; j++) {
+            rs64_water_normals(j, &gWaterCells[j].normalBlock0, (f32(*)[3])gGridCellNormals, gWaterTerrain.heightScale);
+            lightGridCellVertices((struct GridCell *)&gWaterCells[j]);
+            gWaterCells[j].colors[0].rgba[3] = 1;
+        }
+    }
 }
 
 /* Cells fully under water (flag 0x40) take the water tile and its normals; cells partly under water (0x80) get a
@@ -354,6 +363,7 @@ void applyWaterTileHeights(SelCell *cell, void *face UNUSED, s32 level UNUSED, s
         *out = height;
         i++;
     } while (i < 0x19);
+    rs64_water_shore(gWaterBlendCount, dst, terrainHeights, ((cell->z & 1) * 2) + (cell->x & 1));
     cell->heights = dst;
     gWaterBlendCount++;
     if (gWaterBlendCountMax < gWaterBlendCount) {
@@ -452,6 +462,8 @@ void updateTerrainTextureAnims(f32 dt) {
         do {
             anim = &gTerrainTexAnims[gTerrainTexAnimOrder[i]];
             anim->frame = anim->frame + anim->speed * dt;
+            rs64_water_picture_list(gTerrainTexAnimOrder[i], &((TexMapEntry *)gLevelTerrain.tex_pointer)[anim->firstFrame].texIndex,
+                                    anim->frameCount, anim->frame);
             frameIndex = (anim->firstFrame + ((s32)anim->frame % anim->frameCount)) | 0x8000;
             if (changedCount < 4) {
                 if (((TexMapEntry *)gLevelTerrain.tex_pointer)[anim->texId].texIndex & 0x4000) {

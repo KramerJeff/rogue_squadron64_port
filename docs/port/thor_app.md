@@ -474,7 +474,7 @@ The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `set
 
 ## Look
 
-The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3) and Hoth (level 18) and nothing else yet. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3) and Hoth (level 18). WATER (N64, SMOOTH or REAL) changes the seas of levels 2, 3, 4 and 15, and WATER SHINE (LOW, MEDIUM or HIGH) sets how bright the light on the REAL sea is; REMASTER uses SMOOTH. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
 
 ### Owner check (LOOK page)
 
@@ -492,6 +492,15 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there.
 3. Do the same on level 1 (Barkhesh), level 2 (Nonnah: the mist should be less green), level 3 (Corellia, a dark night level: the ground should be easier to see) and level 18 (Hoth).
 4. Close the app and start it again: PRESET is still what you last chose on the LOOK page, not what Y left.
 5. For the cost, note the GPU time in `RS64_PERF=1` (or AVG in FRAME TIMES) at N64 and at REMASTER in the same place.
+
+### Owner check (water)
+
+1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.
+2. At REAL, try WATER SHINE at LOW, MEDIUM and HIGH.
+3. Look along the shore and out to the horizon: there should be no line between beach and sea, and no gaps or sparkling dots between tiles.
+4. Do the same on level 15 (Calamari, daylight), level 4 (Gerrard V, sunset) and in level 2's opening cutscene (Nonnah, haze).
+5. Fly low over open sea with FRAME TIMES on and note AVG at N64 and at REAL.
+
 ### Bottom logo
 
 BOTTOM LOGO on the same page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and PRESET does not change it. A `settings.ini` from an older build has no such line and means ON.

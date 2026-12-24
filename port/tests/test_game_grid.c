@@ -18,7 +18,10 @@ void rs64t_grid_mesh_view(size_t *o);
 void rs64t_grid_layer_view(size_t *o);
 void rs64t_grid_raster_view(size_t *o);
 void rs64t_grid_dl_view(size_t *o);
-u32 rs64t_unlit_first_word(const u8 *lods);
+u32 rs64t_unlit_first_word(const u8 *lods, s8 *heights);
+const u32 *rs64t_unlit_words(void);
+void rs64_water_set(int mode, int shine);
+int rs64_water_tile_heights(const s8 *heights, s16 out[25]);
 u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
 const void *rs64t_swipe_node(void);
@@ -173,11 +176,53 @@ TEST(debug_view_colours_the_corners_of_flat_cells) {
     check_debug_colours(8, half);
 }
 
+static void check_flat_heights(const s8 *heights, const s16 *want, const char *kind) {
+    static const u8 flat[5] = {2, 2, 2, 2, 2};
+    const u32 *w = rs64t_unlit_words();
+
+    rs64t_unlit_first_word(flat, (s8 *)heights);
+    checkf((s16)(w[1] >> 16) == want[0] && (s16)w[1] == want[4] && (s16)(w[2] >> 16) == want[20] && (s16)w[2] == want[24],
+           "%s: %08x %08x, want %d %d %d %d", kind, w[1], w[2], want[0], want[4], want[20], want[24]);
+}
+
+TEST(far_tiles_carry_the_near_tiles_heights) {
+    static s8 land[25];
+    struct GridCellNode cell = test_cell(0x80);
+    s16 want[25];
+    s16 smooth[25];
+    int i;
+
+    for (i = 0; i < 25; i++) {
+        land[i] = i - 12;
+        want[i] = land[i] * 16;
+    }
+    rs64_water_set(RS64_WATER_N64, 0);
+    check_flat_heights(land, want, "land");
+    for (i = 0; i < 25; i++) {
+        want[i] = (100 + i) * 16;
+    }
+    check_flat_heights(rs64t_water_heights(3, 0), want, "the sea at n64");
+    rs64_water_set(RS64_WATER_SMOOTH, 0);
+    check(rs64_water_tile_heights(rs64t_water_heights(3, 0), smooth) == 1, "the sea is smooth");
+    check(smooth[24] != want[24], "and no longer whole");
+    check_flat_heights(rs64t_water_heights(3, 0), smooth, "the smooth sea");
+    cell.col = 0;
+    cell.row = 0;
+    rs64t_water_heights(0, 1);
+    applyWaterTileHeights(&cell, NULL, 0, 0);
+    check(rs64_water_tile_heights(cell.heights, smooth) == 1, "the shore is smooth");
+    check(smooth[9] == 9 * 16 && smooth[10] < 17 * 16, "land under the level stays and the waves are the port's");
+    check_flat_heights(cell.heights, smooth, "the smooth shore");
+    rs64_water_set(RS64_WATER_N64, 0);
+    rs64t_water_heights(0, 0);
+}
+
 TEST(flat_form_needs_the_four_corner_levels) {
+    static s8 land[25];
     static const u8 flat[5] = {2, 2, 2, 2, 2};
     static const u8 lastDiffers[5] = {2, 2, 2, 3, 2};
-    check((rs64t_unlit_first_word(flat) & 0xFF00) == 0x200, "all corners at level 2 use the flat form");
-    check((rs64t_unlit_first_word(lastDiffers) & 0xFF) == 2, "a fourth corner at level 3 uses the full form");
+    check((rs64t_unlit_first_word(flat, land) & 0xFF00) == 0x200, "all corners at level 2 use the flat form");
+    check((rs64t_unlit_first_word(lastDiffers, land) & 0xFF) == 2, "a fourth corner at level 3 uses the full form");
 }
 
 TEST(point_light_colour_is_the_word_s_top_three_bytes) {
