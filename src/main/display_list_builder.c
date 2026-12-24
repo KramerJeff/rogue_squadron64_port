@@ -1263,10 +1263,12 @@ s32 submitGfxFrame(void) {
             osDpSetStatus(0x1C0);
             bufferArbiterProducerMark();
             computeFrameDeltaTime();
+            rs64_frame_sent();
         } else {
             readDpCounters(pending);
             bufferArbiterProducerMark();
             setPostSwapPendingFlags();
+            rs64_frame_sent();
         }
     } else {
         *flag = 0;

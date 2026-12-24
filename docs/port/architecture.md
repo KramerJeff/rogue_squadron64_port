@@ -406,8 +406,9 @@ Three modes: **window** (SDL2, the default when `DISPLAY` or `WAYLAND_DISPLAY` i
 and dropped). Without SDL2 in the build, or without a display, there is no window: the run is headless, or off screen
 when a screenshot is asked for.
 
-Screenshots are written when the run exits, as 8-bit RGBA PNGs by the port's own writer. `--exit-at` shows three more
-frames before it exits, so the shot is of a finished frame.
+Screenshots are written when the run exits, as 8-bit RGBA PNGs by the port's own writer. With `--exit-at`
+the picture is always the second frame the game sends after the milestone: the game stops there (`rs64_frame_sent`) and
+the present thread writes the picture when that frame is drawn. Frames still queued at the milestone do not count.
 
 The same thread draws the bottom screen ([below](#the-bottom-screen)) and, over the finished frame at window size,
 the frame-time display and the settings panel (`port/src/window_text.c`, `port/src/quads.c`).
