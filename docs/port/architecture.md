@@ -530,7 +530,7 @@ command line overrides a setting for that run and is not written back.
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
 | `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
-| `look_grading` | `off`, `on` | Colour grading on levels 0 and 18; read at `custom` |
+| `look_grading` | `off`, `on` | Colour grading on levels 0, 1, 3 and 18; read at `custom` |
 | `look_bloom`, `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 
