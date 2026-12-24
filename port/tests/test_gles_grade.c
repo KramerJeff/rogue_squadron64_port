@@ -106,6 +106,7 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double kile[] = {0.20, 1.20, 0.68, 0.9, 1.04, 0.98, 0.94, 1.04, 1.0, 0.95};
     static const double kessel[] = {0.35, 1.0, 0.80, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
     static const double prison[] = {0.30, 1.0, 0.70, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
+    static const double taloraan[] = {0.35, 1.1, 0.85, 0, 1.02, 0.94, 0.96, 1.08, 1.0, 0.90};
     const double *n = look == 1   ? mos
                       : look == 2 ? barkhesh
                       : look == 3 ? nonnah
@@ -116,6 +117,7 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
                       : look == 8 ? kile
                       : look == 9 ? kessel
                       : look == 10 ? prison
+                      : look == 11 ? taloraan
                                   : hoth;
     double o[3];
     double luma;
@@ -186,19 +188,19 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_eleven_levels) {
+TEST(looks_exist_for_twelve_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 11, "looks: eleven levels have one");
+    check(found == 12, "looks: twelve levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
               rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
               rs64_grade_for(7) != NULL && rs64_grade_for(8) != NULL && rs64_grade_for(9) != NULL &&
-              rs64_grade_for(10) != NULL && rs64_grade_for(19) != NULL,
-          "looks: levels 0 to 9 and 18");
+              rs64_grade_for(10) != NULL && rs64_grade_for(11) != NULL && rs64_grade_for(19) != NULL,
+          "looks: levels 0 to 10 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -355,6 +357,27 @@ TEST(kessel_prison_has_brighter_rock_and_a_green_shield) {
     check(p[1] > p[2] && p[2] > p[0], "kessel prison: the shield stays green");
 }
 
+TEST(taloraan_has_warmer_clouds_and_keeps_green_gas_and_grey_metal) {
+    static const u8 cloud[3] = {180, 140, 90};
+    static const u8 gas[3] = {150, 180, 90};
+    static const u8 metal[3] = {60, 58, 60};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, cloud, 11);
+    render();
+    check(graded(SIZE, cloud, 11), "taloraan: the clouds follow the formula");
+    check(p[0] - p[2] > cloud[0] - cloud[2] + 10, "taloraan: the clouds are warmer");
+    check(hud_kept(SIZE), "taloraan: the 2D keeps its colour");
+    scene_and_hud(SIZE, gas, 11);
+    render();
+    check(graded(SIZE, gas, 11), "taloraan: the gas follows the formula");
+    check(p[1] > p[0] && p[0] > p[2], "taloraan: the gas stays green");
+    scene_and_hud(SIZE, metal, 11);
+    render();
+    check(graded(SIZE, metal, 11), "taloraan: the metal follows the formula");
+    check(p[0] - p[1] < 12 && p[0] - p[2] < 12, "taloraan: the metal stays grey");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -395,10 +418,13 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 10);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: kessel prison");
+    scene_and_hud(SIZE, black, 11);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: taloraan");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 11, 255};
+    static const u8 looks[] = {0, 12, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {
