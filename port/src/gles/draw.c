@@ -6,6 +6,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "glow.h"
 #include "grade.h"
 #include "water.h"
 #include "../gfx/hd_pack.h"
@@ -130,6 +131,8 @@ static int has_astc;
 static float max_aniso = 1.0f;
 static int widescreen_on;
 static int sharp_textures_on;
+static int grading_on = 1;
+static int glow_strength;
 static GLint ubo_align = 256;
 static GLuint samplers[SAMPLERS];
 static unsigned int sampler_generation;
@@ -141,6 +144,14 @@ void rs64_gles_set_widescreen(int on) {
 
 void rs64_gles_set_sharp_textures(int on) {
     __atomic_store_n(&sharp_textures_on, on, __ATOMIC_RELAXED);
+}
+
+void rs64_gles_set_grading(int on) {
+    __atomic_store_n(&grading_on, on, __ATOMIC_RELAXED);
+}
+
+void rs64_gles_set_glow(int strength) {
+    __atomic_store_n(&glow_strength, strength, __ATOMIC_RELAXED);
 }
 
 static void cache_forget(DrawCache *c) {
@@ -1018,6 +1029,103 @@ static void grade_scene(const DrawCache *c, const Rs64Grade *g, GLuint fbo, int 
     memset(&sh, 0xFF, sizeof(sh));
 }
 
+static int shines(const DrawCache *c, const Rs64GfxFrame *f, u32 i) {
+    return f->draws[i].vertex_count != 0 && !is_depth_fill(&f->draws[i]) && c->states[i].blend &&
+           rs64_gfx_shines(&f->draws[i]);
+}
+
+static int anything_shines(const DrawCache *c, const Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->scene_end; i++) {
+        if (shines(c, f, i)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void shrink_scissor(GLint r[4], int out_w, int out_h, int w, int h) {
+    GLint x = r[0] * w / out_w;
+    GLint y = r[1] * h / out_h;
+
+    r[2] = ((r[0] + r[2]) * w + out_w - 1) / out_w - x;
+    r[3] = ((r[1] + r[3]) * h + out_h - 1) / out_h - y;
+    r[0] = x;
+    r[1] = y;
+}
+
+static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, int out_h, int w, int h) {
+    DrawState held;
+    u32 first = 0;
+    u32 count = 0;
+    u32 i;
+
+    for (i = 0; i < f->scene_end; i++) {
+        const Rs64GfxDraw *d = &f->draws[i];
+        DrawState s;
+
+        if (d->vertex_count == 0) {
+            continue;
+        }
+        if (is_depth_fill(d)) {
+            submit(c, count != 0 ? &held : NULL, first, count);
+            count = 0;
+            set_enabled(GL_SCISSOR_TEST, &sh.scissor_on, 0);
+            set_depth_mask(1);
+            RS64_GL(glClear)(GL_DEPTH_BUFFER_BIT);
+            continue;
+        }
+        s = c->states[i];
+        if (!shines(c, f, i)) {
+            if (!s.depth || !s.depth_mask) {
+                continue;
+            }
+            s.blend = 1;
+            s.blend_src = GL_ZERO;
+            s.blend_dst = GL_ZERO;
+        }
+        shrink_scissor(s.scissor, out_w, out_h, w, h);
+        if (count != 0 && d->first_vertex == first + count && memcmp(&held, &s, sizeof(s)) == 0) {
+            count += d->vertex_count;
+            continue;
+        }
+        submit(c, count != 0 ? &held : NULL, first, count);
+        held = s;
+        first = d->first_vertex;
+        count = d->vertex_count;
+    }
+    submit(c, count != 0 ? &held : NULL, first, count);
+}
+
+static void glow_scene(const DrawCache *c, const Rs64GfxFrame *f, int strength, GLuint fbo, int out_w, int out_h) {
+    int w;
+    int h;
+
+    if (!anything_shines(c, f)) {
+        return;
+    }
+    if (rs64_gles_glow_begin(out_w, out_h, &w, &h)) {
+        memset(&sh, 0xFF, sizeof(sh));
+        draw_lights(c, f, out_w, out_h, w, h);
+        rs64_gles_glow_end(strength, fbo, out_w, out_h);
+    }
+    RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
+    RS64_GL(glViewport)(0, 0, out_w, out_h);
+    RS64_GL(glBindVertexArray)(c->vao[c->ring]);
+    memset(&sh, 0xFF, sizeof(sh));
+}
+
+static void finish_scene(const DrawCache *c, const Rs64GfxFrame *f, const Rs64Grade *g, int glow, GLuint fbo, int out_w,
+                         int out_h) {
+    if (glow != RS64_GLOW_OFF) {
+        glow_scene(c, f, glow, fbo, out_w, out_h);
+    }
+    if (g != NULL) {
+        grade_scene(c, g, fbo, out_w, out_h);
+    }
+}
+
 static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int mode) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
@@ -1033,7 +1141,11 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     float view_w;
     float zoom;
     int wide;
-    const Rs64Grade *grade = mode == RS64_PASS_TOP && f->scene_end != 0 ? rs64_grade_for(f->scene_look) : NULL;
+    int marked = mode == RS64_PASS_TOP && f->scene_end != 0;
+    const Rs64Grade *grade =
+        marked && __atomic_load_n(&grading_on, __ATOMIC_RELAXED) ? rs64_grade_for(f->scene_look) : NULL;
+    int glow = marked ? __atomic_load_n(&glow_strength, __ATOMIC_RELAXED) : RS64_GLOW_OFF;
+    int finish = grade != NULL || glow != RS64_GLOW_OFF;
     u32 i;
 
     if (rs64_gles_frame_hook != NULL) {
@@ -1095,7 +1207,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         set_depth_mask(1);
         RS64_GL(glClear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
-    if (grade != NULL) {
+    if (finish) {
         const GLint whole[4] = {0, 0, out_w, out_h};
         clear_black(whole);
     }
@@ -1110,10 +1222,10 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         const Rs64GfxDraw *d = &f->draws[i];
         const DrawState *s = &c->states[i];
 
-        if (grade != NULL && i == f->scene_end) {
+        if (finish && i == f->scene_end) {
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
-            grade_scene(c, grade, fbo, out_w, out_h);
+            finish_scene(c, f, grade, glow, fbo, out_w, out_h);
         }
         if (d->vertex_count == 0) {
             continue;
@@ -1135,8 +1247,8 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         pending_count = d->vertex_count;
     }
     submit(c, pending, pending_first, pending_count);
-    if (grade != NULL && f->scene_end == f->draw_count) {
-        grade_scene(c, grade, fbo, out_w, out_h);
+    if (finish && f->scene_end == f->draw_count) {
+        finish_scene(c, f, grade, glow, fbo, out_w, out_h);
     }
     finish_frame();
     if (mode == RS64_PASS_TOP) {

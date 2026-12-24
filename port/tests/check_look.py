@@ -11,6 +11,7 @@ HUD_SHARE = 0.9
 CORNER = 24
 SMOOTH_SHARE = 0.002
 REAL_SHARE = 0.01
+GLOW_SHARE = 0.002
 
 
 def pixel(image, x, y):
@@ -86,12 +87,31 @@ def check_water(n64, smooth, real):
         raise SystemExit("two looks of the water are the same")
 
 
+def brighter(a, b):
+    spots = [(x, y) for y in range(0, a[1], 4) for x in range(0, a[0], 4)]
+    return sum(sum(pixel(b, *s)) - sum(pixel(a, *s)) for s in spots) / len(spots)
+
+
+def check_glow(off, soft, strong):
+    share = changed_share(off, soft)
+    print(f"glow: soft changed {share:.3f} and added {brighter(off, soft):.2f}, strong {brighter(off, strong):.2f}")
+    if not GLOW_SHARE < share < GRADED_SHARE:
+        raise SystemExit("the glow is missing or covers the picture")
+    if not 0 < brighter(off, soft) < brighter(off, strong):
+        raise SystemExit("STRONG is not brighter than SOFT")
+    check_edge(strong)
+    width, height = off[:2]
+    check_kept("radar ring", off, strong, range(width * 2 // 3, width), range(height // 3), is_red)
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
         check_flight(*images)
     elif kind == "water":
         check_water(*images)
+    elif kind == "glow":
+        check_glow(*images)
     elif kind == "differ":
         check_differ(*images)
     else:

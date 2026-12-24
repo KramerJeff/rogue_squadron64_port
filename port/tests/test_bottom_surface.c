@@ -109,6 +109,14 @@ void rs64_gles_set_sharp_textures(int on) {
     (void)on;
 }
 
+void rs64_gles_set_grading(int on) {
+    (void)on;
+}
+
+void rs64_gles_set_glow(int strength) {
+    (void)strength;
+}
+
 unsigned int rs64_gles_generation(void) {
     return 0;
 }

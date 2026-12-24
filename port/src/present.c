@@ -617,7 +617,12 @@ static void follow_texture_filter(void) {
 }
 
 static void follow_look(void) {
-    rs64_scene_marks_set(rs64_look_value(RS64_SET_LOOK_GRADING));
+    int grading = rs64_look_value(RS64_SET_LOOK_GRADING);
+    int glow = rs64_look_value(RS64_SET_LOOK_GLOW);
+
+    rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF);
+    rs64_gles_set_grading(grading);
+    rs64_gles_set_glow(glow);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 

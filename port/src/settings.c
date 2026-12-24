@@ -27,7 +27,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"texture_filter", "TEXTURE FILTER", 2, {"n64", "sharp", 0}, {"N64", "SHARP", 0}},
     {"medal_page", "MEDAL PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
     {"look", "PRESET", 3, {"n64", "remaster", "custom"}, {"N64", "REMASTER", "CUSTOM"}},
-    {"look_bloom", "BLOOM", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_glow", "GLOW", 3, {"off", "soft", "strong"}, {"OFF", "SOFT", "STRONG"}, RS64_GLOW_SOFT},
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_grading", "COLOUR GRADING", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_fog", "SMOOTH FOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
