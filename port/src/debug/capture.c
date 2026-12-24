@@ -138,6 +138,7 @@ static PendingFile *pending_head;
 static PendingFile *pending_tail;
 static int writer_busy;
 static int writer_started;
+static int capture_closed;
 
 static void *writer_main(void *arg) {
     char path[600];
@@ -185,6 +186,31 @@ void rs64_audio_capture_flush(void) {
     pthread_mutex_unlock(&pending_lock);
 }
 
+static void finish_capture(void) {
+    pthread_mutex_lock(&pending_lock);
+    capture_closed = 1;
+    pthread_mutex_unlock(&pending_lock);
+    rs64_audio_capture_flush();
+}
+
+static int queue_file(PendingFile *p) {
+    int accepted;
+    pthread_mutex_lock(&pending_lock);
+    accepted = !capture_closed;
+    if (accepted) {
+        if (pending_tail != NULL) {
+            pending_tail->next = p;
+        } else {
+            pending_head = p;
+        }
+        pending_tail = p;
+        writer_busy = 1;
+        pthread_cond_broadcast(&pending_cond);
+    }
+    pthread_mutex_unlock(&pending_lock);
+    return accepted;
+}
+
 static void capture_hook(OSTask *task) {
     RS64CaptureList list;
     PendingFile *p = malloc(sizeof(PendingFile));
@@ -198,17 +224,9 @@ static void capture_hook(OSTask *task) {
     if (p == NULL || p->bytes == NULL) {
         fprintf(stderr, "audio capture: out of memory at task %u\n", capture_index);
         free(p);
-    } else {
-        pthread_mutex_lock(&pending_lock);
-        if (pending_tail != NULL) {
-            pending_tail->next = p;
-        } else {
-            pending_head = p;
-        }
-        pending_tail = p;
-        writer_busy = 1;
-        pthread_cond_broadcast(&pending_cond);
-        pthread_mutex_unlock(&pending_lock);
+    } else if (!queue_file(p)) {
+        free(p->bytes);
+        free(p);
     }
     capture_index++;
     if (capture_previous != NULL) {
@@ -228,5 +246,5 @@ void rs64_audio_capture_install(RS64CaptureLister lister) {
     capture_previous = rs64_audio_task_hook;
     rs64_audio_task_hook = capture_hook;
     start_writer();
-    atexit(rs64_audio_capture_flush);
+    atexit(finish_capture);
 }
