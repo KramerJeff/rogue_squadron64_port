@@ -556,9 +556,13 @@ few textures before making the full set, then have them look at it on the Thor.
 
 #### 14. Water
 
-- **Player sees:** the flat seas (Calamari, the level 0x01 band) shimmer, reflect the sky and catch the sun.
+- **Player sees:** the seas of levels 2, 3, 4 and 15 move smoothly, reflect the sky and catch the sun.
+- **Today (measured 2026-12-23):** the wave heights are whole numbers, so the sea has only 5 to 9 heights and moves in
+  steps, and its light jumps by up to 31 of 255. The waves repeat every two ground cells. The texture is a flipbook at
+  8 pictures a second, and at most 4 of the 9 to 13 flipbooks change per frame (`src/main/grid_layer.c`).
 - **Renderer fit:** a water material (tagged in `materials.json` or by a marker word) gets an animated normal,
-  Fresnel sky colour and a sun highlight. The geometry stays flat.
+  Fresnel sky colour and a sun highlight. The waves need heights with fractions, and the flipbook a blend between
+  two pictures.
 - **Data:** which draws are water. **Game code changes:** maybe one marker, if tags cannot find water.
 - **Thor cost:** 0.2 ms. **Risk:** low. **Size:** S to M.
 

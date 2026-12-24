@@ -102,4 +102,8 @@ To add a level:
    level's joined tile is replaced. In `corellia_layout.json` that is `0367.png`, a landing pad Hoth also uses.
 5. Run it on the newest pack, so earlier levels and the joined skies are kept. Leave the level's sky out.
 
+Water tiles are flipbooks of 8 to 10 pictures. `ground_layout.py` lists them under `flipbook` in the sheet, and
+`hd_upscale.py` upscales every picture in its place on the ground. The first Corellia pack had only the first picture of
+each, so the sea and the beaches jumped between sharp and soft (fixed 2026-12-23).
+
 The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish.

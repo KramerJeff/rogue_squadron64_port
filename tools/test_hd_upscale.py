@@ -1,3 +1,5 @@
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -340,6 +342,43 @@ class HdUpscaleTest(unittest.TestCase):
             self.assertGreater(seam["a"], 2)
             self.assertLessEqual(seam["b"], 2)
             self.assertEqual(hd.main(["x", "--src", src, "--dst", os.path.join(d, "b"), "--verify"]), 0)
+
+    def test_every_picture_of_a_flipbook_is_joined_and_the_still_tiles_are_kept(self):
+        hd = self.hd
+        sheet, images = self.cut_sheet()
+        moving = dict(sheet, flipbook={"t01.png": ["m1.png", "m2.png"], "t02.png": ["n1.png"]})
+        extra = {"m1.png": images["t01.png"].copy(), "m2.png": images["t01.png"].copy(),
+                 "n1.png": images["t02.png"].copy()}
+        for i, picture in enumerate(extra.values()):
+            picture[3:5, 3:5, :3] = 40 * i
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "png")
+            os.makedirs(src)
+            for k, v in {**images, **extra}.items():
+                Image.fromarray(v, "RGBA").save(os.path.join(src, k))
+            for name, used in (("still", sheet), ("moving", moving)):
+                with open(os.path.join(d, name + ".json"), "w") as f:
+                    json.dump({"sheets": [used]}, f)
+                args = ["x", "--src", src, "--method", "lanczos", "--dst", os.path.join(d, name), "--layout",
+                        os.path.join(d, name + ".json")]
+                self.assertEqual(hd.main(args), 0)
+
+            def px(folder, name):
+                return np.asarray(Image.open(os.path.join(d, folder, name))).astype(int)
+
+            for k in images:
+                self.assertTrue(np.array_equal(px("still", k), px("moving", k)), k)
+            for k in ("m1.png", "m2.png"):
+                self.assertGreater(abs(px("still", k)[:, :4] - px("still", "t00.png")[:, -4:]).max(), 2)
+                self.assertLessEqual(abs(px("moving", k)[:, :4] - px("moving", "t00.png")[:, -4:]).max(), 2)
+            self.assertLessEqual(abs(px("moving", "m1.png")[:, -4:] - px("moving", "n1.png")[:, :4]).max(), 2)
+            with open(os.path.join(d, "moving", "manifest.json")) as f:
+                before = f.read()
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(hd.main(args), 0)
+            self.assertIn("0 upscaled", out.getvalue())
+            with open(os.path.join(d, "moving", "manifest.json")) as f:
+                self.assertEqual(before, f.read())
 
     def test_no_grain_leaves_grain_out_of_the_named_textures(self):
         hd = self.hd
