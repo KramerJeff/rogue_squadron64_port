@@ -395,6 +395,24 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 4. Fly level 18 (Hoth) at 4X, close to the lattice towers: their struts should have soft, even edges with no dotted
    pattern. Then the same on level 10.
 
+## Supersampling
+
+The GRAPHICS row SUPERSAMPLING (OFF or ON; `supersampling=off|on` in `settings.ini`) draws the game picture at twice the
+width and height and averages it down. It shows detail thinner than a pixel, such as the struts of Hoth's towers, which
+ANTI-ALIASING cannot. The two work together. OFF, the default, draws exactly as before. The bottom screen does not
+change.
+
+It draws four times the pixels. At 1920x1080 it takes about 66 MB more memory, or about 330 MB with ANTI-ALIASING at
+4X, and 25 MB more while colour grading is on. It has not been timed on the Thor.
+
+### Owner check (supersampling)
+
+1. In the app, turn FRAME TIMES on, set ANTI-ALIASING to OFF and SUPERSAMPLING to ON, and fly level 18 (Hoth) past the
+   lattice towers. The struts should be whole, and AVG should stay under 33 ms.
+2. Do the same with ANTI-ALIASING at 2X and at 4X, then on levels 0 and 10.
+3. Look at the title, the menus, the flight HUD and the pause menu: text should not look blurred.
+4. Set SUPERSAMPLING to OFF; the picture should look exactly as before.
+
 ## Controls
 
 The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
