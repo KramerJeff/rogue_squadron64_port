@@ -559,6 +559,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 0);
     rs64_look_set_ready(RS64_SET_LOOK_FOG, 0);
     rs64_look_set_ready(RS64_SET_LOOK_WATER, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_SUN, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -582,6 +583,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_HDR, 1);
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 1);
     rs64_look_set_ready(RS64_SET_LOOK_WATER, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_SUN, 1);
     rs64_settings_reset();
 }
 
@@ -624,6 +626,23 @@ TEST(glow_row) {
     rs64_look_set(RS64_SET_LOOK_GLOW, RS64_GLOW_STRONG);
     saved_text(text, sizeof text);
     check(strstr(text, "look_glow=strong\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(sun_shadows_row) {
+    char text[2048];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_SUN), "SUN SHADOWS") == 0, "the row is SUN SHADOWS");
+    check(rs64_settings_values(RS64_SET_LOOK_SUN) == 3, "it has three values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SUN, RS64_SUN_OFF), "OFF") == 0, "OFF label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SUN, RS64_SUN_CRAFT), "CRAFT") == 0, "CRAFT label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SUN, RS64_SUN_ALL), "ALL") == 0, "ALL label");
+    check(rs64_look_value(RS64_SET_LOOK_SUN) == RS64_SUN_OFF, "N64 has none");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_SUN) == RS64_SUN_ALL, "REMASTER uses ALL");
+    rs64_look_set(RS64_SET_LOOK_SUN, RS64_SUN_CRAFT);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_sun=craft\n") != NULL, "it is saved by name");
     rs64_settings_reset();
 }
 

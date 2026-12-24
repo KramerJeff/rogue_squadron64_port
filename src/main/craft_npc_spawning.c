@@ -443,7 +443,7 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         sampleCraftShadowGrid(pos, ctx, basis, 0.5f, 0.5f);
         buildTranslationMat34(ctx->node.mtx, pos[0], pos[1], pos[2]);
     }
-    if (drawList != NULL) {
+    if (drawList != NULL && !rs64_sun_hides_flat(ctx == gPlayers[0].inner.craftShadow, pos)) {
         next = *drawList;
         ((struct CraftNode *)&ctx->node)->next = next;
         if (next != NULL) {

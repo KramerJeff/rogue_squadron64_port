@@ -8,6 +8,7 @@
 #include "common.h"
 #include "levels.h"
 #include "main/scene_slots.h"
+#include "main/terrain_grid_raster.h"
 
 #include "PR/sptask.h"
 #include "main/video_types.h"
@@ -858,6 +859,7 @@ s32 frameStartReset(void) {
     s32 bucket;
 
     rs64_scene_marks_latch();
+    rs64_sun_latch();
     gViewportX0 = 0;
     gViewportY0 = 0;
     gFrameDLChunkLink = NULL;
@@ -927,8 +929,20 @@ s32 waitForPrevFrameDone(void) {
 }
 
 
+static s32 putCastMark(s32 before, s32 now) {
+    if (now != before) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_CAST_MARK;
+        gDisplayListHead->words.w1 = now;
+        gDisplayListHead++;
+        DL_ENSURE_ROOM();
+    }
+    return now;
+}
+
 s32 beginFrameDLChunk(void) {
     struct DepthDrawEntry *n;
+    s32 casting = 0;
     s32 k;
     s32 st;
     s32 j;
@@ -957,6 +971,7 @@ s32 beginFrameDLChunk(void) {
                 gSPMatrix(gDisplayListHead++, gOrderedDrawDl[st].mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
             }
             DL_ENSURE_ROOM();
+            casting = putCastMark(casting, rs64_sun_casts(0, st));
             gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].dl - 8);
         }
         for (i = 0x3F; i >= 0; i--) {
@@ -966,9 +981,11 @@ s32 beginFrameDLChunk(void) {
                     gSPMatrix(gDisplayListHead++, n->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
                 }
                 DL_ENSURE_ROOM();
+                casting = putCastMark(casting, rs64_sun_casts(1, n - gDepthDrawEntries));
                 gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
             }
         }
+        casting = putCastMark(casting, 0);
         if (rs64_scene_marks() && rs64_far_sky(0)) {
             DL_ENSURE_ROOM();
             gDisplayListHead->words.w0 = RS64_SCENE_END_MARK;
@@ -3436,8 +3453,15 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
     f32 world[4][3];
     f32 inv[4][3];
     u8 ok = 1;
+    s32 firstOrdered;
+    s32 firstSorted;
 
     do {
+        if (parentInv == NULL) {
+            rs64_sun_object(node);
+        }
+        firstOrdered = gOrderedDrawCount;
+        firstSorted = gDepthDrawEntryCount;
         mat3x4Multiply(parent, node->mtx, world);
         if (parentInv != NULL) {
             mat3x3InverseInto(gSceneNodeInvScratch, node->mtx);
@@ -3454,6 +3478,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
                 ok = processSceneNode(world, inv, gCurSceneMesh, ctx);
             }
             gMtxBufferHead += 8;
+            rs64_sun_drawn(firstOrdered, gOrderedDrawCount, firstSorted, gDepthDrawEntryCount);
         }
         if (node->child != NULL && ok) {
             ok = traverseSceneGraphRecursive(node->child, world, inv, ctx);
@@ -3787,6 +3812,9 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     f32 range;
     Gfx *g;
     struct SubtitleNode *n;
+    u32 sunWords[RS64_SUN_WORDS];
+    s32 sunWordCount;
+    s32 i;
 
     guPerspective((Mtx *)gMtxBufferHead, &perspNorm, cam->fov,
                   ((f32)cam->width / (f32)cam->height) * ((f32)(u32)gDisplayFullHeight / (f32)gScreenWidth) *
@@ -3845,6 +3873,18 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w0 = RS64_WATER_MARK;
         gDisplayListHead->words.w1 = rs64_water_mark(gCurrentLevel);
         gDisplayListHead++;
+    }
+    sunWordCount = rs64_sun_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam),
+                                  cam->mtx, gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, sunWords);
+    for (i = 0; i < sunWordCount; i++) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_SUN_MARK + RS64_SUN_WORDS - sunWordCount + i;
+        gDisplayListHead->words.w1 = sunWords[i];
+        gDisplayListHead++;
+    }
+    if (sunWordCount != 0) {
+        gSPLine3D(gDisplayListHead, 0, 0, 0);
+        gDisplayListHead = allocateDisplayListBuffer();
     }
     if (rs64_scene_end_take()) {
         DL_ENSURE_ROOM();

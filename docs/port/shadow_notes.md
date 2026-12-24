@@ -3,7 +3,9 @@
 2026-12-24. Existing plan: [`PLANS.md`](../PLANS.md), item 10 "Sun shadows" (milestone R5). The pictures and clips are in
 `build/shadow_mockup.html`, which is not committed because it holds game screenshots.
 
-Nothing in the project was changed. The mockup came from a throwaway copy of the renderer. Points marked **(guess)**
+**Built on 2026-12-24:** see "Sun shadows" in [`decisions.md`](decisions.md). These notes are about the mockup before it.
+
+The mockup came from a throwaway copy of the renderer. Points marked **(guess)**
 were reasoned out, not tested.
 
 ## Summary
@@ -12,7 +14,7 @@ were reasoned out, not tested.
 - The biggest gain is the player's craft: its true outline, in the right place, changing as it banks.
 - The biggest problem is shadows already painted into the ground, which double up.
 - Suggested first step: the player's craft only. **(guess)** This avoids most doubling. The mockup did not test it.
-- Speed on the Thor is not measured.
+- Speed on the Thor was not measured for the mockup.
 
 ## How shadows work today
 

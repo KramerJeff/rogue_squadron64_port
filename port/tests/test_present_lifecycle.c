@@ -111,6 +111,10 @@ void rs64_gles_set_glow(int strength) {
     (void)strength;
 }
 
+int rs64_gles_sun_works(void) {
+    return 1;
+}
+
 unsigned int rs64_gles_generation(void) {
     return 0;
 }

@@ -332,6 +332,8 @@ picture".
 | 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
 | 171 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
 | 172 | GLOW marks the right things on every level, and thin far bolts do not flicker (Glow). Checked on still pictures of 14 levels and a mock-up video | Fight on several levels at SOFT and STRONG | Something glows that should not, a bolt or engine does not, or small lights flicker |
+| 173 | Only Hoth's transports have a shadow painted on the ground, and no object that should cast is left out (Sun shadows). Checked on still pictures of all 19 levels, one or two moments each | Fly every level at ALL | An object with two shadows, or none; a name to add or remove in `never_casts`, `port/src/sun.c` |
+| 174 | The sun shadows hold still in flight and do not pop in badly at the screen's edges (Sun shadows). Only still pictures were looked at | Fly low past buildings at ALL | Edges crawl or flicker, or shadows appear suddenly |
 
 ### Tables
 
@@ -404,6 +406,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Colour grading and LOOK TOGGLE (Y) on levels 0, 1, 2, 3 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
+| SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 173, 174 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

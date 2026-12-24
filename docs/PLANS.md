@@ -262,7 +262,7 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water` and `look_shine`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine` and `look_sun`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -501,6 +501,10 @@ for this item. Left over:
 
 #### 10. Sun shadows
 
+**Status: built on 2026-12-24; waits for the owner's check on the Thor** ([`port/decisions.md`](port/decisions.md), "Sun shadows").
+A SUN SHADOWS row on the LOOK page: OFF, CRAFT or ALL. REMASTER uses ALL. Measured cost: 0.4 to 0.7 ms of GPU time and 1.2 to 2 ms of processor time a frame on the Thor. Left over: things off
+screen cast no shadow, and hills cast none. The original plan:
+
 - **Player sees:** craft, walkers, turrets and buildings cast shadows on the ground and on each other. The player's
   shadow racing over the terrain is the big one.
 - **Renderer fit:** a depth pass from the sun before the main pass, then a shadow lookup in the lit-mesh and terrain
@@ -626,7 +630,7 @@ today's drawing at 1920x1080, so 60 fps holds with room for Fill (2400x1080) and
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted | Not started |
 | R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack | Not started as a milestone; the owner has a Tatooine pack |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at | Not started |
-| R5 Shadows | Player craft shadow, then all sun shadows | The finishing touch, once everything under it is stable | Not started |
+| R5 Shadows | Player craft shadow, then all sun shadows | The finishing touch, once everything under it is stable | Built |
 
 R3's tools can start any time after R0 in parallel, since the art takes longest.
 

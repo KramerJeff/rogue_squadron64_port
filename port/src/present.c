@@ -18,6 +18,7 @@
 #include "present.h"
 #include "rs64_native.h"
 #include "settings.h"
+#include "sun.h"
 #include "water.h"
 #include "widescreen.h"
 #include "window_text.h"
@@ -623,6 +624,7 @@ static void follow_look(void) {
     rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF);
     rs64_gles_set_grading(grading);
     rs64_gles_set_glow(glow);
+    rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 

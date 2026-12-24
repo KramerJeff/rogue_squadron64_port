@@ -11,6 +11,7 @@
 #include "../src/draw_distance.h"
 #include "../src/far_props.h"
 #include "../src/settings.h"
+#include "../src/sun.h"
 #include "../src/widescreen.h"
 
 #include "rs64_test.h"
@@ -25,6 +26,7 @@ void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh
 void rs64t_far_at_at_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z);
 
 struct SceneViewSlot gSceneViewSlots[1];
+struct player_struct gPlayers[1];
 u8 gMenuOverlayActive;
 u16 gMenuOverlayScreen;
 u8 gCinematicActive;
@@ -133,6 +135,34 @@ TEST(a_shadow_draws_random_numbers_only_in_the_n64_view) {
         checkf(shadow_rands(step, 30.0f) == 1, "step %d: a near shadow draws one", step);
         checkf(shadow_rands(step, 45.0f) == 0, "step %d: a shadow past the n64's far plane draws none", step);
     }
+}
+
+static struct CraftShadow *flat_shadow(int mode, int player) {
+    static struct CraftShadow shadow;
+    static f32 ahead[4][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 0, 0, 0 } };
+    static const f32 light[3] = { 0, 1, 0 };
+    u32 words[RS64_SUN_WORDS];
+    struct CraftNode *list = NULL;
+
+    __builtin_memset(&shadow, 0, sizeof(shadow));
+    shadow.node.mtx[3][2] = 15.0f;
+    shadow.fadeAlpha = 0xFF;
+    gPlayers[0].inner.craftShadow = player ? &shadow : NULL;
+    rs64_sun_set(mode);
+    rs64_sun_latch();
+    rs64_sun_words(1, ahead, light, words);
+    updateCraftShadow(&list, look(RS64_DIST_N64), NULL, &shadow);
+    gPlayers[0].inner.craftShadow = NULL;
+    rs64_sun_set(RS64_SUN_OFF);
+    rs64_sun_latch();
+    return (struct CraftShadow *)list;
+}
+
+TEST(a_sun_shadow_takes_the_flat_ones_place) {
+    check(flat_shadow(RS64_SUN_OFF, 1) != NULL && flat_shadow(RS64_SUN_OFF, 0) != NULL, "OFF draws every flat shadow");
+    check(flat_shadow(RS64_SUN_CRAFT, 1) == NULL, "CRAFT drops the player's");
+    check(flat_shadow(RS64_SUN_CRAFT, 0) != NULL, "CRAFT keeps another craft's");
+    check(flat_shadow(RS64_SUN_ALL, 0) == NULL, "ALL drops them all");
 }
 
 static int walker_poses(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), int step, f32 z) {

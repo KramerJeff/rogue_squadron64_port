@@ -8,6 +8,7 @@
 #include "gles.h"
 #include "glow.h"
 #include "grade.h"
+#include "sun.h"
 #include "water.h"
 #include "../gfx/hd_pack.h"
 #include "../gfx/mips.h"
@@ -31,7 +32,8 @@
 #define UPLOAD_MIPS 1
 #define UPLOAD_WHOLE 2
 #define DEFAULT_WIDTH 320
-#define WATER_STRIDE(align) (((u32)sizeof(Rs64WaterConstants) + (u32)(align) - 1) / (u32)(align) * (u32)(align))
+#define ALIGNED(size, align) (((u32)(size) + (u32)(align) - 1) / (u32)(align) * (u32)(align))
+#define WATER_STRIDE(align) ALIGNED(sizeof(Rs64WaterConstants), align)
 #define DEFAULT_HEIGHT 240
 
 typedef struct {
@@ -63,6 +65,7 @@ typedef struct {
     u32 frame_texture_cap;
     int sharp_textures;
     int smooth_cuts;
+    int sun;
     struct DrawState *states;
     u32 state_cap;
     u8 *staging;
@@ -485,20 +488,27 @@ static int mips_for(const DrawCache *c, const Rs64GfxFrame *f, const Rs64GfxDraw
     return c->sharp_textures ? rs64_gfx_mips_for(f, d, unit) : RS64_MIPS_NONE;
 }
 
+static void want_textures(DrawCache *c, const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
+    int unit;
+
+    for (unit = 0; unit < 2 && unit < d->texture_count; unit++) {
+        if (d->texture[unit] >= 0 && (u32)d->texture[unit] < f->texture_count) {
+            c->frame_textures[d->texture[unit]].wanted |= 1u << mips_for(c, f, d, unit);
+        }
+    }
+}
+
 static void find_wanted(DrawCache *c, const Rs64GfxFrame *f) {
     u32 i;
-    int unit;
 
     for (i = 0; i < f->texture_count; i++) {
         c->frame_textures[i].wanted = c->sharp_textures ? 0 : 1u << RS64_MIPS_NONE;
     }
     for (i = 0; c->sharp_textures && i < f->draw_count; i++) {
-        const Rs64GfxDraw *d = &f->draws[i];
-        for (unit = 0; unit < 2 && unit < d->texture_count; unit++) {
-            if (d->texture[unit] >= 0 && (u32)d->texture[unit] < f->texture_count) {
-                c->frame_textures[d->texture[unit]].wanted |= 1u << mips_for(c, f, d, unit);
-            }
-        }
+        want_textures(c, f, &f->draws[i]);
+    }
+    for (i = 0; c->sharp_textures && i < f->cast_count; i++) {
+        want_textures(c, f, &f->casts[i]);
     }
     for (i = 0; i < f->texture_count; i++) {
         if (c->frame_textures[i].wanted == 0) {
@@ -917,7 +927,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         sharp = d->screen_space && point_filtered(d) && pl->sx > 1.0f;
         blend_state(d, cycle, s);
         s->smooth = (u32)smooth_cut(c, d, cycle, s);
-        s->program = rs64_gles_program(d, sharp, (int)s->smooth)->program;
+        s->program = rs64_gles_program(d, sharp, (int)s->smooth, c->sun ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE)->program;
         colour(k.prim, d->prim_color);
         colour(k.env, d->env_color);
         colour(k.fog, d->fog_color);
@@ -1126,6 +1136,37 @@ static void finish_scene(const DrawCache *c, const Rs64GfxFrame *f, const Rs64Gr
     }
 }
 
+static void draw_casters(const DrawCache *c, const Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->cast_count; i++) {
+        const Rs64GfxDraw *d = &f->casts[i];
+        DrawState s;
+        DrawConstants k;
+
+        if (d->texture_count > 0) {
+            texture_state(c, f, d, 0, &s, &k);
+            rs64_gles_sun_cut(k.tc[0], s.texture[0], s.sampler[0]);
+        } else {
+            rs64_gles_sun_cut(NULL, 0, 0);
+        }
+        RS64_GL(glDrawArrays)(GL_TRIANGLES, (GLint)(f->vertex_count + d->first_vertex), (GLsizei)d->vertex_count);
+        rs64_perf_count(RS64_PERF_DRAWS, 1);
+    }
+}
+
+static void draw_sun_maps(const DrawCache *c, const Rs64GfxFrame *f, u32 constants) {
+    int map;
+
+    RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_SUN_BLOCK, c->vbo[c->ring], (GLintptr)constants,
+                               (GLsizeiptr)sizeof(Rs64SunConstants));
+    for (map = 0; map < RS64_GLES_SUN_MAPS; map++) {
+        rs64_gles_sun_map(map);
+        draw_casters(c, f);
+    }
+    rs64_gles_sun_end();
+}
+
 static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w, int out_h, int mode) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
@@ -1134,7 +1175,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 pending_first = 0;
     u32 pending_count = 0;
     u32 vertex_bytes = f->vertex_count * (u32)sizeof(Rs64GfxVertex);
+    u32 cast_bytes;
     u32 water;
+    u32 sun;
     u32 base;
     u32 used;
     Placement pl;
@@ -1152,9 +1195,12 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         rs64_gles_frame_hook(f, mode);
     }
     setup(c);
-    stride = ((u32)sizeof(DrawConstants) + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
-    water = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
-    base = water + f->water_view_count * WATER_STRIDE(ubo_align);
+    c->sun = mode == RS64_PASS_TOP && f->sun.on && f->cast_count != 0 && rs64_gles_sun_begin();
+    cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
+    stride = ALIGNED(sizeof(DrawConstants), ubo_align);
+    water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
+    sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
+    base = sun + (c->sun ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
     zoom = wide ? rs64_vi_place_zoom(&f->vi, out_w, out_h, f->area) : 1.0f;
@@ -1191,6 +1237,17 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     if (vertex_bytes != 0) {
         memcpy(c->staging, f->vertices, vertex_bytes);
     }
+    if (c->sun) {
+        memcpy(c->staging + vertex_bytes, f->cast_vertices, cast_bytes);
+        rs64_gles_sun_constants(&f->sun, (Rs64SunConstants *)(c->staging + sun));
+    }
+    c->ring = (c->ring + 1) % RING;
+    RS64_GL(glBindVertexArray)(c->vao[c->ring]);
+    RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
+    RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
+    if (c->sun) {
+        draw_sun_maps(c, f, sun);
+    }
 
     memset(&sh, 0xFF, sizeof(sh));
     if (mode != RS64_PASS_OVER) {
@@ -1213,10 +1270,6 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     black_bands(&pl, out_w);
     black_sides(&pl, fb_w);
-    c->ring = (c->ring + 1) % RING;
-    RS64_GL(glBindVertexArray)(c->vao[c->ring]);
-    RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
-    RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
 
     for (i = 0; i < f->draw_count; i++) {
         const Rs64GfxDraw *d = &f->draws[i];
@@ -1251,6 +1304,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         finish_scene(c, f, grade, glow, fbo, out_w, out_h);
     }
     finish_frame();
+    if (c->sun) {
+        rs64_gles_sun_unbind();
+    }
     if (mode == RS64_PASS_TOP) {
         rs64_gles_msaa_resolve();
         rs64_gles_supersample_resolve();

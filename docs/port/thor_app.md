@@ -502,6 +502,15 @@ GLOW (OFF, SOFT or STRONG) lights the picture around engines, laser bolts, flash
 3. Look for small lights that flicker: far bolts and engines are the likeliest.
 4. Note AVG in FRAME TIMES at OFF and at SOFT.
 
+SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast from the sun, by your craft or by every object; REMASTER uses ALL.
+
+### Owner check (sun shadows)
+
+1. Fly level 18 (Hoth) low over the snow, open LOOK and set SUN SHADOWS to OFF, CRAFT and ALL. Your shadow changes shape as you bank, and there is only ever one.
+2. Fly level 11 past the AT-ATs and buildings, and level 12 beside the train.
+3. Look for shadows that pop in at the edges of the screen, crawl or flicker, or lie on top of one painted on the ground.
+4. Note AVG in FRAME TIMES at OFF and at ALL in the same place.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.

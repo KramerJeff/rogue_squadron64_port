@@ -75,6 +75,7 @@ typedef struct Rs64GfxDraw {
     u8 light;
     u8 water, water_view;
     float water_mix;
+    u8 sunlit;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -123,6 +124,12 @@ typedef struct {
     int shine, level;
 } Rs64GfxWaterView;
 
+typedef struct {
+    u8 on;
+    float world[16];
+    float eye[3], ahead[3], towards[3];
+} Rs64GfxSun;
+
 typedef struct Rs64GfxFrame {
     Rs64GfxVertex *vertices;
     u32 vertex_count, vertex_cap;
@@ -146,6 +153,11 @@ typedef struct Rs64GfxFrame {
     u32 scene_end;
     Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
     u32 water_view_count;
+    Rs64GfxSun sun;
+    Rs64GfxDraw *casts;
+    u32 cast_count, cast_cap;
+    Rs64GfxVertex *cast_vertices;
+    u32 cast_vertex_count, cast_vertex_cap;
     Rs64ViPlace vi;
     const void *open_state;
     u8 open_terrain;
@@ -161,6 +173,8 @@ typedef struct {
     u32 zimg;
     s32 fog_multiplier, fog_offset;
     u32 water;
+    u8 casting;
+    u32 sun_words[16];
     u8 draw_clean;
 } Rs64GfxState;
 
@@ -169,6 +183,8 @@ void rs64_gfx_task_begin(void);
 void rs64_gfx_frame_reset(Rs64GfxFrame *f);
 Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count);
 Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f);
+Rs64GfxVertex *rs64_gfx_frame_add_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
+void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);

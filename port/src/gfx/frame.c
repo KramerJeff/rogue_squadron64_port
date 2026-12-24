@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "gfx.h"
 
@@ -32,6 +33,9 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->scene_look = 0;
     f->scene_end = 0;
     f->water_view_count = 0;
+    f->sun.on = 0;
+    f->cast_count = 0;
+    f->cast_vertex_count = 0;
     f->vi.valid = 0;
     f->open_state = NULL;
 }
@@ -64,4 +68,27 @@ Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f) {
     f->open_state = NULL;
     f->draws = grow(f->draws, &f->draw_cap, f->draw_count + 1, sizeof(*f->draws));
     return &f->draws[f->draw_count++];
+}
+
+Rs64GfxVertex *rs64_gfx_frame_add_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
+    Rs64GfxDraw *d = f->cast_count != 0 ? &f->casts[f->cast_count - 1] : NULL;
+    Rs64GfxDraw same = *proto;
+    Rs64GfxVertex *v;
+
+    if (d != NULL) {
+        same.first_vertex = d->first_vertex;
+        same.vertex_count = d->vertex_count;
+    }
+    if (d == NULL || memcmp(&same, d, sizeof(same)) != 0) {
+        f->casts = grow(f->casts, &f->cast_cap, f->cast_count + 1, sizeof(*f->casts));
+        d = &f->casts[f->cast_count++];
+        *d = *proto;
+        d->first_vertex = f->cast_vertex_count;
+        d->vertex_count = 0;
+    }
+    f->cast_vertices = grow(f->cast_vertices, &f->cast_vertex_cap, f->cast_vertex_count + 3, sizeof(*f->cast_vertices));
+    v = &f->cast_vertices[f->cast_vertex_count];
+    f->cast_vertex_count += 3;
+    d->vertex_count += 3;
+    return v;
 }
