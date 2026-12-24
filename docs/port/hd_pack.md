@@ -90,6 +90,7 @@ The base pack smooths fine grain away, which shows most on snow and sand. A leve
 | 0 Mos Eisley | `tools/hd/build_tatooine.sh` | `a_rogue_hd_tatooine.zip` |
 | 18 Battle of Hoth | `tools/hd/build_hoth.sh` | `a_rogue_hd_hoth.zip`, made on top of `a_rogue_hd_tatooine_wide_sky.zip`, so it holds that pack's work too |
 | 3 Defection at Corellia | `tools/hd/build_corellia.sh` | `a_rogue_hd_corellia.zip`, made on top of `a_rogue_hd_hoth.zip` |
+| 1 Rendezvous on Barkhesh | `tools/hd/build_barkhesh.sh` | `a_rogue_hd_barkhesh.zip`, made on top of `a_rogue_hd_corellia.zip` |
 
 To add a level:
 
@@ -106,4 +107,5 @@ Water tiles are flipbooks of 8 to 10 pictures. `ground_layout.py` lists them und
 `hd_upscale.py` upscales every picture in its place on the ground. The first Corellia pack had only the first picture of
 each, so the sea and the beaches jumped between sharp and soft (fixed 2026-12-23).
 
-The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish.
+The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish. The Barkhesh script
+scales the round openings of the two gun turrets smoothly (`--method lanczos`) for the same reason.
