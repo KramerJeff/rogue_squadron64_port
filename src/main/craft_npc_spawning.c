@@ -555,41 +555,23 @@ void resetCraftShadowTextureIds(void) {
     }
 }
 
-struct UnkSplineWalkerTemplate {
-    void *basis;
-    f32 halfWidth;
-    f32 halfLength;
-    s16 shadowType;
-};
-
-
 void spawnStaticShadowNpc(void *basis, f32 halfWidth, f32 halfLength, s16 shadowType) {
-    struct UnkSplineWalkerTemplate tmpl;
+    struct SplineWalkerArgs tmpl;
 
     tmpl.basis = basis;
-    tmpl.halfWidth = halfWidth;
-    tmpl.halfLength = halfLength;
+    tmpl.halfWidth.f = halfWidth;
+    tmpl.halfLength.f = halfLength;
     tmpl.shadowType = shadowType;
     spawnNpcOfType(staticShadowNpcHandler, &tmpl, 1, 10);
 }
 
-struct UnkStubMarkerTemplate {
-    f32 x;
-    f32 z;
-    f32 halfWidth;
-    f32 halfLength;
-    s16 shadowType;
-    u8 pad12[6];
-};
-
-
 u16 spawnFadingShadowNpc(f32 x, f32 z, f32 halfWidth, f32 halfLength, s16 shadowType) {
-    struct UnkStubMarkerTemplate tmpl;
+    struct StubMarkerArgs tmpl;
 
-    tmpl.x = x;
-    tmpl.z = z;
-    tmpl.halfWidth = halfWidth;
-    tmpl.halfLength = halfLength;
+    tmpl.posX.f = x;
+    tmpl.posZ.f = z;
+    tmpl.halfWidth.f = halfWidth;
+    tmpl.halfLength.f = halfLength;
     tmpl.shadowType = shadowType;
     return spawnNpcOfType(fadingShadowNpcHandler, &tmpl, 1, 10);
 }

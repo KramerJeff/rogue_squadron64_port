@@ -441,7 +441,7 @@ struct ChildNpcData {
     u16 flags;         /* 0x78 */
 };
 
-/* View of struct InheritedSpawnMsg as the handler reads it (halfword reads of unk10). On message 1 the handler
+/* View of struct InheritedSpawnMsg as the handler reads it. On message 1 the handler
    copies model and attach for every type; spawnInheritedNpcVariantA and B never set them (original game bug,
    reproduced and documented at those callers). */
 struct ChildSpawnMsgView {
@@ -450,8 +450,7 @@ struct ChildSpawnMsgView {
     u8 *mtx;         /* 0x04 */
     Vec3f *offset;   /* 0x08 */
     s32 model;       /* 0x0C */
-    u16 unk10;       /* 0x10 */
-    u16 attach;      /* 0x12 */
+    s32 attach;      /* 0x10 */
     u16 flags;       /* 0x14 */
 };
 
