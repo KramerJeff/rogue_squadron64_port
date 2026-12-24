@@ -537,7 +537,7 @@ command line overrides a setting for that run and is not written back.
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
 | `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
-| `look_grading` | `off`, `on` | Colour grading on levels 0 to 6 and 18; read at `custom` |
+| `look_grading` | `off`, `on` | Colour grading on levels 0 to 7 and 18; read at `custom` |
 | `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |

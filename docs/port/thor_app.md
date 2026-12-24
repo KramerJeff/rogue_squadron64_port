@@ -474,7 +474,7 @@ The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `set
 
 ## Look
 
-The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3), Gerrard V (level 4), The Jade Moon (level 5), Imperial Construction Yards (level 6) and Hoth (level 18). WATER (N64, SMOOTH or REAL) changes the seas of levels 2, 3, 4 and 15, and WATER SHINE (LOW, MEDIUM or HIGH) sets how bright the light on the REAL sea is; REMASTER uses SMOOTH. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
+The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3), Gerrard V (level 4), The Jade Moon (level 5), Imperial Construction Yards (level 6), Kile II (level 7) and Hoth (level 18). WATER (N64, SMOOTH or REAL) changes the seas of levels 2, 3, 4 and 15, and WATER SHINE (LOW, MEDIUM or HIGH) sets how bright the light on the REAL sea is; REMASTER uses SMOOTH. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
 
 ### Owner check (LOOK page)
 
@@ -489,7 +489,7 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there.
 
 1. With PRESET at N64, fly level 0 (Mos Eisley) and press Y: the colours change at once and `REMASTER` shows in the top left corner for a second. Press Y again: `N64`, and the old colours.
 2. Check that the HUD keeps its colours. Then press Y in the pause menu and in a cutscene.
-3. Do the same on level 1 (Barkhesh), level 2 (Nonnah: the mist should be less green), level 3 (Corellia, a dark night level: the ground should be easier to see), level 4 (Gerrard V: an orange and rose sunset with violet shadows), level 5 (The Jade Moon: brighter blue ground, amber lamps and a sky as black as before), level 6 (Imperial Construction Yards: the canyon rock is easier to see and grey, under the same orange sunset) and level 18 (Hoth).
+3. Do the same on level 1 (Barkhesh), level 2 (Nonnah: the mist should be less green), level 3 (Corellia, a dark night level: the ground should be easier to see), level 4 (Gerrard V: an orange and rose sunset with violet shadows), level 5 (The Jade Moon: brighter blue ground, amber lamps and a sky as black as before), level 6 (Imperial Construction Yards: the canyon rock is easier to see and grey, under the same orange sunset), level 7 (Kile II: brighter, redder canyon rock under the same blue sky) and level 18 (Hoth).
 4. Close the app and start it again: PRESET is still what you last chose on the LOOK page, not what Y left.
 5. For the cost, note the GPU time in `RS64_PERF=1` (or AVG in FRAME TIMES) at N64 and at REMASTER in the same place.
 
