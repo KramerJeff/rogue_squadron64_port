@@ -90,6 +90,8 @@ The base pack smooths fine grain away, which shows most on snow and sand. A leve
 | 0 Mos Eisley | `tools/hd/build_tatooine.sh` | `a_rogue_hd_tatooine.zip` |
 | 18 Battle of Hoth | `tools/hd/build_hoth.sh` | `a_rogue_hd_hoth.zip`, made on top of `a_rogue_hd_tatooine_wide_sky.zip`, so it holds that pack's work too |
 | 3 Defection at Corellia | `tools/hd/build_corellia.sh` | `a_rogue_hd_corellia.zip`, made on top of `a_rogue_hd_hoth.zip` |
+| 1 Rendezvous on Barkhesh | `tools/hd/build_barkhesh.sh` | `a_rogue_hd_barkhesh.zip`, made on top of `a_rogue_hd_corellia.zip` |
+| 2 The Search for the Nonnah | `tools/hd/build_nonnah.sh` | `a_rogue_hd_nonnah.zip`, made on top of `a_rogue_hd_barkhesh.zip` |
 
 To add a level:
 
@@ -100,10 +102,16 @@ To add a level:
 3. Name flat, man-made textures (walls, hulls) with `--no-grain`: on them the added grain shows up as fine lines.
 4. Look for ground tiles that another level's sheet already has, and set them to `null` in the new sheet, or the other
    level's joined tile is replaced. In `corellia_layout.json` that is `0367.png`, a landing pad Hoth also uses.
+   If the level's own tiles border the shared one, name it under `"fixed"` instead of leaving a gap: it keeps its
+   finished picture, and the tiles around it are made to meet it. The finished picture must be in the output folder
+   first, so `build_nonnah.sh` makes Corellia's ground again before its own: they share the open sea (`0228.png`).
 5. Run it on the newest pack, so earlier levels and the joined skies are kept. Leave the level's sky out.
 
 Water tiles are flipbooks of 8 to 10 pictures. `ground_layout.py` lists them under `flipbook` in the sheet, and
 `hd_upscale.py` upscales every picture in its place on the ground. The first Corellia pack had only the first picture of
 each, so the sea and the beaches jumped between sharp and soft (fixed 2026-12-23).
 
-The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish.
+The Corellia script leaves out the shuttles' round engine glows, which the network makes squarish. The Barkhesh script
+scales the round openings of the two gun turrets smoothly (`--method lanczos`) for the same reason. The Nonnah script does
+so for the crashed ship's hull, burn mark and engine rim and one A-wing cockpit panel, where the network made up lumps
+and patterns, and leaves out the A-wing's engine glow.
