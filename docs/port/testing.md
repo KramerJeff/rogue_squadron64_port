@@ -160,6 +160,10 @@ Scripted input through the real menus: `menus_bridge`, `menus_back`, `menus_pass
 the saves these runs leave (`test_game_save_readback`, `test_game_pause_save`, `test_game_results_save`), so they
 carry the `menus` label too. No save data is committed: tests build their saves at run time under `build/`.
 
+`mission_fly` runs with `--fixed-step`, so its flight is the same however busy the computer is. Of the flights from the
+menus, `mission_results` (600 mission frames) and `mission_game_over` (dives into the ground) still steer with a frame
+time that varies.
+
 `frame_rate_parity` (label `slow`) checks that a mission takes the same time and gives the same results at 30 and 60.
 
 ### On Android
