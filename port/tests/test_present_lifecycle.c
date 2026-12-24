@@ -170,6 +170,7 @@ void rs64_exit(int code) {
 static Rs64GfxFrame frame;
 
 static void submit_and_show(void) {
+    rs64_present_frame_sent();
     rs64_present_submit(&frame);
     rs64_present_show(0);
 }
@@ -336,28 +337,36 @@ TEST(held_present_thread) {
     check(wait_presented_above(shown, 1000), "held: frames are shown again once the thread lets go and the surface is back");
 }
 
-TEST(exit_counts_only_frames_asked_for_after_it) {
+TEST(exit_waits_for_the_picture_of_the_frame_it_was_asked_for) {
     const char *path = "test_present_lifecycle_exit.png";
     u32 before = rs64_present_presented();
+    int drawn;
 
     store(&hold_forever, 1);
     submit_and_show();
     check(wait_for(&drawing, 1, 1000), "exit: the present thread is held in a draw");
+    drawn = load(&draws);
     rs64_present_show(0);
-    rs64_present_show(0);
+    check(!rs64_present_frame_sent(), "exit: a frame sent before the exit was asked for does not stop the game");
     store(&exit_expected, 1);
     rs64_present_screenshot_at_exit(path);
-    check(rs64_present_exit_after_frames(3), "exit: a screenshot arms the countdown");
+    check(rs64_present_exit_after_frames(2), "exit: a screenshot arms the exit");
     store(&hold_forever, 0);
     store(&release_hold, 1);
-    check(wait_presented_above(before + 2, 1000), "exit: the three queued frames are shown");
+    rs64_present_submit(&frame);
     rs64_present_show(0);
     rs64_present_show(0);
-    check(wait_presented_above(before + 4, 1000), "exit: two new frames are shown");
+    rs64_present_show(0);
+    check(!rs64_present_frame_sent(), "exit: the game goes on after the first new frame");
+    rs64_present_submit(&frame);
+    rs64_present_show(0);
+    check(wait_presented_above(before + 5, 1000), "exit: the old frames and one new frame are shown");
     sleep_ms(50);
-    check(!load(&exited), "exit: frames queued before do not count");
-    rs64_present_show(0);
-    check(wait_for(&exited, 1, 1000), "exit: the third new frame ends the run");
+    check(!load(&exited), "exit: shows and older frames do not count");
+    check(rs64_present_frame_sent(), "exit: the game stops at the second new frame");
+    rs64_present_submit(&frame);
+    check(wait_for(&exited, 1, 1000), "exit: drawing the second new frame ends the run");
+    check(load(&draws) == drawn + 4, "exit: no later frame is drawn");
     remove(path);
 }
 

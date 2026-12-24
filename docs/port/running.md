@@ -24,7 +24,7 @@ Read from `usage()` and the option loop in `port/src/main.c`. `rs64 --help` prin
 | `--rom <file.z64>` | The ROM. Required |
 | `--save-dir <dir>` | Folder for `eeprom.bin` (the save) and `settings.ini`. The folder must exist. HD packs are also looked for in `<dir>/texture_packs` |
 | `--no-settings` | Do not read or write `settings.ini`; run on defaults. Every test passes it |
-| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s>` for that span. Three more frames are shown before the exit |
+| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s>` for that span. With a screenshot, the picture is the second frame the game sends after that point |
 | `--timeout <seconds>` | Dump every thread and exit 4 if the run is still going |
 | `--headless` | Never open a window and use no GL. Cannot be combined with `--window` or `--screenshot` |
 | `--window` | Insist on a window |
@@ -149,6 +149,8 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 - In a window the picture is drawn at the window's own size. Off screen it is 320x240 unless `--render-size` says
   otherwise.
 - `--screenshot` and `--screenshot-bottom` write when the run exits, so pair them with `--exit-at`.
+- To compare two looks, use the same `--exit-at mission_frame#<n>` with `--fixed-step`: both pictures are then of the
+  same game frame.
 - The bottom window shares the top window's GL context. If it cannot be opened the run continues with one screen.
 
 ## Controls

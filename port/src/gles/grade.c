@@ -13,6 +13,8 @@ static const Rs64Grade corellia = {0.05f, 1.0f, 0.74f, 0.0f, {0.84f, 0.98f, 1.28
 static const Rs64Grade gerrard = {0.30f, 1.20f, 0.82f, 0.0f, {0.84f, 0.90f, 1.28f}, {1.10f, 0.97f, 0.92f}, 0.0f};
 static const Rs64Grade jade_moon = {0.15f, 1.35f, 0.74f, 0.0f, {0.98f, 0.96f, 1.02f}, {1.14f, 1.03f, 0.82f}, 0.12f};
 static const Rs64Grade yards = {0.18f, 1.20f, 0.64f, 0.0f, {0.95f, 0.99f, 1.08f}, {1.06f, 1.0f, 0.92f}, 0.0f};
+static const Rs64Grade kile = {0.20f, 1.20f, 0.68f, 0.9f, {1.04f, 0.98f, 0.94f}, {1.04f, 1.0f, 0.95f}, 0.0f};
+static const Rs64Grade kessel = {0.35f, 1.0f, 0.80f, 0.0f, {0.92f, 0.97f, 1.22f}, {1.06f, 1.03f, 0.92f}, 0.0f};
 static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}, 0.0f};
 
 static const char *const vertex_source =
@@ -67,6 +69,10 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
             return &jade_moon;
         case 7:
             return &yards;
+        case 8:
+            return &kile;
+        case 9:
+            return &kessel;
         case 19:
             return &hoth;
         default:

@@ -103,6 +103,8 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double gerrard[] = {0.30, 1.20, 0.82, 0, 0.84, 0.90, 1.28, 1.10, 0.97, 0.92};
     static const double jade_moon[] = {0.15, 1.35, 0.74, 0, 0.98, 0.96, 1.02, 1.14, 1.03, 0.82};
     static const double yards[] = {0.18, 1.20, 0.64, 0, 0.95, 0.99, 1.08, 1.06, 1.0, 0.92};
+    static const double kile[] = {0.20, 1.20, 0.68, 0.9, 1.04, 0.98, 0.94, 1.04, 1.0, 0.95};
+    static const double kessel[] = {0.35, 1.0, 0.80, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
     const double *n = look == 1   ? mos
                       : look == 2 ? barkhesh
                       : look == 3 ? nonnah
@@ -110,6 +112,8 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
                       : look == 5 ? gerrard
                       : look == 6 ? jade_moon
                       : look == 7 ? yards
+                      : look == 8 ? kile
+                      : look == 9 ? kessel
                                   : hoth;
     double o[3];
     double luma;
@@ -180,18 +184,19 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_eight_levels) {
+TEST(looks_exist_for_ten_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 8, "looks: eight levels have one");
+    check(found == 10, "looks: ten levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
               rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
-              rs64_grade_for(7) != NULL && rs64_grade_for(19) != NULL,
-          "looks: levels 0 to 6 and 18");
+              rs64_grade_for(7) != NULL && rs64_grade_for(8) != NULL && rs64_grade_for(9) != NULL &&
+              rs64_grade_for(19) != NULL,
+          "looks: levels 0 to 8 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -293,6 +298,40 @@ TEST(construction_yards_have_brighter_rock_and_an_orange_sunset) {
     check(p[0] - p[2] > sunset[0] - sunset[2], "yards: the sunset stays orange");
 }
 
+TEST(kile_has_brighter_red_rock_under_a_blue_sky) {
+    static const u8 rock[3] = {20, 16, 10};
+    static const u8 storm_sky[3] = {75, 100, 145};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, rock, 8);
+    render();
+    check(graded(SIZE, rock, 8), "kile: the rock follows the formula");
+    check(p[0] > rock[0] + 10, "kile: the rock is brighter");
+    check(p[0] - p[2] > rock[0] - rock[2], "kile: the rock is redder");
+    check(hud_kept(SIZE), "kile: the 2D keeps its colour");
+    scene_and_hud(SIZE, storm_sky, 8);
+    render();
+    check(graded(SIZE, storm_sky, 8), "kile: the sky follows the formula");
+    check(p[2] - p[0] > storm_sky[2] - storm_sky[0], "kile: the sky stays blue");
+}
+
+TEST(kessel_has_cool_metal_under_an_orange_sky) {
+    static const u8 metal[3] = {70, 70, 70};
+    static const u8 orange_sky[3] = {200, 95, 20};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, metal, 9);
+    render();
+    check(graded(SIZE, metal, 9), "kessel: the metal follows the formula");
+    check(p[0] > metal[0] + 5, "kessel: the metal is brighter");
+    check(p[2] > p[0] + 10, "kessel: the metal is cool");
+    check(hud_kept(SIZE), "kessel: the 2D keeps its colour");
+    scene_and_hud(SIZE, orange_sky, 9);
+    render();
+    check(graded(SIZE, orange_sky, 9), "kessel: the sky follows the formula");
+    check(p[0] - p[2] > orange_sky[0] - orange_sky[2], "kessel: the sky stays orange");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -324,10 +363,16 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 7);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: yards");
+    scene_and_hud(SIZE, black, 8);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: kile");
+    scene_and_hud(SIZE, black, 9);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: kessel");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 8, 255};
+    static const u8 looks[] = {0, 10, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {
