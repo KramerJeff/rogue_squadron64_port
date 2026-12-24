@@ -6,6 +6,7 @@
 typedef struct {
     float contrast, saturation, gamma, sky;
     float shadow[3], light[3];
+    float night;
 } Rs64Grade;
 
 const Rs64Grade *rs64_grade_for(u8 scene_look);
