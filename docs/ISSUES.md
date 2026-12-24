@@ -422,6 +422,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |
 | The desktop's second window on screen. Its picture has only been seen in screenshots (guess 134). | Only the Thor's bottom screen has been watched live. | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
 | The scorch marks of destroyed walkers, tanks and transports, the marks of the player's shots on the ground, and the pause menu of the hidden AT-ST level after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Reads past the end of game tables"). | 2026-12-23 |
+| Bomb blasts hurting things nearby, the sound of the player's and wingmen's bombs, and lock-on points on AT-ATs and the power generator's coils after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Spawn messages read at N64 places"). | 2026-12-23 |
 
 ### Measurements and reference pictures
 

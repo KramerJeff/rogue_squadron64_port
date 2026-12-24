@@ -989,3 +989,14 @@ the ROM.
 | `src/main/dat_npc_setup.c` | items of subtype 0xFFFF skip `gDatSubtypeAssetsLoaded` | every level wrote a 1 at 65535 bytes past its start: free space on the N64, a thread stack or thread struct here. Such items load nothing | `test_game_npc` (`items_without_a_subtype_leave_memory_alone`) |
 | `src/main/craft_npc_spawning.c` | `spawnStaticShadowNpc` and `spawnFadingShadowNpc` fill the structs their handlers read | the handlers' structs have 8-byte float-or-pointer fields, the spawners packed 4-byte floats. Scorch marks got a wrong length and a random shadow picture (once index 14 of 14), and the marks of the player's shots landed at the wrong place | `test_game_npc` (`spawned_shadows_keep_their_size_place_and_picture`) |
 | `src/menu_overlay/hangar_scene.c` | `gHangarCraftLodDistances` has a second entry, 0 | the TIE Interceptor has two more detail levels. No change to be seen: the N64 reads a number near 0 and the port read 0.5, both below the 100 needed to get there | `test_game_hangar` (`ship_lod_distances_end_like_the_n64`) |
+
+## Spawn messages read at N64 places (2026-12-23)
+
+Every spawner's start message was compared with the struct its handler reads, with the 64-bit offsets from clang, and
+so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_npc_setup.c`. Three did not agree.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/npc_cues_emitters.c` | `struct EffectSource` leaves room for the six pointers at the start of `struct SprayState` | `damageNpcsInRadius` read a bomb's centre, radius and strength 24 bytes too early, so a blast lay near the map's origin, not at the bomb, with its fall speed as radius: a target 1 unit from the bomb took 0 damage | `test_game_hit_msg` (`bomb_blast_hurts_what_is_near_the_bomb`) |
+| `src/main/npc_cues_emitters.c` | `SprayInitMsg.kind` is the 32-bit number the sender writes | it was read as the number's last byte, the high one here, so every bomb had kind 0 (N64 8 for the player and wingmen, 9 for TIEs). Bombs of kind 8 exploded with sound 0x6E instead of 0x21, and a direct hit drew the sparks and red shield flash of a laser | `test_game_hit_msg` (`bombs_know_whose_they_are`) |
+| `src/main/npc_slots.c` | `ChildSpawnMsgView.attach` is the 32-bit number the sender writes | the handler read its high half, always 0, so the lock-on points of AT-ATs (body and head) and of the power generator's eight coils all sat at the model's first attach point | `test_game_child_npc` |
