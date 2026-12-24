@@ -19,17 +19,21 @@ int rs64_msaa_samples(int setting, int gl_max_samples) {
     return wanted > 1 ? wanted : 0;
 }
 
+void rs64_gles_msaa_forget(void) {
+    msaa_fbo = 0;
+    msaa_colour = 0;
+    msaa_depth = 0;
+    msaa_width = 0;
+    msaa_height = 0;
+}
+
 static void release(void) {
     if (msaa_fbo != 0) {
         RS64_GL(glDeleteFramebuffers)(1, &msaa_fbo);
         RS64_GL(glDeleteRenderbuffers)(1, &msaa_colour);
         RS64_GL(glDeleteRenderbuffers)(1, &msaa_depth);
     }
-    msaa_fbo = 0;
-    msaa_colour = 0;
-    msaa_depth = 0;
-    msaa_width = 0;
-    msaa_height = 0;
+    rs64_gles_msaa_forget();
 }
 
 static int build(int width, int height) {
@@ -90,6 +94,10 @@ int rs64_gles_msaa_set(int setting) {
     rs64_gles_size(&width, &height);
     build(width, height);
     return msaa_samples;
+}
+
+int rs64_gles_msaa_on(void) {
+    return msaa_samples != 0;
 }
 
 unsigned int rs64_gles_draw_framebuffer(void) {
