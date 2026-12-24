@@ -4,7 +4,7 @@ sys.dont_write_bytecode = True
 
 STAGES = ["game", "interpret", "texture", "gl_submit", "audio", "bottom", "present_wait", "swap"]
 COUNTERS = ["draws", "vertices", "tex_decodes", "tex_uploads", "tmem_hashes", "gl_calls", "program_changes",
-            "thread_switches", "bottom_rebuilds"]
+            "thread_switches",  "tile_discards", "shader_links", "bottom_rebuilds"]
 RANKED = 3
 
 

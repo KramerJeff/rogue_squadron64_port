@@ -265,9 +265,7 @@ int rs64_main(int argc, char **argv) {
     int placement;
     char err[256];
     int i;
-#ifndef __ANDROID__
     int used;
-#endif
     const char *frame_stats = getenv("RS64_FRAME_STATS");
 #ifndef __ANDROID__
     const char *clock_speed = getenv("RS64_CLOCK_SPEED");
@@ -394,6 +392,7 @@ int rs64_main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+#endif
         } else if (rs64_option_hook != NULL &&
                    (used = rs64_option_hook(argv[i], i + 1 < argc ? argv[i + 1] : NULL)) != 0) {
             if (used < 0) {
@@ -401,7 +400,6 @@ int rs64_main(int argc, char **argv) {
                 return 1;
             }
             i += used - 1;
-#endif
         } else {
             usage(stderr);
             return 1;

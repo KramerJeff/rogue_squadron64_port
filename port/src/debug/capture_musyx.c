@@ -54,6 +54,8 @@ static int option(const char *name, const char *value) {
 void rs64_debug_install(void) {
 #ifndef __ANDROID__
     rs64_option_hook = option;
+#else
+    rs64_option_hook = rs64_timing_option;
 #endif
     rs64_audio_init_hook = audio_started;
     rs64_draw_survey_from_env();

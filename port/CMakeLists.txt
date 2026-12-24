@@ -396,6 +396,9 @@ if(ANDROID)
             COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DREADELF=${CMAKE_READELF}
             -P ${RS64_ROOT}/port/tests/check_lib_exports.cmake)
         set_tests_properties(librs64_exports_only_entry_points PROPERTIES LABELS unit)
+        add_test(NAME android_flags
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:rs64> -DAPP=$<TARGET_FILE:rs64_lib> -P ${RS64_ROOT}/port/tests/check_android_flags.cmake)
+        set_tests_properties(android_flags PROPERTIES LABELS unit)
         if(RS64_PACING_LOG)
             target_compile_definitions(rs64_lib PRIVATE RS64_PACING_LOG)
             target_link_libraries(rs64_lib PRIVATE rs64_debug)
@@ -672,6 +675,8 @@ if(NOT ANDROID)
     rs64_add_rom_test(texture_filter SCRIPT texture_filter.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(supersampling SCRIPT supersampling.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(extra_triangles SCRIPT extra_triangles.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(shaders_warm SCRIPT shaders_warm.cmake TIMEOUT 200 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=wide_swipe -DCHECK=swipe -DVIEWS=off=640x480@@${wide_views} -DPYTHON=${Python3_EXECUTABLE}
