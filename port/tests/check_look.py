@@ -5,6 +5,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 from compare_png import read_png
 
 GRADED_SHARE = 0.5
+SOLID_RED = 180
 HUD_PIXELS = 10
 HUD_SHARE = 0.9
 CORNER = 24
@@ -36,7 +37,7 @@ def is_white(p):
 
 
 def is_red(p):
-    return p[0] > 150 and p[1] < 20 and p[2] < 20
+    return p[0] >= SOLID_RED and p[1] < 20 and p[2] < 20
 
 
 def check_kept(name, n64, look, columns, rows, wanted):

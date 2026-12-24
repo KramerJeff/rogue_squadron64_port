@@ -21,7 +21,8 @@ smooths away is put back, and lines and panel edges are sharpened without halos.
 by side in the game: a JSON file {"sheets": [{"overlap": 1, "wrap_x": true, "grid": [["a.png", "b.png"], ...]}]} names
 them row by row from the top (null for a gap), "overlap" being the source pixels neighbours share. Each one is then
 upscaled with its real neighbours around it, and edges that match in the source match in the output. A sheet can name
-its own --strong recipe with "look": "sky". --no-grain leaves the grain out of the textures it names: on flat, man-made
+its own --strong recipe with "look": "sky". "flipbook": {"a.png": ["a2.png", ...]} lists the other pictures of a tile
+that moves, such as water: each is upscaled in the same place, and the still tiles around it do not change. --no-grain leaves the grain out of the textures it names: on flat, man-made
 surfaces such as walls it shows up as fine lines.
 
 Needs numpy and Pillow. The neural categories also need torch and spandrel plus a 4x ESRGAN checkpoint
@@ -410,7 +411,8 @@ def edge_groups(sheet, images):
     groups = {}
     for e in list(parent):
         groups.setdefault(root(e), []).append(e)
-    return [sorted(g, key=lambda e: (-uses[e[0]], e)) for g in groups.values() if len(g) > 1]
+    fixed = set(sheet.get("fixed", ()))
+    return [sorted(g, key=lambda e: (e[0] not in fixed, -uses[e[0]], e)) for g in groups.values() if len(g) > 1]
 
 
 def edge_strip(a, side, n):
@@ -561,13 +563,27 @@ def parse_scales(text, default):
     return scales
 
 
+def flipbook_sheets(sheet):
+    """The sheet itself, then one for each further picture of its moving tiles, with the still tiles fixed."""
+    book = sheet.get("flipbook", {})
+    base = {k: v for k, v in sheet.items() if k != "flipbook"}
+    out = [base]
+    for i in range(max((len(rest) for rest in book.values()), default=0)):
+        now = {first: rest[i % len(rest)] for first, rest in book.items() if rest}
+        done = {first: rest[i % len(rest)] for first, rest in book.items() if rest and i >= len(rest)}
+        still = {n for row in sheet["grid"] for n in row if n is not None and n not in now}
+        grid = [[now.get(n, n) for n in row] for row in sheet["grid"]]
+        out.append(dict(base, grid=grid, fixed=sorted(still | set(done.values()))))
+    return out
+
+
 def load_sheets(path, jobs):
     """The sheets of a --layout file whose tiles are all in the plan, as (sheet, jobs of its tiles)."""
     if not path:
         return []
     by_rel = {j["rel"]: j for j in jobs}
     with open(path) as f:
-        sheets = json.load(f)["sheets"]
+        sheets = [s for sheet in json.load(f)["sheets"] for s in flipbook_sheets(sheet)]
     found = []
     for sheet in sheets:
         if sheet.get("look", "sprite") not in STRONG:
@@ -584,9 +600,11 @@ def skips_grain(rel, no_grain):
     return any(part in rel for part in no_grain)
 
 
-def upscale_group(group, sheet, images, engine, strong, no_grain=()):
-    """Upscale one texture, or all the tiles of a sheet together. Returns {rel: output array}."""
-    out = {}
+def upscale_group(group, sheet, images, engine, strong, no_grain=(), fixed=None):
+    """Upscale one texture, or all the tiles of a sheet together. Returns {rel: output array}.
+
+    fixed holds the finished pictures of the sheet's still tiles, which only give their edges."""
+    out = dict(fixed or {})
     for j, method in group:
         rel = j["rel"]
         look = STRONG.get(sheet.get("look", j["category"]) if sheet else j["category"]) if strong else None
@@ -594,7 +612,10 @@ def upscale_group(group, sheet, images, engine, strong, no_grain=()):
             look = dict(look, grain=0.0)
         around = pad_from_sheet(sheet, images, rel, PAD) if sheet else None
         out[rel] = process(images[rel], j["scale"], method, j["modes"], engine, look, around, zlib.crc32(rel.encode()))
-    return match_edges(sheet, images, out, group[0][0]["scale"]) if sheet else out
+    if not sheet:
+        return out
+    joined = match_edges(sheet, images, out, group[0][0]["scale"])
+    return {j["rel"]: joined[j["rel"]] for j, _ in group}
 
 
 def main(argv):
@@ -681,6 +702,8 @@ def main(argv):
             for rel in sorted(data):
                 h.update(data[rel])
             joint = f"|sheet:{h.hexdigest()}"
+        fixed = set(sheet.get("fixed", ())) if sheet else set()
+        members = [j for j in members if j["rel"] not in fixed]
         group, prints = [], {}
         for j in members:
             used = j["method"] if (j["method"] != NEURAL or engine is not None) else "lanczos"
@@ -691,13 +714,14 @@ def main(argv):
             prints[j["rel"]] = fingerprint(data[j["rel"]], j["category"], used, j["scale"], j["modes"],
                                            model_name if used == NEURAL else "-", look + joint)
         paths = {r: os.path.join(args.dst, *out_name(r).split("/")) for r in data}
-        if all(done.get(out_name(r), {}).get("fingerprint") == prints[r] and os.path.isfile(paths[r]) for r in data):
+        if all(done.get(out_name(r), {}).get("fingerprint") == prints[r] and os.path.isfile(paths[r]) for r in prints):
             skipped += len(members)
             continue
         images = {r: load_rgba(os.path.join(args.src, r)) for r in data}
-        if sheet and len({(images[j["rel"]].shape, j["scale"]) for j in members}) != 1:
+        if sheet and len({i.shape for i in images.values()} | {(j["scale"],) for j in members}) != 2:
             raise SystemExit("--layout: the tiles of a sheet must share one size and scale")
-        results = upscale_group(group, sheet, images, engine, args.strong, args.no_grain)
+        finished = {r: load_rgba(paths[r]) for r in fixed}
+        results = upscale_group(group, sheet, images, engine, args.strong, args.no_grain, finished)
         for j, used in group:
             rel, out = j["rel"], out_name(j["rel"])
             rgba, res = images[rel], results[rel]

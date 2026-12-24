@@ -60,8 +60,6 @@ files, sets it, so a new game test gets it with no extra work. Tests that need n
 - Tests that need the same bottom screen from two runs, or a run and a saved picture, during a flight: `bottom_medals`,
   `bottom_page_state` and `golden_bottom`. The bottom screen shows the newest flight data when it is drawn, not that of
   a fixed frame. Put a new test of this kind on the list.
-- Tests that need the same held `--screen` picture from two runs: `debug_logs`, `look_n64_same_picture`,
-  `texture_filter` and `backdrop_pack_original`. A held scene still drifts a little from frame to frame.
 
 `golden_mission` and `golden_demo` run at 8 and skip for want of a reference. If one gets a reference, put it on the
 list first. To run a game test at normal speed by hand, start `rs64` without the variable.
@@ -141,7 +139,8 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
-| `look_grading` | REMASTER grades the scene of levels 0 and 18, not the HUD, other levels or a paused picture twice |
+| `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
+| `look_grading` | REMASTER grades the scene of levels 0, 1, 2, 3 and 18, not the HUD, other levels or a paused picture twice |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

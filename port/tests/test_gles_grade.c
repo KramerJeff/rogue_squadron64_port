@@ -97,7 +97,10 @@ static double smooth(double a, double b, double v) {
 static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double mos[] = {0.385, 1.09, 1.045, 0.95, 1.02, 0.97, 0.93, 1.07, 1.0, 0.88};
     static const double hoth[] = {0.28, 0.72, 0.98, 0, 0.90, 0.99, 1.06, 0.955, 1.01, 1.02};
-    const double *n = look == 1 ? mos : hoth;
+    static const double corellia[] = {0.05, 1.0, 0.74, 0, 0.84, 0.98, 1.28, 0.96, 1.0, 1.06};
+    static const double barkhesh[] = {0.15, 1.25, 0.88, 0.9, 1.0, 1.0, 1.0, 1.05, 1.01, 0.94};
+    static const double nonnah[] = {0.50, 1.15, 0.95, 0, 1.02, 0.96, 1.08, 1.05, 0.97, 1.16};
+    const double *n = look == 1 ? mos : look == 4 ? corellia : look == 2 ? barkhesh : look == 3 ? nonnah : hoth;
     double o[3];
     double luma;
     double blue = n[3] * smooth(-0.05, 0.2, (in[2] - in[0]) / 255.0);
@@ -166,15 +169,17 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_two_levels) {
+TEST(looks_exist_for_five_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 2, "looks: two levels have one");
-    check(rs64_grade_for(1) != NULL && rs64_grade_for(19) != NULL, "looks: levels 0 and 18");
+    check(found == 5, "looks: five levels have one");
+    check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
+              rs64_grade_for(4) != NULL && rs64_grade_for(19) != NULL,
+          "looks: levels 0, 1, 2, 3 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -184,6 +189,39 @@ TEST(scene_is_graded_and_2d_is_not) {
     check(graded(SIZE, scene, 19), "hoth: the scene is graded");
     check(pixels[3] == 255, "hoth: the picture stays opaque");
     check(hud_kept(SIZE), "hoth: the 2D keeps its colour");
+}
+
+TEST(corellia_lifts_the_night) {
+    static const u8 night[3] = {16, 20, 22};
+
+    scene_and_hud(SIZE, night, 4);
+    render();
+    check(graded(SIZE, night, 4), "corellia: the dark scene follows the formula");
+    check(pixels[(SIZE / 2 * SIZE + 48) * 4 + 2] > 40, "corellia: the dark scene is brighter");
+    check(hud_kept(SIZE), "corellia: the 2D keeps its colour");
+}
+
+TEST(barkhesh_is_vivid) {
+    static const u8 grass[3] = {40, 60, 25};
+
+    scene_and_hud(SIZE, grass, 2);
+    render();
+    check(graded(SIZE, grass, 2), "barkhesh: the ground follows the formula");
+    check(hud_kept(SIZE), "barkhesh: the 2D keeps its colour");
+    scene_and_hud(SIZE, sky, 2);
+    render();
+    check(graded(SIZE, sky, 2), "barkhesh: the sky follows the formula");
+}
+
+TEST(nonnah_loses_its_green_cast) {
+    static const u8 mist[3] = {124, 134, 100};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, mist, 3);
+    render();
+    check(graded(SIZE, mist, 3), "nonnah: the mist follows the formula");
+    check(p[1] - p[0] < mist[1] - mist[0], "nonnah: the mist is less green");
+    check(hud_kept(SIZE), "nonnah: the 2D keeps its colour");
 }
 
 TEST(blue_sky_is_spared_the_warm_tint) {
@@ -199,6 +237,15 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 19);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: hoth");
+    scene_and_hud(SIZE, black, 4);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: corellia");
+    scene_and_hud(SIZE, black, 2);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: barkhesh");
+    scene_and_hud(SIZE, black, 3);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: nonnah");
 }
 
 TEST(no_look_changes_nothing) {

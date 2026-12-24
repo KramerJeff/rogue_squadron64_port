@@ -95,7 +95,6 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | Issue | Where | Seen | Found |
 |---|---|---|---|
 | `test_gfx_geometry` fails about once in 800 runs, alone and under load, on the code before full screen too. | `port/tests/test_gfx_geometry.c` | test | 2026-12-22 |
-| `look_n64_same_picture` fails now and then: `--screen` holds the scene with a step of a millionth of a second, not zero, so each held frame still differs by a brightness step in a few hundred pixels, and the shot is sometimes taken one frame late. 2 of 104 runs gave the late picture; forcing the exit one frame later gives exactly that picture. A `HELD_STEP` of `1e-12f` made held frames 2 to 8 identical in a trial. Any test that compares two `--screen` shots exactly can be hit. | `port/src/debug/screens.c`, `HELD_STEP` | test | 2026-12-23 |
 | `bottom_medals` can fail at "two presses give the flight page back" on a very busy machine: with ten copies at once, 4 of 5 runs failed on the code before the fast clock and 3 of 5 after it. The bottom screen shows the newest flight data when it is drawn, so two runs can show different frames. | `port/tests/bottom_medals.cmake` | test | 2026-12-23 |
 | Hangar, briefing and main menu pictures vary from run to run, so an exact old-against-new comparison needs one job at a time. | `tools/port/compare_off.py` | test | 2026-12-22 |
 | Under `--fixed-step`, the frame on which level 17 respawns the player follows real time (301 to 372 in the same script, on the code before draw distance too), so state files of a run with a respawn can differ between two equal builds. Not traced. | level 17 | test | 2026-12-22 |
@@ -327,7 +326,7 @@ picture".
 | 163 | The still things that stand-ins show at Far and Max (`far_props.c`) look the same as the real ones when they change places, and a far walker's head or gun sits right with the model's rest pose and one turn | Fly levels 0, 3, 10 and 17 at Max towards buildings and turrets, and levels 5 and 11 towards walkers, and watch the hand-over | A building, turret or head jumps, turns, doubles or vanishes on the way in |
 | 164 | A friendly that is lost stays lost, so a medal crossed out for too few friendlies can never come back: no level data in the ROM and no game code lowers a counter used for friendlies (Medal page; found by a scan, not a test) | Watch SAVED on the medal page while flying levels 0, 9 and 14 | SAVED rises during a mission, or a crossed-out medal becomes whole |
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
-| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Only a software renderer has run it | Fly levels 0 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0 and 18 |
+| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Only a software renderer has run it | Fly levels 0, 1, 2, 3 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0, 1, 2, 3 and 18 |
 
 ### Tables
 
@@ -396,7 +395,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
-| Colour grading and LOOK TOGGLE (Y) on levels 0 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
+| Colour grading and LOOK TOGGLE (Y) on levels 0, 1, 2, 3 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |
