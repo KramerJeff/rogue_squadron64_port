@@ -233,7 +233,7 @@ Never stretch a picture, logo or text. The original stays pixel-exact in the mid
 
 **Status: for review; partly done.** Written 2026-12-20 for the owner, updated 2026-12-21 and 2026-12-22. The owner
 answered its open questions (below) but has not approved the plan as a whole; on 2026-12-23 they approved a first
-version of [colour grading](#3-colour-grading), with bloom next. Built so far: full screen everywhere
+version of [colour grading](#3-colour-grading), the water and the glow. Built so far: full screen everywhere
 (milestone W0), the LOOK page of the settings panel, colour grading for levels 0, 1, 2, 3 and 18, and the LOOK TOGGLE button.
 
 **Intent:** the polish roadmap makes the same game cleaner. This is the next step: the original art and levels, lit
@@ -262,7 +262,7 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_bloom`, `look_hdr`, `look_grading` and `look_fog`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water` and `look_shine`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -286,8 +286,8 @@ Read against the code on 2026-12-21, after the simplify plan's renderer tasks.
 - Terrain tiles (command `0x05`) arrive as height grids with baked per-vertex colours. The renderer has the heights,
   so it can work out terrain normals itself.
 - Sprites (`0xBD`) are camera-facing quads: smoke, explosions, engine glows.
-- The blender tells three cases apart: opaque, alpha blend and additive (`memory x 1`). Additive draws are a free
-  "this glows" signal.
+- The blender tells three cases apart: opaque, alpha blend and additive (`memory x 1`). A survey of six levels
+  found no additive draws, so they do not show what glows.
 - Fog is per vertex: shade alpha from window depth, then a mix toward the fog colour in the fragment shader.
 - Shaders are generated per combiner setting (`shader.c`). Each draw's constants sit in one uniform block (`Draw`),
   uploaded with the vertices in one buffer. `draw.c` shadows GL state and joins neighbouring draws whose state is the
@@ -377,17 +377,20 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
   picture: a craft may wait, appear or vanish just outside it. A shot that shows this gets its own narrower limit.
   What has and has not been seen is in [`ISSUES.md`](ISSUES.md).
 
-#### 1. Bloom on lasers, explosions and engines
+#### 1. Glow on lasers, explosions and engines
 
-- **Player sees:** laser bolts, engine glows, explosions and muzzle flashes glow and bleed light softly into the
-  picture around them.
-- **Renderer fit:** emissive draws (additive, plus pack tags) also write into a second render target. The post chain
-  blurs it down and back up (a short mip chain) and adds it to the scene. Bloom from emissive draws only, not a
-  brightness threshold, so the bright sand of Tatooine does not glow.
-- **Data:** which draws are emissive. Additive covers most; the survey and `materials.json` fix the rest.
-- **Game code changes:** only the 2D marker.
-- **Thor cost:** 0.6 to 1.0 ms. **Risk:** low; a wrong tag makes something glow, and the table fixes it without
-  code. **Size:** M (with the foundation's post chain).
+**Status: built on 2026-12-23; waits for the owner's check on the Thor** ([`port/decisions.md`](port/decisions.md), "Glow"). They chose it from a video of a mock-up.
+
+- **Player sees:** laser bolts, engine glows, explosions and flashes light up the picture around them, in their own
+  colour. Night levels gain the most.
+- **Setting:** a GLOW row on the LOOK page: OFF, SOFT or STRONG. It changes during play. REMASTER uses SOFT.
+- **What stays as it was:** shield domes, searchlights, shockwaves, grey smoke, the HUD and menus.
+- **How:** the glowing draws are drawn again into a small picture with the scene's solid shapes as a mask, blurred, and
+  added before colour grading. The survey found no additive draws on six levels, so glowing things are found by picture
+  name and combiner setting instead.
+- **Thor cost (measured on 2026-12-23 at 1920x1080 with 4X and draw distance MAX):** 1.3 ms of GPU time a frame on level 5,
+  the same for SOFT and STRONG. Nothing on level 3 while nothing glowed.
+- **Left over:** glints on the REAL water do not glow, and nor does the sun.
 
 #### 2. HDR scene and tonemapping
 
@@ -420,9 +423,7 @@ for this item. Left over:
 - **The other levels, and the menus:** the owner picks each look from pictures. A new look is one row in
   `rs64_grade_for` (`port/src/gles/grade.c`).
 - **Film grain and vignette,** as their own rows.
-- **Before bloom:** measure the GPU time of the grading pass on the Thor ([`ISSUES.md`](ISSUES.md), guess 166).
-- **Bloom** can start from the same "scene ends" word. In a mock-up of 2026-12-23 the laser bolts looked solid, not
-  additive: check that first, since bloom expects to find glowing things by their additive draws.
+
 #### 4. Per-pixel fog and height fog
 
 - **Player sees:** fog that is smooth across big terrain triangles instead of banded, thicker in valleys and thinner

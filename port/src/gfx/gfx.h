@@ -72,6 +72,7 @@ typedef struct Rs64GfxDraw {
     u8 area;
     u8 far_sky;
     float x_shift;
+    u8 light;
     u8 water, water_view;
     float water_mix;
     u32 first_vertex, vertex_count;
@@ -79,9 +80,26 @@ typedef struct Rs64GfxDraw {
 
 #define RS64_FAR_PRIM_Z 32688
 
+#define RS64_BOLT_COMBINE_HI 0xFFFFFFu
+#define RS64_BOLT_COMBINE_LO 0xFFFE7638u
+#define RS64_FIRE_COMBINE_HI 0x1197FFu
+#define RS64_FLASH_COMBINE_HI 0x11A7FFu
+#define RS64_FIRE_COMBINE_LO 0xFFFFFE38u
+
 static inline int rs64_gfx_at_far_plane(const Rs64GfxDraw *d) {
     return d->far_sky && !d->screen_space && (d->othermode_l & (G_ZS_PRIM | Z_CMP)) == G_ZS_PRIM &&
            d->prim_z >= RS64_FAR_PRIM_Z;
+}
+
+static inline int rs64_gfx_shines(const Rs64GfxDraw *d) {
+    if (d->screen_space || d->light) {
+        return d->light && !d->screen_space;
+    }
+    if (d->texture_count == 0) {
+        return d->combine_hi == RS64_BOLT_COMBINE_HI && d->combine_lo == RS64_BOLT_COMBINE_LO;
+    }
+    return (d->combine_hi == RS64_FIRE_COMBINE_HI || d->combine_hi == RS64_FLASH_COMBINE_HI) &&
+           d->combine_lo == RS64_FIRE_COMBINE_LO;
 }
 
 typedef struct {

@@ -261,9 +261,9 @@ never are. `RS64_GFX_STATS=1` prints their number at exit (`gfx: far sky draws`)
 of every list.
 
 A fifth word, `w0` 0x00575402 (scene ends), says that the draws after it are 2D; `w1` is the level + 1. It is written only
-while colour grading is on. In flight `renderSceneViewSlots` asks for it at the camera that draws the HUD, and
+while colour grading or the glow is on. In flight `renderSceneViewSlots` asks for it at the camera that draws the HUD, and
 `setupCameraMatrices` writes it. In level cutscenes `beginFrameDLChunk` writes it before each pass's late text. The last one
-in a list wins (`scene_end` and `scene_look` in `Rs64GfxFrame`), and the renderer grades what was drawn before it. It is not
+in a list wins (`scene_end` and `scene_look` in `Rs64GfxFrame`), and the renderer adds the glow to what was drawn before it and grades it. It is not
 in the 0x005753xx range, so it does not count as a widescreen word.
 
 A sixth word, `w0` 0x00575403 (water), says which slot of `port/src/water.c` holds this frame's waves; `w1` is the slot + 1.

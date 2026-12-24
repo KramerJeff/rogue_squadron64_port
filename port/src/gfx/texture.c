@@ -607,6 +607,7 @@ void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {
     static u32 last_mode;
     static u8 last_tile, last_on;
     u32 mode = s->draw.othermode_h & ((3u << G_MDSFT_TEXTLUT) | (3u << G_MDSFT_CYCLETYPE));
+    const char *name;
     int n;
     int i;
 
@@ -624,4 +625,6 @@ void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s) {
     for (i = 0; i < 2; i++) {
         rs64_gfx_bind_unit(f, &s->draw, i, i < n ? (s->texture_tile + i) & 7 : -1);
     }
+    name = n > 0 ? rs64_gfx_tmem_tag(s->draw.tile[0].tmem) : NULL;
+    s->draw.light = name != NULL && strstr(name, "_glw_") != NULL;
 }

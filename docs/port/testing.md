@@ -140,7 +140,8 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
-| `look_grading` | REMASTER grades the scene of levels 0, 1, 2, 3 and 18, not the HUD, other levels or a paused picture twice |
+| `look_grading` | Colour grading alone changes the scene of levels 0, 1, 2, 3 and 18, not the HUD, other levels or a paused picture twice |
+| `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

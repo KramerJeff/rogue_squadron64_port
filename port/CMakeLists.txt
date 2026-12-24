@@ -663,6 +663,8 @@ if(NOT ANDROID)
     endforeach()
     rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(look_glow SCRIPT look_glow.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE})
     foreach(sea 2 3 4 15)
         rs64_add_rom_test(look_water_${sea} SCRIPT look_water.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
             ARGS -DPYTHON=${Python3_EXECUTABLE} -DSEA=${sea})

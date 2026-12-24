@@ -13,7 +13,7 @@
 
 typedef char Lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
 
-static const Rs64Setting effects[] = {RS64_SET_LOOK_BLOOM, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG,
+static const Rs64Setting effects[] = {RS64_SET_LOOK_GLOW, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG,
                                      RS64_SET_LOOK_WATER, RS64_SET_LOOK_SHINE};
 enum { EFFECTS = sizeof(effects) / sizeof(effects[0]) };
 
@@ -123,15 +123,15 @@ TEST(note_goes_when_an_effect_shows) {
     Lines lines;
     int sel;
     open_look(1);
-    rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 0);
+    rs64_panel_set_hidden(RS64_SET_LOOK_GLOW, 0);
     check(rs64_panel_text(lines, &sel) == 7, "one more row");
-    expect_line(lines, 2, "  BLOOM                    OFF");
+    expect_line(lines, 2, "  GLOW                     OFF");
     expect_line(lines, 3, "  REMASTER USES MORE BATTERY");
     hide_effects(0);
     tap(RS64_PAD_DPAD_RIGHT);
     check(rs64_panel_text(lines, &sel) == 12, "every row");
     expect_line(lines, 1, "> PRESET              REMASTER");
-    expect_line(lines, 2, "  BLOOM                     ON");
+    expect_line(lines, 2, "  GLOW                    SOFT");
     expect_line(lines, 3, "  HDR                       ON");
     expect_line(lines, 4, "  COLOUR GRADING            ON");
     expect_line(lines, 5, "  SMOOTH FOG                ON");
@@ -164,7 +164,7 @@ TEST(effect_edit_shows_custom) {
     tap(RS64_PAD_A);
     rs64_panel_lines(lines);
     expect_line(lines, 1, "  PRESET                CUSTOM");
-    expect_line(lines, 2, "  BLOOM                     ON");
+    expect_line(lines, 2, "  GLOW                    SOFT");
     expect_line(lines, 3, "> HDR                      OFF");
     expect_line(lines, 4, "  COLOUR GRADING            ON");
     tap(RS64_PAD_DPAD_LEFT);
@@ -218,12 +218,12 @@ TEST(hiding_a_row_turns_its_effect_off) {
     Lines lines;
     open_look(1);
     go_to(RS64_SET_LOOK);
-    rs64_panel_set_hidden(RS64_SET_LOOK_BLOOM, 0);
+    rs64_panel_set_hidden(RS64_SET_LOOK_GLOW, 0);
     tap(RS64_PAD_DPAD_RIGHT);
-    check(rs64_look_value(RS64_SET_LOOK_BLOOM) == 1 && rs64_look_value(RS64_SET_LOOK_HDR) == 0,
+    check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1 && rs64_look_value(RS64_SET_LOOK_HDR) == 0,
           "at REMASTER only the effect with a row is on");
-    go_to(RS64_SET_LOOK_BLOOM);
-    tap(RS64_PAD_A);
+    go_to(RS64_SET_LOOK_GLOW);
+    tap(RS64_PAD_DPAD_LEFT);
     go_to(RS64_SET_LOOK);
     tap(RS64_PAD_DPAD_RIGHT);
     tap(RS64_PAD_DPAD_RIGHT);

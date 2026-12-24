@@ -3,7 +3,7 @@ rs64_require_rom()
 set(save "${WORK}/settings_startup_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
-file(WRITE "${save}/settings.ini" "frame_times=on\nlook=remaster\nlook_bloom=on\n")
+file(WRITE "${save}/settings.ini" "frame_times=on\nlook=remaster\nlook_glow=soft\n")
 
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120

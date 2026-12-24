@@ -493,6 +493,15 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there.
 4. Close the app and start it again: PRESET is still what you last chose on the LOOK page, not what Y left.
 5. For the cost, note the GPU time in `RS64_PERF=1` (or AVG in FRAME TIMES) at N64 and at REMASTER in the same place.
 
+GLOW (OFF, SOFT or STRONG) lights the picture around engines, laser bolts, flashes and fire on every level; REMASTER uses SOFT.
+
+### Owner check (glow)
+
+1. Fly level 5 (Jade Moon, at night) in an X-wing, open LOOK and set GLOW to OFF, SOFT and STRONG. The light around the engines changes behind the panel at once.
+2. Fight on level 11 or 12 and level 13: bolts and explosions glow in their own colour. The shield dome and smoke do not.
+3. Look for small lights that flicker: far bolts and engines are the likeliest.
+4. Note AVG in FRAME TIMES at OFF and at SOFT.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.
