@@ -513,6 +513,7 @@ for this item. Left over:
 - **Risk:** high: shadow acne, shadows doubling the terrain's baked shading, alpha-cut trees, the N64 draw-order
   tricks for the sky and horizon. Since this was written the port draws the game's own ground shadows in missions
   (2026-12-23); the two must not double up. **Size:** L to XL.
+- **Notes from a mockup:** [`port/shadow_notes.md`](port/shadow_notes.md).
 
 #### 11. Sharper 2D and fonts
 
