@@ -578,12 +578,13 @@ Deferred, with why:
 - `UnkPlayerMtx` in `player_craft_physics.c` strides `gPlayerCraftMatrices` by the N64 player size: right for player
   0, the only player.
 
-### Live flight to a stable mission frame (Task 4)
+### Scripted flight to a stable mission frame (Task 4)
 
-`mission_fly` (`fly_level0.txt`) launches level 0 from a fresh save and flies it live with the game's default
-controls (decisions.md, 3c Task 4): stick left, right, climb and dive (40 polls each), A (thrust) 90 polls, B
-(blasters) held 600 polls, C-left (torpedoes) pressed 14 times against 6 carried, Z and R held 30 polls, C-up,
-C-down and C-right (S-foils) once, then idle; it exits at `mission_frame#60` (mission frame 3600). The first run
+`mission_fly` (`fly_level0.txt`) launches level 0 from a fresh save and flies it from a script, with `--fixed-step`
+since 2026-12-24 (decisions.md, "Fixed step for `mission_fly`"; the runs below had a varying frame time), on the
+game's default controls (decisions.md, 3c Task 4): stick left, right, climb and dive (40 polls each), A (thrust) 90
+polls, B (blasters) held 600 polls, C-left (torpedoes) pressed 14 times against 6 carried, Z and R held 30 polls,
+C-up, C-down and C-right (S-foils) once, then idle; it exits at `mission_frame#60` (mission frame 3600). The first run
 passed; the screenshot runs then hung, and 5 of the 7 runs that got past frame 900 hung.
 
 | File | What | Status |

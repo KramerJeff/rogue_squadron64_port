@@ -556,7 +556,7 @@ if(NOT ANDROID)
     rs64_add_mission_test(menus_mission_start to_mission.txt "mission_frame#1" EXPECT "milestone: level_cutscene")
     rs64_add_mission_test(mission_demo_complete demo_complete.txt results_screen ARGS --demo 0 --complete-mission 120
         EXPECT "mission result 1" "milestone: mission_end" "milestone: extro_cutscene")
-    rs64_add_mission_test(mission_fly fly_level0.txt "mission_frame#60" TIMEOUT 1800 EXPECT "milestone: mission_start")
+    rs64_add_mission_test(mission_fly fly_level0.txt "mission_frame#60" ARGS --fixed-step TIMEOUT 1800 EXPECT "milestone: mission_start")
     rs64_add_mission_test(mission_roundtrip pause_quit.txt "bridge#2" EXPECT "mission result 0")
     set_tests_properties(mission_roundtrip PROPERTIES FIXTURES_SETUP mission_roundtrip_save)
     rs64_add_mission_test(mission_game_over game_over.txt "bridge#2" EXPECT "mission result 3")
