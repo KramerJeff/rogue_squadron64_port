@@ -7,9 +7,11 @@
 
 #include "gles.h"
 #include "grade.h"
+#include "water.h"
 #include "../gfx/hd_pack.h"
 #include "../gfx/mips.h"
 #include "../hash.h"
+#include "../settings.h"
 
 #ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
 #define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
@@ -28,6 +30,7 @@
 #define UPLOAD_MIPS 1
 #define UPLOAD_WHOLE 2
 #define DEFAULT_WIDTH 320
+#define WATER_STRIDE(align) (((u32)sizeof(Rs64WaterConstants) + (u32)(align) - 1) / (u32)(align) * (u32)(align))
 #define DEFAULT_HEIGHT 240
 
 typedef struct {
@@ -76,6 +79,7 @@ typedef struct {
 typedef struct DrawState {
     GLuint program;
     u32 constants;
+    u32 water;
     u32 units;
     GLuint texture[2];
     GLuint sampler[2];
@@ -92,6 +96,7 @@ typedef struct DrawState {
 typedef struct {
     GLuint program;
     u32 constants;
+    u32 water;
     GLenum active;
     GLuint texture[2];
     GLuint sampler[2];
@@ -869,7 +874,7 @@ static Placement across_display(const Placement *pl, float fb_w) {
 }
 
 static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
-                        float fb_h, int out_h, u32 base, u32 stride) {
+                        float fb_h, int out_h, u32 water, u32 base, u32 stride) {
     u32 used = base;
     Placement across = across_display(picture, fb_w);
     u32 i;
@@ -894,7 +899,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         colour(k.env, d->env_color);
         colour(k.fog, d->fog_color);
         colour(k.blend, d->blend_color);
-        k.lod = d->prim_lod_frac / 255.0f;
+        k.lod = d->water != RS64_WATER_N64 ? d->water_mix : d->prim_lod_frac / 255.0f;
         k.screen = d->screen_space ? 1 : 0;
         k.far_sky = rs64_gfx_at_far_plane(d);
         memcpy(k.vp_scale, d->viewport_scale, sizeof(k.vp_scale));
@@ -909,6 +914,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         depth_state(d, cycle, (int)lroundf(out_h * pl->zoom), s);
         scissor(d, pl, fb_w, s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
+        s->water = d->water == RS64_WATER_REAL ? water + d->water_view * WATER_STRIDE(ubo_align) : 0;
     }
     return used;
 }
@@ -925,6 +931,11 @@ static void apply_state(const DrawCache *c, const DrawState *s) {
         RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_DRAW_BLOCK, c->vbo[c->ring], (GLintptr)s->constants,
                                    (GLsizeiptr)sizeof(DrawConstants));
         sh.constants = s->constants;
+    }
+    if (s->water != 0 && sh.water != s->water) {
+        RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_WATER_BLOCK, c->vbo[c->ring], (GLintptr)s->water,
+                                   (GLsizeiptr)sizeof(Rs64WaterConstants));
+        sh.water = s->water;
     }
     for (i = 0; i < s->units; i++) {
         if (sh.texture[i] != s->texture[i]) {
@@ -1002,6 +1013,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 pending_first = 0;
     u32 pending_count = 0;
     u32 vertex_bytes = f->vertex_count * (u32)sizeof(Rs64GfxVertex);
+    u32 water;
     u32 base;
     u32 used;
     Placement pl;
@@ -1016,7 +1028,8 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     setup(c);
     stride = ((u32)sizeof(DrawConstants) + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
-    base = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
+    water = (vertex_bytes + (u32)ubo_align - 1) / (u32)ubo_align * (u32)ubo_align;
+    base = water + f->water_view_count * WATER_STRIDE(ubo_align);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
     zoom = wide ? rs64_vi_place_zoom(&f->vi, out_w, out_h, f->area) : 1.0f;
@@ -1045,7 +1058,10 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         !grow((void **)&c->staging, &c->staging_cap, base + f->draw_count * stride, 1)) {
         return;
     }
-    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, base, stride);
+    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, water, base, stride);
+    for (i = 0; i < f->water_view_count; i++) {
+        rs64_gles_water_constants(&f->water_views[i], (Rs64WaterConstants *)(c->staging + water + i * WATER_STRIDE(ubo_align)));
+    }
     if (vertex_bytes != 0) {
         memcpy(c->staging, f->vertices, vertex_bytes);
     }

@@ -31,6 +31,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->area = 0;
     f->scene_look = 0;
     f->scene_end = 0;
+    f->water_view_count = 0;
     f->vi.valid = 0;
     f->open_state = NULL;
 }

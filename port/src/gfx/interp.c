@@ -5,6 +5,7 @@
 #include <PR/mbi.h>
 
 #include "gfx.h"
+#include "../water.h"
 #include "../widescreen.h"
 
 #define MAX_COMMANDS 1000000
@@ -104,6 +105,9 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
         case OP(G_SPNOOP):
             wide_words += (w0 >> 8) == (RS64_WIDE_MARK_AREA >> 8);
             widescreen_mark(d, w0, w1);
+            if (w0 == RS64_WATER_MARK) {
+                state.water = w1;
+            }
             if (w0 == RS64_SCENE_END_MARK) {
                 f->scene_end = f->draw_count;
                 f->scene_look = (u8)w1;
@@ -205,6 +209,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.draw.x_shift = 0.0f;
     state.draw.stretch = 0;
     state.draw.far_sky = 0;
+    state.water = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
     target = rs64_gfx_resolve(list);

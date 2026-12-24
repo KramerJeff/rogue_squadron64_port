@@ -757,6 +757,7 @@ void emitFrameClearDl(u8 clearColor, u8 clearDepth) {
         }
         DL_ENSURE_ROOM();
         gDPPipeSync(gDisplayListHead++);
+        DL_ENSURE_ROOM();
         gColorImageCmds[gColorImageCmdCount++] = gDisplayListHead;
         if (frameStateS16(&gFramebufferBpp) >= 0x18) {
             DL_ENSURE_ROOM();
@@ -2538,8 +2539,8 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3] UNUSED, f32 (*inv)[3] UNUSED, struct
             u8 *c = m->p28;
             u32 *g = (u32 *)gDisplayListHead;
             g[0] = 0x05000000 | (b << 16) | ((m->flags & 1) ? 0x300 : 0x200);
-            g[1] = (st[0] << 20) | ((st[4] << 4) & 0xFFFF);
-            g[2] = (st[0x14] << 20) | ((st[0x18] << 4) & 0xFFFF);
+            g[1] = (rs64_water_height(st, 0) << 16) | (rs64_water_height(st, 4) & 0xFFFF);
+            g[2] = (rs64_water_height(st, 0x14) << 16) | (rs64_water_height(st, 0x18) & 0xFFFF);
             g[3] = (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3];
             g[4] = (c[0x10] << 24) | (c[0x11] << 16) | (c[0x12] << 8) | c[0x13];
             g[5] = (c[0x50] << 24) | (c[0x51] << 16) | (c[0x52] << 8) | c[0x53];
@@ -2627,8 +2628,8 @@ s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mes
                         u8 *c = m->p28;
                         u32 *g = (u32 *)base[si];
                         g[0] = 0x05000000 | (b << 16) | ((m->flags & 1) ? 0x300 : 0x200);
-                        g[1] = (st[0] << 20) | ((st[4] << 4) & 0xFFFF);
-                        g[2] = (st[0x14] << 20) | ((st[0x18] << 4) & 0xFFFF);
+                        g[1] = (rs64_water_height(st, 0) << 16) | (rs64_water_height(st, 4) & 0xFFFF);
+                        g[2] = (rs64_water_height(st, 0x14) << 16) | (rs64_water_height(st, 0x18) & 0xFFFF);
                         g[3] = (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3];
                         g[4] = (c[0x10] << 24) | (c[0x11] << 16) | (c[0x12] << 8) | c[0x13];
                         g[5] = (c[0x50] << 24) | (c[0x51] << 16) | (c[0x52] << 8) | c[0x53];
@@ -3839,6 +3840,12 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     gDisplayListHead->words.w0 = RS64_FAR_SKY_MARK;
     gDisplayListHead->words.w1 = rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam);
     gDisplayListHead++;
+    if (rs64_water_mark(gCurrentLevel)) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_WATER_MARK;
+        gDisplayListHead->words.w1 = rs64_water_mark(gCurrentLevel);
+        gDisplayListHead++;
+    }
     if (rs64_scene_end_take()) {
         DL_ENSURE_ROOM();
         gDisplayListHead->words.w0 = RS64_SCENE_END_MARK;

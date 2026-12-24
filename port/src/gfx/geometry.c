@@ -1,7 +1,9 @@
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
 #include "gfx.h"
+#include "../water.h"
 
 #define MAX_SLOTS 32
 #define MAX_MODELVIEW 10
@@ -340,6 +342,7 @@ typedef struct {
     u8 edge_level[4];
     float blend[5];
     const s8 *heights;
+    const s16 *smooth;
 } Grid;
 
 static GridVertex grid_vertices[TRIGEN_MAX_SIDE * TRIGEN_MAX_SIDE];
@@ -349,7 +352,8 @@ static u32 word(const Gfx *cmd, int k) {
 }
 
 static float grid_height(const Grid *g, u32 x, u32 z) {
-    return g->heights[z * g->side + x];
+    u32 at = z * g->side + x;
+    return g->smooth != NULL ? g->smooth[at] / 16.0f : g->heights[at];
 }
 
 static float lerp(float a, float b, float k) {
@@ -465,6 +469,95 @@ static void grid_draw(Rs64GfxFrame *f, Rs64GfxState *s, u32 count) {
     }
 }
 
+static int invert(float m[4][4], float out[16]) {
+    double a[4][8];
+    int i;
+    int j;
+    int k;
+
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 8; j++) {
+            a[i][j] = j < 4 ? m[i][j] : j - 4 == i;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        int best = i;
+        double pivot;
+        for (k = i + 1; k < 4; k++) {
+            best = fabs(a[k][i]) > fabs(a[best][i]) ? k : best;
+        }
+        pivot = a[best][i];
+        if (pivot == 0.0) {
+            return 0;
+        }
+        for (j = 0; j < 8; j++) {
+            double moved = a[best][j];
+            a[best][j] = a[i][j];
+            a[i][j] = moved / pivot;
+        }
+        for (k = 0; k < 4; k++) {
+            double by = a[k][i];
+            for (j = 0; k != i && j < 8; j++) {
+                a[k][j] -= by * a[i][j];
+            }
+        }
+    }
+    for (i = 0; i < 16; i++) {
+        out[i] = (float)a[i / 4][4 + i % 4];
+    }
+    return 1;
+}
+
+static float row_length(const float row[4]) {
+    return sqrtf(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+}
+
+static int water_view(Rs64GfxFrame *f, const Rs64WaterView *water) {
+    static float seen[4][4];
+    Rs64GfxWaterView *w = &f->water_views[f->water_view_count];
+    int i;
+
+    if (f->water_view_count > 0 && memcmp(seen, combined, sizeof(seen)) == 0) {
+        return (int)f->water_view_count - 1;
+    }
+    if (f->water_view_count == RS64_GFX_WATER_VIEWS || !invert(combined, w->inverse) || w->inverse[11] == 0.0f ||
+        row_length(modelview[0]) == 0.0f) {
+        return -1;
+    }
+    memcpy(seen, combined, sizeof(seen));
+    for (i = 0; i < 3; i++) {
+        w->eye[i] = w->inverse[8 + i] / w->inverse[11];
+    }
+    w->tall = row_length(modelview[1]) / row_length(modelview[0]);
+    w->origin_x = water->origin_x;
+    w->origin_z = water->origin_z;
+    w->time = water->time;
+    w->shine = water->shine;
+    w->level = water->level;
+    return (int)f->water_view_count++;
+}
+
+static void ground_draw(Rs64GfxFrame *f, Rs64GfxState *s, u32 count) {
+    Rs64GfxDraw land;
+    int view;
+
+    rs64_gfx_bind_textures(f, s);
+    land = s->draw;
+    if (!rs64_gfx_bind_water(f, s)) {
+        grid_draw(f, s, count);
+        return;
+    }
+    if (s->draw.water == RS64_WATER_REAL) {
+        view = water_view(f, rs64_water_view(s->water));
+        s->draw.water = view >= 0 ? RS64_WATER_REAL : RS64_WATER_SMOOTH;
+        s->draw.water_view = view >= 0 ? (u8)view : 0;
+    }
+    s->draw_clean = 0;
+    grid_draw(f, s, count);
+    s->draw = land;
+    s->draw_clean = 0;
+}
+
 static void put_rgba(u8 out[4], u32 w) {
     out[0] = (u8)(w >> 24);
     out[1] = (u8)(w >> 16);
@@ -491,7 +584,7 @@ static void trigen_flat(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         v->t = (1 - j) * texels;
         put_rgba(v->rgba, word(cmd, 3 + k));
     }
-    grid_draw(f, s, 2);
+    ground_draw(f, s, 2);
 }
 
 static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
@@ -502,6 +595,7 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     float step = (s16)(word(cmd, 9) & 0xFFFF);
     float texels = (word(cmd, 7) & 0xFFFF) / 32.0f;
     const u8 *colours;
+    s16 smooth[25];
     Grid g;
     u32 count;
     u32 i;
@@ -535,6 +629,7 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         rs64_gfx_error(f, "triangle generator heights outside memory", OP_TRIGEN, word(cmd, 2));
         return;
     }
+    g.smooth = g.side == 5 && rs64_water_tile_heights(g.heights, smooth) ? smooth : NULL;
     colours = rs64_gfx_resolve_range(word(cmd, 3), g.colour_side * g.colour_side * 4);
     if (colours == NULL) {
         rs64_gfx_error(f, "triangle generator colours outside memory", OP_TRIGEN, word(cmd, 3));
@@ -553,7 +648,7 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             memcpy(v->rgba, c, 4);
         }
     }
-    grid_draw(f, s, count);
+    ground_draw(f, s, count);
 }
 
 static int trigen(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {

@@ -48,7 +48,7 @@ int rs64_gfx_mips_for(const Rs64GfxFrame *f, const Rs64GfxDraw *d, int unit) {
     int at = unit < d->texture_count ? d->texture[unit] : -1;
     u32 cycle = d->othermode_h & (3u << G_MDSFT_CYCLETYPE);
     u32 compare = d->othermode_l & 3;
-    u32 reads = d->texture_count == 1 ? 3 : 1u << unit;
+    u32 reads = d->texture_count == 1 || d->water ? 3 : 1u << unit;
     u32 alpha = alpha_reads(d->combine_hi, d->combine_lo, cycle == G_CYC_2CYCLE);
     int weigh;
     const Rs64GfxTexture *t;
