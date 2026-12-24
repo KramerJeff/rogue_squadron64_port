@@ -5,6 +5,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "model.h"
 #include "sun.h"
 #include "../sun.h"
 
@@ -80,6 +81,18 @@ static const char caster_vertex[] =
     "    gl_Position.z = max(gl_Position.z, -0.9999);\n"
     "}\n";
 
+static const char model_caster_vertex[] =
+    "layout(location = 0) in vec3 a_place;\n"
+    "layout(location = 1) in vec2 a_st;\n"
+    "uniform int u_map;\n"
+    "uniform vec4 u_tc;\n"
+    "out highp vec2 v_uv;\n"
+    "void main() {\n"
+    "    v_uv = a_st * u_tc.xy + u_tc.zw;\n"
+    "    gl_Position = u_light[u_map] * vec4((u_world * (u_model_place * vec4(a_place, 1.0))).xyz, 1.0);\n"
+    "    gl_Position.z = max(gl_Position.z, -0.9999);\n"
+    "}\n";
+
 static const char solid_fragment[] =
     "#version 300 es\n"
     "void main() {}\n";
@@ -98,6 +111,8 @@ typedef struct {
 
 static struct {
     Caster solid, cut;
+    Caster model_solid, model_cut;
+    int no_models;
     GLuint texture;
     GLuint fbo[RS64_GLES_SUN_MAPS];
     GLuint compare, depth;
@@ -172,15 +187,20 @@ void rs64_gles_sun_constants(const Rs64GfxSun *sun, Rs64SunConstants *k) {
     }
 }
 
-static int make_caster(Caster *c, const char *fragment) {
-    const char *vertex[] = {"#version 300 es\n", rs64_gles_sun_block, caster_vertex};
+static int make_caster(Caster *c, const char *fragment, int model) {
+    const char *vertex[] = {"#version 300 es\n", rs64_gles_sun_block, model ? rs64_gles_model_block : "",
+                            model ? model_caster_vertex : caster_vertex};
     GLint picture;
 
-    c->program = rs64_gles_link(vertex, 3, fragment);
+    c->program = rs64_gles_link(vertex, 4, fragment);
     if (c->program == 0) {
         return 0;
     }
     RS64_GL(glUniformBlockBinding)(c->program, RS64_GL(glGetUniformBlockIndex)(c->program, "Sun"), RS64_GLES_SUN_BLOCK);
+    if (model) {
+        RS64_GL(glUniformBlockBinding)(c->program, RS64_GL(glGetUniformBlockIndex)(c->program, "Model"),
+                                       RS64_GLES_MODEL_BLOCK);
+    }
     c->map = RS64_GL(glGetUniformLocation)(c->program, "u_map");
     c->tc = RS64_GL(glGetUniformLocation)(c->program, "u_tc");
     picture = RS64_GL(glGetUniformLocation)(c->program, "u_picture");
@@ -234,7 +254,7 @@ int rs64_gles_sun_begin(void) {
         return 0;
     }
     if (pass.texture == 0 &&
-        (!make_caster(&pass.solid, solid_fragment) || !make_caster(&pass.cut, cut_fragment) || !make_maps())) {
+        (!make_caster(&pass.solid, solid_fragment, 0) || !make_caster(&pass.cut, cut_fragment, 0) || !make_maps())) {
         fprintf(stderr, "gles: no sun shadows on this device\n");
         __atomic_store_n(&broken, 1, __ATOMIC_RELAXED);
         return 0;
@@ -262,16 +282,37 @@ void rs64_gles_sun_map(int map) {
     RS64_GL(glClear)(GL_DEPTH_BUFFER_BIT);
 }
 
-void rs64_gles_sun_cut(const float *tc, unsigned int texture, unsigned int sampler) {
-    if (tc == NULL) {
-        use(&pass.solid);
-        return;
+static const Caster *caster(int model, int cut) {
+    Caster *c = cut ? &pass.model_cut : &pass.model_solid;
+
+    if (!model) {
+        return cut ? &pass.cut : &pass.solid;
     }
-    use(&pass.cut);
-    RS64_GL(glUniform4fv)(pass.cut.tc, 1, tc);
+    if (c->program == 0 && !pass.no_models) {
+        pass.no_models = !make_caster(c, cut ? cut_fragment : solid_fragment, 1);
+    }
+    return c->program != 0 ? c : NULL;
+}
+
+int rs64_gles_sun_warm_models(void) {
+    return (caster(1, 0) != NULL) + (caster(1, 1) != NULL);
+}
+
+int rs64_gles_sun_cut(int model, const float *tc, unsigned int texture, unsigned int sampler) {
+    const Caster *c = caster(model, tc != NULL);
+
+    if (c == NULL) {
+        return 0;
+    }
+    use(c);
+    if (tc == NULL) {
+        return 1;
+    }
+    RS64_GL(glUniform4fv)(c->tc, 1, tc);
     RS64_GL(glActiveTexture)(GL_TEXTURE0);
     RS64_GL(glBindTexture)(GL_TEXTURE_2D, texture);
     RS64_GL(glBindSampler)(0, sampler);
+    return 1;
 }
 
 void rs64_gles_sun_end(void) {

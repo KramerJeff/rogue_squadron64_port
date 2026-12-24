@@ -40,6 +40,9 @@ static int depth_tested(const Rs64GfxDraw *d) {
 static int flat_projection(const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
     u32 i;
 
+    if (d->model != 0) {
+        return 0;
+    }
     for (i = 0; i < d->vertex_count; i++) {
         if (fabsf(f->vertices[d->first_vertex + i].w - 1.0f) > FLAT_W) {
             return 0;
@@ -109,8 +112,12 @@ static int mips_for(const Rs64GfxFrame *f, const Rs64GfxDraw *d, int unit, int p
     return pass == RS64_PASS_TOP ? rs64_gfx_mips_for(f, d, unit) : RS64_MIPS_NONE;
 }
 
+static u32 triangles(const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
+    return (d->model != 0 ? f->models[d->model - 1].index_count : d->vertex_count) / 3;
+}
+
 static int counted(const Rs64GfxDraw *d) {
-    return d->vertex_count != 0 && !(d->screen_space && d->texture_count == 0 && d->zimg != 0 && d->cimg == d->zimg);
+    return (d->vertex_count != 0 || d->model != 0) && !(d->screen_space && d->texture_count == 0 && d->zimg != 0 && d->cimg == d->zimg);
 }
 
 static Rs64SurveyTexture *row_for(Rs64DrawSurvey *s, const Rs64GfxTexture *t, int cls, int shape, int unit, int mips) {
@@ -159,7 +166,7 @@ static void count_texture(Rs64DrawSurvey *s, const Rs64GfxFrame *f, const Rs64Gf
     row->last = order;
     row->additive += (u32)additive(d);
     row->draws++;
-    row->triangles += d->vertex_count / 3;
+    row->triangles += triangles(f, d);
 }
 
 void rs64_survey_frame(Rs64DrawSurvey *s, const Rs64GfxFrame *f, int pass) {
@@ -184,9 +191,9 @@ void rs64_survey_frame(Rs64DrawSurvey *s, const Rs64GfxFrame *f, int pass) {
         s->total[cls].additive += (u32)additive(d);
         s->total[cls].sharp += mips_for(f, d, 0, pass) != RS64_MIPS_NONE;
         s->now[cls].draws++;
-        s->now[cls].triangles += d->vertex_count / 3;
+        s->now[cls].triangles += triangles(f, d);
         s->total[cls].draws++;
-        s->total[cls].triangles += d->vertex_count / 3;
+        s->total[cls].triangles += triangles(f, d);
         for (unit = 0; unit < 2 && unit < d->texture_count; unit++) {
             count_texture(s, f, d, rs64_draw_class(f, d, unit, pass, world_seen), unit, order);
         }

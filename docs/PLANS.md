@@ -689,8 +689,8 @@ to change.** Whoever picks this up asks the owner first.
 
 ## Drawing models on the GPU
 
-**Status: phases 1 and 2 are done (2026-12-24). The gate says phase 3 is not needed for models near today's sizes; the
-owner decides. Phase 4 waits for the owner's art decisions.** Written 2026-12-24 from a reading of the code.
+**Status: phases 1 to 3 are done (2026-12-24). Phase 4 waits for the owner's art decisions.** Written 2026-12-24 from a
+reading of the code.
 
 **Intent:** keep replacement models in GPU buffers and transform, light and fog them in the vertex shader, so the
 CPU cost of a building does not grow with its triangle count. Buildings that do not move or deform come first.
@@ -713,15 +713,13 @@ CPU cost of a building does not grow with its triangle count. Buildings that do 
 - **Fog:** objects with a second distance level get the no-fog flag (0x10000) at load. The fog multiplier and offset
   live in the interpreter's state, not in a draw.
 - **Culling:** `culled_clip` drops a triangle whose (x, y, w) determinant is positive. After the shader's y flip
-  that looks like GL's default rule (cull back, counter-clockwise front). Not confirmed by a pixel test.
+  that is GL's default rule (cull back, counter-clockwise front). Confirmed by `test_gles_model` on the desktop.
 - **Threads:** three (game, the SP worker that interprets, present). The whole `Rs64GfxFrame` struct is swapped into
   a present slot, so a record kept inside it is safe to read on the present thread.
 - **Face colours are scaled per level at load.** A replacement model needs the same scale.
 - **Destroyed buildings swap the whole instance by object name** (`bld_a_dst` and so on). A replacement keyed by
   object name and distance level falls back to the N64 model by itself when a name has none.
 - **Instances share geometry.** A second instance of a mesh in a frame reuses the first one's display list.
-- **Missing in the backend today:** it skips draws with no vertices, has no cull state, no index buffers and no
-  vertex-shader variant in the shader key. The frame keeps no matrices.
 
 ### The gate's result
 
@@ -731,33 +729,19 @@ game's own lighting and list-building cost, so a real model of that size costs m
 for each building. Numbers and commands: [`port/perf_baseline.md`](port/perf_baseline.md), "Extra triangles through
 today's path".
 
-Build phase 3 only if the art needs well over 10,000 triangles on screen at once, or a real lit model proves too slow.
+The static model path was built anyway at the owner's request. It is off unless `RS64_STATIC_MODELS=1`; how it works is in
+[`port/architecture.md`](port/architecture.md), "Static models", and its timings are in
+[`port/perf_baseline.md`](port/perf_baseline.md), "Extra triangles as a stored model".
 
 Left from phase 2: the bottom screen's saving and the app's start-up time are unconfirmed on the Thor (guesses 173 and
 174 in [`ISSUES.md`](ISSUES.md)).
 
-### Phase 3: the static model path
-
-Not needed at today's model sizes (see the gate's result). With the feature off the output stays identical.
-
-1. **A made-up box**, drawn by both paths in a unit test, compared by pixels. This settles the winding.
-2. **Marker:** a new `G_SPNOOP` word whose `w1` is a slot in a port table, as water does (`port/src/water.c`). The
-   game edit is a line or two in `submitSceneNodeRender`.
-3. **Frame record:** copies of the modelview, the projection, the fog multiplier and offset, the lights in mesh
-   space and the material.
-4. **Backend:** a new file in `port/src/gles/` owns the vertex and index buffers, draws with `glDrawElements` and
-   rebuilds them when `rs64_gles_generation` changes. Cull state joins the state shadow. The glow pass
-   (`draw_lights`) draws static models too.
-5. **Shader:** a vertex variant in the shader key with the same fragment shader. Test each variant on the Thor
-   early: the Adreno compiler has crashed before.
-6. **Lighting and fog tests** against the CPU path: ambient, direction, point, fog.
-7. **One real building:** an original building's own mesh by the new path in level 0, against today's picture.
-8. **Limits:** opaque faces only. Any state the path does not understand falls back to today's path.
-
 ### Phase 4: replacement models
 
-A local pack keyed by object name and distance level (`gDefaultMeshLodDistances`), never committed. Measure again
-in the gate's scene (level 0, frame 300) with the same models.
+A local pack keyed by object name and distance level (`gDefaultMeshLodDistances`), never committed. It is a model source for
+`rs64_mesh_cover_source`, which today gets a mesh and its faces but not the object's name: the name has to be passed on.
+Measure again in the gate's scene (level 0, frame 300) with the same models. Only cover meshes that have a replacement: on
+small original meshes the path costs more than it saves.
 
 ### Not in scope
 

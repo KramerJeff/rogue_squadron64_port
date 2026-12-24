@@ -1193,6 +1193,7 @@ void freeAllHobFiles(void) {
         while (idx != 0xFFFF) {
             item = &hobObjectListItems[idx];
             if (item->hob_file != NULL) {
+                rs64_mesh_forget(item->hob_file, ((u32 *)item->hob_file)[1]);
                 rs_free(item->hob_file);
             }
             hobObjectHashMap[i] = item->nextIndex;

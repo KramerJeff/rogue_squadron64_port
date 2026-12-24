@@ -4,12 +4,14 @@
 #include "debug/extra_triangles.h"
 #include "debug/mission_event.h"
 #include "debug/state_print.h"
+#include "debug/static_models.h"
 
 int main(int argc, char **argv) {
     rs64_debug_install();
     rs64_mission_event_install();
     rs64_mission_state_install();
     rs64_draw_limits_install();
+    rs64_static_models_install();
     rs64_extra_triangles_install();
     rs64_wipe_direction_install();
     return rs64_main(argc, argv);

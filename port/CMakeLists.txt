@@ -210,6 +210,8 @@ if(NOT ANDROID)
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
+    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
+        ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/debug/static_models.c)
     rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
@@ -325,7 +327,7 @@ if(NOT ANDROID)
 endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
-target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c)
 
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
@@ -678,6 +680,8 @@ if(NOT ANDROID)
     rs64_add_rom_test(supersampling SCRIPT supersampling.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(extra_triangles SCRIPT extra_triangles.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
+    rs64_add_rom_test(static_models SCRIPT static_models.cmake TIMEOUT 1500 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE=${RS64_ROOT}/tools/port/compare_png.py)
     rs64_add_rom_test(shaders_warm SCRIPT shaders_warm.cmake TIMEOUT 200 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"

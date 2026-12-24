@@ -8,6 +8,7 @@
 #include "gles.h"
 #include "glow.h"
 #include "grade.h"
+#include "model.h"
 #include "sun.h"
 #include "water.h"
 #include "../gfx/hd_pack.h"
@@ -34,6 +35,7 @@
 #define DEFAULT_WIDTH 320
 #define ALIGNED(size, align) (((u32)(size) + (u32)(align) - 1) / (u32)(align) * (u32)(align))
 #define WATER_STRIDE(align) ALIGNED(sizeof(Rs64WaterConstants), align)
+#define MODEL_STRIDE(align) ALIGNED(sizeof(Rs64ModelConstants), align)
 #define DEFAULT_HEIGHT 240
 
 typedef struct {
@@ -85,6 +87,8 @@ typedef struct DrawState {
     GLuint program;
     u32 constants;
     u32 water;
+    u32 model;
+    GLenum cull;
     u32 units;
     GLuint texture[2];
     GLuint sampler[2];
@@ -103,6 +107,10 @@ typedef struct {
     GLuint program;
     u32 constants;
     u32 water;
+    u32 model;
+    GLuint vao;
+    int cull;
+    GLenum cull_face;
     GLenum active;
     GLuint texture[2];
     GLuint sampler[2];
@@ -904,8 +912,15 @@ static Placement across_display(const Placement *pl, float fb_w) {
     return a;
 }
 
+static GLenum cull_state(const Rs64GfxDraw *d) {
+    if (d->model == 0 || !(d->geometry_mode & G_CULL_BACK)) {
+        return 0;
+    }
+    return d->viewport_scale[0] * d->viewport_scale[1] < 0.0f ? GL_FRONT : GL_BACK;
+}
+
 static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
-                        float fb_h, int out_h, u32 water, u32 base, u32 stride) {
+                        float fb_h, int out_h, u32 water, u32 models, u32 base, u32 stride) {
     u32 used = base;
     Placement across = across_display(picture, fb_w);
     u32 i;
@@ -919,7 +934,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         DrawConstants k;
         int sharp;
 
-        if (d->vertex_count == 0 || is_depth_fill(d)) {
+        if ((d->vertex_count == 0 && d->model == 0) || is_depth_fill(d)) {
             continue;
         }
         memset(s, 0, sizeof(*s));
@@ -947,8 +962,28 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         scissor(d, pl, fb_w, s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
         s->water = d->water == RS64_WATER_REAL ? water + d->water_view * WATER_STRIDE(ubo_align) : 0;
+        s->model = d->model != 0 ? models + (d->model - 1) * MODEL_STRIDE(ubo_align) : 0;
+        s->cull = cull_state(d);
     }
     return used;
+}
+
+static void forget_state(const DrawCache *c) {
+    memset(&sh, 0xFF, sizeof(sh));
+    sh.vao = c->vao[c->ring];
+    sh.cull = 0;
+}
+
+static void use_vao(GLuint vao) {
+    if (sh.vao != vao) {
+        RS64_GL(glBindVertexArray)(vao);
+        sh.vao = vao;
+    }
+}
+
+static void leave_models(const DrawCache *c) {
+    use_vao(c->vao[c->ring]);
+    set_enabled(GL_CULL_FACE, &sh.cull, 0);
 }
 
 static void apply_state(const DrawCache *c, const DrawState *s) {
@@ -968,6 +1003,11 @@ static void apply_state(const DrawCache *c, const DrawState *s) {
         RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_WATER_BLOCK, c->vbo[c->ring], (GLintptr)s->water,
                                    (GLsizeiptr)sizeof(Rs64WaterConstants));
         sh.water = s->water;
+    }
+    set_enabled(GL_CULL_FACE, &sh.cull, s->cull != 0);
+    if (s->cull != 0 && sh.cull_face != s->cull) {
+        RS64_GL(glCullFace)(s->cull);
+        sh.cull_face = s->cull;
     }
     for (i = 0; i < s->units; i++) {
         if (sh.texture[i] != s->texture[i]) {
@@ -1011,15 +1051,36 @@ static void submit(const DrawCache *c, const DrawState *s, u32 first, u32 count)
     if (s == NULL) {
         return;
     }
+    use_vao(c->vao[c->ring]);
     apply_state(c, s);
     RS64_GL(glDrawArrays)(GL_TRIANGLES, (GLint)first, (GLsizei)count);
     rs64_perf_count(RS64_PERF_DRAWS, 1);
     rs64_perf_count(RS64_PERF_VERTICES, count);
 }
 
-static void finish_frame(void) {
+static void submit_model(const DrawCache *c, const DrawState *s, const Rs64GfxModelView *m) {
+    GLuint vao = rs64_gles_model_vao(m->model);
+
+    if (vao == 0) {
+        return;
+    }
+    use_vao(vao);
+    apply_state(c, s);
+    if (sh.model != s->model) {
+        RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_MODEL_BLOCK, c->vbo[c->ring], (GLintptr)s->model,
+                                   (GLsizeiptr)sizeof(Rs64ModelConstants));
+        sh.model = s->model;
+    }
+    RS64_GL(glDrawElements)(GL_TRIANGLES, (GLsizei)m->index_count, GL_UNSIGNED_SHORT,
+                            (void *)(m->first_index * sizeof(u16)));
+    rs64_perf_count(RS64_PERF_DRAWS, 1);
+    rs64_perf_count(RS64_PERF_VERTICES, m->index_count);
+}
+
+static void finish_frame(const DrawCache *c) {
     u32 i;
 
+    leave_models(c);
     set_enabled(GL_SCISSOR_TEST, &sh.scissor_on, 0);
     set_enabled(GL_SAMPLE_ALPHA_TO_COVERAGE, &sh.smooth, 0);
     set_colour_alpha(0);
@@ -1036,11 +1097,11 @@ static void finish_frame(void) {
 static void grade_scene(const DrawCache *c, const Rs64Grade *g, GLuint fbo, int out_w, int out_h) {
     rs64_gles_grade(g, fbo, out_w, out_h);
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
-    memset(&sh, 0xFF, sizeof(sh));
+    forget_state(c);
 }
 
 static int shines(const DrawCache *c, const Rs64GfxFrame *f, u32 i) {
-    return f->draws[i].vertex_count != 0 && !is_depth_fill(&f->draws[i]) && c->states[i].blend &&
+    return (f->draws[i].vertex_count != 0 || f->draws[i].model != 0) && !is_depth_fill(&f->draws[i]) && c->states[i].blend &&
            rs64_gfx_shines(&f->draws[i]);
 }
 
@@ -1075,7 +1136,7 @@ static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, in
         const Rs64GfxDraw *d = &f->draws[i];
         DrawState s;
 
-        if (d->vertex_count == 0) {
+        if (d->vertex_count == 0 && d->model == 0) {
             continue;
         }
         if (is_depth_fill(d)) {
@@ -1096,6 +1157,12 @@ static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, in
             s.blend_dst = GL_ZERO;
         }
         shrink_scissor(s.scissor, out_w, out_h, w, h);
+        if (d->model != 0) {
+            submit(c, count != 0 ? &held : NULL, first, count);
+            count = 0;
+            submit_model(c, &s, &f->models[d->model - 1]);
+            continue;
+        }
         if (count != 0 && d->first_vertex == first + count && memcmp(&held, &s, sizeof(s)) == 0) {
             count += d->vertex_count;
             continue;
@@ -1106,6 +1173,7 @@ static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, in
         count = d->vertex_count;
     }
     submit(c, count != 0 ? &held : NULL, first, count);
+    leave_models(c);
 }
 
 static void glow_scene(const DrawCache *c, const Rs64GfxFrame *f, int strength, GLuint fbo, int out_w, int out_h) {
@@ -1116,18 +1184,19 @@ static void glow_scene(const DrawCache *c, const Rs64GfxFrame *f, int strength, 
         return;
     }
     if (rs64_gles_glow_begin(out_w, out_h, &w, &h)) {
-        memset(&sh, 0xFF, sizeof(sh));
+        forget_state(c);
         draw_lights(c, f, out_w, out_h, w, h);
         rs64_gles_glow_end(strength, fbo, out_w, out_h);
     }
     RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
     RS64_GL(glViewport)(0, 0, out_w, out_h);
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
-    memset(&sh, 0xFF, sizeof(sh));
+    forget_state(c);
 }
 
 static void finish_scene(const DrawCache *c, const Rs64GfxFrame *f, const Rs64Grade *g, int glow, GLuint fbo, int out_w,
                          int out_h) {
+    leave_models(c);
     if (glow != RS64_GLOW_OFF) {
         glow_scene(c, f, glow, fbo, out_w, out_h);
     }
@@ -1136,33 +1205,55 @@ static void finish_scene(const DrawCache *c, const Rs64GfxFrame *f, const Rs64Gr
     }
 }
 
-static void draw_casters(const DrawCache *c, const Rs64GfxFrame *f) {
+static void draw_model_caster(const DrawCache *c, const Rs64GfxModelView *m, u32 constants) {
+    GLuint vao = rs64_gles_model_vao(m->model);
+
+    if (vao == 0) {
+        return;
+    }
+    RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_MODEL_BLOCK, c->vbo[c->ring], (GLintptr)constants,
+                               (GLsizeiptr)sizeof(Rs64ModelConstants));
+    RS64_GL(glBindVertexArray)(vao);
+    RS64_GL(glDrawElements)(GL_TRIANGLES, (GLsizei)m->index_count, GL_UNSIGNED_SHORT,
+                            (void *)(m->first_index * sizeof(u16)));
+    RS64_GL(glBindVertexArray)(c->vao[c->ring]);
+}
+
+static void draw_casters(const DrawCache *c, const Rs64GfxFrame *f, u32 models) {
     u32 i;
 
     for (i = 0; i < f->cast_count; i++) {
         const Rs64GfxDraw *d = &f->casts[i];
         DrawState s;
         DrawConstants k;
+        int ready;
 
         if (d->texture_count > 0) {
             texture_state(c, f, d, 0, &s, &k);
-            rs64_gles_sun_cut(k.tc[0], s.texture[0], s.sampler[0]);
+            ready = rs64_gles_sun_cut(d->model != 0, k.tc[0], s.texture[0], s.sampler[0]);
         } else {
-            rs64_gles_sun_cut(NULL, 0, 0);
+            ready = rs64_gles_sun_cut(d->model != 0, NULL, 0, 0);
         }
-        RS64_GL(glDrawArrays)(GL_TRIANGLES, (GLint)(f->vertex_count + d->first_vertex), (GLsizei)d->vertex_count);
+        if (!ready) {
+            continue;
+        }
+        if (d->model != 0) {
+            draw_model_caster(c, &f->models[d->model - 1], models + (d->model - 1) * MODEL_STRIDE(ubo_align));
+        } else {
+            RS64_GL(glDrawArrays)(GL_TRIANGLES, (GLint)(f->vertex_count + d->first_vertex), (GLsizei)d->vertex_count);
+        }
         rs64_perf_count(RS64_PERF_DRAWS, 1);
     }
 }
 
-static void draw_sun_maps(const DrawCache *c, const Rs64GfxFrame *f, u32 constants) {
+static void draw_sun_maps(const DrawCache *c, const Rs64GfxFrame *f, u32 constants, u32 models) {
     int map;
 
     RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_SUN_BLOCK, c->vbo[c->ring], (GLintptr)constants,
                                (GLsizeiptr)sizeof(Rs64SunConstants));
     for (map = 0; map < RS64_GLES_SUN_MAPS; map++) {
         rs64_gles_sun_map(map);
-        draw_casters(c, f);
+        draw_casters(c, f, models);
     }
     rs64_gles_sun_end();
 }
@@ -1185,6 +1276,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 cast_bytes;
     u32 water;
     u32 sun;
+    u32 models;
     u32 base;
     u32 used;
     Placement pl;
@@ -1207,7 +1299,8 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
     water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
     sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
-    base = sun + (c->sun ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
+    models = sun + (c->sun ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
+    base = models + f->model_count * MODEL_STRIDE(ubo_align);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
     zoom = wide ? rs64_vi_place_zoom(&f->vi, out_w, out_h, f->area) : 1.0f;
@@ -1233,13 +1326,17 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     rs64_perf_begin(RS64_PERF_TEXTURE);
     upload_frame_textures(c, f);
     rs64_perf_end(RS64_PERF_TEXTURE);
+    rs64_gles_models_ready(f);
     if (!grow((void **)&c->states, &c->state_cap, f->draw_count, sizeof(*c->states)) ||
         !grow((void **)&c->staging, &c->staging_cap, base + f->draw_count * stride, 1)) {
         return;
     }
-    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, water, base, stride);
+    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, water, models, base, stride);
     for (i = 0; i < f->water_view_count; i++) {
         rs64_gles_water_constants(&f->water_views[i], (Rs64WaterConstants *)(c->staging + water + i * WATER_STRIDE(ubo_align)));
+    }
+    for (i = 0; i < f->model_count; i++) {
+        rs64_gles_model_constants(&f->models[i], (Rs64ModelConstants *)(c->staging + models + i * MODEL_STRIDE(ubo_align)));
     }
     if (vertex_bytes != 0) {
         memcpy(c->staging, f->vertices, vertex_bytes);
@@ -1253,10 +1350,10 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
     RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
     if (c->sun) {
-        draw_sun_maps(c, f, sun);
+        draw_sun_maps(c, f, sun, models);
     }
 
-    memset(&sh, 0xFF, sizeof(sh));
+    forget_state(c);
     if (mode != RS64_PASS_OVER) {
         RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, fbo);
     }
@@ -1287,6 +1384,12 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
             pending = NULL;
             finish_scene(c, f, grade, glow, fbo, out_w, out_h);
         }
+        if (d->model != 0) {
+            submit(c, pending, pending_first, pending_count);
+            pending = NULL;
+            submit_model(c, s, &f->models[d->model - 1]);
+            continue;
+        }
         if (d->vertex_count == 0) {
             continue;
         }
@@ -1310,7 +1413,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     if (finish && f->scene_end == f->draw_count) {
         finish_scene(c, f, grade, glow, fbo, out_w, out_h);
     }
-    finish_frame();
+    finish_frame(c);
     if (c->sun) {
         rs64_gles_sun_unbind();
     }

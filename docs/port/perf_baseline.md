@@ -235,3 +235,38 @@ each) as the mission began. This was a one-off probe, since removed, and `rs64.a
 With the shaders built before the first picture (phase 2), `gl_submit` in the 60-frame window where level 0 starts fell
 from 5.41 to 3.79 ms a frame on the Thor (medians of four runs each, taken in turn; ranges 5.18 to 5.50 and 3.56 to
 3.93), about 95 ms in all. Later windows did not change, and every screenshot was byte-identical.
+
+## Extra triangles as a stored model (2026-12-24)
+
+Phase 3 of "Drawing models on the GPU". The command is the one above, with and without `RS64_STATIC_MODELS=1`. "Old" sends
+the made-up mesh through the interpreter every frame. "New" keeps it in GPU buffers, and also draws level 0's own
+opaque meshes as models. Median ms per frame in the last full 60-frame window, with the lowest and highest run.
+
+AYN Thor, 1920x1080 off screen, old and new taken in turn, 3 runs each (8 at 10,000 and 20,000):
+
+| Extra triangles | interpret, old | interpret, new | gl_submit, old | gl_submit, new | gpu, old | gpu, new |
+|---|---|---|---|---|---|---|
+| off | 6.05 (6.02-6.18) | 6.03 (6.00-6.05) | 2.78 (2.71-3.91) | 4.31 (3.14-4.45) | 0.41 | 0.43 |
+| 100 | 6.05 (6.02-6.09) | 6.05 (5.98-9.05) | 3.85 (2.89-3.96) | 4.48 (3.40-4.51) | 0.43 | 0.45 |
+| 1,000 | 6.36 (6.33-12.27) | 5.94 (5.93-6.08) | 3.81 (2.98-3.82) | 3.96 (3.18-4.50) | 0.44 | 0.45 |
+| 10,000 | 12.45 (9.24-15.47) | 8.72 (5.84-12.24) | 4.27 (3.29-4.45) | 4.27 (3.11-4.70) | 0.45 | 0.46 |
+| 20,000 | 18.52 (12.69-21.77) | 6.01 (4.27-14.81) | 4.94 (3.69-5.06) | 4.23 (3.06-4.67) | 0.47 | 0.48 |
+
+- **The spread is large.** `interpret` jumps between levels about 1.5 and 2 times the lowest, by both paths, probably the
+  CPU's clock steps; that was not checked. The lowest runs are the fairest comparison: 10,000 triangles add 3.2 ms by the
+  old path and nothing measurable by the new one; 20,000 add 6.7 ms and nothing measurable.
+- **The new path costs about 0.4 ms (lowest runs) to 1.5 ms (medians) more `gl_submit` with no extra triangles**, because
+  level 0's meshes are small and each model needs its own buffers and numbers. It pays off from somewhere between 1,000 and
+  10,000 triangles.
+- The game still writes the original faces, so its own cost (`game`) is the same by both paths.
+
+Desktop (software Mesa, which transforms the vertices on the CPU, so its `gl_submit` is not a guide to a real GPU; 3 runs
+each, load average about 13):
+
+| Extra triangles | interpret, old | interpret, new | gl_submit, old | gl_submit, new |
+|---|---|---|---|---|
+| off | 2.61 | 2.83 | 5.46 | 6.39 |
+| 100 | 2.94 | 3.29 | 6.61 | 9.40 |
+| 1,000 | 2.81 | 2.92 | 7.09 | 7.21 |
+| 10,000 | 3.78 | 2.98 | 10.18 | 11.11 |
+| 20,000 | 3.82 | 2.68 | 10.62 | 11.58 |

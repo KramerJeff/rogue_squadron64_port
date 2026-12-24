@@ -5,6 +5,7 @@
 #include <PR/mbi.h>
 
 #include "gfx.h"
+#include "static_model.h"
 #include "../sun.h"
 #include "../water.h"
 #include "../widescreen.h"
@@ -117,6 +118,12 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             if ((w0 & ~(RS64_SUN_WORDS - 1u)) == RS64_SUN_MARK) {
                 rs64_gfx_sun_word(f, &state, w0 & (RS64_SUN_WORDS - 1), w1);
             }
+            if ((w0 & ~0x7Fu) == RS64_MODEL_LIGHT_MARK) {
+                rs64_gfx_model_light_word(&state, w0 & 0x7F, w1);
+            }
+            if (w0 == RS64_MODEL_MARK) {
+                state.covered = w1 != 0 && rs64_gfx_model(f, &state, w1);
+            }
             if (w0 == RS64_SCENE_END_MARK) {
                 f->scene_end = f->draw_count;
                 f->scene_look = (u8)w1;
@@ -220,6 +227,8 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.draw.far_sky = 0;
     state.water = 0;
     state.casting = 0;
+    state.covered = 0;
+    state.lighting.lit = 0;
     state.draw.sunlit = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
@@ -254,6 +263,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
         f->commands++;
         op_counts[op]++;
         if (op == OP(G_ENDDL)) {
+            state.covered = 0;
             if (depth == 0) {
                 break;
             }

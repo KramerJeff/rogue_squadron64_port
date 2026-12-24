@@ -4,6 +4,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "model.h"
 #include "sun.h"
 #include "water.h"
 #include "../settings.h"
@@ -16,7 +17,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, model;
 } Key;
 
 typedef struct {
@@ -49,31 +50,77 @@ static const char draw_block[] =
 
 static const char vertex_head[] = "#version 300 es\n";
 
+#define VERTEX_VALUES \
+    "layout(location = 1) in vec2 a_st;\n" \
+    "layout(location = 2) in vec4 a_col;\n" \
+    "out vec4 v_col;\n" \
+    "out vec2 v_uv0;\n" \
+    "out vec2 v_uv1;\n"
+
+#define VERTEX_WORK \
+    "#ifdef WATER\n" \
+    "    v_place = (u_inverse * a_pos).xyz;\n" \
+    "#endif\n" \
+    "#ifdef SUN\n" \
+    "    v_world = (u_world * a_pos).xyz;\n" \
+    "#endif\n" \
+    "    v_uv0 = a_st * u_tc0.xy + u_tc0.zw;\n" \
+    "    v_uv1 = a_st * u_tc1.xy + u_tc1.zw;\n" \
+    "    if (u_screen == 1) {\n" \
+    "        gl_Position = vec4((a_pos.x + u_xoff) / u_fb.x * 2.0 - 1.0, 1.0 - (a_pos.y * u_ymap.x + u_ymap.y) * 2.0, 0.0, 1.0);\n" \
+    "    } else {\n" \
+    "        float w = a_pos.w;\n" \
+    "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n" \
+    "        gl_Position = vec4((sw.x + u_xoff * w) / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, u_far_sky == 1 ? w * 0.999999 : a_pos.z, w);\n" \
+    "    }\n" \
+    "}\n"
+
 static const char vertex_body[] =
     "layout(location = 0) in vec4 a_pos;\n"
-    "layout(location = 1) in vec2 a_st;\n"
-    "layout(location = 2) in vec4 a_col;\n"
-    "out vec4 v_col;\n"
-    "out vec2 v_uv0;\n"
-    "out vec2 v_uv1;\n"
+    VERTEX_VALUES
     "void main() {\n"
     "    v_col = a_col;\n"
-    "#ifdef WATER\n"
-    "    v_place = (u_inverse * a_pos).xyz;\n"
-    "#endif\n"
-    "#ifdef SUN\n"
-    "    v_world = (u_world * a_pos).xyz;\n"
-    "#endif\n"
-    "    v_uv0 = a_st * u_tc0.xy + u_tc0.zw;\n"
-    "    v_uv1 = a_st * u_tc1.xy + u_tc1.zw;\n"
-    "    if (u_screen == 1) {\n"
-    "        gl_Position = vec4((a_pos.x + u_xoff) / u_fb.x * 2.0 - 1.0, 1.0 - (a_pos.y * u_ymap.x + u_ymap.y) * 2.0, 0.0, 1.0);\n"
-    "    } else {\n"
-    "        float w = a_pos.w;\n"
-    "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
-    "        gl_Position = vec4((sw.x + u_xoff * w) / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, u_far_sky == 1 ? w * 0.999999 : a_pos.z, w);\n"
+    VERTEX_WORK;
+
+static const char model_body[] =
+    "layout(location = 0) in vec3 a_place;\n"
+    "layout(location = 3) in vec3 a_normal;\n"
+    VERTEX_VALUES
+    "vec3 model_light(vec3 base) {\n"
+    "    vec3 diffuse = vec3(0.0);\n"
+    "    vec3 shine = vec3(0.0);\n"
+    "    int count = int(u_model_fog.w + 0.5) - 1;\n"
+    "    for (int i = 0; i < 8; i++) {\n"
+    "        if (i >= count) break;\n"
+    "        vec4 where = u_model_light[i * 2];\n"
+    "        vec4 lamp = u_model_light[i * 2 + 1];\n"
+    "        vec3 to = where.xyz;\n"
+    "        float near = 1.0;\n"
+    "        if (where.w > 0.5) {\n"
+    "            to = a_place / 256.0 - where.xyz;\n"
+    "            float far = length(to);\n"
+    "            to = far > 0.0 ? to / far : vec3(0.0);\n"
+    "            if (lamp.w != 0.0) near = far <= lamp.w ? (lamp.w - far) / lamp.w : -1.0;\n"
+    "        }\n"
+    "        float d = dot(a_normal, to);\n"
+    "        if (d > 0.0 && near >= 0.0) {\n"
+    "            diffuse += lamp.rgb * (d * near);\n"
+    "            shine += lamp.rgb * (d / (u_model_material.w - u_model_material.w * d + d) * near);\n"
+    "        }\n"
     "    }\n"
-    "}\n";
+    "    vec3 lit = base * min(diffuse * u_model_material.y + u_model_ambient.rgb * u_model_material.x, vec3(1.0));\n"
+    "    if (u_model_material.z != 0.0) lit.r = shine.b * u_model_material.z * 256.0;\n"
+    "    return mod(floor(lit + 0.5), 256.0);\n"
+    "}\n"
+    "void main() {\n"
+    "    vec4 a_pos = u_model_place * vec4(a_place, 1.0);\n"
+    "    v_col = a_col;\n"
+    "    if (u_model_fog.w > 0.5) v_col.rgb = model_light(a_col.rgb * 255.0) / 255.0;\n"
+    "    if (u_model_fog.z > 0.5) {\n"
+    "        float fog = a_pos.w > 0.0 ? (a_pos.z / a_pos.w * u_model_fog.x + u_model_fog.y) / 256.0 : 0.0;\n"
+    "        v_col.a = floor(clamp(fog, 0.0, 255.0)) / 255.0;\n"
+    "    }\n"
+    VERTEX_WORK;
 
 static const char sharp_helper[] =
     "vec4 sharp_texture(sampler2D s, vec2 uv) {\n"
@@ -236,11 +283,12 @@ unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fr
     return p;
 }
 
-static GLuint link(const char *fragment, int real, int sunlit) {
+static GLuint link(const char *fragment, int real, int sunlit, int model) {
     const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "",
-                            sunlit ? "#define SUN\nout vec3 v_world;\n" : "", sunlit ? rs64_gles_sun_block : "", vertex_body};
+                            sunlit ? "#define SUN\nout vec3 v_world;\n" : "", sunlit ? rs64_gles_sun_block : "",
+                            model ? rs64_gles_model_block : "", model ? model_body : vertex_body};
 
-    return rs64_gles_link(vertex, 7, fragment);
+    return rs64_gles_link(vertex, 8, fragment);
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
@@ -253,6 +301,10 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     block = RS64_GL(glGetUniformBlockIndex)(p, "Water");
     if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_WATER_BLOCK);
+    }
+    block = RS64_GL(glGetUniformBlockIndex)(p, "Model");
+    if (block != GL_INVALID_INDEX) {
+        RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_MODEL_BLOCK);
     }
     block = RS64_GL(glGetUniformBlockIndex)(p, "Sun");
     if (block != GL_INVALID_INDEX) {
@@ -305,6 +357,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     k.smooth = (u8)(smooth != 0);
     k.water = d->water;
     k.sunlit = (u8)sunlit;
+    k.model = d->model != 0;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
         Entry *e = &cache[(at + probe) % CACHE_SIZE];
@@ -317,10 +370,10 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     }
     fragment_source(source, sizeof(source), &k);
     rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
-    p = link(source, k.water == RS64_WATER_REAL, sunlit);
+    p = link(source, k.water == RS64_WATER_REAL, sunlit, k.model);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);
-        p = link(fallback_source, 0, 0);
+        p = link(fallback_source, 0, 0, k.model);
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {

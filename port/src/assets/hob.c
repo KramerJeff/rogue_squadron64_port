@@ -3,6 +3,7 @@
 
 #include "trace.h"
 #include "hob_load.h"
+#include "../mesh_cover.h"
 
 void *rs_malloc(u32 size, u16 flags);
 
@@ -543,6 +544,7 @@ struct Rs64HobFile *rs64_hob_load(const u8 *file, u32 size, u16 heap_flags) {
     if (p.out == NULL) {
         return NULL;
     }
+    rs64_mesh_forget(p.out, total);
     pack(&p);
     if (p.used != total) {
         fprintf(stderr, "rs64: HOB layout changed between passes\n");

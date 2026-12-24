@@ -2,6 +2,7 @@
 
 #include "gles.h"
 #include "sun.h"
+#include "../gfx/static_model.h"
 
 #define FOG_SHADE (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_SHADE << 26))
 #define FOG_FOG (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_FOG << 26))
@@ -34,8 +35,21 @@ static const struct {
     {0x0011a7ff, 0xfffffe38, G_CYC_2CYCLE, FOG_FOG, 2, 0},
 };
 
+static int warm_model(Rs64GfxDraw *d, int sun) {
+    int smooth = rs64_gles_msaa_on() && (d->othermode_l & 3) == G_AC_THRESHOLD;
+
+    d->model = 1;
+    rs64_gles_program(d, 0, smooth, RS64_SUNLIT_NONE);
+    if (sun) {
+        rs64_gles_program(d, 0, smooth, RS64_SUNLIT_OBJECT);
+    }
+    d->model = 0;
+    return sun ? 2 : 1;
+}
+
 int rs64_gles_warm_shaders(int sun) {
     int count = (int)(sizeof(known) / sizeof(known[0]));
+    int models = rs64_models_on();
     int warmed = 0;
     Rs64GfxDraw d;
     int kind;
@@ -56,6 +70,12 @@ int rs64_gles_warm_shaders(int sun) {
                 warmed++;
             }
         }
+        if (models && (known[i].sunlit & OBJECT)) {
+            warmed += warm_model(&d, sun);
+        }
+    }
+    if (sun && models) {
+        warmed += rs64_gles_sun_warm_models();
     }
     return warmed;
 }

@@ -296,6 +296,7 @@ microcode and RDP at run time (heavy on the Thor, and it blocks widescreen and t
 | `addr.c` | Resolves 32-bit addresses; image placement checks |
 | `frame.c` | The draw-record frame (`Rs64GfxFrame`) |
 | `mips.c` | Which textures get smaller copies for the SHARP texture filter |
+| `static_model.c` | The table of static models: port-owned copies of vertices, indices and groups |
 | `vi_place.c` | Where the picture sits in the VI's visible area, and the even zoom for bordered pictures |
 | `hd_pack.c`, `hd_find.c` | HD texture packs |
 
@@ -338,6 +339,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
+| `model.c` | The GPU buffers of static models, and their place in the picture |
 | `scale.c` | Scaling rules for sizes above 320x240 |
 | `gpu_timer.c` | GPU time for the performance numbers |
 
@@ -346,6 +348,41 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
   uniform block. Adjacent draws with equal state go out as one call.
 - A lost GL context is handled: shaders are rebuilt and cached textures uploaded again on the next frame
   (`rs64_gles_context_lost`).
+
+### Static models
+
+A static model stays in GPU buffers, and the vertex shader puts it in place, so its cost on the CPU does not grow with its
+triangles. `rs64_model_add` (`gfx/static_model.h`) copies a shape into a table of 1,024 and returns a number that is not
+given again until a slot has been reused 16,383 times. A shape is vertices (place, normal, texture place, colour; places
+and texture places in the units of the game's display lists), 16-bit indices, and up to 256 groups. A group is a range
+of indices that is drawn with one render state.
+
+The state is not in the shape. The display list keeps the game's own state, texture commands and faces, and
+`RS64_MODEL_MARK` stands before the faces of one material ([`f5_microcode.md`](f5_microcode.md)). While the model exists,
+the interpreter gives the mark its own draw, copies the matrices, fog numbers, lights and index range into the frame, and
+steps over the faces up to the next mark or the end of that list. When the model is gone it draws the faces, so removing a
+model can never leave a hole, whatever lists are still on their way.
+
+**The game's side** is `mesh_cover.c`. `submitSceneNodeRender` calls `rs64_mesh_cover` before the faces of each opaque
+material. It asks the model source for a model the first time it meets those faces, and writes the lights and the mark. It
+writes mark 0, which leaves the faces to be drawn, when:
+
+- the mesh's vertices or colours are rewritten each frame or alternate (mesh flags 0x20, 0x40, 0x200, 0x80, 0x100);
+- the faces differ in culling, lighting or lit material, or there are more than 8 direction and point lights;
+- the faces' places, normals, texture places or colours have changed since the model was made. That model is removed, and
+  those faces are left alone until the mesh is released.
+
+See-through faces, flat meshes and sprites never reach it. `rs64_mesh_uncover` removes a mesh's models when the game rewrites
+a kept list, and `rs64_mesh_forget` when a mesh is released, or an object file is freed or loaded over the same memory.
+
+**Lighting and fog** are in the vertex shader and copy `lit_faces.c` and `rs64_gfx_fog_alpha`. Lights go in the list just
+before the mark (`model_lights.c`), in the mesh's own space. **Glow** draws models for depth, and the **sun's** two depth maps
+draw them as casters without culling, as they do faces.
+
+`gles\/model.c` uploads a model when it is first drawn and again after a lost context, and deletes its buffers three pictures
+after the last one that used it, once it has been removed.
+
+The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each model from the mesh's own faces at run time.
 
 ### Render size
 
@@ -710,7 +747,8 @@ it.
 | `screens.c` | `--screen <name>`: boot straight to one menu screen or cutscene and hold it |
 | `bars.c` | `--paint-bars`: paint the widescreen side bars magenta |
 | `draw_survey.c`, `draw_survey_run.c` | `RS64_DRAW_SURVEY`: what kinds of draws make up each picture |
-| `extra_triangles.c` | `RS64_EXTRA_TRIANGLES`: a made-up mesh over each mission frame, to time the drawing path |
+| `extra_triangles.c` | `RS64_EXTRA_TRIANGLES`: a made-up mesh over each mission frame, to time the drawing path; one stored model when `RS64_STATIC_MODELS` is on |
+| `static_models.c` | `RS64_STATIC_MODELS`: turns on the static model path, with models made from the game's own meshes at run time |
 | `timing_flags.c` | `--mission` and `--fixed-step` for the Android command-line `rs64` |
 | `draw_limits.c` | `RS64_DRAW_LIMITS`: peak use of the buffers a longer draw distance fills |
 | `state_print.c` | `RS64_MISSION_STATE`: per-frame state hashes, to compare two builds |

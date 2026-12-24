@@ -471,6 +471,7 @@ s32 enqueueMeshForDeferredRelease(struct meshdef1 *mesh) {
     struct MeshReleaseEntry *e;
     u32 idx;
 
+    rs64_mesh_forget(mesh, sizeof(*mesh));
     if (mesh->flags & 0x10) {
     idx = gMeshReleaseQueueCount;
     if (idx < 0x40) {
@@ -2142,6 +2143,7 @@ s32 renderLitTexturedMeshFaces(f32 (*world)[3] UNUSED, f32 (*inv)[3], struct Sce
     Gfx *newV;
 
     mesh->frame = gFrameRenderState.renderFrame;
+    rs64_mesh_uncover(mesh);
     for (i = 0; i < 0x20; i++) {
         gLightCacheValidMask[i] = 0;
     }
@@ -2367,6 +2369,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
                 } else {
                     gSPClearGeometryMode(gDisplayListHead++, 0x200);
                 }
+                rs64_mesh_cover(mesh, node, ctx);
                 prev = ~node->face->flags;
                 do {
                     prev = emitTexturedFaceDl(node->face, (struct FaceMeshCtx *)mesh, prev, (intptr_t)ctx);

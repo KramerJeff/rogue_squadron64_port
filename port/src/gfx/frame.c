@@ -36,6 +36,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->sun.on = 0;
     f->cast_count = 0;
     f->cast_vertex_count = 0;
+    f->model_count = 0;
     f->vi.valid = 0;
     f->open_state = NULL;
 }
@@ -70,6 +71,29 @@ Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f) {
     return &f->draws[f->draw_count++];
 }
 
+Rs64GfxModelView *rs64_gfx_frame_add_model(Rs64GfxFrame *f) {
+    f->models = grow(f->models, &f->model_cap, f->model_count + 1, sizeof(*f->models));
+    return &f->models[f->model_count++];
+}
+
+static Rs64GfxDraw *add_cast_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
+    Rs64GfxDraw *d;
+
+    f->casts = grow(f->casts, &f->cast_cap, f->cast_count + 1, sizeof(*f->casts));
+    d = &f->casts[f->cast_count++];
+    *d = *proto;
+    d->first_vertex = f->cast_vertex_count;
+    d->vertex_count = 0;
+    return d;
+}
+
+Rs64GfxDraw *rs64_gfx_frame_add_model_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
+    Rs64GfxDraw *d = add_cast_draw(f, proto);
+
+    d->model = f->model_count;
+    return d;
+}
+
 Rs64GfxVertex *rs64_gfx_frame_add_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
     Rs64GfxDraw *d = f->cast_count != 0 ? &f->casts[f->cast_count - 1] : NULL;
     Rs64GfxDraw same = *proto;
@@ -80,11 +104,7 @@ Rs64GfxVertex *rs64_gfx_frame_add_cast(Rs64GfxFrame *f, const Rs64GfxDraw *proto
         same.vertex_count = d->vertex_count;
     }
     if (d == NULL || memcmp(&same, d, sizeof(same)) != 0) {
-        f->casts = grow(f->casts, &f->cast_cap, f->cast_count + 1, sizeof(*f->casts));
-        d = &f->casts[f->cast_count++];
-        *d = *proto;
-        d->first_vertex = f->cast_vertex_count;
-        d->vertex_count = 0;
+        d = add_cast_draw(f, proto);
     }
     f->cast_vertices = grow(f->cast_vertices, &f->cast_vertex_cap, f->cast_vertex_count + 3, sizeof(*f->cast_vertices));
     v = &f->cast_vertices[f->cast_vertex_count];

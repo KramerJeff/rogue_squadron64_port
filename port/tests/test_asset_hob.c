@@ -10,6 +10,14 @@ void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size);
 }
 
+static const void *forgotten;
+static unsigned int forgotten_size;
+
+void rs64_mesh_forget(const void *from, unsigned int size) {
+    forgotten = from;
+    forgotten_size = size;
+}
+
 #include "rs64_test.h"
 #include "fixtures.h"
 
@@ -105,6 +113,7 @@ TEST(test_hob) {
     u8 *p;
     u32 block;
     check(h != NULL, "hob_loaded");
+    check(forgotten == h && forgotten_size > FILE_SIZE, "hob_forgets_the_models_of_the_last_one");
     if (h == NULL) {
         return;
     }
