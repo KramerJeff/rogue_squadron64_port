@@ -17,6 +17,7 @@ typedef struct {
 static const SettingInfo infos[RS64_SET_COUNT] = {
     {"resolution", "RESOLUTION", 2, {"full", "n64", 0}, {"FULL", "N64", 0}},
     {"anti_aliasing", "ANTI-ALIASING", 3, {"off", "2x", "4x"}, {"OFF", "2X", "4X"}},
+    {"supersampling", "SUPERSAMPLING", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"widescreen", "WIDESCREEN", 3, {"off", "16:9", "fill"}, {"OFF", "16:9", "FILL"}},
     {"frame_rate", "FRAME RATE", 2, {"30", "60", 0}, {"30", "60", 0}},
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},

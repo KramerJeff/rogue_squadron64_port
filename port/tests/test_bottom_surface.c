@@ -91,6 +91,11 @@ unsigned int rs64_gles_framebuffer(void) {
 void rs64_gles_context_lost(void) {
 }
 
+int rs64_gles_supersample_set(int on) {
+    (void)on;
+    return 0;
+}
+
 int rs64_gles_msaa_set(int setting) {
     (void)setting;
     return 0;
