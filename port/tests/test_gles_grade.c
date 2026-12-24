@@ -100,7 +100,13 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double corellia[] = {0.05, 1.0, 0.74, 0, 0.84, 0.98, 1.28, 0.96, 1.0, 1.06};
     static const double barkhesh[] = {0.15, 1.25, 0.88, 0.9, 1.0, 1.0, 1.0, 1.05, 1.01, 0.94};
     static const double nonnah[] = {0.50, 1.15, 0.95, 0, 1.02, 0.96, 1.08, 1.05, 0.97, 1.16};
-    const double *n = look == 1 ? mos : look == 4 ? corellia : look == 2 ? barkhesh : look == 3 ? nonnah : hoth;
+    static const double gerrard[] = {0.30, 1.20, 0.82, 0, 0.84, 0.90, 1.28, 1.10, 0.97, 0.92};
+    const double *n = look == 1   ? mos
+                      : look == 2 ? barkhesh
+                      : look == 3 ? nonnah
+                      : look == 4 ? corellia
+                      : look == 5 ? gerrard
+                                  : hoth;
     double o[3];
     double luma;
     double blue = n[3] * smooth(-0.05, 0.2, (in[2] - in[0]) / 255.0);
@@ -169,17 +175,17 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_five_levels) {
+TEST(looks_exist_for_six_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 5, "looks: five levels have one");
+    check(found == 6, "looks: six levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
-              rs64_grade_for(4) != NULL && rs64_grade_for(19) != NULL,
-          "looks: levels 0, 1, 2, 3 and 18");
+              rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(19) != NULL,
+          "looks: levels 0, 1, 2, 3, 4 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -224,6 +230,22 @@ TEST(nonnah_loses_its_green_cast) {
     check(hud_kept(SIZE), "nonnah: the 2D keeps its colour");
 }
 
+TEST(gerrard_has_violet_shadows_and_a_fiery_sky) {
+    static const u8 ground[3] = {60, 48, 44};
+    static const u8 sunset[3] = {230, 160, 95};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, ground, 5);
+    render();
+    check(graded(SIZE, ground, 5), "gerrard: the ground follows the formula");
+    check(p[2] > p[1], "gerrard: the dark ground turns violet");
+    check(hud_kept(SIZE), "gerrard: the 2D keeps its colour");
+    scene_and_hud(SIZE, sunset, 5);
+    render();
+    check(graded(SIZE, sunset, 5), "gerrard: the sky follows the formula");
+    check(p[0] > sunset[0], "gerrard: the sunset is stronger");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -246,6 +268,9 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 3);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: nonnah");
+    scene_and_hud(SIZE, black, 5);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: gerrard");
 }
 
 TEST(no_look_changes_nothing) {

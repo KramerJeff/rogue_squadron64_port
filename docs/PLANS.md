@@ -234,7 +234,7 @@ Never stretch a picture, logo or text. The original stays pixel-exact in the mid
 **Status: for review; partly done.** Written 2026-12-20 for the owner, updated 2026-12-21 and 2026-12-22. The owner
 answered its open questions (below) but has not approved the plan as a whole; on 2026-12-23 they approved a first
 version of [colour grading](#3-colour-grading), the water and the glow. Built so far: full screen everywhere
-(milestone W0), the LOOK page of the settings panel, colour grading for levels 0, 1, 2, 3 and 18, and the LOOK TOGGLE button.
+(milestone W0), the LOOK page of the settings panel, colour grading for levels 0, 1, 2, 3, 4 and 18, and the LOOK TOGGLE button.
 
 **Intent:** the polish roadmap makes the same game cleaner. This is the next step: the original art and levels, lit
 and finished the way a 2026 remaster would be. Glowing lasers and engines, smooth per-pixel lighting with highlights
@@ -620,7 +620,7 @@ today's drawing at 1920x1080, so 60 fps holds with room for Fill (2400x1080) and
 |---|---|---|---|
 | W0 Full screen | Item 0 | No black bars on any screen at 16:9 and FILL, and a swipe that covers the display | Built; owner check of every screen at FILL still owed |
 | R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the texture memory cap | Nothing changes yet; the LOOK page exists. Proves the defaults are untouched | LOOK page built; a survey tool exists; the rest not started |
-| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Colour grading for levels 0, 1, 2, 3 and 18 and the toggle built; the rest not started |
+| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Colour grading for levels 0, 1, 2, 3, 4 and 18 and the toggle built; the rest not started |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted | Not started |
 | R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack | Not started as a milestone; the owner has a Tatooine pack |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at | Not started |
