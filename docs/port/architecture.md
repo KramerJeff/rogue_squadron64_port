@@ -381,7 +381,8 @@ horizon").
 ### Other picture settings
 
 - **Anti-aliasing** (`msaa.c`): 3D is drawn into a multisampled buffer and resolved before anything reads it, so
-  screenshots and the panel are unaffected. Off means no extra buffer.
+  screenshots and the panel are unaffected. Off means no extra buffer. At 2x and 4x the edges inside cut-out textures
+  are smoothed too: `shader.c` gives each edge pixel a share of its samples (`GL_SAMPLE_ALPHA_TO_COVERAGE`).
 - **Texture filter** (`gfx/mips.c`): SHARP gives ground, ships and buildings smaller copies of their textures so they
   shimmer less far away. N64, the default, draws as before.
 

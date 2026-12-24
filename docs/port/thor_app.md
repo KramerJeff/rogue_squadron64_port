@@ -370,6 +370,7 @@ ignored) shows:
 
 The settings panel's ANTI-ALIASING row (OFF, 2X, 4X; `anti_aliasing=off|2x|4x` in `settings.ini`) draws the game
 frame multisampled and resolves it before it is shown (decisions.md, "Anti-aliasing"). OFF draws exactly as before.
+At 2X and 4X the edges inside cut-out textures (lattice towers, grates, foliage) are smoothed as well.
 
 ### Measured (2026-12-20, command line, not the app)
 
@@ -391,6 +392,8 @@ The 4x screenshot shows demo 0 drawn correctly with smooth edges.
 1. In the app, open the panel (Select), turn FRAME TIMES on and ANTI-ALIASING to 4X, close it and fly level 0.
 2. Edges of the craft and the hills should be smooth, and the readout's AVG should stay under 33 ms.
 3. Set 2X and OFF in turn; OFF should look exactly as before.
+4. Fly level 18 (Hoth) at 4X, close to the lattice towers: their struts should have soft, even edges with no dotted
+   pattern. Then the same on level 10.
 
 ## Controls
 

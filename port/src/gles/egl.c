@@ -150,6 +150,7 @@ void rs64_gles_context_lost(void) {
     fbo = 0;
     colour_rb = 0;
     depth_rb = 0;
+    rs64_gles_msaa_forget();
     rs64_gles_draw_forget();
     rs64_gles_grade_forget();
     rs64_gles_shader_forget();

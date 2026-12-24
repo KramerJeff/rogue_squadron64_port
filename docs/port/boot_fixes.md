@@ -1000,3 +1000,9 @@ so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_
 | `src/main/npc_cues_emitters.c` | `struct EffectSource` leaves room for the six pointers at the start of `struct SprayState` | `damageNpcsInRadius` read a bomb's centre, radius and strength 24 bytes too early, so a blast lay near the map's origin, not at the bomb, with its fall speed as radius: a target 1 unit from the bomb took 0 damage | `test_game_hit_msg` (`bomb_blast_hurts_what_is_near_the_bomb`) |
 | `src/main/npc_cues_emitters.c` | `SprayInitMsg.kind` is the 32-bit number the sender writes | it was read as the number's last byte, the high one here, so every bomb had kind 0 (N64 8 for the player and wingmen, 9 for TIEs). Bombs of kind 8 exploded with sound 0x6E instead of 0x21, and a direct hit drew the sparks and red shield flash of a laser | `test_game_hit_msg` (`bombs_know_whose_they_are`) |
 | `src/main/npc_slots.c` | `ChildSpawnMsgView.attach` is the 32-bit number the sender writes | the handler read its high half, always 0, so the lock-on points of AT-ATs (body and head) and of the power generator's eight coils all sat at the model's first attach point | `test_game_child_npc` |
+
+## Black picture after a lost GL context (2026-12-23)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/gles/msaa.c`, `egl.c` | `rs64_gles_context_lost` also forgets the multisampled framebuffer | with ANTI-ALIASING on, the new context kept using the old one's framebuffer name, so the game picture was black until the setting or the picture size changed | `test_gles_rebuild` (`context_loss_rebuilds_the_anti_aliased_picture`) |

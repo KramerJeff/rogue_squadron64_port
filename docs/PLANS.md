@@ -12,15 +12,16 @@ Written 2026-12-23 from the plans and specs that this file replaces. Dates are t
 1. [Rules for every enhancement](#rules-for-every-enhancement)
 2. [Play-through (milestone 8)](#play-through-milestone-8)
 3. [Polish roadmap: what is left](#polish-roadmap-what-is-left)
-4. [Wider art for the title, menu and results backdrops](#wider-art-for-the-title-menu-and-results-backdrops)
-5. [Remaster look](#remaster-look)
-6. [Replacement ship models](#replacement-ship-models)
-7. [Enhancement ideas](#enhancement-ideas)
-8. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
-9. [Thor app and release](#thor-app-and-release)
-10. [Game code: names and format converters](#game-code-names-and-format-converters)
-11. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
-12. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
+4. [Smoother edges: cut-outs and supersampling](#smoother-edges-cut-outs-and-supersampling)
+5. [Wider art for the title, menu and results backdrops](#wider-art-for-the-title-menu-and-results-backdrops)
+6. [Remaster look](#remaster-look)
+7. [Replacement ship models](#replacement-ship-models)
+8. [Enhancement ideas](#enhancement-ideas)
+9. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
+10. [Thor app and release](#thor-app-and-release)
+11. [Game code: names and format converters](#game-code-names-and-format-converters)
+12. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
+13. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
 
 Status words used below: **approved** (the owner said yes), **for review** (written, waiting for the owner),
 **idea only** (nobody has approved it), **partly done** (some of it is built; the section says what is left),
@@ -127,6 +128,104 @@ Filtering them is a possible later step; nobody has asked for it.
 ### Left for later by the roadmap
 
 - Moving menu text out to the edges of a wide picture. Menus and text do not move today.
+
+## Smoother edges: cut-outs and supersampling
+
+**Status: approved by the owner on 2026-12-23; partly done.** Smooth cut-outs are built (they are part of 2X and 4X), and
+so is the fix for the black picture after a lost GL context. Supersampling is left. Both parts were tried in
+a throwaway copy that day on desktop (Mesa's software renderer, 640x480); nothing has run on the Thor.
+
+**Goal.** Two gaps in ANTI-ALIASING. It smooths the edges of models but not the edges inside a cut-out texture
+(lattice towers, grates, foliage), and it does nothing for detail thinner than a pixel.
+
+- **Smooth cut-outs** (alpha-to-coverage): with ANTI-ALIASING at 2X or 4X, a cut-out's edge covers part of a pixel's
+  samples instead of all or none.
+- **Supersampling:** the game picture is drawn at twice the width and height, then averaged down.
+
+### What the trial showed
+
+- **Cut-outs are the easy case.** Over the first 300 mission frames of all 20 levels, every cut-out draw was opaque
+  (no `FORCE_BL`), tested and wrote depth, and cut at half alpha (`G_AC_THRESHOLD`, blend alpha 0x80). None used
+  `G_AC_DITHER`. Level 10 has the most, then 18.
+- **On Hoth's lattice towers (level 18)** smooth cut-outs soften the edges, a modest gain. Supersampling is the bigger
+  one: it brings back struts that are missing at OFF and at 4X. The two work together.
+- **Separate runs stop on slightly different frames**, so two in-flight screenshots cannot be compared pixel by pixel.
+  The tests below draw fixed frames or use a still screen.
+
+### Choices (Claude's, for the owner to correct)
+
+| Choice | Why | Instead of |
+|---|---|---|
+| Smooth cut-outs get no row; they are part of 2X and 4X | They need the samples, and nobody would want jagged cut-outs with anti-aliasing on. OFF stays exactly as it is | A CUT-OUTS row that does nothing at OFF |
+| SUPERSAMPLING is its own GRAPHICS row, OFF (default) or ON | It works with ANTI-ALIASING at any value | An `8x` value of ANTI-ALIASING, which would hide which of the two costs the time |
+| Only 2x in each direction | An exact 2x2 average needs one `glBlitFramebuffer` with `GL_LINEAR` and no shader. 1.5x weighs pixels unevenly and blurs the HUD | A list of factors |
+| The 2D is supersampled too | 3D and 2D share one picture until the remaster's "2D boundary" is built | Waiting for that work |
+| Both rows can be on together | The desktop has room for it. The Thor's owner check decides what to recommend there | Capping one when the other is on |
+
+### Cost
+
+At 1920x1080, supersampling shades four times the pixels. Extra memory: about 66 MB for the big picture, about 265 MB
+if ANTI-ALIASING is at 4X too, and 25 MB more for the colour grading copy. GPU time on the Thor is unknown; the
+baseline it needs is step 4 of [Before R0 starts](#before-r0-starts). Smooth cut-outs should cost almost nothing.
+
+### Tasks
+
+Each task writes its test first and sees it fail. All new GL calls go through `RS64_GL`. No game code changes.
+
+**1. The supersampled target.**
+
+- Tests, in a new `test_gles_supersample.c` (unit, added next to `test_gles_msaa`):
+  - OFF adds no framebuffer: `rs64_gles_draw_framebuffer()` is still `rs64_gles_framebuffer()`.
+  - ON: `rs64_gles_size` and `rs64_gles_read_rgba` keep the output size, a flat colour reads back exactly, and a slanted
+    edge has part-covered pixels with ANTI-ALIASING off.
+  - A one-pixel checkerboard at the big size reads back as even grey, which proves the 2x2 average.
+  - ON with 4X, ON with colour grading, a resize, ON to OFF and back, and a lost context each draw correctly.
+  - A size over the GL limit falls back to OFF and still draws.
+- New `port/src/gles/supersample.c`, shaped like `msaa.c` (the build picks it up by itself). It owns an RGBA8 and
+  DEPTH_COMPONENT24 pair at twice the output size:
+  - `rs64_gles_supersample_set(int on)` builds or frees it, then calls `rs64_gles_msaa_resize` with the draw size.
+  - `rs64_gles_supersample_resize`, `_resolve` and `_forget`, as in `msaa.c`.
+  - `rs64_gles_draw_size(int *w, int *h)` gives the size the game picture is drawn at.
+  - `rs64_gles_scene_framebuffer()` gives the big framebuffer when ON, else `rs64_gles_framebuffer()`.
+  - It checks `GL_MAX_RENDERBUFFER_SIZE`, `GL_MAX_TEXTURE_SIZE` (grading copies into a texture) and `glGetError` for
+    out of memory. On failure it prints one line and stays OFF.
+- `msaa.c` uses `rs64_gles_scene_framebuffer` and `rs64_gles_draw_size` where it uses `rs64_gles_framebuffer` and
+  `rs64_gles_size`. `rs64_gles_target_init` resizes the supersampled target before the multisampled one.
+- `rs64_gles_draw_frame` passes the draw size to `draw_into`, which ends with the multisample resolve and then the
+  supersample resolve. The order is: draw, grade, resolve samples, average down.
+- Everything that reads the finished picture (the window, screenshots, the panel, `follow_aspect`) keeps using
+  `rs64_gles_size` and does not change. The bottom screen is not supersampled.
+
+**2. The setting.**
+
+- Tests: `test_settings.c` (starts OFF, label, both values, a bad value and a file without the key mean OFF),
+  `test_panel.c` (right gives ON at once, left gives OFF), and a new `supersampling.cmake`, copied from
+  `texture_filter.cmake` and added beside it in `port/CMakeLists.txt`: on the still cutscene screen, no key draws the same picture as `off`, and `on` does not.
+- `settings.h` and `settings.c`: `RS64_SET_SUPERSAMPLING` straight after `RS64_SET_ANTI_ALIASING`, with
+  `RS64_SS_OFF` and `RS64_SS_ON`, key `supersampling=off|on`, label SUPERSAMPLING. The panel has room for the row.
+- `present.c`: `follow_supersampling`, called from `follow_size` just before `follow_anti_aliasing`. It works live.
+- `test_present_lifecycle.c` and `test_bottom_surface.c` stub the GL layer and need a stub for the new function.
+
+**3. Documents and checks.**
+
+- Rulings in [`port/decisions.md`](port/decisions.md), "Anti-aliasing".
+- `port/architecture.md` (file table, picture section, settings key), `port/thor_app.md` (the row and an owner check)
+  and the feature list in `port/README.md`.
+- New guesses in `ISSUES.md`: supersampling keeps 60 fps on the Thor; the HUD and text look right when averaged down.
+- Run the unit tests, `golden_title`, `texture_filter`, `look_grading`, `look_n64_same_picture`, `supersampling` and the
+  Android build; then the one full run before the commit.
+- **Owner check on the Thor:** Hoth (level 18), the lattice towers, and level 10. Compare
+  SUPERSAMPLING ON with ANTI-ALIASING at OFF, 2X and 4X, with `RS64_PERF=1` GPU times for each. If ON cannot hold
+  60 fps, it stays as an option and the docs say so.
+
+### Order, size and later work
+
+The three tasks are one medium pull request. It does not wait for the remaster look.
+When its scene target is built (R0, step 4), the averaging down stays the last step before the 2D.
+
+Left out: FXAA and SMAA (they blur the HUD while 2D shares the picture), TAA and FSR 2 (they need per-object motion the
+port does not have), and smaller copies of cut-out textures for the distance (its own row under
+[Enhancement ideas](#enhancement-ideas); smooth cut-outs do not replace it).
 
 ## Wider art for the title, menu and results backdrops
 
