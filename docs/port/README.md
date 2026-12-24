@@ -70,7 +70,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`decisions.md`](decisions.md) | Every ruling made while building the port: decision, reason, cost if wrong. Add new rulings here |
 | [`boot_fixes.md`](boot_fixes.md) | Every game-code change the port needed, with its reason and its test. Add new fixes here |
 | [`perf_baseline.md`](perf_baseline.md) | Performance numbers measured on 2026-12-20, before the speed-up work |
-| [`shadow_notes.md`](shadow_notes.md) | What the sun shadow mockup of 2026-12-24 showed, and the facts needed to build real shadows |
+| [`shadow_notes.md`](shadow_notes.md) | What the sun shadow and ambient occlusion mockups of 2026-12-24 showed, and the facts needed to build them |
 | [`for_decomp.md`](for_decomp.md) | Struct field names the port worked out, for the decomp to take back |
 
 **Generated (do not edit by hand)**

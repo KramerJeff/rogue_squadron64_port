@@ -497,6 +497,7 @@ for this item. Left over:
 - **Data:** baked AO tables (generated locally from the ROM's models, kept with the pack). SSAO needs only depth.
 - **Game code changes:** none. **Thor cost:** baked: nil. SSAO: 1.0 to 1.8 ms.
 - **Risk:** low for baked; medium for SSAO (halos around craft against the sky). **Size:** M each.
+- **Notes from a mockup:** [`port/shadow_notes.md`](port/shadow_notes.md#ambient-occlusion). Live looked better than baked.
 
 #### 10. Sun shadows
 
