@@ -343,6 +343,35 @@ class HdUpscaleTest(unittest.TestCase):
             self.assertLessEqual(seam["b"], 2)
             self.assertEqual(hd.main(["x", "--src", src, "--dst", os.path.join(d, "b"), "--verify"]), 0)
 
+    def test_tiles_finished_for_another_sheet_are_kept_and_the_rest_join_them(self):
+        hd = self.hd
+        sheet, images = self.cut_sheet()
+        shared = dict(sheet, flipbook={"t01.png": ["m1.png"], "t02.png": ["n1.png"]}, fixed=["t01.png"])
+        images = {**images, "m1.png": images["t01.png"].copy(), "n1.png": images["t02.png"].copy()}
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "png"), os.path.join(d, "out")
+            os.makedirs(src)
+            os.makedirs(dst)
+            for k, v in images.items():
+                Image.fromarray(v, "RGBA").save(os.path.join(src, k))
+            kept = {}
+            for i, k in enumerate(("t01.png", "m1.png")):
+                kept[k] = np.asarray(Image.fromarray(images[k], "RGBA").resize((32, 32), 0)).copy()
+                kept[k][..., 0] = 60 + 90 * i
+                Image.fromarray(kept[k], "RGBA").save(os.path.join(dst, k))
+            with open(os.path.join(d, "s.json"), "w") as f:
+                json.dump({"sheets": [shared]}, f)
+            self.assertEqual(hd.main(["x", "--src", src, "--method", "lanczos", "--dst", dst, "--layout",
+                                      os.path.join(d, "s.json")]), 0)
+
+            def px(name):
+                return np.asarray(Image.open(os.path.join(dst, name))).astype(int)
+
+            for k, v in kept.items():
+                self.assertTrue(np.array_equal(px(k), v), k)
+            self.assertLessEqual(abs(px("t02.png")[:, :4] - px("t01.png")[:, -4:]).max(), 2)
+            self.assertLessEqual(abs(px("n1.png")[:, :4] - px("m1.png")[:, -4:]).max(), 2)
+
     def test_every_picture_of_a_flipbook_is_joined_and_the_still_tiles_are_kept(self):
         hd = self.hd
         sheet, images = self.cut_sheet()
