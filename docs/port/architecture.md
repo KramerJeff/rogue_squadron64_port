@@ -333,6 +333,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 |---|---|
 | `draw.c` | Draws a frame: vertex upload, state changes, texture cache, scissors, side bars |
 | `shader.c` | Builds a shader per combiner and blender mode on demand, cached by mode |
+| `warm.c` | Builds the 16 shaders most missions use before the first picture, so none is built as a level starts |
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
@@ -536,7 +537,7 @@ command line overrides a setting for that run and is not written back.
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
 | `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
-| `look_grading` | `off`, `on` | Colour grading on levels 0, 1, 2, 3 and 18; read at `custom` |
+| `look_grading` | `off`, `on` | Colour grading on levels 0 to 5 and 18; read at `custom` |
 | `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
@@ -628,8 +629,8 @@ Source: `port/src/mission_hooks.c`, `port/src/first_demo.c`, `port/src/frame_rat
 menus (`--input`), and `--mission`, which after the save loads makes the same calls the game's own level loop makes.
 `--complete-mission` calls the game's own "mission complete" request at a chosen frame, because live flight is not
 repeatable and a scripted full mission would be long and fragile; everything after the objectives then runs
-unchanged. `--fixed-step` makes every mission frame take a fixed time so runs repeat. These options do not exist in
-Android builds. A scripted path never pokes game state to get past a menu.
+unchanged. `--fixed-step` makes every mission frame take a fixed time so runs repeat. Of these, the Android
+command-line `rs64` has only `--mission` and `--fixed-step` (`port/src/debug/timing_flags.c`), and the app has none. A scripted path never pokes game state to get past a menu.
 
 **Frame rate.** The FRAME RATE setting's 60 runs the game loop at 60 in flight, by letting a frame show every
 retrace; cutscenes, menus and speech stay at 30. Frames are not blended, and how fast the world moves does not
@@ -709,6 +710,8 @@ it.
 | `screens.c` | `--screen <name>`: boot straight to one menu screen or cutscene and hold it |
 | `bars.c` | `--paint-bars`: paint the widescreen side bars magenta |
 | `draw_survey.c`, `draw_survey_run.c` | `RS64_DRAW_SURVEY`: what kinds of draws make up each picture |
+| `extra_triangles.c` | `RS64_EXTRA_TRIANGLES`: a made-up mesh over each mission frame, to time the drawing path |
+| `timing_flags.c` | `--mission` and `--fixed-step` for the Android command-line `rs64` |
 | `draw_limits.c` | `RS64_DRAW_LIMITS`: peak use of the buffers a longer draw distance fills |
 | `state_print.c` | `RS64_MISSION_STATE`: per-frame state hashes, to compare two builds |
 | `mission_event.c`, `mission_event_run.c` | `RS64_MISSION_EVENT`: set a mission counter or start a cutscene camera at a frame |

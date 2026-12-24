@@ -100,9 +100,18 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double corellia[] = {0.05, 1.0, 0.74, 0, 0.84, 0.98, 1.28, 0.96, 1.0, 1.06};
     static const double barkhesh[] = {0.15, 1.25, 0.88, 0.9, 1.0, 1.0, 1.0, 1.05, 1.01, 0.94};
     static const double nonnah[] = {0.50, 1.15, 0.95, 0, 1.02, 0.96, 1.08, 1.05, 0.97, 1.16};
-    const double *n = look == 1 ? mos : look == 4 ? corellia : look == 2 ? barkhesh : look == 3 ? nonnah : hoth;
+    static const double gerrard[] = {0.30, 1.20, 0.82, 0, 0.84, 0.90, 1.28, 1.10, 0.97, 0.92};
+    static const double jade_moon[] = {0.15, 1.35, 0.74, 0, 0.98, 0.96, 1.02, 1.14, 1.03, 0.82};
+    const double *n = look == 1   ? mos
+                      : look == 2 ? barkhesh
+                      : look == 3 ? nonnah
+                      : look == 4 ? corellia
+                      : look == 5 ? gerrard
+                      : look == 6 ? jade_moon
+                                  : hoth;
     double o[3];
     double luma;
+    double lit = look == 6 ? smooth(0.03, 0.12, fmax(in[0], fmax(in[1], in[2])) / 255.0) : 1;
     double blue = n[3] * smooth(-0.05, 0.2, (in[2] - in[0]) / 255.0);
     int i;
 
@@ -114,7 +123,7 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     for (i = 0; i < 3; i++) {
         double tint = n[4 + i] + (n[7 + i] - n[4 + i]) * smooth(0.1, 0.8, luma);
         tint += (1 - tint) * blue;
-        out[i] = (int)lround(255 * fmin(1, fmax(0, (luma + (o[i] - luma) * n[1]) * tint)));
+        out[i] = (int)lround(in[i] * (1 - lit) + 255 * lit * fmin(1, fmax(0, (luma + (o[i] - luma) * n[1]) * tint)));
     }
 }
 
@@ -169,17 +178,18 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_five_levels) {
+TEST(looks_exist_for_seven_levels) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 5, "looks: five levels have one");
+    check(found == 7, "looks: seven levels have one");
     check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
-              rs64_grade_for(4) != NULL && rs64_grade_for(19) != NULL,
-          "looks: levels 0, 1, 2, 3 and 18");
+              rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
+              rs64_grade_for(19) != NULL,
+          "looks: levels 0 to 5 and 18");
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -224,6 +234,46 @@ TEST(nonnah_loses_its_green_cast) {
     check(hud_kept(SIZE), "nonnah: the 2D keeps its colour");
 }
 
+TEST(gerrard_has_violet_shadows_and_a_fiery_sky) {
+    static const u8 ground[3] = {60, 48, 44};
+    static const u8 sunset[3] = {230, 160, 95};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, ground, 5);
+    render();
+    check(graded(SIZE, ground, 5), "gerrard: the ground follows the formula");
+    check(p[2] > p[1], "gerrard: the dark ground turns violet");
+    check(hud_kept(SIZE), "gerrard: the 2D keeps its colour");
+    scene_and_hud(SIZE, sunset, 5);
+    render();
+    check(graded(SIZE, sunset, 5), "gerrard: the sky follows the formula");
+    check(p[0] > sunset[0], "gerrard: the sunset is stronger");
+}
+
+TEST(jade_moon_is_lit_under_a_black_sky) {
+    static const u8 night_sky[3] = {6, 6, 7};
+    static const u8 dusk_edge[3] = {14, 17, 19};
+    static const u8 ground[3] = {22, 32, 42};
+    static const u8 lamp[3] = {200, 200, 170};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, night_sky, 6);
+    render();
+    check(pixel_near(SIZE, 48, 6, 6, 7, 0), "jade moon: the black sky stays as it was");
+    scene_and_hud(SIZE, dusk_edge, 6);
+    render();
+    check(graded(SIZE, dusk_edge, 6), "jade moon: the darkest ground is graded in part");
+    scene_and_hud(SIZE, ground, 6);
+    render();
+    check(graded(SIZE, ground, 6), "jade moon: the ground follows the formula");
+    check(p[2] > ground[2] + 10, "jade moon: the ground is brighter");
+    check(hud_kept(SIZE), "jade moon: the 2D keeps its colour");
+    scene_and_hud(SIZE, lamp, 6);
+    render();
+    check(graded(SIZE, lamp, 6), "jade moon: the lamps follow the formula");
+    check(p[0] - p[2] > lamp[0] - lamp[2], "jade moon: the lamps turn amber");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -246,10 +296,16 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 3);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: nonnah");
+    scene_and_hud(SIZE, black, 5);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: gerrard");
+    scene_and_hud(SIZE, black, 6);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: jade moon");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 6, 255};
+    static const u8 looks[] = {0, 7, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {

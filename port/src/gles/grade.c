@@ -6,11 +6,13 @@
 #include "gles.h"
 #include "grade.h"
 
-static const Rs64Grade mos_eisley = {0.385f, 1.09f, 1.045f, 0.95f, {1.02f, 0.97f, 0.93f}, {1.07f, 1.0f, 0.88f}};
-static const Rs64Grade barkhesh = {0.15f, 1.25f, 0.88f, 0.9f, {1.0f, 1.0f, 1.0f}, {1.05f, 1.01f, 0.94f}};
-static const Rs64Grade nonnah = {0.50f, 1.15f, 0.95f, 0.0f, {1.02f, 0.96f, 1.08f}, {1.05f, 0.97f, 1.16f}};
-static const Rs64Grade corellia = {0.05f, 1.0f, 0.74f, 0.0f, {0.84f, 0.98f, 1.28f}, {0.96f, 1.0f, 1.06f}};
-static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}};
+static const Rs64Grade mos_eisley = {0.385f, 1.09f, 1.045f, 0.95f, {1.02f, 0.97f, 0.93f}, {1.07f, 1.0f, 0.88f}, 0.0f};
+static const Rs64Grade barkhesh = {0.15f, 1.25f, 0.88f, 0.9f, {1.0f, 1.0f, 1.0f}, {1.05f, 1.01f, 0.94f}, 0.0f};
+static const Rs64Grade nonnah = {0.50f, 1.15f, 0.95f, 0.0f, {1.02f, 0.96f, 1.08f}, {1.05f, 0.97f, 1.16f}, 0.0f};
+static const Rs64Grade corellia = {0.05f, 1.0f, 0.74f, 0.0f, {0.84f, 0.98f, 1.28f}, {0.96f, 1.0f, 1.06f}, 0.0f};
+static const Rs64Grade gerrard = {0.30f, 1.20f, 0.82f, 0.0f, {0.84f, 0.90f, 1.28f}, {1.10f, 0.97f, 0.92f}, 0.0f};
+static const Rs64Grade jade_moon = {0.15f, 1.35f, 0.74f, 0.0f, {0.98f, 0.96f, 1.02f}, {1.14f, 1.03f, 0.82f}, 0.12f};
+static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}, 0.0f};
 
 static const char *const vertex_source =
     "#version 300 es\n"
@@ -26,6 +28,7 @@ static const char fragment_source[] =
     "uniform vec4 u_curve;\n"
     "uniform vec3 u_shadow;\n"
     "uniform vec3 u_light;\n"
+    "uniform float u_night;\n"
     "out vec4 colour;\n"
     "void main() {\n"
     "    vec3 c = texelFetch(u_scene, ivec2(gl_FragCoord.xy), 0).rgb;\n"
@@ -34,12 +37,15 @@ static const char fragment_source[] =
     "    float luma = dot(o, vec3(0.2126, 0.7152, 0.0722));\n"
     "    vec3 tint = mix(u_shadow, u_light, smoothstep(0.1, 0.8, luma));\n"
     "    tint = mix(tint, vec3(1.0), u_curve.w * smoothstep(-0.05, 0.2, c.b - c.r));\n"
-    "    colour = vec4(clamp((luma + (o - luma) * u_curve.y) * tint, 0.0, 1.0), 1.0);\n"
+    "    vec3 graded = clamp((luma + (o - luma) * u_curve.y) * tint, 0.0, 1.0);\n"
+    "    float brightest = max(c.r, max(c.g, c.b));\n"
+    "    float lit = u_night > 0.0 ? smoothstep(0.25 * u_night, u_night, brightest) : 1.0;\n"
+    "    colour = vec4(mix(c, graded, lit), 1.0);\n"
     "}\n";
 
 static struct {
     GLuint program, vao, fbo, texture;
-    GLint curve, shadow, light;
+    GLint curve, shadow, light, night;
     int width, height;
     int failed;
 } pass;
@@ -54,6 +60,10 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
             return &nonnah;
         case 4:
             return &corellia;
+        case 5:
+            return &gerrard;
+        case 6:
+            return &jade_moon;
         case 19:
             return &hoth;
         default:
@@ -76,6 +86,7 @@ static int make_program(void) {
     pass.curve = RS64_GL(glGetUniformLocation)(pass.program, "u_curve");
     pass.shadow = RS64_GL(glGetUniformLocation)(pass.program, "u_shadow");
     pass.light = RS64_GL(glGetUniformLocation)(pass.program, "u_light");
+    pass.night = RS64_GL(glGetUniformLocation)(pass.program, "u_night");
     RS64_GL(glGenVertexArrays)(1, &pass.vao);
     return 1;
 }
@@ -129,6 +140,7 @@ int rs64_gles_grade(const Rs64Grade *g, unsigned int fbo, int width, int height)
     RS64_GL(glUniform4f)(pass.curve, g->contrast, g->saturation, g->gamma, g->sky);
     RS64_GL(glUniform3fv)(pass.shadow, 1, g->shadow);
     RS64_GL(glUniform3fv)(pass.light, 1, g->light);
+    RS64_GL(glUniform1f)(pass.night, g->night);
     RS64_GL(glBindVertexArray)(pass.vao);
     RS64_GL(glDrawArrays)(GL_TRIANGLES, 0, 3);
     return 1;

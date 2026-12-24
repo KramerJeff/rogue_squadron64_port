@@ -316,6 +316,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
         }
     }
     fragment_source(source, sizeof(source), &k);
+    rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
     p = link(source, k.water == RS64_WATER_REAL, sunlit);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);

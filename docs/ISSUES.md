@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (172 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (177 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -101,7 +101,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | No ROM test of flight in low resolution with widescreen on. | `wide_bars_tests.cmake` | test | 2026-12-22 |
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
-| The Android command-line `rs64` has no `--input`, `--mission`, `--fixed-step` or `--complete-mission` (desktop only in `main.c`), so level 0's frame 300, the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
+| The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 
 ### Game code not converted yet
 
@@ -326,14 +326,16 @@ picture".
 | 163 | The still things that stand-ins show at Far and Max (`far_props.c`) look the same as the real ones when they change places, and a far walker's head or gun sits right with the model's rest pose and one turn | Fly levels 0, 3, 10 and 17 at Max towards buildings and turrets, and levels 5 and 11 towards walkers, and watch the hand-over | A building, turret or head jumps, turns, doubles or vanishes on the way in |
 | 164 | A friendly that is lost stays lost, so a medal crossed out for too few friendlies can never come back: no level data in the ROM and no game code lowers a counter used for friendlies (Medal page; found by a scan, not a test) | Watch SAVED on the medal page while flying levels 0, 9 and 14 | SAVED rises during a mission, or a crossed-out medal becomes whole |
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
-| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Measured on 2026-12-23 at 16:9 with 4X on level 3: 0.3 ms. Fill has not been measured | Fly levels 0, 1, 2, 3 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0, 1, 2, 3 and 18 |
+| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Measured on 2026-12-23 at 16:9 with 4X on level 3: 0.3 ms. Fill has not been measured | Fly levels 0 to 5 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0 to 5 and 18 |
 | 168 | On the Thor's Adreno, smooth cut-outs look even at 2X and 4X: the driver chooses which samples a part-covered pixel gets, and only Mesa's choice has been seen (Anti-aliasing) | Fly level 18 at 4X past the lattice towers, then level 10 | A dotted or crawling pattern along the edges of cut-outs |
 | 169 | On the Thor, SUPERSAMPLING is quick enough to be worth choosing in flight, at 1920x1080 and at FILL. It shades four times the pixels; only a software renderer has run it (Supersampling) | Fly levels 0, 10 and 18 with it OFF and ON, at ANTI-ALIASING OFF, 2X and 4X, and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES | AVG over 33 ms (16.7 ms at 60 fps), or the device gets hot |
 | 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
 | 171 | The REAL sea's sky, light and depth colours suit Nonnah, Gerrard V and Calamari as well as Corellia (Water). The owner has only seen a mock-up of Corellia | Fly low over the sea on levels 2, 3, 4 and 15 at REAL | A sea's colours clash with its sky |
 | 172 | GLOW marks the right things on every level, and thin far bolts do not flicker (Glow). Checked on still pictures of 14 levels and a mock-up video | Fight on several levels at SOFT and STRONG | Something glows that should not, a bolt or engine does not, or small lights flicker |
-| 173 | Only Hoth's transports have a shadow painted on the ground, and no object that should cast is left out (Sun shadows). Checked on still pictures of all 19 levels, one or two moments each | Fly every level at ALL | An object with two shadows, or none; a name to add or remove in `never_casts`, `port/src/sun.c` |
-| 174 | The sun shadows hold still in flight and do not pop in badly at the screen's edges (Sun shadows). Only still pictures were looked at | Fly low past buildings at ALL | Edges crawl or flicker, or shadows appear suddenly |
+| 173 | Dropping the bottom screen's depth after each picture saves the Thor's GPU a write to memory (Drawing models on the GPU, phase 2). The pixels are the same; the gain is unmeasured, because the GPU timer covers only the top screen | Watch the GPU load with a system profiler while flying level 0 with the bottom screen on, with and without `drop_depth` in `port/src/gles/draw.c` | No difference: the call can go |
+| 174 | Building 16 shaders before the first picture does not make the app start visibly slower on the Thor: about 0.2 s, worked out from the time a link takes, not timed (Drawing models on the GPU, phase 2) | Start the app on the Thor before and after the change and compare the time to the first logo | The app starts visibly slower |
+| 175 | Only Hoth's transports have a shadow painted on the ground, and no object that should cast is left out (Sun shadows). Checked on still pictures of all 19 levels, one or two moments each | Fly every level at ALL | An object with two shadows, or none; a name to add or remove in `never_casts`, `port/src/sun.c` |
+| 176 | The sun shadows hold still in flight and do not pop in badly at the screen's edges (Sun shadows). Only still pictures were looked at | Fly low past buildings at ALL | Edges crawl or flicker, or shadows appear suddenly |
 
 ### Tables
 
@@ -403,10 +405,10 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
-| Colour grading and LOOK TOGGLE (Y) on levels 0, 1, 2, 3 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
+| Colour grading and LOOK TOGGLE (Y) on levels 0 to 5 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
-| SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 173, 174 |
+| SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |
@@ -426,6 +428,8 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | The joined sky tiles of `a_rogue_hd_tatooine_wide_sky.zip` on the Thor: no seams looking up on level 1. | Seen only in desktop pictures; the owner has not looked yet (`port/hd_pack.md`, "Sky tiles"). | 2026-12-23 |
 | The Hoth textures of `a_rogue_hd_hoth.zip`: the AT-ATs, AT-STs, Falcon, turrets and soldiers in the game, and the whole level on the Thor. | Only the ground, the snowspeeder, the transport and the hangar area were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-23 |
 | The Corellia textures of `a_rogue_hd_corellia.zip`: the two shuttles, the assault boat and the power-ups in the game, the city walls in motion, and the whole level on the Thor. | Only the ground, the city and the landing pads were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-23 |
+| The Barkhesh textures of `a_rogue_hd_barkhesh.zip`: the two gun turrets and the Imperial buildings in the game, and the whole level on the Thor. | Only the ground, the temple, the convoy and the radar towers were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-24 |
+| The Nonnah textures of `a_rogue_hd_nonnah.zip`: the tank droids, the AT-PTs and the A-wing cockpit in the game, the sea and shore in motion, and the whole level on the Thor. | Only the canyon, the shore, the crashed ship and the A-wing from behind were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-24 |
 | Home with the settings panel open in flight, back to the app, then close the panel: straight back to flight, with no pause menu. | Unit-tested only (`port/decisions.md`, "Settings panel and the pause menu"). | 2026-12-23 |
 | MENU ART changed in the open panel during a run. | The switch between two frames is unit-tested, and each value is tested in the game from its start; input scripts cannot open the panel. The owner has not yet said whether this was tried on the Thor. | 2026-12-22 |
 | Input after a touch on the Thor's bottom screen, since its window takes no input focus (`FLAG_NOT_FOCUSABLE`). | Without the flag, Android's public source says a touch there can move the focus to the bottom screen and take the controls from the game; neither was seen on the Thor. Only the Thor can confirm the fix. Owner check: touch the bottom screen in flight, then steer; the ship should answer. Then swipe up from the bottom edge: the navigation bar should not stay over the picture (a window that cannot take focus may lose control of it). | 2026-12-23 |
@@ -438,7 +442,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 
 | What | Why it matters | Source |
 |---|---|---|
-| Level 0's frame 300 and the results screen were not timed on the Thor (see the missing flags under "Tests"). | The Thor's numbers in `port/perf_baseline.md` cover fewer points than the desktop's. | `port/perf_baseline.md`, "Thor" |
+| The results screen and the bottom screen were not timed on the Thor (see the missing flags under "Tests"). | The Thor's numbers in `port/perf_baseline.md` cover fewer points than the desktop's. | `port/perf_baseline.md`, "Thor" |
 | The `mission`, `results` and `demo` golden pictures wait for the owner's N64 captures; `golden_bottom` skips until the owner accepts a reference. Recorded 2026-12-19 and 2026-12-20; `build/golden/` is not in git, so check what is there now. | A golden test without a reference exits 77 and skips. | the decomp-era roadmap (git history); `port/thor_app.md`, "Milestone 6: both screens" |
 | Real N64 captures and timings that many guesses wait for: sprites, lit meshes, fog, the hangar craft, name entry, the no-medal results screen, level openings, boot and demo timings. | Each row under "Port: open guesses" names the capture it needs. | guesses 1, 6, 25, 26, 43, 46, 48 to 50, 58, 80 to 86, 89 to 93, 108 to 111 |
 

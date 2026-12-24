@@ -16,7 +16,8 @@ static const char *const stage_names[RS64_PERF_STAGES] = {
 
 static const char *const counter_names[RS64_PERF_COUNTERS] = {
     "draws",       "vertices",        "tex_decodes",     "tex_uploads",     "tmem_hashes",
-    "gl_calls",    "program_changes", "thread_switches", "bottom_rebuilds",
+    "gl_calls",    "program_changes", "thread_switches", "tile_discards",
+    "shader_links", "bottom_rebuilds",
 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;

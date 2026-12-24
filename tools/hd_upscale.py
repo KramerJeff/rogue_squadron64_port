@@ -22,8 +22,10 @@ by side in the game: a JSON file {"sheets": [{"overlap": 1, "wrap_x": true, "gri
 them row by row from the top (null for a gap), "overlap" being the source pixels neighbours share. Each one is then
 upscaled with its real neighbours around it, and edges that match in the source match in the output. A sheet can name
 its own --strong recipe with "look": "sky". "flipbook": {"a.png": ["a2.png", ...]} lists the other pictures of a tile
-that moves, such as water: each is upscaled in the same place, and the still tiles around it do not change. --no-grain leaves the grain out of the textures it names: on flat, man-made
-surfaces such as walls it shows up as fine lines.
+that moves, such as water: each is upscaled in the same place, and the still tiles around it do not change.
+"fixed": ["a.png"] names tiles whose finished pictures are in --dst already, from another sheet: they stay as they are,
+and the tiles around them are made to meet them. --no-grain leaves the grain out of the textures it names: on flat,
+man-made surfaces such as walls it shows up as fine lines.
 
 Needs numpy and Pillow. The neural categories also need torch and spandrel plus a 4x ESRGAN checkpoint
 (--model); without them use --method lanczos for a quick preview.
@@ -564,16 +566,19 @@ def parse_scales(text, default):
 
 
 def flipbook_sheets(sheet):
-    """The sheet itself, then one for each further picture of its moving tiles, with the still tiles fixed."""
+    """The sheet itself, then one for each further picture of its moving tiles, with the still tiles fixed.
+
+    Tiles the sheet itself names as fixed, and all their pictures, are finished already."""
     book = sheet.get("flipbook", {})
     base = {k: v for k, v in sheet.items() if k != "flipbook"}
+    kept = set(sheet.get("fixed", ()))
     out = [base]
     for i in range(max((len(rest) for rest in book.values()), default=0)):
         now = {first: rest[i % len(rest)] for first, rest in book.items() if rest}
         done = {first: rest[i % len(rest)] for first, rest in book.items() if rest and i >= len(rest)}
         still = {n for row in sheet["grid"] for n in row if n is not None and n not in now}
         grid = [[now.get(n, n) for n in row] for row in sheet["grid"]]
-        out.append(dict(base, grid=grid, fixed=sorted(still | set(done.values()))))
+        out.append(dict(base, grid=grid, fixed=sorted(still | set(done.values()) | {now.get(n, n) for n in kept})))
     return out
 
 

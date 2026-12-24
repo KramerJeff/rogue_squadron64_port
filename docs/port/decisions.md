@@ -617,21 +617,26 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Grading (Corellia, owner ruling, 2026-12-23):** Defection at Corellia (level 3) is graded too. The owner chose A, Moonlit, from pictures: a gamma below 1 lifts the dark night, and the shadows turn blue - cost if wrong: the night looks washed out on the Thor
 - **Grading (Barkhesh, owner ruling, 2026-12-23):** Rendezvous on Barkhesh (level 1) is graded too. The owner chose A, Tropical, from pictures: richer colours and slightly brighter ground, with the blue sky spared the warm tint - cost if wrong: the grass looks too green on the Thor
 - **Grading (Nonnah, owner ruling, 2026-12-23):** The Search for the Nonnah (level 2) is graded too. The owner chose C, Clear, from pictures: most of the green cast goes and the rock gets more depth. They turned down a cold teal look as too close to Corellia - cost if wrong: the dark sea in the cutscenes is hard to see on the Thor
+- **Grading (Gerrard V, owner ruling, 2026-12-24):** Liberation of Gerrard V (level 4) is graded too. The owner chose B, Dusk, from pictures: the sunset turns fiery orange and rose, the shadows violet, and a gamma below 1 lifts the dark ground - cost if wrong: the sky looks too pink on the Thor
+- **Grading (The Jade Moon, owner ruling, 2026-12-24):** The Jade Moon (level 5) is graded too. The owner chose C, Floodlit, from pictures as the most faithful: the blue ground is brighter and the lamps turn amber - cost if wrong: it looks too much like Corellia
+- **Grading (night sky):** The Jade Moon also has a `night` value of 0.12. A pixel whose brightest channel is under a quarter of it keeps its colour, and the grading fades in up to the full value - why: the star pictures end in a faint edge that the N64 colours hide, and a gamma below 1 showed it - cost if wrong: the deepest shadows on the ground stay as dark as on the N64
 - **Grading (formula):** for each channel `c`, `v = c^gamma`, then `o = v + (v*v*(3-2v) - v) * contrast`. With `luma = 0.2126 r + 0.7152 g + 0.0722 b` of `o`, the tint is `mix(shadow, light, smoothstep(0.1, 0.8, luma))`, pulled back to 1 by `sky * smoothstep(-0.05, 0.2, blue - red)` of the original colour. The result is `clamp((luma + (o - luma) * saturation) * tint)` - why: a few numbers per level are easier to tune and review than a lookup picture - cost if wrong: a look the formula cannot make needs a lookup table
 
-  | Level | contrast | saturation | gamma | shadow | light | sky |
-  |---|---|---|---|---|---|---|
-  | 0 Mos Eisley | 0.385 | 1.09 | 1.045 | 1.02, 0.97, 0.93 | 1.07, 1.0, 0.88 | 0.95 |
-  | 1 Barkhesh | 0.15 | 1.25 | 0.88 | 1.0, 1.0, 1.0 | 1.05, 1.01, 0.94 | 0.9 |
-  | 2 Nonnah | 0.50 | 1.15 | 0.95 | 1.02, 0.96, 1.08 | 1.05, 0.97, 1.16 | 0 |
-  | 3 Corellia | 0.05 | 1.0 | 0.74 | 0.84, 0.98, 1.28 | 0.96, 1.0, 1.06 | 0 |
-  | 18 Hoth | 0.28 | 0.72 | 0.98 | 0.90, 0.99, 1.06 | 0.955, 1.01, 1.02 | 0 |
+  | Level | contrast | saturation | gamma | shadow | light | sky | night |
+  |---|---|---|---|---|---|---|---|
+  | 0 Mos Eisley | 0.385 | 1.09 | 1.045 | 1.02, 0.97, 0.93 | 1.07, 1.0, 0.88 | 0.95 | 0 |
+  | 1 Barkhesh | 0.15 | 1.25 | 0.88 | 1.0, 1.0, 1.0 | 1.05, 1.01, 0.94 | 0.9 | 0 |
+  | 2 Nonnah | 0.50 | 1.15 | 0.95 | 1.02, 0.96, 1.08 | 1.05, 0.97, 1.16 | 0 | 0 |
+  | 3 Corellia | 0.05 | 1.0 | 0.74 | 0.84, 0.98, 1.28 | 0.96, 1.0, 1.06 | 0 | 0 |
+  | 4 Gerrard V | 0.30 | 1.20 | 0.82 | 0.84, 0.90, 1.28 | 1.10, 0.97, 0.92 | 0 | 0 |
+  | 5 The Jade Moon | 0.15 | 1.35 | 0.74 | 0.98, 0.96, 1.02 | 1.14, 1.03, 0.82 | 0 | 0.12 |
+  | 18 Hoth | 0.28 | 0.72 | 0.98 | 0.90, 0.99, 1.06 | 0.955, 1.01, 1.02 | 0 | 0 |
 
 - **Grading (where):** the game writes a port-only word, "scene ends" (`w0` 0x00575402, `f5_microcode.md`), and the last one in a frame counts. There the renderer copies the picture to a texture, draws it back graded into the same target and goes on with the 2D, so depth and anti-aliasing carry on (`port/src/gles/grade.c`) - why: a separate target for the scene needs its own depth for the 2D, and grading the finished picture would colour the HUD - cost if wrong: see-through parts of the HUD show the graded scene behind them
 - **Grading (off):** the present thread turns the words on and off before each picture from `rs64_look_value` (`follow_look` in `present.c`). At N64 no word is written and no grading object is made, so the picture is today's. The game takes a change at the start of its next frame (`rs64_scene_marks_latch` in `frameStartReset`), so a cutscene frame with several passes is never half graded - cost if wrong: `look_n64_same_picture` fails
 - **Grading (clear):** a graded picture starts from black - why: the game leaves a few places undrawn (the last column at 4:3), and what stood there would be graded again every frame until it burnt out - cost if wrong: such a place is black at REMASTER, where N64 shows an old picture
 - **Grading (failure):** if the shader or the copy cannot be made, the log says `gles: no colour grading` once and the picture stays ungraded until the GL context is made again - cost if wrong: a player at REMASTER sees the N64 colours
-- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0, 1, 2, 3, 5 and 18, a cutscene and the pause menu: the scene changes, solid HUD pixels do not, level 5 is the same at both looks, and a paused picture does not drift. The radar ring check counts only solid red pixels: over a dark sky the ring's see-through edge is red too, and the graded scene shows through it
+- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0 to 6 and 18, a cutscene and the pause menu: the scene changes (on level 5 the ground, while the black sky keeps its colour), solid HUD pixels do not, level 6 is the same at both looks, and a paused picture does not drift. The radar ring check counts only solid red pixels: over a dark sky the ring's see-through edge is red too, and the graded scene shows through it. For the same reason a ring pixel may differ by 4 steps of 255 (Gerrard V's bright sunset); a graded ring differs by far more
 
 ## Water
 
@@ -938,3 +943,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Values from the ROM:** a table the game reads past its end gets the N64's following words as entries of its own, and the variables that follow it stay — why: the port's memory order differs per platform — cost if wrong: none for the preset tables and the objective row, which are ROM data that nothing writes
 - **Hangar second distance is 0:** on the N64 it is the camera state byte followed by zero bytes, a number far below any distance — why: the comparison gives the same answer
 - **Left as they are:** reads past a table that stay inside the same struct, 2-D tables walked as one list, and the variable-length `[1]` arrays of the model files — why: they do not depend on what the linker puts next. The AT-PT and AT-ST detail tables are read one entry too far only without the Expansion Pak, which the port always has, and 0 follows them on both sides
+
+## Drawing models on the GPU, phases 1 and 2 (2026-12-24)
+
+- **`--mission` and `--fixed-step` on Android (owner, 2026-12-24):** the command-line `rs64` run through `adb` has them, to time a level on the Thor; this replaces the 2026-12-18 ruling ("3c plan") for these two flags only. `--input`, `--complete-mission`, `--craft`, `--cutscene` and `--cheat` stay out, and the app has none of them. They live in `port/src/debug/timing_flags.c`, which never links into `librs64.so`. CTest `android_flags` (Android builds) replaces the hand-run `strings` check of 3d Task 2 — cost if wrong: none for players
+- **The gate:** 10,000 extra triangles fit a 60 fps frame on the Thor (numbers in `perf_baseline.md`), so phase 3 is not needed for buildings near their original counts — why: the plan's own rule — cost if wrong: the made-up mesh leaves out the game's lighting and list building, so a real model of that size costs more than measured
+- **Vertex copy left as it is:** writing the vertices straight into the GL buffer was built, measured and removed — why: on the Thor `gl_submit` went from 2.69 to 2.79 ms without extra triangles and from 3.13 to 3.02 ms with 10,000, inside the run-to-run spread, and it added two GL calls a picture
+- **The top screen's targets are not cleared or invalidated early** — why: a frame may leave the bars' depth, or pixels no draw covers, as the frame before left them, so dropping them cannot be shown to keep every pixel; the game also clears depth only inside the picture
+- **The bottom screen's depth is dropped after each picture** (`drop_depth` in `draw.c`) — why: every bottom picture starts with a full clear, so the old depth is never read — cost if wrong: none for pixels; the gain is unmeasured (guess 173)
+- **Shaders built before the first picture** (`gles/warm.c`): the 16 that most missions use, found by running every level and 11 other screens on the desktop in the N64 and REMASTER looks — why: a link took 5 to 24 ms on the Thor and six landed as level 0 began; warming took about 95 ms out of that second. Only the moment of building changes, not the shader. Not repeated after a lost GL context, so coming back to the app is not slower — cost if wrong: about 0.2 s more before the first picture (guess 174)
+- **New counters:** `tile_discards` and `shader_links` in `RS64_PERF`, before `bottom_rebuilds`

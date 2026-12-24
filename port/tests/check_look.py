@@ -8,6 +8,8 @@ GRADED_SHARE = 0.5
 SOLID_RED = 180
 HUD_PIXELS = 10
 HUD_SHARE = 0.9
+RING_EDGE_STEPS = 4
+BLACK = 7
 CORNER = 24
 SMOOTH_SHARE = 0.002
 REAL_SHARE = 0.01
@@ -23,8 +25,8 @@ def apart(a, b):
     return max(abs(p - q) for p, q in zip(a, b))
 
 
-def changed_share(n64, look):
-    spots = [(x, y) for y in range(0, n64[1], 4) for x in range(0, n64[0], 4)]
+def changed_share(n64, look, top=0):
+    spots = [(x, y) for y in range(top, n64[1], 4) for x in range(0, n64[0], 4)]
     return sum(apart(pixel(n64, *s), pixel(look, *s)) > 2 for s in spots) / len(spots)
 
 
@@ -43,11 +45,15 @@ def is_red(p):
     return p[0] >= SOLID_RED and p[1] < 20 and p[2] < 20
 
 
-def check_kept(name, n64, look, columns, rows, wanted):
+def is_black(p):
+    return max(p) <= BLACK
+
+
+def check_kept(name, n64, look, columns, rows, wanted, steps=0):
     spots = [(x, y) for y in rows for x in columns if wanted(pixel(n64, x, y))]
     if len(spots) < HUD_PIXELS:
         raise SystemExit(f"no {name} on screen")
-    kept = sum(apart(pixel(n64, *s), pixel(look, *s)) == 0 for s in spots) / len(spots)
+    kept = sum(apart(pixel(n64, *s), pixel(look, *s)) <= steps for s in spots) / len(spots)
     print(f"{kept:.2f} of the {len(spots)} {name} pixels kept their colour")
     if kept < HUD_SHARE:
         raise SystemExit(f"the {name} is graded")
@@ -61,12 +67,27 @@ def check_edge(look):
         raise SystemExit(f"{burnt} pixels at the right edge are graded over and over")
 
 
-def check_flight(n64, look):
-    check_differ(n64, look)
+def check_hud(n64, look):
     check_edge(look)
     width, height = n64[:2]
     check_kept("lives digit", n64, look, range(width // 11, width // 8), range(height // 9, height // 6), is_white)
-    check_kept("radar ring", n64, look, range(width * 2 // 3, width), range(height // 3), is_red)
+    check_kept("radar ring", n64, look, range(width * 2 // 3, width), range(height // 3), is_red, RING_EDGE_STEPS)
+
+
+def check_flight(n64, look):
+    check_differ(n64, look)
+    check_hud(n64, look)
+
+
+def check_night(n64, look):
+    width, height = n64[:2]
+    share = changed_share(n64, look, height // 2)
+    print(f"{share:.2f} of the ground changed")
+    if share < GRADED_SHARE:
+        raise SystemExit("the ground is not graded")
+    check_kept("night sky", n64, look, range(0, width, 4), range(height // 12, height // 3, 4), is_black)
+    check_hud(n64, look)
+
 
 def check_corners(n64, look, later):
     width, height = n64[:2]
@@ -127,6 +148,8 @@ def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
         check_flight(*images)
+    elif kind == "night":
+        check_night(*images)
     elif kind == "water":
         check_water(*images)
     elif kind == "sun":

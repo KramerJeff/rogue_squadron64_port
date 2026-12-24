@@ -204,7 +204,7 @@ TEST(test_names) {
     check(strcmp(rs64_perf_stage_name(RS64_PERF_PRESENT_WAIT), "present_wait") == 0, "stage names");
     check(strcmp(rs64_perf_counter_name(RS64_PERF_TMEM_HASHES), "tmem_hashes") == 0, "counter names");
     check(RS64_PERF_STAGES == 8, "eight stages");
-    check(RS64_PERF_COUNTERS == 9, "nine counters");
+    check(RS64_PERF_COUNTERS == 11, "eleven counters");
 }
 
 int main(void) {

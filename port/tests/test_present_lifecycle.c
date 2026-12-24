@@ -18,6 +18,8 @@
 static int forbidden;
 static int violations;
 static int draws;
+static int warmed;
+static int warmed_late;
 static int drawing;
 static int hold_ms;
 static int hold_forever;
@@ -49,6 +51,13 @@ int rs64_gles_target_init(int width, int height) {
 
 int rs64_gles_window_bind(void) {
     gl_used();
+    return 0;
+}
+
+int rs64_gles_warm_shaders(void) {
+    gl_used();
+    __atomic_add_fetch(&warmed, 1, __ATOMIC_SEQ_CST);
+    store(&warmed_late, load(&draws) != 0);
     return 0;
 }
 
@@ -199,6 +208,11 @@ TEST(handshake_waits_for_draw) {
     rs64_present_surface_lost();
     check(load(&draw_done), "handshake: losing the surface waits for the draw in flight");
     store(&hold_ms, 0);
+}
+
+TEST(shaders_are_warmed_once_before_the_first_picture) {
+    check(load(&draws) > 0 && load(&warmed) == 1, "warm shaders: once, however many pictures are drawn");
+    check(!load(&warmed_late), "warm shaders: before the first picture");
 }
 
 TEST(nothing_drawn_while_lost) {

@@ -186,3 +186,52 @@ on both machines:
 5. **Bottom screen** costs 1.4 ms on the desktop when shown and is rebuilt every frame (`bottom_rebuilds` 1.0).
 6. **Thread switches** are about 24 per frame; their cost is not timed separately.
 7. **Present wait** and **swap** are zero off screen: these runs are not paced by a display.
+
+## Extra triangles through today's path (2026-12-24)
+
+Phase 1 of "Drawing models on the GPU" ([`../PLANS.md`](../PLANS.md)). These are newer than the numbers above and
+the first for a level on the Thor.
+
+`RS64_EXTRA_TRIANGLES=<count>` draws a made-up mesh over each mission frame through the interpreter and the GL
+backend. Each run was, from a fresh save directory:
+
+`RS64_PERF=1 RS64_EXTRA_TRIANGLES=<count> rs64 --rom rogue_squadron.z64 --save-dir <new dir> --mission 0 --fixed-step --render-size 1920x1080 --exit-at mission_frame#5 --screenshot <file> --timeout 200`
+
+The numbers are ms per frame in the last full 60-frame window, the median of three runs. All runs drew off screen.
+
+AYN Thor, build with the timing switch and no phase 2 change:
+
+| Extra triangles | game | interpret | gl_submit | gpu | vertices | draws |
+|---|---|---|---|---|---|---|
+| off | 1.37 | 6.01 | 2.69 | 0.41 | 4,158 | 376 |
+| 100 | 1.42 | 5.98 | 2.69 | 0.43 | 4,458 | 377 |
+| 1,000 | 1.40 | 6.39 | 2.66 | 0.43 | 7,158 | 377 |
+| 10,000 | 1.40 | 9.45 | 3.13 | 0.44 | 34,158 | 377 |
+
+Desktop (software Mesa in WSL; load average 3 to 6 on 12 threads, so slightly noisy, and its GPU time means little):
+
+| Extra triangles | game | interpret | gl_submit | gpu |
+|---|---|---|---|---|
+| off | 1.09 | 2.11 | 4.55 | 2.87 |
+| 100 | 1.12 | 2.11 | 4.69 | 1.86 |
+| 1,000 | 1.13 | 2.17 | 5.11 | 3.18 |
+| 10,000 | 1.13 | 2.65 | 7.15 | 1.70 |
+
+**Gate: 10,000 extra triangles fit a 16.7 ms frame on the Thor.** They cost 3.4 ms of `interpret`, 0.4 ms of
+`gl_submit` and 0.03 ms of GPU time. The three CPU stages run on their own threads, and the longest is 9.4 ms. Added
+up as if they ran one after another, they are 14.0 ms (10.1 ms without the mesh).
+
+What the gate leaves out:
+
+- **The made-up mesh skips the game's own lighting and list-building cost** (`transformAndEmitFaceVertices`,
+  `emitTexturedFaceDl`). A real model of 10,000 lit triangles costs more than this, in the `game` stage.
+- 10,000 is for the whole frame. By the same slope, 20,000 would add about 7 ms of `interpret`.
+- One scene, three runs of a few seconds each. Heat over a long flight, and a run paced by the display, were not
+  measured.
+
+**Shader links on the Thor** took 5 to 24 ms each. Level 0 built 14 after the save loaded, six of them (18 to 24 ms
+each) as the mission began. This was a one-off probe, since removed, and `rs64.app` may have been open beside it.
+
+With the shaders built before the first picture (phase 2), `gl_submit` in the 60-frame window where level 0 starts fell
+from 5.41 to 3.79 ms a frame on the Thor (medians of four runs each, taken in turn; ranges 5.18 to 5.50 and 3.56 to
+3.93), about 95 ms in all. Later windows did not change, and every screenshot was byte-identical.

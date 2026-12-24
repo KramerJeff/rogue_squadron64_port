@@ -10,7 +10,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE / "perf_report.py"
 
 STAGES = "game interpret texture gl_submit audio bottom present_wait swap".split()
-COUNTERS = "draws vertices tex_decodes tex_uploads tmem_hashes gl_calls program_changes thread_switches bottom_rebuilds".split()
+COUNTERS = "draws vertices tex_decodes tex_uploads tmem_hashes gl_calls program_changes thread_switches tile_discards shader_links bottom_rebuilds".split()
 
 
 def line(tag, frames, stages, gpu, counters):

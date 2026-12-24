@@ -70,6 +70,11 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
+int rs64_gles_warm_shaders(void) {
+    gl_used();
+    return 0;
+}
+
 void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     gl_used();
 }

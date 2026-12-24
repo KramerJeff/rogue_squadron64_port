@@ -36,6 +36,16 @@ Read from `usage()` and the option loop in `port/src/main.c`. `rs64 --help` prin
 | `--hd-pack <pack.zip\|dir>` | Mount this HD texture pack and turn HD textures on for the run |
 | `--help` | Print the usage text |
 
+### Command-line builds only
+
+The desktop `rs64` and the Android `rs64` run through `adb` have these. The app does not: its `librs64.so` refuses
+them (CTest `android_flags`).
+
+| Option | Meaning |
+|---|---|
+| `--mission <level>` | Boot straight into a level after the save loads. Decimal 0 to 18, or 20; 19 is not a level. Cannot be combined with `--demo` or `--screen` |
+| `--fixed-step` | Make each mission frame take a fixed time (1/30 s, or 1/60 s when flying at 60) and pace from the timer, so runs repeat |
+
 ### Desktop builds only
 
 These are compiled out of Android builds.
@@ -43,12 +53,10 @@ These are compiled out of Android builds.
 | Option | Meaning |
 |---|---|
 | `--input <script>` | Replace the live pad with an input script (syntax in [`testing.md`](testing.md)) |
-| `--mission <level>` | Boot straight into a level after the save loads. Decimal 0 to 18, or 20; 19 is not a level. Cannot be combined with `--demo` or `--screen` |
 | `--craft <0-8>` | With `--mission`: the craft to fly. 8 is the Naboo Starfighter and needs its two cheats |
 | `--cutscene` | With `--mission`: play the level's opening cutscene |
 | `--cheat <code>` | Enter a cheat code as the passcode screen would. Up to four, 8 characters each |
 | `--complete-mission <mission frame>` | Ask the game to complete the mission at that mission frame |
-| `--fixed-step` | Make each mission frame take a fixed time (1/30 s, or 1/60 s when flying at 60) and pace from the timer, so runs repeat |
 | `--pause-at <milestone>[#<count>][+<seconds>]` | Pause the game as the app does when it goes to the background. Needs `--resume-after` |
 | `--resume-after <seconds>` | Resume that long after the pause. Prints `paused` and `resumed` |
 | `--log-dir <dir>` | Send standard error to `<dir>/last_run.log`, keeping the run before as `previous_run.log` |
@@ -120,6 +128,7 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_AUDIO_SLOW=<ms>` | Debug: hold every audio task back by this long before it runs, to show faults in how the game waits for one |
 | `RS64_CLOCK_SPEED=<1-16>` | Desktop only: run video, audio and game time this many times faster than the real clock (see [`testing.md`](testing.md)) |
 | `RS64_DRAW_SURVEY=1\|paint` | Debug: print what kinds of draws make up each picture; `paint` also colours them |
+| `RS64_EXTRA_TRIANGLES=<1-20000>` | Debug: draw a made-up mesh of this many triangles over each mission frame, through the normal drawing path, to time it with `RS64_PERF=1`. A bad count exits 1 |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
 | `RS64_MISSION_STATE=<file>` | Debug: write the pad, random seed, object count and state hashes of every mission frame. Use with `--fixed-step` and compare two runs with `cmp` |
 | `RS64_MISSION_SLOW=<ms>` | Debug, with `RS64_MISSION_STATE`: add a varying delay to mission frames, to show that speed does not change the state |
