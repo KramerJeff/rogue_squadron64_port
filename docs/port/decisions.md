@@ -609,18 +609,24 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Colour grading
 
 - **Grading (owner ruling, 2026-12-23):** the first remaster effect covers Mos Eisley (level 0) and Hoth (level 18), in flight and in cutscenes. Every other level, the menus, the HUD, the pause menu and subtitles keep their colours. The owner chose both looks from pictures: B for Mos Eisley, C for Hoth
+- **Grading (Corellia, owner ruling, 2026-12-23):** Defection at Corellia (level 3) is graded too. The owner chose A, Moonlit, from pictures: a gamma below 1 lifts the dark night, and the shadows turn blue - cost if wrong: the night looks washed out on the Thor
+- **Grading (Barkhesh, owner ruling, 2026-12-23):** Rendezvous on Barkhesh (level 1) is graded too. The owner chose A, Tropical, from pictures: richer colours and slightly brighter ground, with the blue sky spared the warm tint - cost if wrong: the grass looks too green on the Thor
+- **Grading (Nonnah, owner ruling, 2026-12-23):** The Search for the Nonnah (level 2) is graded too. The owner chose C, Clear, from pictures: most of the green cast goes and the rock gets more depth. They turned down a cold teal look as too close to Corellia - cost if wrong: the dark sea in the cutscenes is hard to see on the Thor
 - **Grading (formula):** for each channel `c`, `v = c^gamma`, then `o = v + (v*v*(3-2v) - v) * contrast`. With `luma = 0.2126 r + 0.7152 g + 0.0722 b` of `o`, the tint is `mix(shadow, light, smoothstep(0.1, 0.8, luma))`, pulled back to 1 by `sky * smoothstep(-0.05, 0.2, blue - red)` of the original colour. The result is `clamp((luma + (o - luma) * saturation) * tint)` - why: a few numbers per level are easier to tune and review than a lookup picture - cost if wrong: a look the formula cannot make needs a lookup table
 
   | Level | contrast | saturation | gamma | shadow | light | sky |
   |---|---|---|---|---|---|---|
   | 0 Mos Eisley | 0.385 | 1.09 | 1.045 | 1.02, 0.97, 0.93 | 1.07, 1.0, 0.88 | 0.95 |
+  | 1 Barkhesh | 0.15 | 1.25 | 0.88 | 1.0, 1.0, 1.0 | 1.05, 1.01, 0.94 | 0.9 |
+  | 2 Nonnah | 0.50 | 1.15 | 0.95 | 1.02, 0.96, 1.08 | 1.05, 0.97, 1.16 | 0 |
+  | 3 Corellia | 0.05 | 1.0 | 0.74 | 0.84, 0.98, 1.28 | 0.96, 1.0, 1.06 | 0 |
   | 18 Hoth | 0.28 | 0.72 | 0.98 | 0.90, 0.99, 1.06 | 0.955, 1.01, 1.02 | 0 |
 
 - **Grading (where):** the game writes a port-only word, "scene ends" (`w0` 0x00575402, `f5_microcode.md`), and the last one in a frame counts. There the renderer copies the picture to a texture, draws it back graded into the same target and goes on with the 2D, so depth and anti-aliasing carry on (`port/src/gles/grade.c`) - why: a separate target for the scene needs its own depth for the 2D, and grading the finished picture would colour the HUD - cost if wrong: see-through parts of the HUD show the graded scene behind them
 - **Grading (off):** the present thread turns the words on and off before each picture from `rs64_look_value` (`follow_look` in `present.c`). At N64 no word is written and no grading object is made, so the picture is today's. The game takes a change at the start of its next frame (`rs64_scene_marks_latch` in `frameStartReset`), so a cutscene frame with several passes is never half graded - cost if wrong: `look_n64_same_picture` fails
 - **Grading (clear):** a graded picture starts from black - why: the game leaves a few places undrawn (the last column at 4:3), and what stood there would be graded again every frame until it burnt out - cost if wrong: such a place is black at REMASTER, where N64 shows an old picture
 - **Grading (failure):** if the shader or the copy cannot be made, the log says `gles: no colour grading` once and the picture stays ungraded until the GL context is made again - cost if wrong: a player at REMASTER sees the N64 colours
-- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0, 5 and 18, a cutscene and the pause menu: the scene changes, solid HUD pixels do not, level 5 is the same at both looks, and a paused picture does not drift
+- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0, 1, 2, 3, 5 and 18, a cutscene and the pause menu: the scene changes, solid HUD pixels do not, level 5 is the same at both looks, and a paused picture does not drift. The radar ring check counts only solid red pixels: over a dark sky the ring's see-through edge is red too, and the graded scene shows through it
 
 ## Look toggle
 

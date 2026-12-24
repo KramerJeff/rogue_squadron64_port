@@ -7,6 +7,9 @@
 #include "grade.h"
 
 static const Rs64Grade mos_eisley = {0.385f, 1.09f, 1.045f, 0.95f, {1.02f, 0.97f, 0.93f}, {1.07f, 1.0f, 0.88f}};
+static const Rs64Grade barkhesh = {0.15f, 1.25f, 0.88f, 0.9f, {1.0f, 1.0f, 1.0f}, {1.05f, 1.01f, 0.94f}};
+static const Rs64Grade nonnah = {0.50f, 1.15f, 0.95f, 0.0f, {1.02f, 0.96f, 1.08f}, {1.05f, 0.97f, 1.16f}};
+static const Rs64Grade corellia = {0.05f, 1.0f, 0.74f, 0.0f, {0.84f, 0.98f, 1.28f}, {0.96f, 1.0f, 1.06f}};
 static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}};
 
 static const char *const vertex_source =
@@ -45,6 +48,12 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
     switch (scene_look) {
         case 1:
             return &mos_eisley;
+        case 2:
+            return &barkhesh;
+        case 3:
+            return &nonnah;
+        case 4:
+            return &corellia;
         case 19:
             return &hoth;
         default:
