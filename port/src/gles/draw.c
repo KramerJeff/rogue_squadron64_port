@@ -1141,8 +1141,30 @@ static void shrink_scissor(GLint r[4], int out_w, int out_h, int w, int h) {
     r[1] = y;
 }
 
+static int same_place(const DrawCache *c, const DrawState *a, const DrawState *b) {
+    const DrawConstants *x = (const DrawConstants *)(c->staging + a->constants);
+    const DrawConstants *y = (const DrawConstants *)(c->staging + b->constants);
+
+    return memcmp(x->vp_scale, y->vp_scale, sizeof(x->vp_scale)) == 0 &&
+           memcmp(x->vp_trans, y->vp_trans, sizeof(x->vp_trans)) == 0 && memcmp(x->fb, y->fb, sizeof(x->fb)) == 0 &&
+           memcmp(x->ymap, y->ymap, sizeof(x->ymap)) == 0 && x->xoff == y->xoff && x->screen == y->screen &&
+           x->far_sky == y->far_sky;
+}
+
+static void only_shape(const DrawCache *c, DrawState *s, const DrawState *held, GLuint solid) {
+    s->program = solid;
+    s->units = 0;
+    memset(s->texture, 0, sizeof(s->texture));
+    memset(s->sampler, 0, sizeof(s->sampler));
+    s->water = 0;
+    if (held != NULL && same_place(c, held, s)) {
+        s->constants = held->constants;
+    }
+}
+
 static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, int out_h, int w, int h) {
     DrawState held;
+    GLuint solid = rs64_gles_solid_program()->program;
     u32 first = 0;
     u32 count = 0;
     u32 i;
@@ -1170,6 +1192,9 @@ static void draw_lights(const DrawCache *c, const Rs64GfxFrame *f, int out_w, in
             s.blend = 1;
             s.blend_src = GL_ZERO;
             s.blend_dst = GL_ZERO;
+            if (d->model == 0 && !rs64_gles_has_holes(d, (int)s.smooth)) {
+                only_shape(c, &s, count != 0 ? &held : NULL, solid);
+            }
         }
         shrink_scissor(s.scissor, out_w, out_h, w, h);
         if (d->model != 0) {
