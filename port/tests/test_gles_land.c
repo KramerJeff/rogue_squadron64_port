@@ -9,7 +9,9 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gles/gles.h"
+#include "../src/gles/land.h"
 #include "../src/land.h"
+#include "../src/land_look.h"
 #include "../src/sun.h"
 
 #define SIZE 256
@@ -106,7 +108,7 @@ static void scene(void) {
     frame.sun.towards[1] = -0.6f;
 }
 
-static int level;
+static int level = 19;
 
 static void ground(int across) {
     static u8 tile[30];
@@ -187,7 +189,7 @@ TEST(a_snowy_level_has_less_grain_and_the_same_relief) {
     render(pixels, 1);
     slope = mean(pixels, -0.4f, -0.1f) - mean(pixels, 0.1f, 0.4f);
     checkf(slope > 12, "the slopes keep their light: %f", slope);
-    level = 0;
+    level = 19;
 }
 
 TEST(a_steep_wall_gets_grain_up_and_down_it) {
@@ -258,6 +260,96 @@ TEST(water_keeps_its_picture_and_its_shore_gets_grain) {
     render(pixels, 1);
     check(varied(pixels) > 8, "sand on a shore tile is not");
     paint(0xFFFFFFFF);
+}
+
+static Rs64LandLook plain_look(void) {
+    Rs64LandLook l = *rs64_land_look(19);
+
+    l.relief = l.hollow = l.bumps = l.grain = l.mottle = 0;
+    l.brightness = l.contrast = l.saturation = 1;
+    l.tint[0] = l.tint[1] = l.tint[2] = 1;
+    return l;
+}
+
+static void render_look(const Rs64LandLook *l) {
+    rs64_land_look_override = l;
+    ground(0);
+    scene();
+    render(pixels, 1);
+    rs64_land_look_override = NULL;
+}
+
+static int middle(int channel) {
+    return pixels[(SIZE / 2 * SIZE + SIZE / 2) * 4 + channel];
+}
+
+TEST(a_look_with_nothing_in_it_leaves_the_ground_alone) {
+    Rs64LandLook l = plain_look();
+
+    paint(0xFF4080C0);
+    render_look(&l);
+    memcpy(plain, pixels, sizeof(plain));
+    render(pixels, 0);
+    check(memcmp(plain, pixels, sizeof(plain)) == 0, "the same picture");
+}
+
+TEST(brightness_and_tint_scale_the_ground) {
+    Rs64LandLook l = plain_look();
+
+    paint(0xFFFFFFFF);
+    l.brightness = 1.5f;
+    l.tint[1] = 0.5f;
+    render_look(&l);
+    checkf(abs(middle(0) - 192) < 2 && abs(middle(1) - 96) < 2 && abs(middle(2) - 192) < 2, "%d %d %d", middle(0), middle(1),
+           middle(2));
+}
+
+TEST(no_saturation_is_grey) {
+    Rs64LandLook l = plain_look();
+
+    paint(0xFF4080C0);
+    l.saturation = 0;
+    render_look(&l);
+    checkf(middle(0) == middle(1) && middle(1) == middle(2) && middle(0) > 40, "%d %d %d", middle(0), middle(1), middle(2));
+    paint(0xFFFFFFFF);
+}
+
+TEST(contrast_spreads_light_and_dark_ground) {
+    Rs64LandLook l = plain_look();
+    int light;
+
+    l.contrast = 1.5f;
+    paint(0xFFFFFFFF);
+    render_look(&l);
+    light = middle(0);
+    paint(0xFF404040);
+    render_look(&l);
+    checkf(light > 140 && middle(0) < 28, "light %d (was 128), dark %d (was 32)", light, middle(0));
+    paint(0xFFFFFFFF);
+}
+
+TEST(a_new_look_shows_without_loading_the_level_again) {
+    Rs64LandLook l = plain_look();
+
+    ground(0);
+    scene();
+    render(pixels, 1);
+    l.brightness = 0.5f;
+    rs64_land_look_override = &l;
+    render(pixels, 1);
+    rs64_land_look_override = NULL;
+    checkf(abs(middle(0) - 64) < 2, "it is darker at once: %d", middle(0));
+}
+
+TEST(a_probe_paints_the_ground_itself) {
+    ground(12);
+    scene();
+    rs64_gles_land_probe = "o = vec4(0.0, 1.0, land_foot() > 0.0 ? 1.0 : 0.0, 1.0); return;";
+    rs64_gles_shader_forget();
+    render(pixels, 1);
+    rs64_gles_land_probe = NULL;
+    rs64_gles_shader_forget();
+    checkf(middle(0) == 0 && middle(1) == 255 && middle(2) == 255, "%d %d %d", middle(0), middle(1), middle(2));
 }
 
 TEST(it_comes_back_after_the_context_is_lost) {

@@ -37,7 +37,17 @@ set(RS64_NATIVE_FLAGS
     -Wno-int-to-pointer-cast
 )
 
+if(WIN32)
+    list(APPEND RS64_NATIVE_FLAGS -mno-ms-bitfields -femulated-tls -D__USE_MINGW_ANSI_STDIO=1 -D_FILE_OFFSET_BITS=64)
+    set(RS64_HOST_MEMORY ${RS64_ROOT}/port/src/windows/host_memory.c)
+else()
+    set(RS64_HOST_MEMORY ${RS64_ROOT}/port/src/host_memory.c)
+endif()
+
 set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
+if(WIN32)
+    list(APPEND RS64_HOST_FLAGS -include ${RS64_ROOT}/port/src/windows/rs64_windows.h)
+endif()
 list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
 if(RS64_OPTIMIZE)
     list(TRANSFORM RS64_HOST_FLAGS REPLACE "^-O2$" "-O3")
@@ -46,11 +56,14 @@ endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 file(GLOB_RECURSE RS64_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
+if(WIN32)
+    set(RS64_OVERLAY_FLAGS -fms-extensions)
+endif()
 foreach(overlay IN ITEMS mission menu cinematic)
     set(overlay_sources ${RS64_GAME_SOURCES})
     list(FILTER overlay_sources INCLUDE REGEX "/src/${overlay}_overlay/")
     set_property(SOURCE ${overlay_sources} APPEND PROPERTY COMPILE_OPTIONS
-        -include ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h -fno-common)
+        -include ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h -fno-common ${RS64_OVERLAY_FLAGS})
     set_property(SOURCE ${overlay_sources} APPEND PROPERTY OBJECT_DEPENDS
         ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h)
 endforeach()
@@ -81,8 +94,16 @@ set(RS64_NATIVE_INCLUDES
     ${RS64_ROOT}/ultralib/include
 )
 
+if(WIN32)
+    include(cmake/windows_gl.cmake)
+    list(PREPEND RS64_NATIVE_INCLUDES ${RS64_ROOT}/port/src/windows/include ${RS64_GL_HEADERS_DIR})
+endif()
+
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
+if(WIN32)
+    list(APPEND RS64_OS_SOURCES ${RS64_ROOT}/port/src/windows/posix.c)
+endif()
 add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/perf.c ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
 target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -102,28 +123,33 @@ target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-p
 target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 
 file(GLOB RS64_DEBUG_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/debug/*.c)
+if(WIN32)
+    list(REMOVE_ITEM RS64_DEBUG_SOURCES ${RS64_ROOT}/port/src/debug/pacing_run.c)
+endif()
 add_library(rs64_debug STATIC ${RS64_DEBUG_SOURCES})
 target_compile_options(rs64_debug PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_debug PRIVATE ${RS64_NATIVE_INCLUDES})
 
-if(NOT ANDROID)
+if(WIN32)
+    include(cmake/windows_sdl2.cmake)
+elseif(NOT ANDROID)
     find_package(SDL2 CONFIG)
 endif()
 
 if(ANDROID)
     set(RS64_GLES_LIBS EGL GLESv3)
-else()
+elseif(NOT WIN32)
     set(RS64_GLES_LIBS EGL GLESv2)
 endif()
 file(GLOB RS64_GLES_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gles/*.c)
-list(APPEND RS64_GLES_SOURCES ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_grain.c)
+list(APPEND RS64_GLES_SOURCES ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/land_grain.c)
 add_library(rs64_gles OBJECT ${RS64_GLES_SOURCES})
 target_compile_options(rs64_gles PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gles PRIVATE F3DEX_GBI)
 target_link_libraries(rs64_gles PUBLIC ${RS64_GLES_LIBS})
 
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT WIN32)
     find_package(SDL2 CONFIG)
 endif()
 
@@ -137,7 +163,9 @@ if(NOT ANDROID)
         VERBATIM)
 endif()
 
-add_subdirectory(tests)
+if(NOT WIN32)
+    add_subdirectory(tests)
+endif()
 
 add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
 set(RS64_GAME_PRELUDE -include ${RS64_ROOT}/port/include/rs64_game_prelude.h)
@@ -150,7 +178,7 @@ target_compile_options(rs64_layout_checks PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GA
 target_include_directories(rs64_layout_checks PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src ${RS64_ROOT}/port/layout_checks)
 add_dependencies(rs64_game rs64_layout_checks)
 
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT WIN32)
     function(rs64_add_game_test name)
         add_library(${name}_objects OBJECT ${RS64_ROOT}/port/tests/${name}.c ${ARGN})
         target_compile_options(${name}_objects PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GAME_PRELUDE})
@@ -187,7 +215,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_cutscene_fade ${RS64_ROOT}/port/src/widescreen.c)
-    rs64_add_game_test(test_game_cutscene_debris ${RS64_ROOT}/port/src/rdram.c)
+    rs64_add_game_test(test_game_cutscene_debris ${RS64_ROOT}/port/src/rdram.c ${RS64_HOST_MEMORY})
     set_target_properties(test_game_cutscene_debris test_game_cutscene_debris_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_options(test_game_cutscene_debris PRIVATE -pie)
     rs64_add_game_test(test_game_letter_wheel)
@@ -289,7 +317,7 @@ if(NOT ANDROID)
     add_test(NAME test_bottom_medals_rom COMMAND test_bottom_medals rom ${RS64_ROOT}/rogue_squadron.z64)
     set_tests_properties(test_bottom_medals_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS unit)
     rs64_add_game_test(test_game_water_craft)
-    rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
+    rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c ${RS64_HOST_MEMORY})
     set_target_properties(test_game_wake test_game_wake_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_options(test_game_wake PRIVATE -pie)
     rs64_add_game_test(test_game_ground_transport)
@@ -325,7 +353,7 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/rom_symbols.c
-    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
+    ${RS64_ROOT}/port/src/rdram.c ${RS64_HOST_MEMORY} ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
@@ -370,6 +398,13 @@ if(CMAKE_SYSROOT)
 endif()
 
 set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
+if(WIN32)
+    add_custom_command(OUTPUT ${RS64_STUBS}
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py --data-only ${RS64_STUBS}
+        DEPENDS ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
+        COMMENT "Generating the data symbols"
+        VERBATIM)
+else()
 add_custom_command(OUTPUT ${RS64_STUBS}
     COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
         ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
@@ -377,12 +412,17 @@ add_custom_command(OUTPUT ${RS64_STUBS}
         ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
+endif()
 
 add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_debug rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
     target_link_libraries(rs64 PRIVATE SDL2::SDL2)
+endif()
+if(WIN32)
+    include(tests/windows.cmake)
+    return()
 endif()
 target_link_options(rs64 PRIVATE -Wl,--version-script=${RS64_ROOT}/port/rs64.map)
 set_property(TARGET rs64 APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/rs64.map)

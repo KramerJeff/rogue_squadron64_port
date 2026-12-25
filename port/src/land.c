@@ -4,20 +4,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "levels.h"
-
 #define TILE_BYTES 30
 #define TILE_HEIGHTS 5
 #define TILE_NUMBER 0x1FFF
 #define HOLLOW 3
-#define DARK_GRAIN 0.5f
-#define SNOW_GRAIN 0.25f
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float *heights;
 static int columns, rows;
 static float left, top;
-static float grain;
+static int loaded;
 static u32 generation;
 
 static int smaller(int a, int b) {
@@ -26,21 +22,6 @@ static int smaller(int a, int b) {
 
 static int kept(int at, int count) {
     return at < 0 ? 0 : at >= count ? count - 1 : at;
-}
-
-static float level_grain(int level) {
-    switch (level) {
-        case LEVEL_NONNAH:
-        case LEVEL_KILEII:
-        case LEVEL_TRENCH_RUN:
-            return DARK_GRAIN;
-        case LEVEL_FEST:
-        case LEVEL_THYFERRA:
-        case LEVEL_HOTH:
-            return SNOW_GRAIN;
-        default:
-            return 1.0f;
-    }
 }
 
 void rs64_land_load(int level, const u16 *map, const void *tiles, int width, int height, float scale, float base, float x,
@@ -66,7 +47,7 @@ void rs64_land_load(int level, const u16 *map, const void *tiles, int width, int
     rows = down;
     left = x;
     top = z;
-    grain = level_grain(level);
+    loaded = level;
     __atomic_store_n(&generation, generation + 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&lock);
 }
@@ -169,7 +150,7 @@ int rs64_land_map(Rs64LandMap *out) {
     out->height = rows * 2 - 1;
     out->x = left;
     out->z = top;
-    out->grain = grain;
+    out->level = loaded;
     cells = (size_t)columns * (size_t)rows;
     out->texels = calloc((size_t)out->width * (size_t)out->height * 4, sizeof(float));
     smooth = malloc(cells * sizeof(*smooth));

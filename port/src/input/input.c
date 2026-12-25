@@ -289,6 +289,7 @@ static void read_keyboard(RS64InputState *s) {
 
 void rs64_input_start(void) {
 #ifdef RS64_HAVE_SDL2
+    SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
     sdl_started = SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0;
 #endif
 }

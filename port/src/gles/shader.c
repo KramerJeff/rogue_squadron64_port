@@ -196,7 +196,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "uniform sampler2D u_tex1;\n"
                    "%s%s%s%s"
                    "out vec4 o;\n"
-                   "%s%s%s%s%s%s%s"
+                   "%s%s%s%s%s%s%s%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
@@ -207,7 +207,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    sky ? rs64_gles_sky_block : "", k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
                    sky ? rs64_gles_sky_paint : k->sunlit ? rs64_gles_sun_fragment : k->land ? "in vec3 v_world;\n" : "",
                    sky ? rs64_gles_sky_fragment : "", k->land && k->textures > 0 ? "#define LAND_PICTURE\n" : "",
-                   k->land ? rs64_gles_land_noise : "", k->land ? rs64_gles_land_fragment : "",
+                   k->land ? rs64_gles_land_names : "", k->land ? rs64_gles_land_paint : "", k->land ? rs64_gles_land_fragment : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
                    k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0",
                    k->water != RS64_WATER_N64 ? "    t0 = t1 = mix(t0, t1, u_lod);\n" : "");
@@ -227,7 +227,10 @@ static void fragment_source(char *out, size_t size, const Key *k) {
     if (real) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, water(c.rgb), smoothstep(0.0, 0.05, t0.b - t0.r));\n");
     }
-    if (k->land) {
+    if (k->land && rs64_gles_land_probe != NULL) {
+        at += snprintf(out + at, size - at, "    float sea = %s;\n    %s\n",
+                       k->land == RS64_LAND_WET ? "smoothstep(0.0, 0.05, t0.b - t0.r)" : "0.0", rs64_gles_land_probe);
+    } else if (k->land) {
         at += snprintf(out + at, size - at, "    c.rgb = %s;\n",
                        k->land == RS64_LAND_WET ? "mix(land(c.rgb), c.rgb, smoothstep(0.0, 0.05, t0.b - t0.r))" : "land(c.rgb)");
     }

@@ -8,8 +8,10 @@
 
 enum { RS64_LAND_NONE, RS64_LAND_DRY, RS64_LAND_WET };
 
-extern const char rs64_gles_land_noise[];
+extern const char rs64_gles_land_names[];
+extern const char rs64_gles_land_paint[];
 extern const char rs64_gles_land_fragment[];
+extern const char *rs64_gles_land_probe;
 
 int rs64_gles_land_begin(void);
 void rs64_gles_land_constants(Rs64SunConstants *k);

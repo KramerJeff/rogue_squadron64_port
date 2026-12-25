@@ -25,7 +25,7 @@ typedef struct {
     float towards[4];
     float eye[4];
     float land[4];
-    float land_detail[4];
+    float land_look[4][4];
 } Rs64SunConstants;
 
 extern const char rs64_gles_sun_block[];

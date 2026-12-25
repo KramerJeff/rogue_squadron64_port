@@ -18,10 +18,11 @@ Written 2026-12-23 from the plans and specs that this file replaces. Dates are t
 7. [Drawing models on the GPU](#drawing-models-on-the-gpu)
 8. [Enhancement ideas](#enhancement-ideas)
 9. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
-10. [Thor app and release](#thor-app-and-release)
-11. [Game code: names and format converters](#game-code-names-and-format-converters)
-12. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
-13. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
+10. [Windows and macOS builds](#windows-and-macos-builds)
+11. [Thor app and release](#thor-app-and-release)
+12. [Game code: names and format converters](#game-code-names-and-format-converters)
+13. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
+14. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
 
 Status words used below: **approved** (the owner said yes), **for review** (written, waiting for the owner),
 **idea only** (nobody has approved it), **partly done** (some of it is built; the section says what is left),
@@ -843,6 +844,25 @@ A5, B1, B2, B3, B4, B5, C1, C2, C3, C4, D1, D2, D3, D4, D5, E1, E2, E3, E4, E5. 
   problem (owner, 2026-12-20).
 - Not recommended: replacing groups of unit checks with recorded-frame comparisons. It would cut more test lines but
   makes a failure much harder to place.
+
+## Windows and macOS builds
+
+One code base; each system gets its own small files behind `port/src/host_memory.h`. The Windows program plays in a
+window with sound, keyboard and gamepad (`port/building.md`, "Windows build").
+
+Left for Windows, in order:
+
+1. **Ship ANGLE:** choose where `libEGL.dll` and `libGLESv2.dll` come from, and add their licence. With VS Code's copy
+   (2026-12-25) the title matches the Linux reference with no bad pixels.
+2. **Automatic build** on every push, without tests that need the ROM.
+3. **Release zip**, tried on a PC without the build tools. It needs a default save folder, a way to pick the ROM, and no
+   console window.
+4. **Dragging or resizing the window** stops the picture until the mouse is let go, because Windows holds the thread that
+   owns the window.
+
+macOS comes after Windows. Apple Silicon does not reliably let a program use addresses below 4 GB, so the arena has to
+move up and 32-bit addresses need a base added wherever game code turns them into pointers. macOS also wants window work
+on the main thread; the port does it on the present thread.
 
 ## Thor app and release
 

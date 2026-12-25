@@ -69,7 +69,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Game code | `src/`, `include/` | The decomp's C, compiled with clang and `-DTARGET_NATIVE` |
 | Native headers | `port/include/` | Headers that come before the game's on the include path |
 | OS layer | `port/src/os/` | libultra stand-ins: threads, messages, timers, PI, SI, VI, AI, SP, EEPROM |
-| Memory | `port/src/rdram.c` | The arena that stands in for RDRAM, the low block, the crash handler |
+| Memory | `port/src/rdram.c`, `port/src/host_memory.c` | The arena that stands in for RDRAM, the low block, the crash handler |
 | Microcode interpreter | `port/src/gfx/` | Walks the game's display lists and builds draw records |
 | GL backend | `port/src/gles/` | Draws the records with OpenGL ES 3 |
 | Presenter | `port/src/present.c` | The thread that owns the GL context, the windows and the screenshots |
@@ -175,7 +175,7 @@ the pairs listed there. In game code, use a field name, or `offsetof` and `sizeo
 
 ## Memory
 
-Source: `port/src/rdram.c`, `port/src/gfx/addr.c`, `port/src/fn_handle.c`, `port/src/smoke_ramps.c`.
+Source: `port/src/rdram.c`, `port/src/host_memory.c`, `port/src/gfx/addr.c`, `port/src/fn_handle.c`, `port/src/smoke_ramps.c`.
 
 **Pointer width.** The game assumes 32-bit pointers and big-endian data. The port is 64-bit and little-endian.
 Integer fields that hold pointers became `uintptr_t` where the game allowed it; byte offsets and sizes that assumed
@@ -192,9 +192,16 @@ game addresses through 32-bit words, such as the smoke colour ramps and one stri
 **Function handles.** Where the game keeps a function pointer in a 32-bit field, `rs64_fn_handle` gives a small
 number and `rs64_fn_ptr` turns it back.
 
-**The low-memory guard.** On desktop Linux `rs64_guard_low_memory` reserves every free range below 4 GiB with no
+**The low-memory guard.** On desktop Linux and Windows `rs64_guard_low_memory` reserves every free range below 4 GiB with no
 access before game memory is used, so a pointer cut to 32 bits faults at once instead of reading other memory. It is
 off inside the Android app, where the runtime needs that space.
+
+**Windows.** `port/src/host_memory.h` lists what each system does its own way: mapping a fixed address, finding the
+program image, the low-memory guard and the crash handler. `port/src/host_memory.c` is the Linux and Android version and
+`port/src/windows/host_memory.c` the Windows one. `port/src/windows/posix.c` and `rs64_windows.h` supply the POSIX calls
+MinGW lacks (`pread`, `fsync`, a `rename` that replaces the target, an exact sleep), so the other port files stay the
+same. The program is linked at a fixed address clear of the arena, so it never has to restart itself. Overlay data is
+grouped by section name with a marker at each end (`overlay_state.c`), because Windows has no `__start_` symbols.
 
 **Where the program sits.** Display lists hold 32-bit addresses of game globals, so the program image must not cross
 a 4 GiB boundary and must not overlap the arena. On the desktop `rs64` checks this at start and re-executes itself
@@ -352,7 +359,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
-| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
+| `land.c` | Colour, bumps and relief light on the ground, by the level's look in `port/src/land_look.c`, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
 | `glow.c` | GLOW: the small picture of the lights and its blur. `draw_lights` in `draw.c` fills it, with the solid shapes joined and drawn black |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `sky.c`, `sky_shader.c` | The new sky: its settings per level, the cloud map and the shader |

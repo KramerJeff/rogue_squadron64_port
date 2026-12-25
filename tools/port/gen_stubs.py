@@ -231,10 +231,13 @@ def main(argv):
     if len(argv) >= 3 and argv[0] == "--test":
         return test_main(argv[1], pathlib.Path(argv[2]), argv[3:])
     if len(argv) != 2:
-        print("usage: gen_stubs.py <build_dir> <out.c> | --test <out.c> <game_objects.txt> <object>...", file=sys.stderr)
+        print("usage: gen_stubs.py <build_dir> <out.c> | --data-only <out.c> | --test <out.c> <game_objects.txt> <object>...", file=sys.stderr)
         return 2
     rows = parse_tsv(TABLE.read_text()) if TABLE.exists() else []
-    functions, data = missing_symbols(pathlib.Path(argv[0]), [r[0] for r in rows])
+    if argv[0] == "--data-only":
+        functions, data = set(), set()
+    else:
+        functions, data = missing_symbols(pathlib.Path(argv[0]), [r[0] for r in rows])
     out = pathlib.Path(argv[1])
     text = render_stubs(functions) + "\n" + render_data(rows)
     if not out.exists() or out.read_text() != text:

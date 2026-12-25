@@ -683,6 +683,11 @@ static void dump_and_abort(const char *why) {
     abort();
 }
 
+#ifdef _WIN32
+static int blocked_in_host(Rs64Thread *t) {
+    return t->tid != 0 && rs64_windows_thread_blocked((int)t->tid);
+}
+#else
 static int blocked_in_host(Rs64Thread *t) {
     char path[64];
     char buf[256];
@@ -706,6 +711,7 @@ static int blocked_in_host(Rs64Thread *t) {
     paren = strrchr(buf, ')');
     return paren != NULL && paren[1] == ' ' && paren[2] != '\0' && paren[2] != 'R';
 }
+#endif
 
 static void *watchdog_main(void *p) {
     struct timespec tick = {0, WATCHDOG_TICK_NS};

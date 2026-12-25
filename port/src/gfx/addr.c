@@ -1,5 +1,4 @@
 #define _GNU_SOURCE
-#include <link.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +7,7 @@
 
 #include "rs64_native.h"
 #include "gfx.h"
+#include "../host_memory.h"
 
 static u32 segments[16];
 static u32 segments_set;
@@ -15,60 +15,16 @@ static u32 resolves;
 static uintptr_t image_first;
 static uintptr_t image_last;
 
-struct ImageSearch {
-    uintptr_t self;
-    uintptr_t first;
-    uintptr_t last;
-    int found;
-};
-
-static int image_search(struct dl_phdr_info *info, size_t size, void *data) {
-    struct ImageSearch *s = data;
-    uintptr_t first = UINTPTR_MAX;
-    uintptr_t last = 0;
-    int holds = 0;
-    int i;
-
-    for (i = 0; i < info->dlpi_phnum; i++) {
-        const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
-        uintptr_t lo;
-        uintptr_t hi;
-        if (ph->p_type != PT_LOAD || ph->p_memsz == 0) {
-            continue;
-        }
-        lo = info->dlpi_addr + ph->p_vaddr;
-        hi = lo + ph->p_memsz - 1;
-        if (lo < first) {
-            first = lo;
-        }
-        if (hi > last) {
-            last = hi;
-        }
-        if (s->self >= lo && s->self <= hi) {
-            holds = 1;
-        }
-    }
-    if (!holds) {
-        return 0;
-    }
-    s->first = first;
-    s->last = last;
-    s->found = 1;
-    return 1;
-}
-
 int rs64_image_bounds(uintptr_t *first, uintptr_t *last) {
-    struct ImageSearch s;
+    uintptr_t found_first;
+    uintptr_t found_last;
 
     if (__atomic_load_n(&image_last, __ATOMIC_ACQUIRE) == 0) {
-        s.self = (uintptr_t)&rs64_image_bounds;
-        s.found = 0;
-        dl_iterate_phdr(image_search, &s);
-        if (!s.found) {
+        if (rs64_host_image_bounds((uintptr_t)&rs64_image_bounds, &found_first, &found_last) != 0) {
             return -1;
         }
-        image_first = s.first;
-        __atomic_store_n(&image_last, s.last, __ATOMIC_RELEASE);
+        image_first = found_first;
+        __atomic_store_n(&image_last, found_last, __ATOMIC_RELEASE);
     }
     *first = image_first;
     *last = __atomic_load_n(&image_last, __ATOMIC_ACQUIRE);

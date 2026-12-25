@@ -71,16 +71,9 @@ TEST(a_new_level_is_a_new_map) {
     check(rs64_land_generation() != before && land.generation == rs64_land_generation(), "the generation moves");
 }
 
-TEST(dark_and_snowy_levels_get_less_grain) {
-    static const u8 dark[] = {2, 7, 17};
-    static const u8 snow[] = {11, 14, 18};
-    int level;
-
-    for (level = 0; level <= 20; level++) {
-        float grain = memchr(dark, level, sizeof(dark)) ? 0.5f : memchr(snow, level, sizeof(snow)) ? 0.25f : 1.0f;
-        free(land.texels);
-        rs64_land_load(level, map, tiles, 4, 3, 64.0f, 1.0f, 10.0f, -4.0f);
-        check(rs64_land_map(&land), "there is a map");
-        checkf(land.grain == grain, "level %d has grain %f", level, land.grain);
-    }
+TEST(the_map_says_which_level_it_is) {
+    free(land.texels);
+    rs64_land_load(7, map, tiles, 4, 3, 64.0f, 1.0f, 10.0f, -4.0f);
+    check(rs64_land_map(&land), "there is a map");
+    checkf(land.level == 7, "level %d", land.level);
 }
