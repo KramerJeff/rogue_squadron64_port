@@ -47,6 +47,7 @@ static void report(int err) {
 }
 
 static void sync_dir(void) {
+#ifndef _WIN32
     char dir[sizeof(save_path)];
     char *slash;
     int fd;
@@ -66,6 +67,7 @@ static void sync_dir(void) {
     if (fd >= 0) {
         close(fd);
     }
+#endif
 }
 
 static void save(void) {

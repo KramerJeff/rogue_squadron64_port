@@ -6,6 +6,22 @@
 
 void rs64_sp_wait_idle(void);
 
+#ifdef _WIN32
+#define EDGE(section_name, name) __attribute__((section(section_name), used, aligned(16))) static char name[16] = {1}
+#define OVERLAY_EDGES(overlay, code)                    \
+    EDGE("rs" code "d$a", overlay##_data_first);        \
+    EDGE("rs" code "d$z", overlay##_data_last);         \
+    EDGE("rs" code "b$a", overlay##_bss_first);         \
+    EDGE("rs" code "b$z", overlay##_bss_last)
+
+OVERLAY_EDGES(mission, "mis");
+OVERLAY_EDGES(menu, "men");
+OVERLAY_EDGES(cinematic, "cin");
+
+#define RANGES(overlay)                                                                            \
+    (struct overlay_ranges){ overlay##_data_first + sizeof(overlay##_data_first), overlay##_data_last, \
+                             overlay##_bss_first + sizeof(overlay##_bss_first), overlay##_bss_last, NULL }
+#else
 extern char __start_rs64_ovl_mission_data[] __attribute__((weak));
 extern char __stop_rs64_ovl_mission_data[] __attribute__((weak));
 extern char __start_rs64_ovl_mission_bss[] __attribute__((weak));
@@ -18,6 +34,11 @@ extern char __start_rs64_ovl_cinematic_data[] __attribute__((weak));
 extern char __stop_rs64_ovl_cinematic_data[] __attribute__((weak));
 extern char __start_rs64_ovl_cinematic_bss[] __attribute__((weak));
 extern char __stop_rs64_ovl_cinematic_bss[] __attribute__((weak));
+
+#define RANGES(overlay)                                                                               \
+    (struct overlay_ranges){ __start_rs64_ovl_##overlay##_data, __stop_rs64_ovl_##overlay##_data,     \
+                             __start_rs64_ovl_##overlay##_bss, __stop_rs64_ovl_##overlay##_bss, NULL }
+#endif
 
 struct overlay_ranges {
     char *data;
@@ -35,12 +56,9 @@ static size_t span(const char *start, const char *end) {
 
 void rs64_overlay_snapshot(void) {
     int i;
-    overlays[0] = (struct overlay_ranges){ __start_rs64_ovl_mission_data, __stop_rs64_ovl_mission_data,
-                                           __start_rs64_ovl_mission_bss, __stop_rs64_ovl_mission_bss, NULL };
-    overlays[1] = (struct overlay_ranges){ __start_rs64_ovl_menu_data, __stop_rs64_ovl_menu_data,
-                                           __start_rs64_ovl_menu_bss, __stop_rs64_ovl_menu_bss, NULL };
-    overlays[2] = (struct overlay_ranges){ __start_rs64_ovl_cinematic_data, __stop_rs64_ovl_cinematic_data,
-                                           __start_rs64_ovl_cinematic_bss, __stop_rs64_ovl_cinematic_bss, NULL };
+    overlays[0] = RANGES(mission);
+    overlays[1] = RANGES(menu);
+    overlays[2] = RANGES(cinematic);
     for (i = 0; i < 3; i++) {
         size_t size = span(overlays[i].data, overlays[i].data_end);
         if (size == 0) {

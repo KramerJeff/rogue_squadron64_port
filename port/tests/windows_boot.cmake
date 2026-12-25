@@ -1,0 +1,31 @@
+if(NOT EXISTS "${ROM}")
+    message("SKIP: no ROM")
+    return()
+endif()
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}/save")
+file(COPY_FILE "${ROM}" "${WORK}/rom.z64")
+separate_arguments(args UNIX_COMMAND "${ARGS}")
+set(ENV{RS64_CLOCK_SPEED} 8)
+set(ENV{RS64_AUDIO_STATS} 1)
+set(ENV{WSLENV} "RS64_CLOCK_SPEED:RS64_AUDIO_STATS:$ENV{WSLENV}")
+execute_process(
+    COMMAND "${RS64}" --rom rom.z64 --save-dir save --no-settings --headless --exit-at "${MILESTONE}" --timeout 90 ${args}
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+file(REMOVE "${WORK}/rom.z64")
+message("${out}${err}")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "rs64 exited with ${result}")
+endif()
+if("${err}" MATCHES "unimplemented:|crash:")
+    message(FATAL_ERROR "rs64 reported a fault")
+endif()
+if(NOT "${err}" MATCHES "audio: musyx active 1")
+    message(FATAL_ERROR "MusyX is not active")
+endif()
+if(NOT EXISTS "${WORK}/save/eeprom.bin")
+    message(FATAL_ERROR "no save was written")
+endif()
