@@ -16,6 +16,7 @@
 #define SIZE 128
 #define MOS_EISLEY 1
 #define BARKHESH 2
+#define NONNAH 3
 #define KESSEL_RESCUE 9
 #define KESSEL_PRISON 10
 
@@ -159,13 +160,13 @@ TEST(every_other_level_keeps_its_own) {
     int look;
 
     for (look = 0; look < 25; look++) {
-        int has = look == MOS_EISLEY || look == BARKHESH || look == KESSEL_RESCUE || look == KESSEL_PRISON;
+        int has = look == MOS_EISLEY || look == BARKHESH || look == NONNAH || look == KESSEL_RESCUE || look == KESSEL_PRISON;
 
         scene(1);
         frame.scene_look = (u8)look;
         render(pixels);
         checkf((painted_pixels() == SIZE * SIZE) == !has, "scene look %d", look);
-        check((rs64_sky_for((u8)look) != NULL) == has, "only Mos Eisley, Barkhesh and the Kessel levels have one");
+        check((rs64_sky_for((u8)look) != NULL) == has, "only Mos Eisley, Barkhesh, Nonnah and the Kessel levels have one");
     }
 }
 
@@ -490,6 +491,70 @@ TEST(a_glow_stays_near_the_horizon) {
     }
     checkf(changed_low > SIZE, "%d pixels glow near the horizon", changed_low);
     checkf(changed_high < changed_low / 4, "%d pixels glow high up, %d low", changed_high, changed_low);
+}
+
+static void change(const Rs64SkyLook *first, const Rs64SkyLook *second, float darker[2], float differ[2]) {
+    int i;
+
+    scene(1);
+    render(before);
+    rs64_sky_override = first;
+    scene(1);
+    render(before);
+    rs64_sky_override = second;
+    scene(1);
+    render(pixels);
+    rs64_sky_override = NULL;
+    darker[0] = darker[1] = differ[0] = differ[1] = 0;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        int row = i / SIZE;
+        int by = before[i * 4 + 1] - pixels[i * 4 + 1];
+
+        if (row < SIZE / 16 || row >= SIZE - SIZE / 16) {
+            darker[row < SIZE / 16 ? 0 : 1] += (float)by * 16 / (SIZE * SIZE);
+            differ[row < SIZE / 16 ? 0 : 1] += (float)abs(by) * 16 / (SIZE * SIZE);
+        }
+    }
+}
+
+TEST(a_storm_eye_opens_arcs_in_solid_cloud) {
+    Rs64SkyLook solid = *rs64_sky_for(BARKHESH);
+    Rs64SkyLook open;
+    int bright[2] = {0, 0};
+    float darker[2];
+    float differ[2];
+    int i;
+
+    solid.cloud_amount = solid.cloud_brightness = 1;
+    solid.breaks = solid.eye = solid.wisps = solid.sun = solid.second_amount = solid.separate = 0;
+    for (i = 0; i < 3; i++) {
+        solid.cloud_light[i] = solid.cloud_shade[i] = 0;
+        solid.sky_low[i] = solid.sky_top[i] = 1;
+    }
+    open = solid;
+    open.eye = 1;
+    change(&solid, &open, darker, differ);
+    for (i = 0; i < SIZE * SIZE; i++) {
+        bright[0] += before[i * 4 + 1] > 160;
+        bright[1] += pixels[i * 4 + 1] > 160;
+    }
+    checkf(bright[1] > bright[0] + SIZE * SIZE / 50, "%d bright pixels became %d", bright[0], bright[1]);
+    checkf(differ[1] < 1, "the horizon changes by %g", (double)differ[1]);
+}
+
+TEST(clouds_can_be_darker_overhead) {
+    Rs64SkyLook plain = *rs64_sky_for(BARKHESH);
+    Rs64SkyLook dark;
+    float darker[2];
+    float differ[2];
+
+    plain.cloud_amount = 1;
+    plain.breaks = plain.overhead = 0;
+    dark = plain;
+    dark.overhead = 1;
+    change(&plain, &dark, darker, differ);
+    checkf(darker[0] > 3, "the top is darker by %g", (double)darker[0]);
+    checkf(differ[1] < 0.5f, "the horizon changes by %g", (double)differ[1]);
 }
 
 int main(void) {

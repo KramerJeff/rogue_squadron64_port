@@ -511,12 +511,12 @@ SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast 
 3. Look for shadows that pop in at the edges of the screen, crawl or flicker, or lie on top of one painted on the ground.
 4. Note AVG in FRAME TIMES at OFF and at ALL in the same place.
 
-SKY (N64 or REAL) gives Mos Eisley, Barkhesh, Kessel Rescue and Kessel Prison a new sky with moving clouds; REMASTER uses REAL. Other levels keep their own sky.
+SKY (N64 or REAL) gives Mos Eisley, Barkhesh, Nonnah, Kessel Rescue and Kessel Prison a new sky with moving clouds; REMASTER uses REAL. Other levels keep their own sky.
 
 ### Owner check (sky)
 
 1. Fly level 1 (Barkhesh), open LOOK and set SKY to N64 and REAL. The clouds drift, and stand still in the pause menu.
-   Do the same on level 0 (Mos Eisley), where only thin streaks drift, and on levels 8 and 9 (Kessel): the bands stay in place and slowly change shape.
+   Do the same on level 0 (Mos Eisley), where only thin streaks drift, on level 2 (Nonnah), where looking straight up shows a dark storm eye with gold arcs around it, and on levels 8 and 9 (Kessel): the bands stay in place and slowly change shape.
 2. Watch the level's opening for a stutter when the camera cuts.
 3. Note AVG in FRAME TIMES at N64 and at REAL in the same place.
 

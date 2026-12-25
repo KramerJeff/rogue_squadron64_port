@@ -36,6 +36,7 @@ static const Setting settings[] = {
     ONE("BAND_TEXTURE", band_texture), COLOUR("SECOND_COLOUR", second_colour), ONE("SECOND_AMOUNT", second_amount),
     ONE("BREAKS", breaks), COLOUR("THIRD_COLOUR", third_colour), ONE("SEPARATE", separate),
     COLOUR("GLOW_COLOUR", glow_colour), ONE("HORIZON_GLOW", horizon_glow),
+    ONE("EYE", eye), ONE("OVERHEAD", overhead),
 };
 
 static Rs64SkyLook chosen;

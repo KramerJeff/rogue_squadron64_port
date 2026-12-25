@@ -23,7 +23,7 @@ typedef struct {
     float second_colour[3], second_amount;
     float breaks, third_colour[3];
     float separate, glow_colour[3];
-    float horizon_glow;
+    float horizon_glow, eye, overhead;
 } Rs64SkyLook;
 
 extern const char rs64_gles_sky_block[];

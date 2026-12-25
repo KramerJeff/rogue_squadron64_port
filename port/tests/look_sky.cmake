@@ -26,7 +26,7 @@ function(fly level sky out)
     set(${out} "${save}/shot.png" PARENT_SCOPE)
 endfunction()
 
-foreach(level 0 1 8 9 2)
+foreach(level 0 1 2 8 9 3)
     fly(${level} n64 n64)
     if(n64 STREQUAL "skip")
         message("SKIP: no EGL display")

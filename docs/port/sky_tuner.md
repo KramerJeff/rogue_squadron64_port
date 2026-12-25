@@ -32,6 +32,8 @@ It needs an up-to-date `build/native`, the ROM at the root, and a Python with nu
 - "Horizon glow" lays a band of "Glow colour" just above the haze, for skies that go white before they turn blue.
 - `HORIZON` in a settings file is how high the haze ends. It has no slider: lower it by hand when the original sky starts
   lower than the captured value.
+- "Storm eye" opens four curved gaps and a ring of thin slits in the clouds around the point overhead, as in Nonnah's
+  original sky. "Darker overhead" turns clouds a deep blue-grey towards that point.
 - "Breaks" thins the clouds in places until clear sky shows, with or without streaks.
 - "Separate colours" draws the lit, second and third cloud colours as three sets of clouds of their own, one over
   another. "Second colour" then sets how many clouds have the second colour.
