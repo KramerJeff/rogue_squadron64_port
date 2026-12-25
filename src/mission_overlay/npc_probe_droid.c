@@ -383,8 +383,8 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
             }
         }
         probe->ctx = allocateCraftShadow(0.2f, 0.2f, 0xA);
-        *(f32 *)((u8 *)probe->ctx + 0x14) = 7.0f;
-        *(f32 *)((u8 *)probe->ctx + 0x10) = 0.2f;
+        ((struct CraftShadow *)probe->ctx)->fadeHeight = 7.0f;
+        ((struct CraftShadow *)probe->ctx)->lightShift = 0.2f;
         sndAddEmitterEx(&probe->audio, (struct SndFVector *)probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
         probe->audioOn = 1;
         probe->soundTimer = 0.0f;

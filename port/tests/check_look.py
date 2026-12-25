@@ -135,6 +135,20 @@ def check_sun(off, craft, everything):
     check_kept("radar ring", off, everything, range(width * 2 // 3, width), range(height // 3), is_red)
 
 
+def check_land(plain, detail):
+    width, height = plain[:2]
+    ground = changed_share(plain, detail, height * 2 // 3)
+    sky = [(x, y) for y in range(height // 20, height // 4, 4) for x in range(width // 5, width * 3 // 4, 4)]
+    kept = sum(pixel(plain, *s) == pixel(detail, *s) for s in sky) / len(sky)
+    print(f"terrain: {ground:.2f} of the ground changed, {kept:.2f} of the sky kept its colour")
+    if ground < GRADED_SHARE:
+        raise SystemExit("the ground has no detail")
+    if kept < 1:
+        raise SystemExit("the sky changed")
+    check_edge(detail)
+    check_kept("radar ring", plain, detail, range(width * 2 // 3, width), range(height // 3), is_red)
+
+
 def check_glow(off, soft, strong):
     share = changed_share(off, soft)
     print(f"glow: soft changed {share:.3f} and added {brighter(off, soft):.2f}, strong {brighter(off, strong):.2f}")
@@ -165,6 +179,8 @@ def main(kind, *paths):
         check_water(*images)
     elif kind == "sun":
         check_sun(*images)
+    elif kind == "land":
+        check_land(*images)
     elif kind == "buildings":
         check_buildings(*images)
     elif kind == "platforms":

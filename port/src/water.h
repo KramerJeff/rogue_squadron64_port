@@ -16,6 +16,7 @@ typedef struct {
 
 typedef struct {
     int mode, shine;
+    int marked;
     int level;
     float time;
     float origin_x, origin_z;
@@ -29,6 +30,7 @@ typedef struct {
 } Rs64WaterView;
 
 void rs64_water_set(int mode, int shine);
+void rs64_water_mark_always(int on);
 void rs64_water_reset(void);
 int rs64_water_waves(int slot, const u8 *heights, s32 level, float amplitude, float phase_x, float phase_z, float dt);
 void rs64_water_normals(int tile, const u16 *blocks, float (*normals)[3], float height_scale);

@@ -296,7 +296,8 @@ static const Rs64GfxDraw solid_cast;
 static int casts(const Rs64GfxState *s) {
     u32 l = s->draw.othermode_l;
 
-    return s->casting && s->draw.sunlit && (l & Z_UPD) && (l & ZMODE_DEC) != ZMODE_DEC && !rs64_gfx_at_far_plane(&s->draw);
+    return s->casting && s->draw.sunlit && s->sun_words[RS64_SUN_WORDS - 1] == RS64_SUN_FULL &&
+           (l & Z_UPD) && (l & ZMODE_DEC) != ZMODE_DEC && !rs64_gfx_at_far_plane(&s->draw);
 }
 
 static void cast(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 st[3], int textured) {
@@ -590,7 +591,7 @@ static int sun_view(Rs64GfxFrame *f, const u32 words[RS64_SUN_WORDS]) {
         f->sun.ahead[i] = w[i * 3 + 2] / along;
         f->sun.towards[i] = w[12 + i];
     }
-    f->sun.on = 1;
+    f->sun.on = (u8)words[RS64_SUN_WORDS - 1];
     return 1;
 }
 
@@ -753,8 +754,12 @@ static void ground_draw(Rs64GfxFrame *f, Rs64GfxState *s, u32 count) {
 
     rs64_gfx_bind_textures(f, s);
     land = s->draw;
+    s->draw.wet = (u8)rs64_gfx_over_water(s);
     if (!rs64_gfx_bind_water(f, s)) {
+        s->draw_clean = s->draw_clean && !s->draw.wet;
         grid_draw(f, s, count);
+        s->draw_clean = s->draw_clean && !s->draw.wet;
+        s->draw.wet = 0;
         return;
     }
     if (s->draw.water == RS64_WATER_REAL) {

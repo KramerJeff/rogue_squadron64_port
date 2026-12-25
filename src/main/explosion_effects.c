@@ -998,14 +998,14 @@ s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32
 }
 
 struct UnkLimbModel {
-    u8 pad00[0x5C];
+    u8 pad00[offsetof(struct object_entry, bfloat_list)];
     Vec3f boundsMin;
     Vec3f boundsMax;
 };
 
 struct UnkLimbObject {
     struct UnkLimbModel *objectEntry;
-    u8 pad04[0x24];
+    u8 pad04[offsetof(struct MeshInstance, meshdef0[0].mtx) - sizeof(void *)];
     Mat4x3 mtx;
 };
 

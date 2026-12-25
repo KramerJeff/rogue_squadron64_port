@@ -92,6 +92,7 @@ test does not supply. Some are built with a sanitizer (address, thread or float-
 |---|---|
 | `native_object_count` | Every `src/**/*.c` is in the build |
 | `game_prelude_only` | Game files do not include the prelude's headers themselves |
+| `layout_check_cases` | The layout check macros refuse a moved or resized field ([layout checks](architecture.md#compiling-the-game-code-natively)) |
 | `build_flags` | Objects were built at the right optimisation level with the main flags |
 | `undefined_symbols_current` | [`undefined_symbols.md`](undefined_symbols.md) is up to date |
 | `undefined_symbols_no_hand_asm` | No hand-written assembly routine is still missing |
@@ -145,8 +146,9 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
-| `look_grading` | Colour grading alone changes the scene of levels 0 to 10 and 18, not the HUD, other levels or a paused picture twice |
+| `look_grading` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
+| `look_land` | TERRAIN at DETAIL changes the ground on level 0, and the sky and the radar keep their colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
 | `look_buildings` | NEW BUILDINGS changes the houses in view on level 16, and little else |
 | `look_buildings_night` | The same for the city in view at the start of level 3 |

@@ -1,0 +1,172 @@
+#include "land.h"
+
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TILE_BYTES 30
+#define TILE_HEIGHTS 5
+#define TILE_NUMBER 0x1FFF
+#define HOLLOW 3
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static float *heights;
+static int columns, rows;
+static float left, top;
+static int loaded;
+static u32 generation;
+
+static int smaller(int a, int b) {
+    return a < b ? a : b;
+}
+
+static int kept(int at, int count) {
+    return at < 0 ? 0 : at >= count ? count - 1 : at;
+}
+
+void rs64_land_load(int level, const u16 *map, const void *tiles, int width, int height, float scale, float base, float x,
+                    float z) {
+    int across = width * 4 + 1;
+    int down = height * 4 + 1;
+    float *made = width > 0 && height > 0 ? malloc((size_t)across * (size_t)down * sizeof(*made)) : NULL;
+    int i;
+    int j;
+
+    for (j = 0; made != NULL && j < down; j++) {
+        for (i = 0; i < across; i++) {
+            int tx = smaller(i / 4, width - 1);
+            int tz = smaller(j / 4, height - 1);
+            const s8 *tile = (const s8 *)tiles + (map[tx + tz * width] & TILE_NUMBER) * TILE_BYTES + TILE_HEIGHTS;
+            made[j * across + i] = -(tile[(j - tz * 4) * 5 + i - tx * 4] * scale / 256.0f + base);
+        }
+    }
+    pthread_mutex_lock(&lock);
+    free(heights);
+    heights = made;
+    columns = across;
+    rows = down;
+    left = x;
+    top = z;
+    loaded = level;
+    __atomic_store_n(&generation, generation + 1, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&lock);
+}
+
+u32 rs64_land_generation(void) {
+    return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
+}
+
+static void blur_line(const float *in, float *out, int count, int stride) {
+    float sum = 0.0f;
+    int held = 0;
+    int i;
+
+    for (i = -HOLLOW; i < count; i++) {
+        if (i + HOLLOW < count) {
+            sum += in[(i + HOLLOW) * stride];
+            held++;
+        }
+        if (i - HOLLOW - 1 >= 0) {
+            sum -= in[(i - HOLLOW - 1) * stride];
+            held--;
+        }
+        if (i >= 0) {
+            out[i * stride] = sum / (float)held;
+        }
+    }
+}
+
+static void blur(float *values, float *spare) {
+    int pass;
+    int i;
+
+    for (pass = 0; pass < 3; pass++) {
+        for (i = 0; i < rows; i++) {
+            blur_line(values + i * columns, spare + i * columns, columns, 1);
+        }
+        for (i = 0; i < columns; i++) {
+            blur_line(spare + i, values + i, rows, columns);
+        }
+    }
+}
+
+static void spline_line(const float *in, float *out, int count, int in_step, int out_step, int slope) {
+    static const float value[2][4] = {{1 / 6.0f, 4 / 6.0f, 1 / 6.0f, 0}, {0.125f / 6, 2.875f / 6, 2.875f / 6, 0.125f / 6}};
+    static const float change[2][4] = {{-1, 0, 1, 0}, {-0.25f, -1.25f, 1.25f, 0.25f}};
+    int i;
+    int k;
+
+    for (i = 0; i < count * 2 - 1; i++) {
+        const float *w = slope ? change[i & 1] : value[i & 1];
+        float sum = 0.0f;
+        for (k = 0; k < 4; k++) {
+            sum += in[kept(i / 2 + k - 1, count) * in_step] * w[k];
+        }
+        out[i * out_step] = sum;
+    }
+}
+
+static void slopes(float *texels, int wide, float *spare, int down) {
+    int i;
+
+    for (i = 0; i < rows; i++) {
+        spline_line(heights + i * columns, spare + i * wide, columns, 1, 1, !down);
+    }
+    for (i = 0; i < wide; i++) {
+        spline_line(spare + i, texels + i * 4 + down, rows, wide, wide * 4, down);
+    }
+}
+
+static void hollows(float *texels, int wide, int tall, const float *smooth) {
+    int i;
+    int j;
+
+    for (j = 0; j < tall; j++) {
+        for (i = 0; i < wide; i++) {
+            float sum = 0.0f;
+            int k;
+            for (k = 0; k < 4; k++) {
+                int at = kept((j + (k >> 1)) / 2, rows) * columns + kept((i + (k & 1)) / 2, columns);
+                sum += smooth[at] - heights[at];
+            }
+            texels[(j * wide + i) * 4 + 2] = sum / 4.0f;
+        }
+    }
+}
+
+int rs64_land_map(Rs64LandMap *out) {
+    float *smooth;
+    float *spare;
+    size_t cells;
+
+    memset(out, 0, sizeof(*out));
+    pthread_mutex_lock(&lock);
+    if (heights == NULL) {
+        pthread_mutex_unlock(&lock);
+        return 0;
+    }
+    out->generation = generation;
+    out->width = columns * 2 - 1;
+    out->height = rows * 2 - 1;
+    out->x = left;
+    out->z = top;
+    out->level = loaded;
+    cells = (size_t)columns * (size_t)rows;
+    out->texels = calloc((size_t)out->width * (size_t)out->height * 4, sizeof(float));
+    smooth = malloc(cells * sizeof(*smooth));
+    spare = malloc(cells * 2 * sizeof(*spare));
+    if (out->texels != NULL && smooth != NULL && spare != NULL) {
+        slopes(out->texels, out->width, spare, 0);
+        slopes(out->texels, out->width, spare, 1);
+        memcpy(smooth, heights, cells * sizeof(*smooth));
+        blur(smooth, spare);
+        hollows(out->texels, out->width, out->height, smooth);
+    } else {
+        free(out->texels);
+        out->texels = NULL;
+    }
+    pthread_mutex_unlock(&lock);
+    free(smooth);
+    free(spare);
+    return out->texels != NULL;
+}

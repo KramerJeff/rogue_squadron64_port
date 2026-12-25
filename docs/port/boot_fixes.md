@@ -1008,3 +1008,27 @@ so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/gles/msaa.c`, `egl.c` | `rs64_gles_context_lost` also forgets the multisampled framebuffer | with ANTI-ALIASING on, the new context kept using the old one's framebuffer name, so the game picture was black until the setting or the picture size changed | `test_gles_rebuild` (`context_loss_rebuilds_the_anti_aliased_picture`) |
+
+## Ground heights for the terrain look (2026-12-24)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/terrain_grid_raster.c` | `load_level_hmp` calls `rs64_land_load` with the level's tiles | the renderer needs the heights to light the ground | `test_land`, `look_land` |
+
+## Save-slot pictures missing
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/format_text_elements.c` | `runBackdropDecodeWorker` answers from a ring of 9 replies, one more than the main loop's queue holds | it reused one reply and only a pointer is queued, so when two pictures decoded before the menu read the first answer, both named the last slot and the other slots' pictures never faded in | `test_game_format_text` |
+
+## Structs still at their N64 offsets (2026-12-25)
+
+Found by comparing the clang layout of every struct for MIPS and for 64-bit with each view of the same memory.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/debris_npcs.c` | `UnkSfxMesh` finds the glow flags at `two_floats[1]` of `struct meshdef0_inner` | the flags went into the model's child pointer, so no model had its glow lights (building lamps, probe droid and shuttle lights) | `test_game_glow` (`a_loaded_model_gets_its_glow_lights`) |
+| `src/main/debris_npcs.c` | `UnkDatAttachOwner` finds `flags` of `struct MeshInstance` | the low bits of the `lodDistances` pointer were read as the flags, so lights of moving models could stay where they were first drawn and those of still buildings were worked out again every frame | `test_game_glow` (`a_glow_follows_a_moving_model`, `the_glow_of_a_still_model_is_worked_out_once`) |
+| `src/main/explosion_effects.c` | `UnkLimbModel` and `UnkLimbObject` find the bounds of `struct object_entry` and the matrix of `struct MeshInstance` | the size and middle of a model came out wrong, which places the effects on a falling AT-AT and World Devastator, the sparks on train cars and the debris field, and the shockwaves of large explosions | `test_game_extent` |
+| `src/main/animation_phase_pools.c` | the frames start after `sizeof(struct AnimTextureDesc)` | the header is 0x18 bytes natively, not 0x14, so its pointer overwrote the first 4 bytes of the first frame (running troops, water spray) | `test_game_texture_anim` |
+| `src/main/npc_slots.c` | `destroyNpcContextArrays` follows `next` of `struct NpcDataBlock` | it followed `prev`, so only the first block of each list was freed at the end of a mission | `test_game_npc_blocks` |

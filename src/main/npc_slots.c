@@ -201,7 +201,7 @@ void allocNpcDataBlock(struct NpcContext *npc) {
     if (b == NULL) {
         b = rs_malloc(RS64_NPC_HDR + 0x4000, 0);
         i = 0x3F;
-        q = (s8 *)b + 0x3F;
+        q = b->idx + 0x3E;
         b->prev = NULL;
         b->next = NULL;
         do {
@@ -794,13 +794,13 @@ void destroyNpcContextArrays(void) {
     }
     node = gNpcSmallDataBlocks;
     while (node != NULL) {
-        gNpcSmallDataBlocks = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        gNpcSmallDataBlocks = ((struct NpcDataBlock *)node)->next;
         rs_free(node);
         node = gNpcSmallDataBlocks;
     }
     node = gNpcLargeDataBlocks;
     while (node != NULL) {
-        gNpcLargeDataBlocks = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        gNpcLargeDataBlocks = ((struct NpcDataBlock *)node)->next;
         rs_free(node);
         node = gNpcLargeDataBlocks;
     }

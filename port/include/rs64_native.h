@@ -143,6 +143,8 @@ void rs64_water_origin(float x, float z);
 void rs64_water_picture_list(unsigned int list, const unsigned short *map, unsigned int count, float at);
 unsigned int rs64_water_mark(int level);
 int rs64_water_height(const signed char *heights, unsigned int point);
+void rs64_land_load(int level, const unsigned short *map, const void *tiles, int width, int height, float scale, float base,
+                    float x, float z);
 void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
 int rs64_sun_hides_flat(int player, const float *pos);

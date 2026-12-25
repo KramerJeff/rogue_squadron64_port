@@ -157,6 +157,20 @@ one is missed.
 by N64 offset, and each gets a test that compiles the game file and checks the fields it reads
 (`port/tests/test_game_*.c`). Many layout facts are `_Static_assert`s.
 
+**Layout checks.** `port/layout_checks/<segment>_<file>.c` includes one game file and compares the structs in it that
+describe the same memory, field by field (`layout_check.h`). The game objects depend on these files, so a field that
+moves on one side only stops the build, on desktop and on Android. They are in `port/` so that game files gain no lines.
+
+| Macro | Checks |
+|---|---|
+| `RS64_SAME_FIELD` | Same place and same size |
+| `RS64_SAME_PLACE` | Same place; the sizes differ on purpose |
+| `RS64_PLACE_INSIDE` | A field that lies some bytes into an array of the other struct |
+| `RS64_AT` | A level-file struct keeps its N64 place |
+
+When you add a struct that is a view of another one, add its fields to that game file's checks. The checks only cover
+the pairs listed there. In game code, use a field name, or `offsetof` and `sizeof`, not a number added to an address.
+
 ---
 
 ## Memory
@@ -338,6 +352,8 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
+| `land.c` | Colour, bumps and relief light on the ground, by the level's look in `port/src/land_look.c`, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
+| `glow.c` | GLOW: the small picture of the lights and its blur. `draw_lights` in `draw.c` fills it, with the solid shapes joined and drawn black |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `model.c` | The GPU buffers of static models, and their place in the picture |
 | `scale.c` | Scaling rules for sizes above 320x240 |
@@ -605,11 +621,12 @@ command line overrides a setting for that run and is not written back.
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
 | `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
-| `look_grading` | `off`, `on` | Colour grading on levels 0 to 10 and 18; read at `custom` |
+| `look_grading` | `off`, `on` | Colour grading on levels 0 to 18 and 20; read at `custom` |
 | `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
+| `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |

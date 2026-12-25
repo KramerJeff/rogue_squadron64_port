@@ -19,7 +19,6 @@ RS64_ZERO_STUB(requestViFlagsSet);
 RS64_ZERO_STUB(jfifReadTile);
 RS64_ZERO_STUB(freeJfifDecodeState);
 RS64_ZERO_STUB(yieldThreadRet1);
-RS64_ZERO_STUB(sendServiceMessage);
 
 static struct FormatMsgReply reply;
 static int reply_ready;
@@ -82,6 +81,17 @@ static u16 jfif_size[2] = {128, 96};
 static struct FormatMsgReq request;
 static jmp_buf worker_exit;
 static int worker_messages;
+static int worker_requests = 1;
+static struct FormatMsgReply *sent[2];
+static int sent_count;
+
+s32 sendServiceMessage(OSId from, OSId to, struct ServiceMessage *msg, s32 block) {
+    if (sent_count < 2) {
+        sent[sent_count] = (struct FormatMsgReply *)msg;
+    }
+    sent_count++;
+    return 1;
+}
 
 void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, unsigned short tile_width,
                                         unsigned short tile_height, unsigned short width, unsigned short height) {
@@ -139,9 +149,10 @@ unsigned short rs64_jfif_height(void *state) {
 }
 
 OSMesg recvServiceMessage(OSId id) {
-    if (worker_messages++ != 0) {
+    if (worker_messages++ == worker_requests) {
         longjmp(worker_exit, 1);
     }
+    request.token = worker_messages;
     return &request;
 }
 
@@ -173,4 +184,20 @@ TEST(backdrop_tiles_are_named_before_they_load) {
     }
     check_tiles("on the worker", "back3");
     check(pending.name[0] == '\0', "on the worker: no name is left for the next texture");
+}
+
+TEST(replies_not_yet_read_keep_their_tokens) {
+    struct TextureContext *ctx = loadBackdropTextureContext("title", 2, 64, 32, 0, 0);
+
+    worker_messages = 0;
+    worker_requests = 2;
+    sent_count = 0;
+    request.ctx = ctx;
+    if (setjmp(worker_exit) == 0) {
+        OSId id = 0;
+        runBackdropDecodeWorker(&id);
+    }
+    worker_requests = 1;
+    check(sent_count == 2, "replies_not_yet_read_keep_their_tokens: two replies");
+    check(sent[0]->token == 1 && sent[1]->token == 2, "replies_not_yet_read_keep_their_tokens: tokens");
 }
