@@ -21,7 +21,8 @@ def with_kept(levels, folder):
     for level in levels:
         sky = kept.get(level["level"], {})
         start = {**level["start"], **{name: value for name, value in sky.items() if name in sliders}}
-        result.append({**level, "start": start, "kept": bool(sky)})
+        own = {"horizon": sky["HORIZON"]} if "HORIZON" in sky else {}
+        result.append({**level, **own, "start": start, "kept": bool(sky)})
     return result
 
 

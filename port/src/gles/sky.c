@@ -21,7 +21,24 @@
 #define WISP_DRIFT 0.005f
 #define CLOUD_MIDDLE 1.2f
 #define FARTHEST_DRIFT 0.35f
-#define VECTORS 17
+#define VECTORS 18
+
+static const Rs64SkyLook mos_eisley = {
+    .cloud_amount = 0.0f, .cloud_size = 2.6f, .cloud_height = 0.3f, .cloud_softness = 4.0f,
+    .cloud_detail = 2.6f, .cloud_brightness = 0.82f, .cloud_shading = 0.25f, .wisps = 0.8f,
+    .pattern = 3.0f, .wind_speed = 1.0f, .wind_angle = 21.0f, .haze_height = 0.2f,
+    .haze = {0.8078f, 0.7765f, 0.6471f}, .horizon = 0.0f,
+    .sky_low = {0.61f, 0.87f, 0.92f}, .sun = 0.0f,
+    .sky_top = {0.4f, 0.73f, 0.85f}, .sun_brightness = 1.0f,
+    .cloud_light = {0.9f, 0.97f, 0.96f}, .sun_size = 1.0f,
+    .cloud_shade = {0.74f, 0.88f, 0.91f}, .sun_glow = 1.0f,
+    .sun_colour = {1.0f, 0.94f, 0.8f}, .streaks = 0.0f,
+    .wisp_colour = {0.88f, 0.96f, 0.96f}, .band_texture = 0.0f,
+    .second_colour = {1.0f, 0.98f, 0.945f}, .second_amount = 0.0f,
+    .breaks = 0.45f, .third_colour = {1.0f, 0.98f, 0.945f},
+    .separate = 0.0f, .glow_colour = {0.97f, 0.97f, 0.9f},
+    .horizon_glow = 0.9f,
+};
 
 static const Rs64SkyLook barkhesh = {
     .cloud_amount = 0.59f, .cloud_size = 1.43f, .cloud_height = 0.98f, .cloud_softness = 1.85f,
@@ -36,7 +53,8 @@ static const Rs64SkyLook barkhesh = {
     .wisp_colour = {1.0f, 0.98f, 0.945f}, .band_texture = 0.0f,
     .second_colour = {1.0f, 0.98f, 0.945f}, .second_amount = 0.0f,
     .breaks = 0.0f, .third_colour = {1.0f, 0.98f, 0.945f},
-    .separate = 0.0f,
+    .separate = 0.0f, .glow_colour = {1.0f, 0.98f, 0.945f},
+    .horizon_glow = 0.0f,
 };
 
 #define KESSEL_SKY                                                                            \
@@ -52,7 +70,8 @@ static const Rs64SkyLook barkhesh = {
     .wisp_colour = {0.6f, 0.38f, 0.16f}, .band_texture = 0.55f,                               \
     .second_colour = {0.5f, 0.42f, 0.21f}, .second_amount = 0.5f,                             \
     .breaks = 0.6f, .third_colour = {0.55f, 0.19f, 0.04f},                                    \
-    .separate = 1.0f
+    .separate = 1.0f, .glow_colour = {1.0f, 0.98f, 0.945f},                                   \
+    .horizon_glow = 0.0f
 
 static const Rs64SkyLook kessel_rescue = {KESSEL_SKY, .horizon = 0.045f};
 static const Rs64SkyLook kessel_prison = {KESSEL_SKY, .horizon = 0.126f};
@@ -100,6 +119,8 @@ const Rs64SkyLook *rs64_sky_override;
 
 const Rs64SkyLook *rs64_sky_for(u8 scene_look) {
     switch (scene_look) {
+        case 1:
+            return &mos_eisley;
         case 2:
             return &barkhesh;
         case 9:

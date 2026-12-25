@@ -469,7 +469,7 @@ for this item. Left over:
 #### 7. Sky: sun, flare and smooth gradient
 
 **Partly built (2026-12-24):** Barkhesh has a new sky with moving clouds and a sun, tuned by the owner (SKY on the LOOK
-page), and since 2026-12-25 both Kessel levels have one. Other levels follow once the owner has tuned them ([`port/sky_tuner.md`](port/sky_tuner.md)). The lens flare is not
+page), and since 2026-12-25 Mos Eisley and both Kessel levels have one. Other levels follow once the owner has tuned them ([`port/sky_tuner.md`](port/sky_tuner.md)). The lens flare is not
 built.
 
 - **Player sees:** a sun disc where the light comes from, a soft lens flare and glare when looking toward it, and sky

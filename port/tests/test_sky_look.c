@@ -35,6 +35,7 @@ static void same_numbers(int level, const char *path) {
 }
 
 TEST(the_game_has_the_settings_the_owner_tuned) {
+    same_numbers(0, SKY_SETTINGS "/00_mos_eisley.json");
     same_numbers(1, SKY_SETTINGS "/01_barkhesh.json");
     same_numbers(8, SKY_SETTINGS "/08_kessel_rescue.json");
     same_numbers(9, SKY_SETTINGS "/09_kessel_prison.json");

@@ -36,6 +36,12 @@ class Gather(unittest.TestCase):
         self.assertEqual(two["start"]["CLOUD_AMOUNT"], 0.5)
         self.assertFalse(two["kept"])
 
+    def test_a_kept_sky_keeps_its_own_horizon(self):
+        self.put("00_mos_eisley.json", {"level": 0, "HORIZON": 0})
+        one, two = gather.with_kept([level(0, horizon=0.045), level(2, horizon=0.045)], self.root)
+        self.assertEqual(one["horizon"], 0)
+        self.assertEqual(two["horizon"], 0.045)
+
     def test_the_page_holds_every_level_and_no_blanks(self):
         page = gather.page([level(1), level(2)])
         for text in ('"Level 1"', '"Level 2"', "vec3 sky_colour(", "CLOUD_SOFTNESS"):

@@ -14,6 +14,7 @@
 #include "../src/gles/sky.h"
 
 #define SIZE 128
+#define MOS_EISLEY 1
 #define BARKHESH 2
 #define KESSEL_RESCUE 9
 #define KESSEL_PRISON 10
@@ -158,13 +159,13 @@ TEST(every_other_level_keeps_its_own) {
     int look;
 
     for (look = 0; look < 25; look++) {
-        int has = look == BARKHESH || look == KESSEL_RESCUE || look == KESSEL_PRISON;
+        int has = look == MOS_EISLEY || look == BARKHESH || look == KESSEL_RESCUE || look == KESSEL_PRISON;
 
         scene(1);
         frame.scene_look = (u8)look;
         render(pixels);
         checkf((painted_pixels() == SIZE * SIZE) == !has, "scene look %d", look);
-        check((rs64_sky_for((u8)look) != NULL) == has, "only Barkhesh and the Kessel levels have one");
+        check((rs64_sky_for((u8)look) != NULL) == has, "only Mos Eisley, Barkhesh and the Kessel levels have one");
     }
 }
 
@@ -456,6 +457,34 @@ TEST(each_colour_has_its_own_clouds) {
     }
     checkf(only[0] > 100 && only[1] > 100 && only[2] > 100, "%d, %d and %d pixels of each colour", only[0], only[1], only[2]);
     checkf(mixed < (only[0] + only[1] + only[2]) / 2, "%d pixels with two colours, %d with one", mixed, only[0] + only[1] + only[2]);
+}
+
+TEST(a_glow_stays_near_the_horizon) {
+    static Rs64SkyLook looks[2];
+    static u8 with[SIZE * SIZE * 4];
+    int changed_low = 0;
+    int changed_high = 0;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        looks[i] = *rs64_sky_for(BARKHESH);
+        looks[i].cloud_amount = looks[i].wisps = looks[i].sun = 0;
+        looks[i].glow_colour[0] = 1;
+        looks[i].glow_colour[1] = looks[i].glow_colour[2] = 0;
+        looks[i].horizon_glow = (float)i;
+        rs64_sky_override = &looks[i];
+        scene(1);
+        render(i ? with : pixels);
+    }
+    rs64_sky_override = NULL;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        int high = pixels == at(pixels, 0, -1) ? i / SIZE >= SIZE / 2 : i / SIZE < SIZE / 2;
+        int more = with[i * 4] > pixels[i * 4] + 40;
+        changed_low += !high && more;
+        changed_high += high && more;
+    }
+    checkf(changed_low > SIZE, "%d pixels glow near the horizon", changed_low);
+    checkf(changed_high < changed_low / 4, "%d pixels glow high up, %d low", changed_high, changed_low);
 }
 
 int main(void) {

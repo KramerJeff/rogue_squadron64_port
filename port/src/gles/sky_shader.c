@@ -2,7 +2,7 @@
 
 const char rs64_gles_sky_block[] =
     "layout(std140) uniform Sky {\n"
-    "    highp vec4 u_sky[17];\n"
+    "    highp vec4 u_sky[18];\n"
     "};\n"
     "#define P_CLOUD_AMOUNT u_sky[0].x\n"
     "#define P_CLOUD_SIZE u_sky[0].y\n"
@@ -33,7 +33,9 @@ const char rs64_gles_sky_block[] =
     "#define P_SECOND_AMOUNT u_sky[14].w\n"
     "#define P_BREAKS u_sky[15].x\n"
     "#define P_THIRD_COLOUR u_sky[15].yzw\n"
-    "#define P_SEPARATE u_sky[16].x\n";
+    "#define P_SEPARATE u_sky[16].x\n"
+    "#define P_GLOW_COLOUR u_sky[16].yzw\n"
+    "#define P_HORIZON_GLOW u_sky[17].x\n";
 
 const char rs64_gles_sky_clouds[] =
     "float sk_hash(vec3 q) {\n"
@@ -128,6 +130,7 @@ const char rs64_gles_sky_clouds[] =
     "    return vec4(clamp(body / (1.0 + max(body - 0.80, 0.0) * 0.55), 0.0, 1.0) * cover, cover);\n"
     "}\n"
     "vec4 sky_clouds(vec2 q, vec2 move, float t, vec3 sun, float jitter) {\n"
+    "    if (P_CLOUD_AMOUNT <= 0.0) return vec4(0.0);\n"
     "    float weight = dot(P_CLOUD_SHADE, vec3(1.0)) / max(dot(P_CLOUD_LIGHT, vec3(1.0)), 0.05);\n"
     "    vec3 second = mix(P_CLOUD_SHADE, P_SECOND_COLOUR * weight, 0.6);\n"
     "    if (P_SEPARATE > 0.5) {\n"
@@ -160,6 +163,7 @@ const char rs64_gles_sky_paint[] =
     "    float h = clamp((d.y - P_HORIZON) / (1.0 - P_HORIZON), 0.0, 1.0);\n"
     "    vec3 c = mix(P_HAZE, P_SKY_LOW, smoothstep(0.0, 0.30 * P_HAZE_HEIGHT, h));\n"
     "    c = mix(c, P_SKY_TOP, smoothstep(0.12, 0.95, h));\n"
+    "    c = mix(c, P_GLOW_COLOUR, P_HORIZON_GLOW * smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.03, 0.20, h)));\n"
     "    float s = max(dot(d, sun), 0.0);\n"
     "    float shine = P_SUN * P_SUN_BRIGHTNESS;\n"
     "    float wide = 1.0 / P_SUN_GLOW;\n"

@@ -413,7 +413,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Colour grading and LOOK TOGGLE (Y) on levels 0 to 18 and 20, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
-| SKY at N64 and REAL on levels 1, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
+| SKY at N64 and REAL on levels 0, 1, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |

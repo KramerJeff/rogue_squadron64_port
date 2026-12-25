@@ -189,9 +189,9 @@ def main(kind, *paths):
         check_land(*images)
     elif kind == "glow":
         check_glow(*images)
-    elif kind in ("sky_1", "sky_8", "sky_9"):
+    elif kind in ("sky_0", "sky_1", "sky_8", "sky_9"):
         check_new_sky(*images)
-    elif kind == "sky_0":
+    elif kind == "sky_2":
         check_old_sky(*images)
     elif kind == "differ":
         check_differ(*images)
