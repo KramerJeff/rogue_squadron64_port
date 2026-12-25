@@ -3,6 +3,7 @@
 
 #include "trace.h"
 #include "hob_load.h"
+#include "../new_buildings.h"
 #include "../mesh_cover.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -551,5 +552,6 @@ struct Rs64HobFile *rs64_hob_load(const u8 *file, u32 size, u16 heap_flags) {
         return NULL;
     }
     asset_trace("hob size 0x%X native 0x%X objects %u\n", size, total, be16(file));
+    rs64_buildings_loaded(((struct Rs64HobFile *)p.out)->objects, be16(file));
     return (struct Rs64HobFile *)p.out;
 }

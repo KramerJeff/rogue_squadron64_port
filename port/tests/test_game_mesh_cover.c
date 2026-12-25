@@ -7,6 +7,7 @@
 #include "../src/gfx/static_model.h"
 #include "../src/lit_faces.h"
 #include "../src/mesh_cover.h"
+#include "../src/new_buildings.h"
 
 #include "rs64_test.h"
 
@@ -420,6 +421,30 @@ TEST(rewriting_a_kept_list_removes_the_model) {
     node->flags |= 0x20;
     renderLitTexturedMeshFaces(NULL, NULL, node, (intptr_t)&ctx);
     CHECK(gone(s.mark));
+}
+
+TEST(a_building_outlives_its_display_list) {
+    static struct {
+        struct meshdef1 mesh;
+        u32 rest[16];
+    } house;
+    static struct meshdef1_prelude prelude;
+    static struct object_entry object = {.object_name = "b_me1_hi"};
+    u32 words[RS64_BUILDING_WORDS];
+
+    prelude.meshdef0_count = 1;
+    prelude.meshdef1_offsets_mostly[0] = &house.mesh;
+    object.offs.hdr.meshdef1_prelude_offsets[0] = &prelude;
+    rs64_buildings_loaded(&object, 1);
+    rs64_buildings_set(1);
+    rs64_buildings_latch();
+    CHECK(rs64_building_words(&house.mesh, 0, words));
+    rs64_mesh_forget(&house.mesh, sizeof(house.mesh));
+    CHECK(rs64_building_words(&house.mesh, 0, words));
+    rs64_mesh_forget(&house, sizeof(house));
+    CHECK(!rs64_building_words(&house.mesh, 0, words));
+    rs64_buildings_set(0);
+    rs64_buildings_latch();
 }
 
 TEST(a_new_object_file_forgets_the_old_one) {

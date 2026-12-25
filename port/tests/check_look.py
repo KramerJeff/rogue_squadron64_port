@@ -13,6 +13,9 @@ BLACK = 7
 CORNER = 24
 SMOOTH_SHARE = 0.002
 REAL_SHARE = 0.01
+BUILDING_SHARE = 0.0005
+SMALL_SHARE = 0.03
+PLATFORM_SHARE = 0.2
 GLOW_SHARE = 0.002
 
 
@@ -175,6 +178,14 @@ def check_old_sky(n64, real):
         raise SystemExit("a level without a new sky changed")
 
 
+def check_buildings(off, on, most=SMALL_SHARE):
+    share = changed_share(off, on)
+    print(f"buildings: changed {share:.5f}")
+    if not BUILDING_SHARE < share < most:
+        raise SystemExit("the new buildings are missing or change more than the buildings")
+    check_edge(on)
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
@@ -187,6 +198,10 @@ def main(kind, *paths):
         check_sun(*images)
     elif kind == "land":
         check_land(*images)
+    elif kind == "buildings":
+        check_buildings(*images)
+    elif kind == "platforms":
+        check_buildings(*images, PLATFORM_SHARE)
     elif kind == "glow":
         check_glow(*images)
     elif kind in ("sky_0", "sky_1", "sky_2", "sky_8", "sky_9"):

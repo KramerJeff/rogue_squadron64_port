@@ -259,13 +259,209 @@ TEST(a_mark_is_not_a_widescreen_word) {
     CHECK((RS64_MODEL_MARK & ~(RS64_SUN_WORDS - 1u)) != RS64_SUN_MARK);
 }
 
+static u32 building;
+
+static void whole(u32 number, float away) {
+    float place[4][4] = {{0.5f, 0, 0, 0}, {0, 0.5f, 0, 0}, {0, 0, 0.5f, 0}, {0, 0, 0, 1}};
+
+    place[3][2] = -away * 128.0f;
+    begin();
+    matrix(&at, 3, place, G_MTX_LOAD);
+    cmd(&at, RS64_WHOLE_MARK, number);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 6);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.errors == 0 && frame.unknown == 0);
+}
+
+TEST(a_whole_model_is_detailed_at_every_distance) {
+    static const float away[3] = {1.0f, 81.0f, 400.0f};
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        whole(building, away[i]);
+        checkf(frame.model_count == 2 && frame.draw_count == 2 && frame.vertex_count == 0,
+               "%.0f away: %u models, %u draws, %u vertices", away[i], frame.model_count, frame.draw_count, frame.vertex_count);
+        CHECK(frame.model_count > 0 && frame.models[0].model == building && frame.models[0].first_index == 0);
+    }
+}
+
+TEST(a_whole_model_brings_its_own_pictures) {
+    whole(building, 10.0f);
+    if (frame.model_count == 2) {
+        CHECK(frame.models[0].picture == 1 && frame.models[1].picture == 2);
+        CHECK(frame.draws[0].model == 1 && frame.draws[1].model == 2);
+        CHECK(frame.draws[0].texture_count == 1 && frame.draws[0].texture[0] == -1);
+        CHECK((frame.draws[0].geometry_mode & G_CULL_BACK) == 0);
+    }
+}
+
+TEST(a_whole_model_can_only_hide) {
+    whole(building | RS64_WHOLE_HIDE, 10.0f);
+    CHECK(frame.model_count == 0 && frame.draw_count == 0 && frame.vertex_count == 0);
+}
+
+TEST(a_whole_model_that_is_gone_leaves_the_faces) {
+    u32 gone = rs64_model_add(&shape);
+
+    rs64_model_remove(gone);
+    rs64_model_finish(gone);
+    whole(gone, 10.0f);
+    CHECK(frame.model_count == 0 && frame.vertex_count == 6);
+}
+
+TEST(a_whole_model_covers_the_lists_it_wraps_and_no_more) {
+    Gfx *own;
+
+    begin();
+    own = (Gfx *)arena(20);
+    cmd(&at, RS64_WHOLE_MARK, building);
+    cmd(&at, 0x06000000, addr32(own));
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&own, 0, 0);
+    cmd(&own, RS64_MODEL_LIGHT_MARK, 2);
+    cmd(&own, RS64_MODEL_MARK, rs64_model_mark(model, 0));
+    triangle_list(&own, 12, &shape, 0, 6);
+    cmd(&own, RS64_MODEL_MARK, rs64_model_mark(model, 1));
+    triangle_list(&own, 14, &shape, 0, 6);
+    gSPEndDisplayList(own++);
+    end();
+    CHECK(frame.errors == 0);
+    checkf(frame.model_count == 2 && frame.vertex_count == 3, "%u models, %u vertices", frame.model_count, frame.vertex_count);
+    if (frame.model_count == 2) {
+        CHECK(frame.models[0].model == building && frame.models[1].model == building);
+    }
+}
+
+TEST(a_whole_model_is_lit_from_the_level) {
+    static const float turned[4][4] = {{0, 0, -0.5f, 0}, {0, 0.5f, 0, 0}, {0.5f, 0, 0, 0}, {0, 0, -100, 1}};
+    static const float light[3] = {0.6f, -0.8f, 0.0f};
+    const Rs64ModelLighting *l;
+    u32 word;
+    int i;
+
+    begin();
+    for (i = 0; i < 3; i++) {
+        memcpy(&word, &light[i], 4);
+        cmd(&at, RS64_WHOLE_LIGHT_MARK + (u32)i, word);
+    }
+    matrix(&at, 3, turned, G_MTX_LOAD);
+    cmd(&at, RS64_WHOLE_MARK, building);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.model_count == 2);
+    if (frame.model_count != 2) {
+        return;
+    }
+    l = &frame.models[1].lighting;
+    CHECK(l->lit == 2 && l->light[0].point == 0.0f);
+    checkf(near(l->light[0].place[0], 0, 0.001) && near(l->light[0].place[1], -0.8, 0.001) && near(l->light[0].place[2], 0.6, 0.001),
+           "light from %f %f %f", l->light[0].place[0], l->light[0].place[1], l->light[0].place[2]);
+    CHECK(near(l->ambient[1], 0.54 * 0.4, 0.001) && near(l->ambient[2], 0.50 * 0.2, 0.001));
+    CHECK(near(l->light[0].colour[1], 0.58 * 0.4, 0.001) && near(l->light[0].colour[0], 0.66, 0.001));
+}
+
+TEST(a_glowing_model_brings_its_own_light) {
+    Rs64ModelGroup parts[2];
+    Rs64ModelShape night = shape;
+    u32 number;
+
+    memcpy(parts, shape.groups, sizeof(parts));
+    parts[0].level = parts[1].level = 0;
+    parts[0].glows = 1;
+    night.groups = parts;
+    night.group_count = 2;
+    number = rs64_model_add(&night);
+    begin();
+    sun();
+    cmd(&at, RS64_CAST_MARK, 1);
+    cmd(&at, RS64_WHOLE_MARK, number);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    checkf(frame.model_count == 2 && frame.cast_count == 2, "%u models, %u casts", frame.model_count, frame.cast_count);
+    if (frame.model_count == 2) {
+        CHECK(frame.models[0].lighting.lit == 0 && frame.models[1].lighting.lit == 2);
+        CHECK(frame.draws[0].sunlit == 0 && frame.draws[1].sunlit != 0);
+    }
+    rs64_model_remove(number);
+}
+
+TEST(a_painted_model_takes_white_light_and_no_tint) {
+    Rs64ModelGroup parts[2];
+    Rs64ModelShape painted = shape;
+    u32 number;
+
+    memcpy(parts, shape.groups, sizeof(parts));
+    parts[0].level = parts[1].level = 0;
+    parts[0].painted = 1;
+    painted.groups = parts;
+    painted.group_count = 2;
+    number = rs64_model_add(&painted);
+    begin();
+    cmd(&at, RS64_WHOLE_MARK, number);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.model_count == 2);
+    if (frame.model_count == 2) {
+        const Rs64ModelLighting *white = &frame.models[0].lighting;
+        const Rs64ModelLighting *tinted = &frame.models[1].lighting;
+        CHECK(white->lit == 2 && white->ambient[0] == white->ambient[2] && white->ambient[0] > 0.5f);
+        CHECK(white->light[0].colour[0] == white->light[0].colour[2] && white->light[0].colour[0] > 0.5f);
+        CHECK(near(tinted->ambient[2], 0.50 * 0.2, 0.001) && near(tinted->light[0].colour[1], 0.58 * 0.4, 0.001));
+    }
+    rs64_model_remove(number);
+}
+
+TEST(a_whole_model_is_solid_over_a_see_through_card) {
+    begin();
+    gDPSetRenderMode(at++, G_RM_ZB_XLU_SURF, G_RM_ZB_XLU_SURF2);
+    gDPSetAlphaCompare(at++, G_AC_THRESHOLD);
+    cmd(&at, RS64_WHOLE_MARK, building);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.draw_count == 2);
+    if (frame.draw_count == 2) {
+        u32 l = frame.draws[0].othermode_l;
+        CHECK((l & Z_UPD) && (l & Z_CMP) && !(l & FORCE_BL) && (l & 3) == G_AC_NONE && (l & ZMODE_DEC) == ZMODE_OPA);
+    }
+}
+
+TEST(a_whole_model_casts_a_shadow) {
+    begin();
+    sun();
+    cmd(&at, RS64_CAST_MARK, 1);
+    cmd(&at, RS64_WHOLE_MARK, building);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    cmd(&at, RS64_CAST_MARK, 0);
+    end();
+    CHECK(frame.cast_count == 2 && frame.cast_vertex_count == 0);
+    if (frame.cast_count == 2) {
+        CHECK(frame.casts[0].model == 1 && frame.casts[1].model == 2 && frame.casts[0].texture_count == 0);
+    }
+}
+
 TEST(a_reset_frame_has_no_models) {
     rs64_gfx_frame_reset(&frame);
     CHECK(frame.model_count == 0);
 }
 
 int main(void) {
+    static const u16 many[12] = {0, 1, 2, 0, 2, 1, 0, 1, 2, 0, 2, 1};
+    static const Rs64ModelGroup levels[4] = {{0, 3, 0, 1}, {3, 3, 0, 2}, {6, 3, 1, 1}, {9, 3, 2, 1}};
+    static const Rs64ModelShape detailed = {corners, 3, many, 12, levels, 4};
+
     rs64_models_set(1);
     model = rs64_model_add(&shape);
+    building = rs64_model_add(&detailed);
     return rs64_test_run();
 }
