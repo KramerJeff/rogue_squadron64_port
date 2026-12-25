@@ -62,7 +62,7 @@ void tickAnimatedTextures(f32 dt) {
             if (idx != (e->phase >> 8)) {
                 idx = (e->phase >> 8) % e->frameCount;
                 e->frames->data = getTextureDataByMaterialId(e->frames->id);
-                uploadTextureDescriptorData((struct TextureDescriptor *)e->frames, (u8 *)e->frames + 0x14 + e->frames->size * idx);
+                uploadTextureDescriptorData((struct TextureDescriptor *)e->frames, (u8 *)e->frames + sizeof(struct AnimTextureDesc) + e->frames->size * idx);
             }
         }
     }
@@ -113,12 +113,12 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName) {
         p = (u8 *)(((uintptr_t)p + *(s32 *)p + 7) & ~(uintptr_t)3);
         e->frameCount++;
     }
-    e->frames = rs_malloc(e->frameCount * desc.size + 0x14, 0);
+    e->frames = rs_malloc(e->frameCount * desc.size + sizeof(struct AnimTextureDesc), 0);
     p = file;
-    zmemcpy(e->frames, &desc, 0x14);
+    zmemcpy(e->frames, &desc, sizeof(struct AnimTextureDesc));
     for (i = 0; i < e->frameCount; i++) {
         pal = ((struct full_image_header *)p)->ent.plte_offset;
-        dst = (u8 *)e->frames + (desc.size * i + 0x14);
+        dst = (u8 *)e->frames + (desc.size * i + sizeof(struct AnimTextureDesc));
         loadAndDecodeTexture((struct TextureDescriptor *)e->frames, &dst, (u8 *)&((struct full_image_header *)p)->ent, pal);
         p = (u8 *)(((uintptr_t)p + *(s32 *)p + 7) & ~(uintptr_t)3);
     }
