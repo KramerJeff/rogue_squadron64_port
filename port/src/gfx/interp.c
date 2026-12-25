@@ -122,7 +122,11 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
                 rs64_gfx_model_light_word(&state, w0 & 0x7F, w1);
             }
             if (w0 == RS64_MODEL_MARK) {
-                state.covered = w1 != 0 && rs64_gfx_model(f, &state, w1);
+                state.covered = w1 != 0 && state.whole.model == 0 && rs64_gfx_model(f, &state, w1);
+                state.lighting.lit = 0;
+            }
+            if ((w0 & ~7u) == RS64_WHOLE_MARK) {
+                rs64_gfx_whole_word(&state, w0, w1);
             }
             if (w0 == RS64_SCENE_END_MARK) {
                 f->scene_end = f->draw_count;
@@ -229,6 +233,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.casting = 0;
     state.covered = 0;
     state.lighting.lit = 0;
+    memset(&state.whole, 0, sizeof(state.whole));
     state.draw.sunlit = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();

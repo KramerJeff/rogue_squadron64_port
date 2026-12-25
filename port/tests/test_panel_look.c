@@ -14,7 +14,8 @@
 typedef char Lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
 
 static const Rs64Setting effects[] = {RS64_SET_LOOK_GLOW, RS64_SET_LOOK_HDR, RS64_SET_LOOK_GRADING, RS64_SET_LOOK_FOG,
-                                     RS64_SET_LOOK_WATER, RS64_SET_LOOK_SHINE, RS64_SET_LOOK_SUN};
+                                     RS64_SET_LOOK_WATER, RS64_SET_LOOK_SHINE, RS64_SET_LOOK_SUN,
+                                     RS64_SET_LOOK_BUILDINGS};
 enum { EFFECTS = sizeof(effects) / sizeof(effects[0]) };
 
 static void feed(u32 buttons) {
@@ -129,7 +130,7 @@ TEST(note_goes_when_an_effect_shows) {
     expect_line(lines, 3, "  REMASTER USES MORE BATTERY");
     hide_effects(0);
     tap(RS64_PAD_DPAD_RIGHT);
-    check(rs64_panel_text(lines, &sel) == 13, "every row");
+    check(rs64_panel_text(lines, &sel) == 14, "every row");
     expect_line(lines, 1, "> PRESET              REMASTER");
     expect_line(lines, 2, "  GLOW                    SOFT");
     expect_line(lines, 3, "  HDR                       ON");
@@ -138,10 +139,11 @@ TEST(note_goes_when_an_effect_shows) {
     expect_line(lines, 6, "  WATER                 SMOOTH");
     expect_line(lines, 7, "  WATER SHINE           MEDIUM");
     expect_line(lines, 8, "  SUN SHADOWS              ALL");
-    expect_line(lines, 9, "  REMASTER USES MORE BATTERY");
-    expect_line(lines, 10, "  BOTTOM LOGO               ON");
-    expect_line(lines, 11, "");
-    expect_line(lines, 12, "SELECT OR B TO CLOSE");
+    expect_line(lines, 9, "  NEW BUILDINGS             ON");
+    expect_line(lines, 10, "  REMASTER USES MORE BATTERY");
+    expect_line(lines, 11, "  BOTTOM LOGO               ON");
+    expect_line(lines, 12, "");
+    expect_line(lines, 13, "SELECT OR B TO CLOSE");
 }
 
 TEST(grading_alone_has_its_row) {

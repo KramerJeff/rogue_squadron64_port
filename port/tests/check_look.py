@@ -13,6 +13,9 @@ BLACK = 7
 CORNER = 24
 SMOOTH_SHARE = 0.002
 REAL_SHARE = 0.01
+BUILDING_SHARE = 0.0005
+SMALL_SHARE = 0.03
+PLATFORM_SHARE = 0.2
 GLOW_SHARE = 0.002
 
 
@@ -144,6 +147,14 @@ def check_glow(off, soft, strong):
     check_kept("radar ring", off, strong, range(width * 2 // 3, width), range(height // 3), is_red)
 
 
+def check_buildings(off, on, most=SMALL_SHARE):
+    share = changed_share(off, on)
+    print(f"buildings: changed {share:.5f}")
+    if not BUILDING_SHARE < share < most:
+        raise SystemExit("the new buildings are missing or change more than the buildings")
+    check_edge(on)
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
@@ -154,6 +165,10 @@ def main(kind, *paths):
         check_water(*images)
     elif kind == "sun":
         check_sun(*images)
+    elif kind == "buildings":
+        check_buildings(*images)
+    elif kind == "platforms":
+        check_buildings(*images, PLATFORM_SHARE)
     elif kind == "glow":
         check_glow(*images)
     elif kind == "differ":

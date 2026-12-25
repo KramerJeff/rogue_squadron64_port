@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "levels.h"
+#include "../src/new_buildings.h"
 #include "../src/sun.h"
 #include "../src/water.h"
 #include "../src/widescreen.h"
@@ -296,6 +297,74 @@ static u32 cast_marks(int mode) {
 TEST(casters_are_marked_in_the_list) {
     check(cast_marks(RS64_SUN_ALL) == 2, "sun: one word before the casters and one after");
     check(cast_marks(RS64_SUN_OFF) == 0, "sun: no caster words at OFF");
+}
+
+static struct object_entry house_object;
+static struct meshdef1 house;
+static struct meshdef1 house_node;
+
+static void load_house(void) {
+    static struct meshdef1_prelude prelude;
+
+    strcpy(house_object.object_name, "b_me1_hi");
+    prelude.meshdef0_count = 1;
+    prelude.meshdef1_offsets_mostly[0] = &house;
+    house_object.offs.hdr.meshdef1_prelude_offsets[0] = &prelude;
+    house_node.sourceMesh = &house;
+    rs64_buildings_loaded(&house_object, 1);
+}
+
+static void house_frame(int on) {
+    static struct light_object light = { .location = { 0.0f, 1.0f, 0.0f } };
+    static struct DisplayListBuffer faces;
+    static struct DepthDrawEntry *entry = gDepthDrawEntries;
+    u16 last;
+
+    rs64_buildings_set(on);
+    rs64_buildings_latch();
+    gLevelTerrain.lights[0] = &light;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    last = gPassOrderedDrawStart[1].orderedEnd++;
+    gOrderedDrawDl[last].dl = (u32)(uintptr_t)(faces.displayList + 1);
+    gOrderedDrawDl[last].mtx = 0;
+    gOrderedDrawDl[last].node = (u32)(uintptr_t)&house_node;
+    memset(entry, 0, sizeof(*entry));
+    entry->dl = faces.displayList + 1;
+    entry->node = (void *)&house_node;
+    gRenderPassBuckets[1].meshBuckets[0] = entry;
+    beginFrameDLChunk();
+    gRenderPassBuckets[1].meshBuckets[0] = NULL;
+    gLevelTerrain.lights[0] = NULL;
+}
+
+TEST(new_buildings_wrap_their_faces) {
+    u32 hides = 0;
+    u32 models = 0;
+    int i;
+    int j;
+
+    load_house();
+    house_frame(0);
+    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_TINT_MARK) == 0 && mark_count(RS64_WHOLE_LIGHT_MARK) == 0,
+          "new buildings: no words at OFF");
+    house_frame(1);
+    check(mark_count(RS64_WHOLE_MARK) == 4, "new buildings: a word before and after each list");
+    check(mark_count(RS64_WHOLE_LIGHT_MARK) == 2 && mark_count(RS64_WHOLE_LIGHT_MARK + 2) == 2, "new buildings: a light for each camera");
+    for (i = 0; i < CHUNKS; i++) {
+        for (j = 0; j < 0x20; j++) {
+            const Gfx *g = &chunks[i].displayList[j];
+            if (g->words.w0 == RS64_WHOLE_MARK && g->words.w1 != 0) {
+                hides += (g->words.w1 & RS64_WHOLE_HIDE) != 0;
+                models += (g->words.w1 & RS64_WHOLE_HIDE) == 0;
+            }
+        }
+    }
+    check(models == 1 && hides == 1, "new buildings: drawn with the solid faces, not again with the see-through ones");
+    rs64_buildings_forget(&house, sizeof(house));
+    house_frame(1);
+    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_LIGHT_MARK) == 0, "new buildings: none left after the level is freed");
+    rs64_buildings_set(0);
+    rs64_buildings_latch();
 }
 
 TEST(a_sea_marks_each_camera) {

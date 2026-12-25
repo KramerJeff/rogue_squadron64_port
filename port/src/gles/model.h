@@ -19,6 +19,7 @@ extern const char rs64_gles_model_block[];
 
 void rs64_gles_models_ready(const Rs64GfxFrame *f);
 unsigned int rs64_gles_model_vao(u32 model);
+unsigned int rs64_gles_model_picture(u32 number);
 void rs64_gles_model_constants(const Rs64GfxModelView *m, Rs64ModelConstants *k);
 u32 rs64_gles_models_held(void);
 

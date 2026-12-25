@@ -55,6 +55,10 @@ static void cutscene(int level, u32 want, const char *name) {
     checkf(got == want, "%s: area %u, want %u", name, (unsigned)got, (unsigned)want);
 }
 
+int rs64_building_light(float (*camera)[3], const float *light, unsigned int *out) {
+    return 0;
+}
+
 TEST(each_screen_has_its_flags) {
     menu(0, 3, "hangar");
     menu(1, 3, "briefing");

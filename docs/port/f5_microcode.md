@@ -276,6 +276,11 @@ triangles after it. `w0` 0x00575600 to 0x00575647 carry the lights of the next m
 `Rs64ModelLighting` each; only the words in use are written, and an unlit model has none. `rs64_mesh_cover` writes both, only
 while the static model path is on.
 
+`w0` 0x00575410 (whole model) draws a new building in place of all the triangles of the list called next. `w1` is the model's
+number, with the top bit set when the list must draw nothing at all (a second pass over the same mesh); 0 ends it. `w0`
+0x00575411 is its tint, and 0x00575414 to 0x00575416 the direction towards the light as the camera sees it, float bits.
+`beginFrameDLChunk` writes the first two and `setupCameraMatrices` the light, only while NEW BUILDINGS is on.
+
 Two more words carry the sun shadows (`port/src/sun.h`), and neither is written while SUN SHADOWS is off. `w0` 0x00575404
 (casts) with `w1` 1 or 0 says whether the draws after it cast a shadow; `beginFrameDLChunk` writes it when the answer
 changes. `w0` 0x00575500 to 0x0057550F (sun) are 16 words `setupCameraMatrices` writes for the mission camera and level

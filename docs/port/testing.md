@@ -148,6 +148,10 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 10 and 18, not the HUD, other levels or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
+| `look_buildings` | NEW BUILDINGS changes the houses in view on level 16, and little else |
+| `look_buildings_night` | The same for the city in view at the start of level 3 |
+| `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |
+| `look_buildings_dusk` | The same for the city in view at the start of level 4 |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

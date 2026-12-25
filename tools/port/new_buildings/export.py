@@ -1,0 +1,373 @@
+import multiprocessing
+import os
+import struct
+import sys
+from collections import namedtuple
+
+import numpy as np
+from PIL import Image
+
+sys.dont_write_bytecode = True
+
+import base_kit
+import corellia
+import etc1
+import gerrard
+import kit
+import mos_eisley
+import taloraan
+
+ROOT = os.path.dirname(os.path.abspath(__file__)) + "/../../.."
+OUT = os.path.join(ROOT, "port", "data", "new_buildings.bin")
+
+MAGIC = 0x31425352
+LEVELS = 3
+TILED = {"pl1": (1024, 640, 6), "pl2": (1024, 640, 6), "plT": (512, 896, 6), "pr1": (512, 512, 6)}
+ATLAS = (1024, 512, 4)
+PADDING = 8
+CLOTH = (-1.12, 0.0, 1.12, 1.32)
+CELLS = {
+    "cl1": (8, 8, 304, 176, CLOTH),
+    "cl2": (328, 8, 304, 176, CLOTH),
+    "cl3": (648, 8, 304, 176, CLOTH),
+    "door": (8, 200, 128, 256, (0, 0, 1, 1)),
+    "win": (152, 200, 64, 128, (0, 0, 1, 1)),
+    "louv": (232, 200, 128, 128, (0, 0, 1, 0.4)),
+    "slat": (376, 200, 128, 256, (0, 0, 1, 1.7)),
+    "vp": (520, 200, 128, 256, (0, 0, 1, 1)),
+    "white": (664, 200, 32, 32, (0, 0, 1, 1)),
+}
+UNDERSIDE = 0.25
+GLOWS = 0x100
+PAINTED = 0x200
+WINDOWS = (1024, 512, 6)
+SMALL_WINDOWS = (512, 512, 6)
+NIGHT_SKY = np.array([0.085, 0.092, 0.11])
+MOON = np.array([-0.576, 0.628, -0.523])
+IN_SHADE = 0.7
+EXPOSURE = 1.9
+WINDOW_LIGHT = 0.2
+STRIP_LIGHT = 0.3
+RAYS = 20
+STEPS = (1024, 512, 256)
+
+Town = namedtuple("Town", "source mats light levels steps cells page numbers")
+towns = []
+
+
+def resized(texture, width, height):
+    return np.asarray(Image.fromarray(texture[..., :3]).resize((width, height), Image.LANCZOS))
+
+
+def repeated(texture, area, width, height):
+    h, w = texture.shape[:2]
+    u = area[0] + (area[2] - area[0]) * (np.arange(width * 4) + 0.5) / (width * 4)
+    v = area[1] + (area[3] - area[1]) * (np.arange(height * 4) + 0.5) / (height * 4)
+    big = texture[(np.floor(v * h).astype(int) % h)[:, None], (np.floor(u * w).astype(int) % w)[None], :3]
+    return np.asarray(Image.fromarray(big).resize((width, height), Image.BOX))
+
+
+def atlas(textures, cells):
+    width, height, _ = ATLAS
+    page = np.full((height, width, 3), 255, np.uint8)
+    for name, (x, y, w, h, area) in cells.items():
+        cell = np.full((h, w, 3), 255, np.uint8) if name == "white" else repeated(textures[name], area, w, h)
+        p = PADDING
+        page[y - p:y + h + p, x - p:x + w + p] = np.pad(cell, ((p, p), (p, p), (0, 0)), "edge")
+    return page
+
+
+def mips(picture, levels):
+    out = b""
+    for level in range(levels):
+        size = (max(1, picture.shape[1] >> level), max(1, picture.shape[0] >> level))
+        out += etc1.encode(np.asarray(Image.fromarray(picture).resize(size, Image.BOX)))
+    return out
+
+
+def to_srgb(linear):
+    linear = np.asarray(linear)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.maximum(linear, 1e-9) ** (1 / 2.4) - 0.055)
+
+
+def at_night(linear, emitted):
+    seen = (np.asarray(linear) * NIGHT_SKY + emitted) * EXPOSURE
+    return to_srgb(np.clip(seen * (2.51 * seen + 0.03) / (seen * (2.43 * seen + 0.59) + 0.14), 0, 1))
+
+
+def night_picture(texture):
+    linear = (texture[..., :3] / 255.0) ** 2.2
+    emitted = WINDOW_LIGHT * corellia.EMF * 4 * linear * linear.max(-1, keepdims=True) ** 2
+    return np.rint(at_night(linear, emitted) * 255).astype(np.uint8)
+
+
+def night_picture_names():
+    names = {}
+    for build in corellia.BUILDINGS.values():
+        for level in range(LEVELS):
+            kit.LV[0] = level
+            scene = base_kit.Scene()
+            build(scene, corellia.mats(scene))
+            used = np.unique(np.concatenate(scene.t)["m"])
+            for name, number in scene.names.items():
+                texture = material(scene, name)[1]
+                if number in used and texture >= 0 and name not in corellia.WALLS:
+                    names[name] = scene.tex[texture]
+    kit.LV[0] = 0
+    return names
+
+
+def material(scene, name):
+    values = struct.unpack("<7fif", scene.mats[scene.names[name]])
+    return values[:3], values[7]
+
+
+def triangles(build, mats, level):
+    kit.LV[0] = level
+    scene = base_kit.Scene()
+    build(scene, mats(scene))
+    kit.LV[0] = 0
+    return scene, turned_outwards(np.concatenate(scene.t))
+
+
+def directions(count):
+    height = (np.arange(count) + 0.5) / count
+    around = np.arange(count) * 2.399963
+    flat = np.sqrt(1 - height ** 2)
+    return np.stack([flat * np.cos(around), height, flat * np.sin(around)], -1)
+
+
+def open_air(places, out, towards):
+    a, ab, ac = places[:, 0], places[:, 1] - places[:, 0], places[:, 2] - places[:, 0]
+    start = places.mean(1) + out * 1e-3
+    seen = np.zeros(len(places), np.float32)
+    for d in towards:
+        p = np.cross(d, ac)
+        size = (ab * p).sum(1)
+        scale = np.where(np.abs(size) > 1e-9, 1 / np.where(size == 0, 1, size), 0)
+        faces = np.nonzero(out @ d > 0.05)[0]
+        for part in np.array_split(faces, max(1, len(faces) // 256)):
+            away = start[part][:, None] - a[None]
+            u = np.einsum("ijk,jk->ij", away, p) * scale
+            q = np.cross(away, ab[None])
+            v = (q @ d) * scale
+            far = np.einsum("ijk,jk->ij", q, ac) * scale
+            hit = (scale != 0) & (u >= 0) & (v >= 0) & (u + v <= 1) & (far > 1e-4)
+            seen[part] += ~hit.any(1) * (out[part] @ d)
+    return seen
+
+
+def surfaces(places):
+    points = np.unique(np.rint(places.reshape(-1, 3) * 1e4), axis=0, return_inverse=True)[1].reshape(-1, 3)
+    joined = list(range(len(points)))
+
+    def first(i):
+        while joined[i] != i:
+            joined[i] = joined[joined[i]]
+            i = joined[i]
+        return i
+
+    edges = {}
+    for i, corner in enumerate(points.tolist()):
+        for k in range(3):
+            edges.setdefault((corner[k], corner[(k + 1) % 3]), []).append(i)
+    for (a, b), here in edges.items():
+        there = edges.get((b, a), [])
+        if len(here) == 1 and len(there) == 1:
+            joined[first(here[0])] = first(there[0])
+    return np.unique([first(i) for i in range(len(points))], return_inverse=True)[1]
+
+
+def turned_outwards(faces):
+    places = faces["p"].astype(np.float32)
+    out = np.cross(places[:, 1] - places[:, 0], places[:, 2] - places[:, 0])
+    area = np.linalg.norm(out, axis=1)
+    out /= np.maximum(area, 1e-12)[:, None]
+    towards = directions(RAYS).astype(np.float32)
+    surface = surfaces(places)
+    front, back = (np.bincount(surface, open_air(places, way, towards) * area) for way in (out, -out))
+    wrong = (back > front * 1.05)[surface]
+    faces = faces.copy()
+    for field in ("p", "n", "uv"):
+        faces[field][wrong] = faces[field][wrong][:, ::-1]
+    faces["n"][wrong] *= -1
+    return faces
+
+
+def mip_levels(width, height):
+    levels = 1
+    while levels < 6 and width % (4 << levels) == 0 and height % (4 << levels) == 0:
+        levels += 1
+    return levels
+
+
+def used_pictures(town, mats):
+    used = {}
+    for build in town.BUILDINGS.values():
+        scene = base_kit.Scene()
+        build(scene, mats(scene))
+        numbers = np.unique(np.concatenate(scene.t)["m"])
+        for name, number in scene.names.items():
+            texture = material(scene, name)[1]
+            if number in numbers and texture >= 0:
+                used[name] = scene.tex[texture]
+    return used
+
+
+def in_cell(cell, uv):
+    x, y, w, h, area = cell
+    u = np.clip((uv[..., 0] - area[0]) / (area[2] - area[0]), 0, 1)
+    v = np.clip((uv[..., 1] - area[1]) / (area[3] - area[1]), 0, 1)
+    return np.stack([(x + u * w) / ATLAS[0], (y + v * h) / ATLAS[1]], -1)
+
+
+def sides(normals, brightness):
+    if len(np.shape(brightness)) == 1:
+        return brightness
+    shaded, lit = np.array(brightness)
+    away = 0.5 + 0.5 * np.clip(normals[..., 0:1] + normals[..., 2:3], -1, 1)
+    return lit + (shaded - lit) * away
+
+
+def corners(scene, faces, town, steps, brightness):
+    names = {number: name for name, number in scene.names.items()}
+    out = {}
+    for number in np.unique(faces["m"]):
+        name = names[number]
+        part = faces[faces["m"] == number]
+        base, texture = material(scene, name)
+        if name in town.numbers:
+            uv = part["uv"]
+            picture = town.numbers[name]
+            shift = np.floor(uv.min(1, keepdims=True) + 1e-4)
+            uv = uv - shift
+        elif name in town.cells and texture >= 0:
+            uv = part["uv"]
+            if town.light == PAINTED:
+                uv = uv - np.floor(uv.min(1, keepdims=True) + 1e-4)
+                assert (uv.max((0, 1)) < np.array(town.cells[name][4][2:]) + 0.03).all(), name
+            uv = in_cell(town.cells[name], uv)
+            picture = town.page
+        else:
+            if texture >= 0:
+                base = ((scene.tex[texture][..., :3] / 255.0) ** 2.2).mean((0, 1))
+            uv = in_cell(town.cells["white"], np.full_like(part["uv"], 0.5))
+            picture = town.page
+            texture = -1
+        if town.light == GLOWS:
+            emit = struct.unpack("<7fif", scene.mats[number])[5]
+            lamp = texture < 0 and emit > 0
+            colour = np.ones(3) if texture >= 0 else to_srgb(np.asarray(base) * STRIP_LIGHT) if lamp else at_night(base, 0)
+            shade = IN_SHADE + (1 - IN_SHADE) * np.maximum(0, part["n"] @ MOON)[..., None]
+            if lamp:
+                shade = np.ones_like(shade)
+        else:
+            colour = np.ones(3) if texture >= 0 else to_srgb(base)
+            shade = 1 - UNDERSIDE * np.maximum(0, -part["n"][..., 1:2])
+        rows = np.zeros((len(part) * 3, 14))
+        rows[:, 0:3] = np.rint(part["p"].reshape(-1, 3) * [-1, -1, 1] * steps)
+        rows[:, 3:6] = np.rint(part["n"].reshape(-1, 3) * [-1, -1, 1] * 127)
+        rows[:, 6] = 0
+        rows[:, 7:9] = np.rint(uv.reshape(-1, 2) * 4096)
+        rows[:, 9:12] = np.rint((shade * colour * sides(part["n"], brightness)).reshape(-1, 3) * 255)
+        rows[:, 12] = 255
+        out.setdefault(picture, []).append(rows)
+    return {picture: np.concatenate(rows) for picture, rows in sorted(out.items())}
+
+
+VERTEX = np.dtype([("place", "<i2", 3), ("normal", "i1", 4), ("st", "<i2", 2), ("colour", "u1", 4)])
+
+
+def packed(rows):
+    out = np.zeros(len(rows), VERTEX)
+    out["place"] = rows[:, 0:3]
+    out["normal"] = rows[:, 3:7]
+    out["st"] = rows[:, 7:9]
+    out["colour"] = rows[:, 9:13]
+    return out
+
+
+def building(name, number):
+    town = towns[number]
+    vertices, indices, groups = [], [], []
+    start = count = 0
+    steps = town.steps
+    brightness = getattr(town.source, "BRIGHTNESS", {}).get(name, (1, 1, 1))
+    for level in range(town.levels):
+        scene, faces = triangles(town.source.BUILDINGS[name], town.mats, level)
+        steps = steps or next(n for n in STEPS if np.abs(faces["p"]).max() * n < 32000)
+        for picture, rows in corners(scene, faces, town, steps, brightness).items():
+            assert np.abs(rows[:, :9]).max() < 32768
+            unique, order = np.unique(rows, axis=0, return_inverse=True)
+            vertices.append(packed(unique))
+            indices.append(order.reshape(-1) + start)
+            groups.append((count, len(rows), level | town.light, picture + 1))
+            start += len(unique)
+            count += len(rows)
+    assert start <= 65536
+    return np.concatenate(vertices), np.concatenate(indices).astype("<u2"), groups, steps
+
+
+def main():
+    scene = base_kit.Scene()
+    mos_eisley.mats3(scene)
+    textures = {name: scene.tex[material(scene, name)[1]] for name in scene.names if material(scene, name)[1] >= 0}
+    night = night_picture_names()
+    pictures = list(TILED) + ["parts"] + sorted(night)
+    pages = [(resized(textures[n], w, h), levels) for n, (w, h, levels) in TILED.items()] + [(atlas(textures, CELLS), ATLAS[2])]
+    for name in sorted(night):
+        width, height, levels = SMALL_WINDOWS if name in corellia.SMALL else WINDOWS
+        pages.append((resized(night_picture(night[name]), width, height), levels))
+    sky_page = len(pages)
+    pages.append((atlas(used_pictures(taloraan, taloraan.mats), taloraan.CELLS), ATLAS[2]))
+    pictures.append("sky_parts")
+    painted = {}
+    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard)):
+        used = used_pictures(source, source.mats)
+        painted[source] = {}
+        for name in sorted(set(used) - set(taloraan.CELLS)):
+            width, height = getattr(source, "PICTURES", {}).get(name, used[name].shape[1::-1])
+            painted[source][name] = len(pages)
+            pages.append((resized(used[name], width, height), mip_levels(width, height)))
+            pictures.append(prefix + name)
+    towns.extend([
+        Town(mos_eisley, mos_eisley.mats3, 0, LEVELS, 1024, CELLS, len(TILED), {name: i for i, name in enumerate(TILED)}),
+        Town(corellia, corellia.mats, GLOWS, LEVELS, 512, CELLS, len(TILED), {name: pictures.index(name) for name in night}),
+        Town(taloraan, taloraan.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[taloraan]),
+        Town(gerrard, gerrard.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[gerrard]),
+    ])
+    with multiprocessing.Pool(4) as pool:
+        made = [(name, pool.apply_async(building, (name, number)))
+                for number, town in enumerate(towns) for name in town.source.BUILDINGS]
+        packed_pages = pool.starmap_async(mips, pages, 1)
+        built = {name: m.get() for name, m in made}
+        packed_pages = packed_pages.get()
+    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS}
+    head = 12 + 16 * len(pages) + sum(44 + 16 * len(b[2]) for b in built.values())
+    table = struct.pack("<3I", MAGIC, len(pages), len(built))
+    body = b""
+
+    def put(data):
+        nonlocal body
+        at = head + len(body)
+        body += data + bytes(-len(data) % 4)
+        return at
+
+    for (page, levels), data in zip(pages, packed_pages):
+        table += struct.pack("<2H3I", page.shape[1], page.shape[0], levels, put(data), len(data))
+    for name, (vertices, indices, groups, steps) in built.items():
+        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()),
+                             heights[name], steps, len(groups))
+        for group in groups:
+            table += struct.pack("<4I", *group)
+        print(name, [sum(g[1] for g in groups if g[2] & 0xFF == level) // 3 for level in range(1 + max(g[2] & 0xFF for g in groups))], steps, len(vertices), len(groups))
+    assert len(table) == head
+    with open(OUT, "wb") as out:
+        out.write(table + body)
+    print(len(table + body), "bytes")
+    if len(sys.argv) > 1:
+        for (page, _), name in zip(pages, pictures):
+            Image.fromarray(page).save(os.path.join(sys.argv[1], name + ".png"))
+
+
+main()

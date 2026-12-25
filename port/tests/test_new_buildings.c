@@ -1,0 +1,313 @@
+#include <string.h>
+
+#include "rs64_game_prelude.h"
+#include "common.h"
+#include "hob.h"
+
+#include "../src/gfx/static_model.h"
+#include "../src/new_buildings.h"
+
+#include "rs64_test.h"
+
+#define NAMES 43
+#define NIGHT 11
+#define NIGHT_END 19
+#define TURRET 34
+#define GERRARD 35
+#define TURRET_PARTS 3
+#define PLAIN_PICTURE 5
+#define DIM 160
+#define FACE_WORDS 24
+
+static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_me5_hi", "b_me6_hi", "b_me7_hi",
+                                         "b_me8_hi", "b_mec_hi", "b_med_hi", "b_vap_hi", "b_vap_lo", "b_cr2_hi",
+                                         "b_cr4_hi", "b_cr5_hi", "b_cr6_hi", "b_cr7_hi", "b_cr8_hi", "b_20sb_hi", "b_tec_hi",
+                                         "b_tb1_hi", "b_tb2_hi", "b_tb3_hi", "b_tb4_hi", "b_tb5_hi", "b_tb6_hi",
+                                         "b_tb7_hi", "b_tb8_hi", "b_trp_hi", "b_tsp_hi", "b_tc1_hi", "b_tc2_hi",
+                                         "i_tc1_hi", "i_tc2_hi", "b_twp_hi", "b_ttu_hi",
+                                         "b_km1_hi", "b_km2_hi", "b_km3_hi", "b_km4_hi", "b_km5new_hi", "b_km6_hi",
+                                         "b_km7_hi", "b_km9_hi"};
+
+static struct object_entry objects[NAMES + 1];
+static struct meshdef1_prelude preludes[NAMES + 1];
+static struct meshdef1 meshes[NAMES + 1];
+static struct meshdef1 moving[TURRET_PARTS - 1];
+static uintptr_t turret_list[8];
+static u32 faces[2][FACE_WORDS];
+static struct facegroup group;
+static struct vertex tall[2];
+
+static void load_turret(void) {
+    struct meshdef1_prelude *list = (struct meshdef1_prelude *)turret_list;
+    struct meshdef1 **mesh = list->meshdef1_offsets_mostly;
+
+    list->meshdef0_count = 4;
+    list->meshdef1_count = TURRET_PARTS;
+    mesh[0] = &meshes[TURRET];
+    mesh[2] = &moving[0];
+    mesh[5] = &moving[1];
+    objects[TURRET].offs.hdr.meshdef1_prelude_offsets[0] = list;
+}
+
+static void load(void) {
+    int i;
+
+    tall[1].y = tall[1].y != 0 ? tall[1].y : -717;
+    rs64_buildings_forget(meshes, sizeof(meshes));
+    rs64_buildings_forget(moving, sizeof(moving));
+    memset(objects, 0, sizeof(objects));
+    for (i = 0; i <= NAMES; i++) {
+        strcpy(objects[i].object_name, i < NAMES ? names[i] : "b_oth_hi");
+        preludes[i].meshdef0_count = 1;
+        preludes[i].meshdef1_offsets_mostly[0] = &meshes[i];
+        objects[i].offs.hdr.meshdef1_prelude_offsets[0] = &preludes[i];
+        meshes[i].facegroup_pointer = &group;
+        meshes[i].vertex_pointers[0] = tall;
+        meshes[i].vertex_counts[0] = i == 0 ? 2 : 0;
+    }
+    for (i = 0; i < 2; i++) {
+        faces[i][0] = 8;
+        faces[i][1] = (u32)FACE_WORDS << 24 | (3 * 4) << 16 | (5 * 4) << 10 | (9 * 4) << 4 | 11;
+        faces[i][5] = i == 0 ? 0xFF102030 : 0xFF400810;
+    }
+    group.face_offset = (struct face *)faces;
+    group.face_count = 2;
+    load_turret();
+    rs64_buildings_loaded(objects, NAMES + 1);
+}
+
+static void turn(int on) {
+    rs64_buildings_set(on);
+    rs64_buildings_latch();
+}
+
+TEST(every_building_has_a_model) {
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+
+    load();
+    turn(1);
+    for (i = 0; i < NAMES; i++) {
+        const Rs64ModelShape *s;
+        u32 seen = 0;
+        u32 g;
+
+        checkf(rs64_building_words(&meshes[i], 0, words), "%s has no model", names[i]);
+        s = rs64_model_lock(words[0]);
+        checkf(s != NULL, "%s is not a model", names[i]);
+        if (s == NULL) {
+            continue;
+        }
+        for (g = 0; g < s->group_count; g++) {
+            seen |= 1u << s->groups[g].level;
+            checkf(s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
+            checkf(s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
+        }
+        checkf(seen == (i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
+        for (g = 0; g < s->vertex_count; g++) {
+            const Rs64ModelVertex *v = &s->vertices[g];
+            float length = v->nx * v->nx + v->ny * v->ny + v->nz * v->nz;
+            if (length < 0.95f || length > 1.05f || (i < NIGHT_END && v->y > 200.0f) || v->a != 255) {
+                checkf(0, "%s corner %u: normal %f, height %f", names[i], (unsigned)g, length, v->y);
+                break;
+            }
+        }
+        rs64_model_unlock();
+    }
+    CHECK(!rs64_building_words(&meshes[NAMES], 0, words));
+}
+
+TEST(night_strips_stay_dim) {
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+
+    load();
+    turn(1);
+    for (i = NIGHT; i < NIGHT_END; i++) {
+        const Rs64ModelShape *s;
+        int most = 0;
+        u32 g;
+        u32 k;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        s = rs64_model_lock(words[0]);
+        for (g = 0; s != NULL && g < s->group_count; g++) {
+            for (k = 0; s->groups[g].picture == PLAIN_PICTURE && k < s->groups[g].index_count; k++) {
+                const Rs64ModelVertex *v = &s->vertices[s->indices[s->groups[g].first_index + k]];
+                most = v->r > most ? v->r : most;
+                most = v->g > most ? v->g : most;
+                most = v->b > most ? v->b : most;
+            }
+        }
+        rs64_model_unlock();
+        checkf(most > 0 && most < DIM, "%s has a strip as bright as %d", names[i], most);
+    }
+}
+
+static float height(u32 model) {
+    const Rs64ModelShape *s = rs64_model_lock(model);
+    float most = 0.0f;
+    u32 i;
+
+    for (i = 0; s != NULL && i < s->vertex_count; i++) {
+        most = -s->vertices[i].y > most ? -s->vertices[i].y : most;
+    }
+    rs64_model_unlock();
+    return most;
+}
+
+TEST(a_level_with_a_bigger_house_gets_a_bigger_model) {
+    u32 usual[RS64_BUILDING_WORDS];
+    u32 big[RS64_BUILDING_WORDS];
+    u32 again[RS64_BUILDING_WORDS];
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[0], 0, usual));
+    tall[1].y = -896;
+    load();
+    CHECK(rs64_building_words(&meshes[0], 0, big) && big[0] != usual[0]);
+    checkf(fabsf(height(big[0]) / height(usual[0]) - 1.25f) < 0.01f, "%f and %f", height(big[0]), height(usual[0]));
+    tall[1].y = -717;
+    load();
+    CHECK(rs64_building_words(&meshes[0], 0, again) && again[0] == usual[0]);
+}
+
+typedef struct {
+    float low[3], high[3];
+} Box;
+
+static Box box_of(u32 model) {
+    const Rs64ModelShape *s = rs64_model_lock(model);
+    Box b = {{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    u32 i;
+    int k;
+
+    for (i = 0; s != NULL && i < s->vertex_count; i++) {
+        const float *place = &s->vertices[i].x;
+        for (k = 0; k < 3; k++) {
+            b.low[k] = fminf(b.low[k], place[k] / 256.0f);
+            b.high[k] = fmaxf(b.high[k], place[k] / 256.0f);
+        }
+    }
+    rs64_model_unlock();
+    return b;
+}
+
+TEST(the_turret_has_a_model_for_each_moving_part) {
+    u32 base[RS64_BUILDING_WORDS];
+    u32 dome[RS64_BUILDING_WORDS];
+    u32 gun[RS64_BUILDING_WORDS];
+    Box b;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[TURRET], 0, base) && rs64_building_words(&moving[0], 0, dome) &&
+          rs64_building_words(&moving[1], 0, gun));
+    CHECK(base[0] != dome[0] && dome[0] != gun[0] && gun[0] != base[0]);
+    b = box_of(base[0]);
+    checkf(b.high[1] > -0.1f && b.low[1] > -21.6f, "base from %f to %f", b.low[1], b.high[1]);
+    b = box_of(dome[0]);
+    checkf(b.high[1] < -20.9f && b.low[1] < -26.5f && b.low[2] > -8.0f, "dome from %f to %f", b.low[1], b.high[1]);
+    b = box_of(gun[0]);
+    checkf(b.high[2] < -4.7f && b.low[2] < -9.0f && b.high[1] < -20.9f && b.low[1] > -25.1f, "gun from %f to %f", b.low[2], b.high[2]);
+    rs64_buildings_forget(moving, sizeof(moving));
+    CHECK(!rs64_building_words(&moving[1], 0, gun) && rs64_building_words(&meshes[TURRET], 0, base));
+}
+
+TEST(gerrard_buildings_fill_the_space_of_the_originals) {
+    static const float sizes[NAMES - GERRARD][3] = {{6.64f, 5.43f, 15.0f}, {12.26f, 5.09f, 5.76f}, {6.64f, 7.77f, 19.8f},
+                                                    {12.94f, 18.01f, 21.2f}, {6.37f, 19.66f, 6.13f}, {5.96f, 22.84f, 6.74f},
+                                                    {14.92f, 21.72f, 5.14f}, {16.0f, 13.98f, 26.0f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = GERRARD; i < NAMES; i++) {
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        b = box_of(words[0]);
+        for (k = 0; k < 3; k++) {
+            float size = b.high[k] - b.low[k];
+            float wanted = sizes[i - GERRARD][k];
+            checkf(size > wanted - 0.1f && size < wanted + 0.8f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+        checkf(b.high[1] < 0.1f, "%s goes down to %f", names[i], b.high[1]);
+    }
+}
+
+TEST(the_far_card_is_the_same_model) {
+    u32 near_words[RS64_BUILDING_WORDS];
+    u32 far_words[RS64_BUILDING_WORDS];
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[9], 0, near_words) && rs64_building_words(&meshes[10], 0, far_words));
+    CHECK(near_words[0] == far_words[0]);
+}
+
+TEST(a_copy_finds_the_model_of_its_source) {
+    struct meshdef1 copy;
+    u32 words[RS64_BUILDING_WORDS];
+
+    memset(&copy, 0, sizeof(copy));
+    load();
+    turn(1);
+    CHECK(!rs64_building_words(&copy, 0, words) && !rs64_building_words(NULL, 0, words));
+    copy.sourceMesh = &meshes[2];
+    CHECK(rs64_building_words(&copy, 0, words));
+    CHECK(rs64_building_words(&copy, 1, words) && (words[0] & RS64_WHOLE_HIDE));
+}
+
+TEST(the_tint_is_the_brightest_the_level_left) {
+    u32 words[RS64_BUILDING_WORDS];
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[0], 0, words));
+    checkf(words[1] == 0xFF402030, "tint %08x", (unsigned)words[1]);
+}
+
+TEST(off_gives_nothing_and_waits_for_the_next_frame) {
+    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    u32 words[RS64_BUILDING_LIGHT_WORDS];
+
+    load();
+    turn(0);
+    CHECK(!rs64_building_words(&meshes[0], 0, words) && !rs64_building_light(camera, NULL, words));
+    rs64_buildings_set(1);
+    CHECK(!rs64_building_words(&meshes[0], 0, words));
+    rs64_buildings_latch();
+    CHECK(rs64_building_words(&meshes[0], 0, words));
+}
+
+TEST(a_freed_level_takes_its_buildings) {
+    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    u32 words[RS64_BUILDING_LIGHT_WORDS];
+
+    load();
+    turn(1);
+    CHECK(rs64_building_light(camera, NULL, words));
+    rs64_buildings_forget(&meshes[3], sizeof(meshes[3]));
+    CHECK(!rs64_building_words(&meshes[3], 0, words) && rs64_building_words(&meshes[4], 0, words));
+    rs64_buildings_forget(meshes, sizeof(meshes));
+    rs64_buildings_forget(moving, sizeof(moving));
+    CHECK(!rs64_building_words(&meshes[4], 0, words) && !rs64_building_light(camera, NULL, words));
+}
+
+TEST(the_light_is_seen_from_the_camera) {
+    static float camera[4][3] = {{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {5, 6, 7}};
+    static const float light[3] = {3.0f, 4.0f, 0.0f};
+    float seen[RS64_BUILDING_LIGHT_WORDS];
+    u32 words[RS64_BUILDING_LIGHT_WORDS];
+
+    load();
+    turn(1);
+    CHECK(rs64_building_light(camera, light, words));
+    memcpy(seen, words, sizeof(seen));
+    checkf(seen[0] == 0.0f && fabsf(seen[1] + 0.8f) < 0.001f && fabsf(seen[2] - 0.6f) < 0.001f, "%f %f %f", seen[0], seen[1], seen[2]);
+}

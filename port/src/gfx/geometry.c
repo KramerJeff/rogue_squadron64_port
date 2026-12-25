@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "solid_picture.h"
 #include "static_model.h"
 #include "../sun.h"
 #include "../water.h"
@@ -14,6 +15,11 @@
 #define TRIGEN_MAX_SIDE 33
 #define TRIGEN_FLAT 0x200
 #define WORLD_UNIT 256.0f
+#define WHOLE_LEVEL 0
+static const float whole_ambient[3] = {0.56f, 0.54f, 0.50f};
+static const float whole_sun[3] = {0.66f, 0.58f, 0.46f};
+#define PAINTED_AMBIENT 0.64f
+#define PAINTED_SUN 0.74f
 
 typedef struct {
     float x, y, z, w;
@@ -317,6 +323,8 @@ static void cast(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 s
     }
 }
 
+static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s);
+
 static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
     u32 w0 = cmd[0].words.w0;
     u32 w1 = cmd[0].words.w1;
@@ -328,7 +336,7 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
     u32 off[4];
     int k;
 
-    if (s->covered) {
+    if (s->covered || whole_model(f, s)) {
         return textured ? 4 : 2;
     }
     if (textured) {
@@ -586,8 +594,29 @@ static int sun_view(Rs64GfxFrame *f, const u32 words[RS64_SUN_WORDS]) {
     return 1;
 }
 
+static Rs64GfxDraw *add_model(Rs64GfxFrame *f, const Rs64GfxState *s, u32 model, const Rs64ModelGroup *group) {
+    Rs64GfxModelView *m = rs64_gfx_frame_add_model(f);
+    Rs64GfxDraw *d;
+
+    m->model = model;
+    m->first_index = group->first_index;
+    m->index_count = group->index_count;
+    m->picture = group->picture;
+    memcpy(m->modelview, modelview, sizeof(m->modelview));
+    memcpy(m->projection, projection, sizeof(m->projection));
+    m->fog_multiplier = s->fog_multiplier;
+    m->fog_offset = s->fog_offset;
+    m->fogged = (s->draw.geometry_mode & G_FOG) != 0;
+    m->lighting = s->lighting;
+    d = rs64_gfx_frame_add_draw(f);
+    *d = s->draw;
+    d->model = f->model_count;
+    d->first_vertex = f->vertex_count;
+    d->vertex_count = 0;
+    return d;
+}
+
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
-    Rs64GfxModelView *m;
     Rs64GfxDraw *d;
     Rs64ModelGroup group;
     u32 model;
@@ -597,26 +626,84 @@ int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
         return 0;
     }
     rs64_gfx_bind_textures(f, s);
-    m = rs64_gfx_frame_add_model(f);
-    m->model = model;
-    m->first_index = group.first_index;
-    m->index_count = group.index_count;
-    memcpy(m->modelview, modelview, sizeof(m->modelview));
-    memcpy(m->projection, projection, sizeof(m->projection));
-    m->fog_multiplier = s->fog_multiplier;
-    m->fog_offset = s->fog_offset;
-    m->fogged = (s->draw.geometry_mode & G_FOG) != 0;
-    m->lighting = s->lighting;
+    d = add_model(f, s, model, &group);
     s->lighting.lit = 0;
-    d = rs64_gfx_frame_add_draw(f);
-    *d = s->draw;
-    d->model = f->model_count;
-    d->first_vertex = f->vertex_count;
-    d->vertex_count = 0;
     if (casts(s)) {
         rs64_gfx_frame_add_model_cast(f, d->texture_count > 0 && (d->othermode_l & 3) != G_AC_NONE ? d : &solid_cast);
     }
     return 1;
+}
+
+static void light_whole(Rs64GfxState *s, int painted) {
+    Rs64ModelLighting *l = &s->lighting;
+    u8 tint[4];
+    int i;
+    int j;
+
+    memcpy(tint, &s->whole.tint, sizeof(tint));
+    memset(l, 0, sizeof(*l));
+    l->ambient_part = l->diffuse_part = 1.0f;
+    for (i = 0; i < 3; i++) {
+        const float *row = &modelview[i][0];
+        float size = row_length(row);
+
+        l->ambient[i] = painted ? PAINTED_AMBIENT : whole_ambient[i] * tint[i] / 255.0f;
+        l->light[0].colour[i] = painted ? PAINTED_SUN : whole_sun[i] * tint[i] / 255.0f;
+        for (j = 0; j < 3 && size > 0.0f; j++) {
+            l->light[0].place[i] += row[j] * s->whole.light[j] / size;
+        }
+    }
+}
+
+static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGroup *group) {
+    Rs64GfxDraw *d;
+
+    light_whole(s, group->painted);
+    s->lighting.lit = group->glows ? 0 : 2;
+    d = add_model(f, s, s->whole.model, group);
+    rs64_gfx_solid_picture(d);
+    if (group->glows) {
+        d->sunlit = 0;
+    }
+    if (s->casting && s->draw.sunlit) {
+        rs64_gfx_frame_add_model_cast(f, &solid_cast);
+    }
+}
+
+static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
+    const Rs64ModelShape *shape;
+    u32 i;
+
+    if (s->whole.model == 0 || s->whole.drawn) {
+        return s->whole.model != 0;
+    }
+    shape = rs64_model_lock(s->whole.model);
+    if (shape == NULL) {
+        s->whole.model = 0;
+        return 0;
+    }
+    s->whole.drawn = 1;
+    for (i = 0; i < shape->group_count && !s->whole.hide; i++) {
+        if (shape->groups[i].level == WHOLE_LEVEL) {
+            add_whole_group(f, s, &shape->groups[i]);
+        }
+    }
+    rs64_model_unlock();
+    s->lighting.lit = 0;
+    return 1;
+}
+
+void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1) {
+    if (w0 == RS64_WHOLE_MARK) {
+        s->whole.model = w1 & ~RS64_WHOLE_HIDE;
+        s->whole.hide = (w1 & RS64_WHOLE_HIDE) != 0;
+        s->whole.drawn = 0;
+        s->covered = 0;
+    } else if (w0 == RS64_WHOLE_TINT_MARK) {
+        s->whole.tint = w1;
+    } else if (w0 - RS64_WHOLE_LIGHT_MARK < 3) {
+        memcpy(&s->whole.light[w0 - RS64_WHOLE_LIGHT_MARK], &w1, sizeof(w1));
+    }
 }
 
 void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word) {

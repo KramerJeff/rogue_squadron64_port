@@ -651,6 +651,80 @@ TEST(context_loss_rebuilds_the_model) {
     CHECK(glGetError() == GL_NO_ERROR);
 }
 
+static void draw_building(u32 building) {
+    Gfx *list = (Gfx *)arena(0);
+    Gfx *p = list + 1;
+    Rs64ModelShape shape = {corners, 24, outward, 36, whole, 1};
+
+    gDPSetScissor(p++, G_SC_NON_INTERLACE, 0, 0, SIZE, SIZE);
+    gDPSetDepthImage(p++, DEPTH);
+    gDPSetRenderMode(p++, G_RM_NOOP, G_RM_NOOP2);
+    fill(&p, DEPTH, 0xFFFCFFFC);
+    fill(&p, COLOUR, 0x08430843);
+    gDPSetCycleType(p++, G_CYC_1CYCLE);
+    matrix(&p, 1, lens_matrix, G_MTX_PROJECTION | G_MTX_LOAD);
+    matrix(&p, 2, turned, G_MTX_LOAD);
+    view(&p, SIZE / 2, SIZE / 2, SIZE / 2, SIZE / 2);
+    gSPClearGeometryMode(p++, 0xFFFFFFFF);
+    gDPSetRenderMode(p++, G_RM_ZB_OPA_SURF, G_RM_ZB_OPA_SURF2);
+    picture(&p, 3);
+    gDPSetCombineMode(p++, G_CC_SHADE, G_CC_SHADE);
+    cmd(&p, RS64_WHOLE_MARK, building);
+    cmd(&p, RS64_WHOLE_TINT_MARK, 0xFFFFFFFF);
+    triangle_list(&p, 4, &shape, 0, 36);
+    cmd(&p, RS64_WHOLE_MARK, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_task_begin();
+    rs64_gfx_interpret(addr32(list), &frame);
+    CHECK(frame.errors == 0 && frame.model_count == ((building & RS64_WHOLE_HIDE) == 0));
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(drawn[MODEL]);
+    CHECK(glGetError() == GL_NO_ERROR);
+}
+
+TEST(a_building_is_drawn_with_its_own_picture) {
+    static const u8 red_then_blue[16] = {0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0, 0};
+    static u8 first[sizeof(drawn[0])];
+    static Rs64ModelVertex plain[24];
+    const Rs64ModelPicture two = {8, 4, 1, red_then_blue, sizeof(red_then_blue)};
+    const Rs64ModelGroup group = {0, 36, 0, (u8)rs64_model_picture_add(&two)};
+    const Rs64ModelShape shape = {plain, 24, outward, 36, &group, 1};
+    int red = 0;
+    int blue = 0;
+    int i;
+    u32 building;
+
+    memcpy(plain, corners, sizeof(plain));
+    for (i = 0; i < 24; i++) {
+        plain[i].s = plain[i].s / 256.0f;
+        plain[i].t = plain[i].t / 256.0f;
+        plain[i].r = plain[i].g = plain[i].b = 255;
+    }
+    building = rs64_model_add(&shape);
+    draw_building(building);
+    for (i = 0; i < PIXELS * PIXELS; i++) {
+        const u8 *p = &drawn[MODEL][i * 4];
+        red += p[0] > 100 && p[2] < 20;
+        blue += p[2] > 100 && p[0] < 20;
+    }
+    checkf(red > PIXELS * PIXELS / 40 && blue > PIXELS * PIXELS / 40, "%d red and %d blue pixels", red, blue);
+    memcpy(first, drawn[MODEL], sizeof(first));
+    rs64_gles_context_lost();
+    CHECK(new_context() && rs64_gles_target_init(PIXELS, PIXELS) == 0);
+    draw_building(building);
+    checkf(differing(first, drawn[MODEL]) == 0, "the picture is back after a lost context");
+    rs64_gles_shader_forget();
+    CHECK(rs64_gles_warm_buildings(0) == 2);
+    draw_building(building | RS64_WHOLE_HIDE);
+    draw_building(building | RS64_WHOLE_HIDE);
+    rs64_perf_enable(1);
+    links_since();
+    draw_building(building);
+    CHECK(links_since() == 0);
+    rs64_perf_enable(0);
+}
+
 int main(void) {
     int started = rs64_gles_offscreen_init(PIXELS, PIXELS);
     Rs64ModelShape shape = {corners, 24, outward, 36, whole, 1};

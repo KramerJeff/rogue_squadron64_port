@@ -3,6 +3,7 @@
 #include "gles.h"
 #include "sun.h"
 #include "../gfx/static_model.h"
+#include "../gfx/solid_picture.h"
 
 #define FOG_SHADE (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_SHADE << 26))
 #define FOG_FOG (((u32)G_BL_CLR_FOG << 30) | ((u32)G_BL_A_FOG << 26))
@@ -78,4 +79,21 @@ int rs64_gles_warm_shaders(int sun) {
         warmed += rs64_gles_sun_warm_models();
     }
     return warmed;
+}
+
+int rs64_gles_warm_buildings(int sun) {
+    static const u32 modes[2][2] = {{G_CYC_1CYCLE, 0}, {G_CYC_2CYCLE, FOG_SHADE}};
+    int warmed = 0;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        Rs64GfxDraw d;
+
+        memset(&d, 0, sizeof(d));
+        d.othermode_h = modes[i][0];
+        d.othermode_l = modes[i][1];
+        rs64_gfx_solid_picture(&d);
+        warmed += warm_model(&d, sun);
+    }
+    return sun ? warmed + rs64_gles_sun_warm_models() : warmed;
 }

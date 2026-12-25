@@ -10,6 +10,7 @@
 #define RS64_MODEL_GROUPS 256
 #define RS64_MODEL_VERTICES 65536
 #define RS64_MODEL_LIGHTS 8
+#define RS64_MODEL_PICTURES 128
 
 typedef struct {
     float x, y, z;
@@ -20,7 +21,15 @@ typedef struct {
 
 typedef struct {
     u32 first_index, index_count;
+    u8 level, picture, glows, painted;
 } Rs64ModelGroup;
+
+typedef struct {
+    u16 width, height;
+    u32 levels;
+    const u8 *data;
+    u32 size;
+} Rs64ModelPicture;
 
 typedef struct {
     const Rs64ModelVertex *vertices;
@@ -60,5 +69,7 @@ int rs64_model_find(u32 mark, u32 *model, Rs64ModelGroup *group);
 const Rs64ModelShape *rs64_model_lock(u32 model);
 void rs64_model_unlock(void);
 u32 rs64_models_found(void);
+u32 rs64_model_picture_add(const Rs64ModelPicture *picture);
+const Rs64ModelPicture *rs64_model_picture(u32 number);
 
 #endif

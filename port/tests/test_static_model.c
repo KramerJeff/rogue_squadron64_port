@@ -46,6 +46,17 @@ TEST(a_model_keeps_its_own_copy) {
     CHECK(rs64_model_lock(model) == NULL);
 }
 
+TEST(pictures_are_numbered_from_one) {
+    static const u8 blocks[8] = {1, 2, 3};
+    Rs64ModelPicture p = {4, 4, 1, blocks, sizeof(blocks)};
+    u32 first = rs64_model_picture_add(&p);
+    u32 second = rs64_model_picture_add(&p);
+
+    CHECK(first == 1 && second == 2);
+    CHECK(rs64_model_picture(0) == NULL && rs64_model_picture(3) == NULL && rs64_model_picture(1000) == NULL);
+    CHECK(rs64_model_picture(2) != NULL && rs64_model_picture(2)->data == blocks && rs64_model_picture(2)->width == 4);
+}
+
 TEST(a_mark_is_given_only_when_the_path_is_on) {
     Rs64ModelShape s = square();
     u32 model = rs64_model_add(&s);

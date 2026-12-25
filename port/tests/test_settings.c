@@ -560,6 +560,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_FOG, 0);
     rs64_look_set_ready(RS64_SET_LOOK_WATER, 0);
     rs64_look_set_ready(RS64_SET_LOOK_SUN, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -584,6 +585,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_GRADING, 1);
     rs64_look_set_ready(RS64_SET_LOOK_WATER, 1);
     rs64_look_set_ready(RS64_SET_LOOK_SUN, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 1);
     rs64_settings_reset();
 }
 
@@ -643,6 +645,24 @@ TEST(sun_shadows_row) {
     rs64_look_set(RS64_SET_LOOK_SUN, RS64_SUN_CRAFT);
     saved_text(text, sizeof text);
     check(strstr(text, "look_sun=craft\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(new_buildings_row) {
+    char text[2048];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_BUILDINGS), "NEW BUILDINGS") == 0, "the row is NEW BUILDINGS");
+    check(rs64_settings_values(RS64_SET_LOOK_BUILDINGS) == 2, "it is off or on");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_BUILDINGS, 1), "ON") == 0, "ON label");
+    check(rs64_look_value(RS64_SET_LOOK_BUILDINGS) == 0, "N64 keeps the original buildings");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_BUILDINGS) == 1, "REMASTER uses the new ones");
+    rs64_look_set(RS64_SET_LOOK_BUILDINGS, 0);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_look_value(RS64_SET_LOOK_BUILDINGS) == 0,
+          "turning it off sets CUSTOM");
+    rs64_look_set(RS64_SET_LOOK_BUILDINGS, 1);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_buildings=on\n") != NULL, "it is saved by name");
     rs64_settings_reset();
 }
 

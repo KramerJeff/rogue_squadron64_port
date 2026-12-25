@@ -50,6 +50,7 @@ void rs64_gles_context_lost(void);
 void rs64_gles_draw_forget(void);
 void rs64_gles_shader_forget(void);
 int rs64_gles_warm_shaders(int sun);
+int rs64_gles_warm_buildings(int sun);
 unsigned int rs64_gles_generation(void);
 void rs64_gles_gpu_timer_begin(void);
 void rs64_gles_gpu_timer_end(void);

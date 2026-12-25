@@ -29,6 +29,7 @@ typedef struct {
 static Held held[RS64_MODELS];
 static u32 held_count;
 static unsigned int generation;
+static GLuint picture_names[RS64_MODEL_PICTURES + 1];
 
 static void drop(Held *h) {
     RS64_GL(glDeleteVertexArrays)(1, &h->vao);
@@ -72,11 +73,38 @@ static void drop_removed(void) {
     }
 }
 
+static void upload_picture(u32 number) {
+    const Rs64ModelPicture *p = rs64_model_picture(number);
+    const u8 *at;
+    u32 level;
+
+    if (p == NULL || picture_names[number] != 0) {
+        return;
+    }
+    at = p->data;
+    RS64_GL(glGenTextures)(1, &picture_names[number]);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, picture_names[number]);
+    RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)p->levels - 1);
+    for (level = 0; level < p->levels; level++) {
+        GLsizei width = p->width >> level;
+        GLsizei height = p->height >> level;
+        GLsizei size = (width + 3) / 4 * ((height + 3) / 4) * 8;
+
+        RS64_GL(glCompressedTexImage2D)(GL_TEXTURE_2D, (GLint)level, GL_COMPRESSED_RGB8_ETC2, width, height, 0, size, at);
+        at += size;
+    }
+}
+
+unsigned int rs64_gles_model_picture(u32 number) {
+    return number <= RS64_MODEL_PICTURES ? picture_names[number] : 0;
+}
+
 void rs64_gles_models_ready(const Rs64GfxFrame *f) {
     u32 i;
 
     if (generation != rs64_gles_generation()) {
         memset(held, 0, sizeof(held));
+        memset(picture_names, 0, sizeof(picture_names));
         held_count = 0;
         generation = rs64_gles_generation();
     }
@@ -85,6 +113,7 @@ void rs64_gles_models_ready(const Rs64GfxFrame *f) {
         Held *h = &held[model % RS64_MODELS];
         const Rs64ModelShape *s;
 
+        upload_picture(f->models[i].picture);
         if (h->model == model) {
             h->unused = 0;
             continue;

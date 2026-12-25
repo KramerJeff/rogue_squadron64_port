@@ -609,6 +609,12 @@ static void texture_state(const DrawCache *c, const Rs64GfxFrame *f, const Rs64G
     int i;
 
     s->units = d->texture_count < 0 ? 0 : d->texture_count > 2 ? 2 : (u32)d->texture_count;
+    if (d->model != 0 && f->models[d->model - 1].picture != 0) {
+        s->texture[0] = rs64_gles_model_picture(f->models[d->model - 1].picture);
+        s->sampler[0] = sampler(2, 2, 2, 1, max_aniso > 1.0f, 0);
+        k->tc[0][0] = k->tc[0][1] = 1.0f;
+        return;
+    }
     for (i = 0; i < 2; i++) {
         int index = i < d->texture_count ? d->texture[i] : -1;
         const Rs64GfxTexture *t = index >= 0 && (u32)index < f->texture_count && (u32)index < c->frame_texture_cap

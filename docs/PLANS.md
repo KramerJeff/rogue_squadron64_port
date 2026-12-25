@@ -263,7 +263,8 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine` and `look_sun`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun` and
+  `look_buildings`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -689,7 +690,7 @@ to change.** Whoever picks this up asks the owner first.
 
 ## Drawing models on the GPU
 
-**Status: phases 1 to 3 are done (2026-12-24). Phase 4 waits for the owner's art decisions.** Written 2026-12-24 from a
+**Status: phases 1 to 3 are done (2026-12-24). Phase 4 is done for the Mos Eisley and Corellia buildings.** Written 2026-12-24 from a
 reading of the code.
 
 **Intent:** keep replacement models in GPU buffers and transform, light and fog them in the vertex shader, so the
@@ -738,10 +739,11 @@ Left from phase 2: the bottom screen's saving and the app's start-up time are un
 
 ### Phase 4: replacement models
 
-A local pack keyed by object name and distance level (`gDefaultMeshLodDistances`), never committed. It is a model source for
-`rs64_mesh_cover_source`, which today gets a mesh and its faces but not the object's name: the name has to be passed on.
-Measure again in the gate's scene (level 0, frame 300) with the same models. Only cover meshes that have a replacement: on
-small original meshes the path costs more than it saves.
+The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan and the eight buildings of Gerrard V are in the game behind NEW BUILDINGS on the LOOK page: see
+[`port/architecture.md`](port/architecture.md), "New buildings". Left:
+
+- The buildings of the other levels, each design approved by the owner first. `b_me2_hi` (level 20 only) has no design yet,
+  so one original house stands among new ones there.
 
 ### Not in scope
 

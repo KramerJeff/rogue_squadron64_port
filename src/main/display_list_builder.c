@@ -861,6 +861,7 @@ s32 frameStartReset(void) {
 
     rs64_scene_marks_latch();
     rs64_sun_latch();
+    rs64_buildings_latch();
     gViewportX0 = 0;
     gViewportY0 = 0;
     gFrameDLChunkLink = NULL;
@@ -941,6 +942,32 @@ static s32 putCastMark(s32 before, s32 now) {
     return now;
 }
 
+static void putBuildingWords(u32 first, const u32 *words, s32 count) {
+    s32 i;
+
+    for (i = 0; i < count; i++) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = first + i;
+        gDisplayListHead->words.w1 = words[i];
+        gDisplayListHead++;
+    }
+    DL_ENSURE_ROOM();
+}
+
+static void callMeshList(u32 dl, void *node, s32 hide) {
+    static const u32 end[1] = {0};
+    u32 words[RS64_BUILDING_WORDS];
+    s32 building = rs64_building_words(node, hide, words);
+
+    if (building) {
+        putBuildingWords(RS64_WHOLE_MARK, words, RS64_BUILDING_WORDS);
+    }
+    gSPDisplayList(gDisplayListHead++, dl);
+    if (building) {
+        putBuildingWords(RS64_WHOLE_MARK, end, 1);
+    }
+}
+
 s32 beginFrameDLChunk(void) {
     struct DepthDrawEntry *n;
     s32 casting = 0;
@@ -973,7 +1000,7 @@ s32 beginFrameDLChunk(void) {
             }
             DL_ENSURE_ROOM();
             casting = putCastMark(casting, rs64_sun_casts(0, st));
-            gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].dl - 8);
+            callMeshList(gOrderedDrawDl[st].dl - 8, (void *)gOrderedDrawDl[st].node, 0);
         }
         for (i = 0x3F; i >= 0; i--) {
             for (n = gRenderPassBuckets[k].meshBuckets[i]; n != NULL; n = n->next) {
@@ -983,7 +1010,7 @@ s32 beginFrameDLChunk(void) {
                 }
                 DL_ENSURE_ROOM();
                 casting = putCastMark(casting, rs64_sun_casts(1, n - gDepthDrawEntries));
-                gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
+                callMeshList((u32)n->dl - 8, n->node, !n->depthOnly);
             }
         }
         casting = putCastMark(casting, 0);
@@ -3886,6 +3913,10 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w0 = RS64_SUN_MARK + RS64_SUN_WORDS - sunWordCount + i;
         gDisplayListHead->words.w1 = sunWords[i];
         gDisplayListHead++;
+    }
+    if (rs64_building_light(cam->mtx, gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, sunWords)) {
+        putBuildingWords(RS64_WHOLE_LIGHT_MARK, sunWords, RS64_BUILDING_LIGHT_WORDS);
+        sunWordCount = 1;
     }
     if (sunWordCount != 0) {
         gSPLine3D(gDisplayListHead, 0, 0, 0);
