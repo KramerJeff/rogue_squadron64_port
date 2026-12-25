@@ -794,13 +794,13 @@ void destroyNpcContextArrays(void) {
     }
     node = gNpcSmallDataBlocks;
     while (node != NULL) {
-        gNpcSmallDataBlocks = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        gNpcSmallDataBlocks = ((struct NpcDataBlock *)node)->next;
         rs_free(node);
         node = gNpcSmallDataBlocks;
     }
     node = gNpcLargeDataBlocks;
     while (node != NULL) {
-        gNpcLargeDataBlocks = *(UNIDENTIFIED_TYPE **)((u8 *)node + 0x48);
+        gNpcLargeDataBlocks = ((struct NpcDataBlock *)node)->next;
         rs_free(node);
         node = gNpcLargeDataBlocks;
     }
