@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (184 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (185 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -80,6 +80,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 |---|---|---|---|
 | On the Thor at full resolution, 3 of 198 logged seconds ran at 24 fps, each with one frame of about 240 ms. Drawing was not slow then and the owner felt no stutter. The cause (loading or sound) is open. | level 0, build 678bab4 | game | 2026-12-19; `port/thor_app.md`, "Full resolution" |
 | The `bottom:` log line's average counts idle frames, so it reads low (0.0 ms average, 0.5 ms worst). Minor. | the bottom screen's timing line | game | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
+| FRAME RATE 60 runs the game in slow motion in a window on a display slower than 60 Hz: 10 s of level 0 took about 14 s over Remote Desktop (32 Hz), and 10 s at the 30 setting. `rs64_vi_display_frame` gives at most one retrace per display frame. Fix it by posting the missed retraces when the display period is longer than 1/60 s, with the 60 Hz path unchanged. Until then use 30. | `port/src/os/vi.c` | game | 2026-12-25 |
 
 ### Memory
 
