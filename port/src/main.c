@@ -34,6 +34,7 @@
 #include "app_start.h"
 #include "overlay.h"
 #include "run_log.h"
+#include "perf_log.h"
 #include "bottom/build.h"
 #include "bottom/logo.h"
 #include "bottom/medal_live.h"
@@ -399,6 +400,7 @@ int rs64_main(int argc, char **argv) {
                 fprintf(stderr, "rs64: cannot open a run log in %s: %s\n", argv[i], strerror(errno));
                 return 1;
             }
+            rs64_perf_log_set_dir(argv[i]);
         } else if (strcmp(argv[i], "--cheat") == 0 && i + 1 < argc) {
             if (!rs64_cheat_add(argv[++i])) {
                 usage(stderr);
@@ -444,6 +446,7 @@ int rs64_main(int argc, char **argv) {
         char path[1024];
         snprintf(path, sizeof(path), "%s/eeprom.bin", save_dir);
         rs64_eeprom_set_path(path);
+        rs64_perf_log_default_dir(save_dir);
         if (!no_settings) {
             snprintf(path, sizeof(path), "%s/settings.ini", save_dir);
             rs64_settings_set_path(path);
@@ -466,6 +469,7 @@ int rs64_main(int argc, char **argv) {
     if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
         open_hd_pack(hd_pack, save_dir);
     }
+    rs64_perf_log_scene = rs64_perf_scene_read;
     rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
     rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
     fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));

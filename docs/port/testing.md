@@ -144,6 +144,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `extra_triangles` | `RS64_EXTRA_TRIANGLES=10000` adds 30,000 vertices to a mission frame, and none before the mission |
 | `static_models` | With `RS64_STATIC_MODELS=1` level 0, a destroyed fuel tank in demo 0 and level 3 look as they do without it: at most 0.1% of pixels differ. The game gives one of two pictures at these frames, so it tries up to four pairs |
 | `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
+| `mission_perf_log` | The PERFORMANCE LOG setting: no file when OFF, a readable one when ON |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |
@@ -285,6 +286,7 @@ Each `test_<tool>.py` beside a tool is that tool's own test and runs under CTest
 | `recomp_funcs.py` | Recompile named functions of the matching build with N64Recomp, for the difftests |
 | `rsp_replay.py` | Build the local replay of the original audio microcode |
 | `perf_report.py` | Compare `RS64_PERF` logs: `perf_report.py label=log [label=log ...]` |
+| `performance_table.py` | Turn a PERFORMANCE LOG file into a table, a column for each level and settings: `performance_table.py [--activity flying] [--min-seconds 5] performance.log` |
 | `decomp_renames.py` | The `decomp_renames` check (see [`decomp_merge.md`](decomp_merge.md)) |
 | `record_decomp_merge.sh` | Record a decomp merge in `decomp_merge.txt` |
 | `fetch_sdl2.sh` | Fetch SDL2's source for the Android app |

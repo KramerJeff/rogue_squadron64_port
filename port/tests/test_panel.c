@@ -184,11 +184,11 @@ TEST(down_wraps) {
     start();
     open_panel();
     go_to(RS64_SET_MEDAL_PAGE);
-    check(rs64_panel_selected() == 10, "reached row 10");
+    check(rs64_panel_selected() == 11, "reached row 11");
     tap(RS64_PAD_DPAD_DOWN, 0);
-    check(rs64_panel_selected() == 0, "down from row 10 wraps to row 0");
+    check(rs64_panel_selected() == 0, "down from row 11 wraps to row 0");
     tap(0, RS64_KEY_UP);
-    check(rs64_panel_selected() == 10, "up from row 0 wraps to row 10");
+    check(rs64_panel_selected() == 11, "up from row 0 wraps to row 11");
     tap(0, RS64_KEY_DOWN);
     check(rs64_panel_selected() == 0, "key down moves the selection");
 }
@@ -263,12 +263,12 @@ TEST(menu_art_row_applies_at_once) {
     open_panel();
     go_to(RS64_SET_MENU_ART);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[9], "> MENU ART                WIDE") == 0, "the row follows FRAME TIMES and shows WIDE");
-    check(sel == 9, "it can be selected");
+    check(strcmp(lines[10], "> MENU ART                WIDE") == 0, "the row follows PERFORMANCE LOG and shows WIDE");
+    check(sel == 10, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_ORIGINAL, "right gives ORIGINAL at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[9], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
+    check(strcmp(lines[10], "> MENU ART            ORIGINAL") == 0, "the row shows ORIGINAL, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MENU_ART) == RS64_ART_WIDE, "left gives WIDE back");
     go_to(RS64_SET_RESOLUTION);
@@ -294,6 +294,23 @@ TEST(supersampling_row_applies_at_once) {
     tap(RS64_PAD_B, 0);
 }
 
+TEST(performance_log_row_turns_on_at_once) {
+    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
+    int sel;
+    start();
+    open_panel();
+    go_to(RS64_SET_PERFORMANCE_LOG);
+    rs64_panel_text(lines, &sel);
+    check(strcmp(lines[9], "> PERFORMANCE LOG          OFF") == 0, "the row follows FRAME TIMES and shows OFF");
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_LOG) == 1, "right gives ON at once");
+    rs64_panel_lines(lines);
+    check(strcmp(lines[9], "> PERFORMANCE LOG           ON") == 0, "the row shows ON, with no restart note");
+    tap(RS64_PAD_DPAD_LEFT, 0);
+    go_to(RS64_SET_RESOLUTION);
+    tap(RS64_PAD_BACK, 0);
+}
+
 TEST(texture_filter_row_applies_at_once) {
     char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
     int sel;
@@ -301,12 +318,12 @@ TEST(texture_filter_row_applies_at_once) {
     open_panel();
     go_to(RS64_SET_TEXTURE_FILTER);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[10], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
-    check(sel == 10, "it can be selected");
+    check(strcmp(lines[11], "> TEXTURE FILTER           N64") == 0, "the row follows MENU ART and shows N64");
+    check(sel == 11, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_SHARP, "right gives SHARP at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[10], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
+    check(strcmp(lines[11], "> TEXTURE FILTER         SHARP") == 0, "the row shows SHARP, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_TEXTURE_FILTER) == RS64_FILTER_N64, "left gives N64 back");
     go_to(RS64_SET_RESOLUTION);
@@ -322,12 +339,12 @@ TEST(medal_page_row_is_on_and_turns_off) {
     open_panel();
     go_to(RS64_SET_MEDAL_PAGE);
     rs64_panel_text(lines, &sel);
-    check(strcmp(lines[11], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
-    check(sel == 11, "it can be selected");
+    check(strcmp(lines[12], "> MEDAL PAGE                ON") == 0, "the row follows TEXTURE FILTER and shows ON");
+    check(sel == 12, "it can be selected");
     tap(RS64_PAD_DPAD_RIGHT, 0);
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF, "right gives OFF at once");
     rs64_panel_lines(lines);
-    check(strcmp(lines[11], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
+    check(strcmp(lines[12], "> MEDAL PAGE               OFF") == 0, "the row shows OFF, with no restart note");
     tap(RS64_PAD_DPAD_LEFT, 0);
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "left gives ON back");
     check(rs64_bottom_page() == RS64_PAGE_FLIGHT, "and OFF put the bottom back on its first page");

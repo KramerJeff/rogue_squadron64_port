@@ -193,6 +193,17 @@ the picture: game frames per second (`FPS`), average and worst frame time in mil
 renderer's time per frame (`DRAW`), refreshed once a second. While it is on, the same numbers go to the log once a second as
 `frames: <fps> fps avg <a> ms worst <w> ms render <r> ms`.
 
+The PERFORMANCE LOG row records a file instead: turn it ON, fly for a minute or more, then turn it OFF. The file is
+`files/logs/performance.log`; the two recordings before it are `performance_2.log` and `performance_3.log`. The Thor must
+be off its charger for the power numbers. To read it, with a debuggable build installed:
+
+```
+adb exec-out run-as rs64.app cat files/logs/performance.log > performance.log
+python3 tools/port/performance_table.py performance.log
+```
+
+What a file holds is in [`architecture.md`](architecture.md#the-settings-panel-and-frame-time-display).
+
 On the desktop, F3 does what Select does, `RS64_FRAME_STATS=1` starts with the display on, and `--log-dir <dir>`
 keeps the log there instead of on the terminal.
 

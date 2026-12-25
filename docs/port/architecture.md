@@ -638,6 +638,7 @@ command line overrides a setting for that run and is not written back.
 | `draw_distance` | `n64`, `far`, `max` | |
 | `hd_textures` | `off`, `on` | Takes effect after a restart |
 | `frame_times` | `off`, `on` | |
+| `performance_log` | `off`, `on` | Records each frame in a file; see "Performance log" |
 | `menu_art` | `wide`, `original` | Only matters with an HD pack that has wide backdrops |
 | `texture_filter` | `n64`, `sharp` | |
 | `medal_page` | `on`, `off` | |
@@ -677,6 +678,25 @@ The frame-time display (the FRAME TIMES setting) shows frames per second, averag
 renderer's share, refreshed once a second, and writes the same numbers to the log.
 
 Both are drawn by the port with its own 5x7 font, so they use no game art.
+
+**Performance log** (`port/src/perf_log.c`, the PERFORMANCE LOG setting). While it is ON the present thread writes a text
+file, `performance.log`, in the folder of the run log (`files/logs` in the app, `<save-dir>/logs` on the desktop unless
+`--log-dir` is given). Turning it ON, or starting the game with it ON, begins a new file; the two before it are kept as
+`performance_2.log` and `performance_3.log`. A file stops at 32 MB, more than an hour of play. Nothing is sent anywhere.
+
+| Line | When | What |
+|---|---|---|
+| `columns` | Once | The names of the numbers in an `f` line |
+| `f` | Each frame | Time, stage times, the core each thread ended its stage on, GPU time, counters; `-` for a missing number |
+| `s` | At the start and on a change | Every setting, with the LOOK effects as they are on screen |
+| `v` | At the start and on a change | The level and `flying`, `paused`, `cutscene`, `menu` or `other` (`perf_scene.c`) |
+| `b` | Once a second | Battery current in mA, voltage in mV, and 1 if plugged in; left out where it cannot be read |
+| `end` | At the end | `off` or `full`; a file without it ended with the game |
+
+GPU time covers the 3D picture only, not the copy to the window or the bottom screen, and arrives a frame or two late.
+The texture stage is not timed, because it runs thousands of times a frame. A thread of its own asks Android for the
+battery numbers. While the setting is OFF no file is made and the stage timers are off.
+`tools/port/performance_table.py` turns a file into a table.
 
 Not planned: sound options, save states, CRT filters, switching HD textures without a restart.
 

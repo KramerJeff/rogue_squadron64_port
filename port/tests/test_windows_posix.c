@@ -154,3 +154,9 @@ TEST(an_address_finds_its_program) {
     CHECK(strrchr(info.dli_fname, '/') != NULL);
     CHECK((uintptr_t)info.dli_fbase < (uintptr_t)&blocked_after);
 }
+
+TEST(the_core_has_a_number) {
+    int core = sched_getcpu();
+
+    check(core >= 0 && core < 64, "the core this thread runs on");
+}

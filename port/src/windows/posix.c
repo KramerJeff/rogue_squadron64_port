@@ -78,6 +78,10 @@ int gettid(void) {
     return (int)GetCurrentThreadId();
 }
 
+int sched_getcpu(void) {
+    return (int)GetCurrentProcessorNumber();
+}
+
 int sigaltstack(const stack_t *stack, stack_t *old) {
     ULONG size = CRASH_STACK;
     if (stack != NULL && !(stack->ss_flags & SS_DISABLE)) {

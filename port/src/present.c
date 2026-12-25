@@ -9,6 +9,7 @@
 #include "bottom/layout.h"
 #include "bottom/placement.h"
 #include "frame_stats.h"
+#include "perf_log.h"
 #include "perf.h"
 #include "gles/gles.h"
 #include "lifecycle.h"
@@ -844,6 +845,7 @@ static void count_frame(void) {
 
     if (last_show_ns != 0) {
         rs64_frame_stats_add(now - last_show_ns, render_ns);
+        rs64_perf_log_frame(now, now - last_show_ns);
     }
     last_show_ns = now;
     render_ns = 0;

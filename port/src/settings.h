@@ -10,6 +10,7 @@ typedef enum {
     RS64_SET_DRAW_DISTANCE,
     RS64_SET_HD_TEXTURES,
     RS64_SET_FRAME_TIMES,
+    RS64_SET_PERFORMANCE_LOG,
     RS64_SET_MENU_ART,
     RS64_SET_TEXTURE_FILTER,
     RS64_SET_MEDAL_PAGE,
@@ -53,6 +54,8 @@ int rs64_settings_startup(Rs64Setting s);
 int rs64_settings_values(Rs64Setting s);
 const char *rs64_settings_label(Rs64Setting s);
 const char *rs64_settings_value_label(Rs64Setting s, int value);
+const char *rs64_settings_key(Rs64Setting s);
+const char *rs64_settings_value_name(Rs64Setting s, int value);
 void rs64_look_set_ready(Rs64Setting effect, int ready);
 int rs64_look_value(Rs64Setting effect);
 void rs64_look_set(Rs64Setting effect, int value);

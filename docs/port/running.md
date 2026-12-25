@@ -59,7 +59,7 @@ These are compiled out of Android builds.
 | `--complete-mission <mission frame>` | Ask the game to complete the mission at that mission frame |
 | `--pause-at <milestone>[#<count>][+<seconds>]` | Pause the game as the app does when it goes to the background. Needs `--resume-after` |
 | `--resume-after <seconds>` | Resume that long after the pause. Prints `paused` and `resumed` |
-| `--log-dir <dir>` | Send standard error to `<dir>/last_run.log`, keeping the run before as `previous_run.log` |
+| `--log-dir <dir>` | Send standard error to `<dir>/last_run.log`, keeping the run before as `previous_run.log`. The PERFORMANCE LOG setting writes there too |
 | `--one-screen` | No bottom screen: one window and the N64's HUD. Cannot be combined with `--screenshot-bottom` |
 | `--screenshot-bottom <file.png>` | Write the 1240x1080 bottom screen at exit. Works with `--headless` too |
 | `--draw-distance <n64\|far\|max>` | Override the DRAW DISTANCE setting for the run |

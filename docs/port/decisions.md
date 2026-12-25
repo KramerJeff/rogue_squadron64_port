@@ -1071,3 +1071,11 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **SDL2 is linked in, the ANGLE DLLs are loaded when first needed** — why: headless runs and tests work without ANGLE
 - **SDL watches gamepads on its own thread** (`SDL_HINT_JOYSTICK_THREAD`) — why: on Windows it otherwise needs messages handled on the thread that started it, and that game thread handles none
 - **Closing the bottom window closes only that window** (owner, 2026-12-25), and the N64's HUD comes back on the main screen, as with `--one-screen`; closing the main window quits. Each window event goes to the window it names — why: SDL sends a "hidden" event for a window it destroys, which would otherwise pause the game
+
+## Performance log (owner, 2026-12-25)
+
+- **Setting:** PERFORMANCE LOG, OFF (the default) or ON (`performance_log=off|on`), is the row under FRAME TIMES. It works at once, also in a mission, and is remembered
+- **Contents (owner ruling):** each frame its times, cores and draw counts; once a second the battery power; the level, settings and activity when they change. Nothing leaves the device
+- **Files (owner ruling):** a new one at each start, the last three kept, each with a size limit. A full file stops instead of rolling over — why: a log left ON would otherwise push out the older recordings by itself
+- **No texture time** — why: that stage starts and stops thousands of times a frame, and timing it would change what is measured
+- **Battery from Android's `BatteryManager`, on its own thread** — why: the call may take milliseconds, and the app is not known to be allowed to read `/sys/class/power_supply`
