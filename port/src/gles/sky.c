@@ -41,20 +41,20 @@ static const Rs64SkyLook mos_eisley = {
 };
 
 static const Rs64SkyLook barkhesh = {
-    .cloud_amount = 0.59f, .cloud_size = 1.43f, .cloud_height = 0.98f, .cloud_softness = 1.85f,
-    .cloud_detail = 1.3f, .cloud_brightness = 0.87f, .cloud_shading = 1.0f, .wisps = 0.74f,
-    .pattern = 3.0f, .wind_speed = 1.25f, .wind_angle = 21.0f, .haze_height = 1.0f,
-    .haze = {0.5176f, 0.7412f, 0.8392f}, .horizon = 0.045f,
-    .sky_low = {0.27f, 0.53f, 0.8f}, .sun = 1.0f,
-    .sky_top = {0.12f, 0.32f, 0.62f}, .sun_brightness = 0.48f,
-    .cloud_light = {1.0f, 0.98f, 0.945f}, .sun_size = 0.93f,
-    .cloud_shade = {0.5f, 0.6f, 0.74f}, .sun_glow = 1.0f,
+    .cloud_amount = 0.58f, .cloud_size = 0.9f, .cloud_height = 0.3f, .cloud_softness = 4.0f,
+    .cloud_detail = 3.0f, .cloud_brightness = 0.78f, .cloud_shading = 0.5f, .wisps = 0.7f,
+    .pattern = 3.0f, .wind_speed = 1.25f, .wind_angle = 21.0f, .haze_height = 0.3f,
+    .haze = {0.5176f, 0.7412f, 0.8392f}, .horizon = 0.0f,
+    .sky_low = {0.36f, 0.6f, 0.76f}, .sun = 1.0f,
+    .sky_top = {0.15f, 0.34f, 0.54f}, .sun_brightness = 0.48f,
+    .cloud_light = {0.74f, 0.83f, 0.87f}, .sun_size = 0.93f,
+    .cloud_shade = {0.52f, 0.66f, 0.76f}, .sun_glow = 1.0f,
     .sun_colour = {1.0f, 0.94f, 0.8f}, .streaks = 0.0f,
-    .wisp_colour = {1.0f, 0.98f, 0.945f}, .band_texture = 0.0f,
+    .wisp_colour = {0.76f, 0.86f, 0.9f}, .band_texture = 0.0f,
     .second_colour = {1.0f, 0.98f, 0.945f}, .second_amount = 0.0f,
-    .breaks = 0.0f, .third_colour = {1.0f, 0.98f, 0.945f},
-    .separate = 0.0f, .glow_colour = {1.0f, 0.98f, 0.945f},
-    .horizon_glow = 0.0f,
+    .breaks = 0.45f, .third_colour = {1.0f, 0.98f, 0.945f},
+    .separate = 0.0f, .glow_colour = {0.66f, 0.8f, 0.86f},
+    .horizon_glow = 0.45f,
 };
 
 #define KESSEL_SKY                                                                            \

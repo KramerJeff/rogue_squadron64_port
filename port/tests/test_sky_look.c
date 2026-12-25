@@ -47,7 +47,7 @@ TEST(a_file_with_a_missing_or_broken_setting_is_refused) {
     char *at;
 
     check(text != NULL && rs64_sky_look_read(text, &look), "the whole text is read");
-    at = strstr(text, "\"SKY_TOP\":[0.12,");
+    at = strstr(text, "\"SKY_TOP\":[");
     check(at != NULL, "the text has an upper sky");
     if (at != NULL) {
         at[11] = 'x';

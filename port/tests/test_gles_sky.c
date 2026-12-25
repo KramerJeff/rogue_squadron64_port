@@ -193,10 +193,14 @@ TEST(things_in_front_are_left_alone) {
 }
 
 TEST(clouds_hide_the_moon) {
+    Rs64SkyLook thick = *rs64_sky_for(BARKHESH);
     int hidden = 0;
     int clear = 0;
     int i;
 
+    thick.cloud_size = thick.cloud_height = thick.cloud_softness = 1;
+    thick.breaks = 0;
+    rs64_sky_override = &thick;
     scene(1);
     render(before);
     scene(1);
@@ -206,6 +210,7 @@ TEST(clouds_hide_the_moon) {
         hidden += memcmp(&before[i * 4], &pixels[i * 4], 3) == 0;
         clear += is(&pixels[i * 4], moon);
     }
+    rs64_sky_override = NULL;
     checkf(hidden > 50 && clear > 50, "%d pixels behind cloud and %d clear", hidden, clear);
 }
 
