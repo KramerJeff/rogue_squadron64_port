@@ -18,6 +18,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static Slot slots[RS64_MODELS];
 static int path_on;
 static u32 found_count;
+static Rs64ModelPicture pictures[RS64_MODEL_PICTURES];
+static u32 picture_count;
 
 void rs64_models_set(int on) {
     __atomic_store_n(&path_on, on, __ATOMIC_RELAXED);
@@ -206,4 +208,19 @@ u32 rs64_models_found(void) {
     count = found_count;
     pthread_mutex_unlock(&lock);
     return count;
+}
+
+u32 rs64_model_picture_add(const Rs64ModelPicture *picture) {
+    u32 count = __atomic_load_n(&picture_count, __ATOMIC_RELAXED);
+
+    if (count == RS64_MODEL_PICTURES) {
+        return 0;
+    }
+    pictures[count] = *picture;
+    __atomic_store_n(&picture_count, count + 1, __ATOMIC_RELEASE);
+    return count + 1;
+}
+
+const Rs64ModelPicture *rs64_model_picture(u32 number) {
+    return number != 0 && number <= __atomic_load_n(&picture_count, __ATOMIC_ACQUIRE) ? &pictures[number - 1] : NULL;
 }

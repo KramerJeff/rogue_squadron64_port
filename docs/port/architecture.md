@@ -421,6 +421,36 @@ after the last one that used it, once it has been removed.
 
 The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each model from the mesh's own faces at run time.
 
+### New buildings
+
+NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
+Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret) and
+the eight Gerrard V buildings (level 4) from new models.
+
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 73 ETC1 pictures and,
+  for each building, vertices, indices and groups, for three distances (Taloraan and Gerrard V: one). `tools/port/new_buildings/export.py` makes the file from
+  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py` and `gerrard.py` (about 3 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
+  the designs were drawn with both sides lit.
+- **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
+  mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. The far vaporator
+  card `b_vap_lo` gets the vaporator.
+- **Moving parts:** a mesh of the object after the first is looked up as `name/1`, `name/2`. The Taloraan turret has three
+  (base, dome and gun), so the game still turns the dome and aims the gun.
+- **Drawing them:** level buildings have their display lists built once, when the level loads. So the choice is made when the
+  frame is put together: `beginFrameDLChunk` writes `RS64_WHOLE_MARK` before and after the call of a mesh's list. The interpreter
+  draws the model at the first triangle in that list and steps over the rest. The switch therefore works in flight. If the model
+  is missing, the original faces are drawn.
+- **Light:** the level's first light gives the direction, and the brightest face colour the level left on the original gives the
+  tint. The models cast and take sun shadows.
+- **Night buildings:** Corellia's groups carry `GLOWS`. They take no light, tint or sun shadow from the level: `export.py`
+  paints the night light and the lit windows into their pictures and corner colours. They still cast shadows.
+- **Painted models:** Taloraan's and Gerrard V's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
+  because the pictures already have the original's baked colours. `BRIGHTNESS` in `taloraan.py` brings each model to the
+  original's brightness, measured in the game. In `gerrard.py` each building has two values, for the sides turned to +x and +z
+  and for the others, because the originals are painted dark blue on the first and warm on the second.
+- **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
+  holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
+
 ### Render size
 
 One render target at the picture's exact size. 3D and 2D are drawn into it in the game's own order and the window
@@ -619,6 +649,7 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 

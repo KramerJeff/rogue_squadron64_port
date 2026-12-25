@@ -140,6 +140,7 @@ typedef struct {
     float modelview[16], projection[16];
     s32 fog_multiplier, fog_offset;
     u8 fogged;
+    u8 picture;
     Rs64ModelLighting lighting;
 } Rs64GfxModelView;
 
@@ -181,6 +182,12 @@ typedef struct Rs64GfxFrame {
 } Rs64GfxFrame;
 
 typedef struct {
+    u32 model, tint;
+    float light[3];
+    u8 hide, drawn;
+} Rs64GfxWhole;
+
+typedef struct {
     Rs64GfxDraw draw;
     u32 texture_scale_s, texture_scale_t;
     u8 texture_level, texture_tile, texture_on;
@@ -193,6 +200,7 @@ typedef struct {
     u8 casting;
     u32 sun_words[16];
     u8 covered;
+    Rs64GfxWhole whole;
     Rs64ModelLighting lighting;
     u8 draw_clean;
 } Rs64GfxState;
@@ -209,6 +217,7 @@ Rs64GfxDraw *rs64_gfx_frame_add_model_cast(Rs64GfxFrame *f, const Rs64GfxDraw *p
 void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
 void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
+void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);

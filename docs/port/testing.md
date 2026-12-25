@@ -151,6 +151,10 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_land` | TERRAIN at DETAIL changes the ground on level 0, and the sky and the radar keep their colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
 | `look_sky` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
+| `look_buildings` | NEW BUILDINGS changes the houses in view on level 16, and little else |
+| `look_buildings_night` | The same for the city in view at the start of level 3 |
+| `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |
+| `look_buildings_dusk` | The same for the city in view at the start of level 4 |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

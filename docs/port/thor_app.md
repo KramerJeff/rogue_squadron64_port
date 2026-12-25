@@ -529,6 +529,15 @@ TERRAIN (N64 or DETAIL) adds fine bumps and relief light to the ground; REMASTER
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place.
 
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON.
+
+### Owner check (new buildings)
+
+1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
+2. Fly at a building from far away: its shape never changes.
+3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
+4. Note AVG in FRAME TIMES over the town at OFF and at ON.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.

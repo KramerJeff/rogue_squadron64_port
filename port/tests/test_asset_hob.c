@@ -13,6 +13,14 @@ void *rs_malloc(u32 size, u16 flags) {
 static const void *forgotten;
 static unsigned int forgotten_size;
 
+static const struct object_entry *registered;
+static u32 registered_count;
+
+void rs64_buildings_loaded(const struct object_entry *objects, u32 count) {
+    registered = objects;
+    registered_count = count;
+}
+
 void rs64_mesh_forget(const void *from, unsigned int size) {
     forgotten = from;
     forgotten_size = size;
@@ -112,6 +120,7 @@ TEST(test_hob) {
     struct face *f2;
     u8 *p;
     u32 block;
+    check(h != NULL && registered == h->objects && registered_count == h->object_count, "hob_offers_its_buildings");
     check(h != NULL, "hob_loaded");
     check(forgotten == h && forgotten_size > FILE_SIZE, "hob_forgets_the_models_of_the_last_one");
     if (h == NULL) {
