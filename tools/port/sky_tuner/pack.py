@@ -3,13 +3,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from levels import NAMES,OWN,STARS
-from shader_text import page_shader
-L,C,H=int(sys.argv[1]),sys.argv[2],Path(__file__).resolve().parent
+L,C=int(sys.argv[1]),sys.argv[2]
 def img(p): return np.asarray(Image.open(p).convert("RGB")).astype(np.float32)/255
 def enc(a,q=93):
     b=io.BytesIO(); Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)).save(b,"WEBP",quality=q,method=4)
     return "data:image/webp;base64,"+base64.b64encode(b.getvalue()).decode()
-fills=[]; edges=[]; scenes=[]; cols=[[],[]]
+fills=[]; edges=[]; scenes=[]; cols=[[],[]]; strip=[]
 for fp in sorted(glob.glob(C+"/*/facts_*.json"),key=lambda p:p[-9:]):
     f=json.load(open(fp)); d=os.path.dirname(fp); n=fp[-9:-5]
     g=lambda k:img(f"{d}/{k}_{n}.png")
@@ -32,11 +31,12 @@ for fp in sorted(glob.glob(C+"/*/facts_*.json"),key=lambda p:p[-9:]):
     e=np.stack([(xs+.5)/w*2-1,1-(ys+.5)/h*2,np.ones(len(xs))],1)@M; up=e[:,1]/np.linalg.norm(e,axis=1)
     if len(flat)>200: edges.append(float(np.quantile(up,.002)))
     c=raw[ys,xs]
-    cols[0].append(c[(up>.2)&(up<.4)]); cols[1].append(c[up>.6])
-    body=float(np.abs(BB-B).max(2).max()); hasbody=bool((np.abs(BB-B).max(2)>.03).sum()>200); print("moon or suns in view" if hasbody else "")
+    cols[0].append(c[(up>.2)&(up<.4)]); cols[1].append(c[up>.6]); strip.append(c)
+    body=float(np.abs(BB-B).max(2).max()); hasbody=L in OWN and bool((np.abs(BB-B).max(2)>.03).sum()>200); print("moon or suns in view" if hasbody else "")
     s=dict(f,cam=[float(v) for v in M.reshape(-1)/np.abs(M).max()],raw=enc(raw),black=enc(B),through=enc(T),body=hasbody)
     if hasbody: s["bodyblack"]=enc(BB); s["bodythrough"]=enc(BW-BB)
     scenes.append(s)
+if sum(map(len,cols[0]+cols[1]))<200: cols[0]=strip; print("only low sky shows: the colours are a rough guess")
 def deep(a,fallback):
     a=np.concatenate(a) if a else np.zeros((0,3))
     if len(a)<200: return fallback
@@ -50,9 +50,8 @@ allc=np.concatenate(cols[0]+cols[1]); lum=allc.sum(1); lit=np.median(allc[lum>=n
 lit=lit/max(lit.max(),.01)*min(1.0,max(lit.max()*1.1,.25)); shade=[round(float(a*.45+b*.35),3) for a,b in zip(lit,low)]
 start=dict(SKY_LOW=low,SKY_TOP=top,CLOUD_LIGHT=[round(float(v),3) for v in lit],CLOUD_SHADE=shade)
 if L==1: start=dict(SKY_LOW=[.27,.53,.80],SKY_TOP=[.12,.32,.62],CLOUD_LIGHT=[1.0,.98,.945],CLOUD_SHADE=[.50,.60,.74])
+start["WISP_COLOUR"]=start["CLOUD_LIGHT"]
 if L in STARS: start["CLOUD_AMOUNT"]=0.0; start["WISPS"]=0.0
 info=dict(level=L,name=NAMES[L],own=OWN.get(L,""),horizon=horizon,low=scenes[0]["low"],start=start,scenes=scenes)
-out=H.parents[2]/"build/sky_mockup"; out.mkdir(parents=True,exist_ok=True)
-page=(H/"page.html").read_text().replace("/*DATA*/",json.dumps(info)).replace("/*SKY*/",json.dumps(page_shader())).replace("/*PARAMS*/",(H/"params.json").read_text())
-out=out/("sky_%02d_%s.html"%(L,NAMES[L].lower().replace(" ","_"))); out.write_text(page)
-print(out,"%.1f MB"%(len(page)/1e6),start)
+out=Path(C)/"info.json"; out.write_text(json.dumps(info))
+print("level",L,NAMES[L],len(scenes),"views",start)

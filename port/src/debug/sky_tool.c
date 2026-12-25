@@ -32,6 +32,9 @@ static const Setting settings[] = {
     COLOUR("SKY_LOW", sky_low), ONE("SUN", sun), COLOUR("SKY_TOP", sky_top), ONE("SUN_BRIGHTNESS", sun_brightness),
     COLOUR("CLOUD_LIGHT", cloud_light), ONE("SUN_SIZE", sun_size), COLOUR("CLOUD_SHADE", cloud_shade),
     ONE("SUN_GLOW", sun_glow), COLOUR("SUN_COLOUR", sun_colour),
+    ONE("STREAKS", streaks), COLOUR("WISP_COLOUR", wisp_colour),
+    ONE("BAND_TEXTURE", band_texture), COLOUR("SECOND_COLOUR", second_colour), ONE("SECOND_AMOUNT", second_amount),
+    ONE("BREAKS", breaks), COLOUR("THIRD_COLOUR", third_colour), ONE("SEPARATE", separate),
 };
 
 static Rs64SkyLook chosen;

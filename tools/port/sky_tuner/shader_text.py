@@ -26,10 +26,10 @@ vec3 sky_colour(vec3 d, vec3 sun, vec2 eye, float t) {{
     float wisps = 0.0;
     if (d.y > P_HORIZON) {{
         vec2 q = sky_plane(d);
-        vec2 wind = vec2(cos(P_WIND_ANGLE * 0.0174533), sin(P_WIND_ANGLE * 0.0174533)) * P_WIND_SPEED * t;
+        vec2 wind = vec2(cos(P_WIND_ANGLE * 0.0174533), sin(P_WIND_ANGLE * 0.0174533)) * P_WIND_SPEED * t * (1.0 - P_STREAKS);
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        cloud = sky_clouds(q, eye * {drift("EYE_DRIFT")} + wind * {drift("WIND_DRIFT")}, t, sun, jitter);
-        wisps = sky_wisps(q, wind * {drift("WISP_DRIFT")} * 0.8);
+        cloud = sky_clouds(q, eye * {drift("EYE_DRIFT")} * (1.0 - P_STREAKS) + wind * {drift("WIND_DRIFT")}, t, sun, jitter);
+        wisps = sky_wisps(q, wind * {drift("WISP_DRIFT")} * 0.8, t);
     }}
     return sky_paint(d, sun, cloud, wisps);
 }}

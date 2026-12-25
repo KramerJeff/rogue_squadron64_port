@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,16 +13,15 @@
 #define SMALL MAPS
 #define ACROSS 8
 #define DOWN 16
-#define PARTS (ACROSS * DOWN)
 #define PART_STEP 29
-#define LARGEST 2048
+#define LARGEST 1024
 #define SMALLEST 512
 #define EYE_DRIFT 0.012f
 #define WIND_DRIFT 0.016f
 #define WISP_DRIFT 0.005f
 #define CLOUD_MIDDLE 1.2f
 #define FARTHEST_DRIFT 0.35f
-#define VECTORS 13
+#define VECTORS 17
 
 static const Rs64SkyLook barkhesh = {
     .cloud_amount = 0.59f, .cloud_size = 1.43f, .cloud_height = 0.98f, .cloud_softness = 1.85f,
@@ -32,8 +32,30 @@ static const Rs64SkyLook barkhesh = {
     .sky_top = {0.12f, 0.32f, 0.62f}, .sun_brightness = 0.48f,
     .cloud_light = {1.0f, 0.98f, 0.945f}, .sun_size = 0.93f,
     .cloud_shade = {0.5f, 0.6f, 0.74f}, .sun_glow = 1.0f,
-    .sun_colour = {1.0f, 0.94f, 0.8f},
+    .sun_colour = {1.0f, 0.94f, 0.8f}, .streaks = 0.0f,
+    .wisp_colour = {1.0f, 0.98f, 0.945f}, .band_texture = 0.0f,
+    .second_colour = {1.0f, 0.98f, 0.945f}, .second_amount = 0.0f,
+    .breaks = 0.0f, .third_colour = {1.0f, 0.98f, 0.945f},
+    .separate = 0.0f,
 };
+
+#define KESSEL_SKY                                                                            \
+    .cloud_amount = 0.44f, .cloud_size = 0.6f, .cloud_height = 0.35f, .cloud_softness = 4.0f, \
+    .cloud_detail = 2.4f, .cloud_brightness = 0.63f, .cloud_shading = 0.5f, .wisps = 0.3f,    \
+    .pattern = 3.0f, .wind_speed = 1.0f, .wind_angle = 21.0f, .haze_height = 0.2f,            \
+    .haze = {0.549f, 0.1922f, 0.0314f},                                                       \
+    .sky_low = {0.72f, 0.3f, 0.05f}, .sun = 0.0f,                                             \
+    .sky_top = {0.6f, 0.25f, 0.07f}, .sun_brightness = 1.0f,                                  \
+    .cloud_light = {0.81f, 0.36f, 0.08f}, .sun_size = 1.0f,                                   \
+    .cloud_shade = {0.64f, 0.24f, 0.05f}, .sun_glow = 1.0f,                                   \
+    .sun_colour = {1.0f, 0.94f, 0.8f}, .streaks = 1.0f,                                       \
+    .wisp_colour = {0.6f, 0.38f, 0.16f}, .band_texture = 0.55f,                               \
+    .second_colour = {0.5f, 0.42f, 0.21f}, .second_amount = 0.5f,                             \
+    .breaks = 0.6f, .third_colour = {0.55f, 0.19f, 0.04f},                                    \
+    .separate = 1.0f
+
+static const Rs64SkyLook kessel_rescue = {KESSEL_SKY, .horizon = 0.045f};
+static const Rs64SkyLook kessel_prison = {KESSEL_SKY, .horizon = 0.126f};
 
 static const char *const vertex_source =
     "#version 300 es\n"
@@ -52,8 +74,8 @@ static const char bake_source[] =
     "    if (far > 0.8281) return;\n"
     "    vec2 q = g * 2.0 / (1.0 - far);\n"
     "    float jitter = 0.25 + 0.5 * fract(52.9829189 * fract(dot(here, vec2(0.06711056, 0.00583715))));\n"
-    "    cloud = sky_clouds(q, u_sky[10].xy, u_sky[8].w, u_sky[9].xyz, jitter);\n"
-    "    wisps = vec4(sky_wisps(q, u_sky[11].xy));\n"
+    "    cloud = sky_clouds(q, u_sky[10].xy, u_sky[12].z, u_sky[9].xyz, jitter);\n"
+    "    wisps = vec4(sky_wisps(q, u_sky[11].xy, u_sky[12].z));\n"
     "}\n";
 
 typedef struct {
@@ -70,14 +92,23 @@ static struct {
     float time;
     int size;
     int before, now, next;
-    int part;
+    int step;
     int failed;
 } pass;
 
 const Rs64SkyLook *rs64_sky_override;
 
 const Rs64SkyLook *rs64_sky_for(u8 scene_look) {
-    return scene_look == 2 ? &barkhesh : NULL;
+    switch (scene_look) {
+        case 2:
+            return &barkhesh;
+        case 9:
+            return &kessel_rescue;
+        case 10:
+            return &kessel_prison;
+        default:
+            return NULL;
+    }
 }
 
 int rs64_gles_sky_kind(const Rs64GfxDraw *d) {
@@ -97,7 +128,7 @@ void rs64_gles_sky_forget(void) {
 static int make_program(void) {
     static const char *const parts[] = {"#version 300 es\nprecision highp float;\n", rs64_gles_sky_block,
                                         rs64_gles_sky_clouds, bake_source};
-    char source[12288];
+    char source[16384];
     size_t at = 0;
     unsigned i;
 
@@ -168,20 +199,22 @@ static int make_maps(int size) {
 static Drift drift_at(const Rs64SkyLook *l, float time, const float *eye) {
     float angle = l->wind_angle * 0.0174533f;
     float wind[2] = {cosf(angle) * l->wind_speed * time, sinf(angle) * l->wind_speed * time};
+    float slide = 1.0f - l->streaks;
     Drift d;
     int i;
 
     d.time = time;
     for (i = 0; i < 2; i++) {
-        d.cloud[i] = eye[i * 2] * EYE_DRIFT + wind[i] * WIND_DRIFT;
-        d.wisps[i] = wind[i] * WISP_DRIFT * 0.8f;
+        d.cloud[i] = (eye[i * 2] * EYE_DRIFT + wind[i] * WIND_DRIFT) * slide;
+        d.wisps[i] = wind[i] * WISP_DRIFT * 0.8f * slide;
     }
     return d;
 }
 
 static void look_constants(float k[VECTORS][4]) {
     memset(k, 0, VECTORS * sizeof(k[0]));
-    memcpy(k, pass.look, sizeof(*pass.look));
+    memcpy(k, pass.look, offsetof(Rs64SkyLook, wisp_colour));
+    memcpy(k[13], pass.look->wisp_colour, sizeof(*pass.look) - offsetof(Rs64SkyLook, wisp_colour));
     k[9][0] = pass.towards[0];
     k[9][1] = -pass.towards[1];
     k[9][2] = pass.towards[2];
@@ -199,11 +232,11 @@ static void paint(int map, int target, int x, int y, int width, int height) {
     float k[VECTORS][4];
 
     look_constants(k);
-    k[8][3] = pass.drift[map].time;
     memcpy(k[10], pass.drift[map].cloud, sizeof(pass.drift[map].cloud));
     memcpy(k[11], pass.drift[map].wisps, sizeof(pass.drift[map].wisps));
     k[12][0] = (float)x;
     k[12][1] = (float)y;
+    k[12][2] = pass.drift[map].time;
     send(k);
     RS64_GL(glBindFramebuffer)(GL_FRAMEBUFFER, pass.fbo[target]);
     RS64_GL(glInvalidateFramebuffer)(GL_FRAMEBUFFER, 2, both);
@@ -219,12 +252,16 @@ static void paint(int map, int target, int x, int y, int width, int height) {
     RS64_GL(glDrawArrays)(GL_TRIANGLES, 0, 3);
 }
 
+static int across(void) {
+    return pass.look->separate > 0.0f ? 2 * ACROSS : ACROSS;
+}
+
 static void paint_part(int map, int part) {
-    int tile = part * PART_STEP % PARTS;
-    int width = pass.size / ACROSS;
+    int tile = part * PART_STEP % (across() * DOWN);
+    int width = pass.size / across();
     int height = pass.size / DOWN;
-    int x = tile % ACROSS * width;
-    int y = tile / ACROSS * height;
+    int x = tile % across() * width;
+    int y = tile / across() * height;
     int kind;
 
     paint(map, SMALL, x, y, width, height);
@@ -248,21 +285,21 @@ static void start(const Rs64SkyLook *look, const Rs64GfxFrame *f, const Drift *h
     memcpy(pass.towards, f->sun.towards, sizeof(pass.towards));
     pass.before = pass.now = 0;
     pass.next = 1;
-    pass.part = 0;
+    pass.step = 0;
     pass.drift[0] = *here;
     paint(0, 0, 0, 0, pass.size, pass.size);
 }
 
 static void go_on(const Drift *here) {
-    if (pass.part == 0) {
+    if (pass.step == 0) {
         pass.drift[pass.next] = *here;
     }
-    paint_part(pass.next, pass.part);
-    if (++pass.part == PARTS) {
+    paint_part(pass.next, pass.step);
+    if (++pass.step == across() * DOWN) {
         pass.before = pass.now;
         pass.now = pass.next;
         pass.next = MAPS - pass.before - pass.now;
-        pass.part = 0;
+        pass.step = 0;
     }
 }
 
@@ -287,7 +324,7 @@ static void bind_maps(void) {
 }
 
 static int map_size(int height) {
-    int size = height * 2 < LARGEST ? height * 2 : LARGEST;
+    int size = height < LARGEST ? height : LARGEST;
 
     return (size > SMALLEST ? size : SMALLEST) / DOWN * DOWN;
 }
@@ -313,7 +350,7 @@ int rs64_gles_sky_begin(const Rs64GfxFrame *f, int height) {
     }
     pass.time = f->sky_time;
     look_constants(k);
-    k[10][2] = pass.part / (float)PARTS;
+    k[10][2] = pass.step / (float)(across() * DOWN);
     shift(k[11], &here, &pass.drift[pass.before]);
     shift(k[12], &here, &pass.drift[pass.now]);
     send(k);

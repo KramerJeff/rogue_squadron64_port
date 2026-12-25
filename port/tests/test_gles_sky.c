@@ -15,6 +15,8 @@
 
 #define SIZE 128
 #define BARKHESH 2
+#define KESSEL_RESCUE 9
+#define KESSEL_PRISON 10
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
@@ -138,15 +140,31 @@ TEST(barkhesh_gets_the_new_sky) {
     checkf(low[2] > low[0], "the haze is blue: %d %d %d", low[0], low[1], low[2]);
 }
 
+TEST(both_kessel_levels_get_an_orange_one) {
+    const u8 *low;
+    int look;
+
+    for (look = KESSEL_RESCUE; look <= KESSEL_PRISON; look++) {
+        scene(1);
+        frame.scene_look = (u8)look;
+        render(pixels);
+        checkf(painted_pixels() == 0, "%d pixels of the old sky are left", painted_pixels());
+        low = at(pixels, 0, -0.95f);
+        checkf(low[0] > low[1] && low[1] > low[2], "the haze is orange: %d %d %d", low[0], low[1], low[2]);
+    }
+}
+
 TEST(every_other_level_keeps_its_own) {
     int look;
 
     for (look = 0; look < 25; look++) {
+        int has = look == BARKHESH || look == KESSEL_RESCUE || look == KESSEL_PRISON;
+
         scene(1);
         frame.scene_look = (u8)look;
         render(pixels);
-        checkf((painted_pixels() == SIZE * SIZE) == (look != BARKHESH), "scene look %d", look);
-        check((rs64_sky_for((u8)look) != NULL) == (look == BARKHESH), "only Barkhesh has one");
+        checkf((painted_pixels() == SIZE * SIZE) == !has, "scene look %d", look);
+        check((rs64_sky_for((u8)look) != NULL) == has, "only Barkhesh and the Kessel levels have one");
     }
 }
 
@@ -237,6 +255,207 @@ TEST(a_paused_sky_stands_still) {
     render(pixels);
     render(pixels);
     check(memcmp(before, pixels, sizeof(before)) == 0, "the same time gives the same picture");
+}
+
+static void begin_big(u8 look, float time, GLint box[4]) {
+    scene(time);
+    frame.scene_look = look;
+    frame.scene_end = frame.draw_count;
+    glViewport(0, 0, 7, 7);
+    check(rs64_gles_sky_begin(&frame, 2160), "the sky is on");
+    glGetIntegerv(GL_VIEWPORT, box);
+    rs64_gles_sky_unbind();
+}
+
+static void costs(u8 look, int width, int parts) {
+    GLint box[4];
+    int i;
+
+    begin_big(look, 1, box);
+    checkf(box[2] == 1024 && box[3] == 1024, "the first map is %d by %d", box[2], box[3]);
+    for (i = 0; i < parts; i++) {
+        begin_big(look, 1 + (i + 1) / 60.0f, box);
+        checkf(box[2] == width && box[3] == 64, "part %d is %d by %d", i, box[2], box[3]);
+    }
+}
+
+TEST(the_map_costs_little_and_the_same_every_picture) {
+    costs(BARKHESH, 128, 128);
+}
+
+TEST(a_dearer_sky_is_painted_in_smaller_parts) {
+    costs(KESSEL_RESCUE, 64, 256);
+}
+
+static float grain(float streaks, float texture, int turned) {
+    static Rs64SkyLook looks[8];
+    static int used;
+    Rs64SkyLook *look = &looks[used++];
+    float across = 0;
+    float down = 1;
+    int x, y;
+
+    *look = *rs64_sky_for(BARKHESH);
+    look->streaks = streaks;
+    look->band_texture = texture;
+    look->sun = 0;
+    rs64_sky_override = look;
+    scene(1);
+    if (turned) {
+        frame.sun.world[0] = frame.sun.world[14] = frame.sun.ahead[2] = 0;
+        frame.sun.world[2] = frame.sun.ahead[0] = 1;
+        frame.sun.world[12] = 1.4f;
+    }
+    render(pixels);
+    rs64_sky_override = NULL;
+    for (y = SIZE / 2; y < SIZE - 1; y++) {
+        for (x = 0; x < SIZE - 1; x++) {
+            const u8 *p = &pixels[(y * SIZE + x) * 4];
+            across += (float)abs(p[0] - p[4]);
+            down += (float)abs(p[0] - p[SIZE * 4]);
+        }
+    }
+    return across / down;
+}
+
+TEST(streaks_ring_the_horizon_whichever_way_you_face) {
+    int turned;
+
+    for (turned = 0; turned < 2; turned++) {
+        float plain = grain(0, 0, turned);
+        float streaked = grain(1, 0, turned);
+        checkf(streaked < plain * 0.7f, "turned %d: %.2f with streaks, %.2f without", turned, streaked, plain);
+    }
+}
+
+TEST(thin_clouds_have_their_own_colour) {
+    static Rs64SkyLook look;
+    int green = 0;
+    int i;
+
+    look = *rs64_sky_for(BARKHESH);
+    look.cloud_amount = 0;
+    look.wisps = 1;
+    look.wisp_colour[0] = look.wisp_colour[2] = 0;
+    look.wisp_colour[1] = 1;
+    rs64_sky_override = &look;
+    scene(1);
+    render(pixels);
+    rs64_sky_override = NULL;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        green += pixels[i * 4 + 1] > pixels[i * 4 + 2] + 20;
+    }
+    checkf(green > 50, "%d green pixels", green);
+}
+
+TEST(textured_bands_are_made_of_clouds) {
+    float smooth = grain(1, 0, 0);
+    float textured = grain(1, 1, 0);
+
+    checkf(textured > smooth * 1.3f, "%.2f textured, %.2f smooth", textured, smooth);
+}
+
+static int green_pixels(float amount) {
+    static Rs64SkyLook looks[2];
+    static int used;
+    Rs64SkyLook *look = &looks[used++];
+    int green = 0;
+    int i;
+
+    *look = *rs64_sky_for(BARKHESH);
+    look->wisps = 0;
+    look->second_amount = amount;
+    look->second_colour[0] = look->second_colour[2] = 0;
+    look->second_colour[1] = 1;
+    rs64_sky_override = look;
+    scene(1);
+    render(pixels);
+    rs64_sky_override = NULL;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        green += pixels[i * 4 + 1] > pixels[i * 4 + 2] + 20;
+    }
+    return green;
+}
+
+TEST(clouds_can_have_a_second_colour) {
+    int none = green_pixels(0);
+    int all = green_pixels(1);
+
+    checkf(none == 0 && all > 500, "%d green pixels without it and %d with", none, all);
+}
+
+static int cloudy_pixels(float breaks, float streaks) {
+    static Rs64SkyLook looks[8];
+    static int used;
+    Rs64SkyLook *look = &looks[used++];
+    int cloudy = 0;
+    int i;
+
+    *look = *rs64_sky_for(BARKHESH);
+    look->wisps = 0;
+    look->cloud_amount = 0.8f;
+    look->streaks = streaks;
+    look->breaks = breaks;
+    look->cloud_light[1] = look->cloud_light[2] = look->cloud_shade[1] = look->cloud_shade[2] = 0;
+    look->second_amount = 0;
+    rs64_sky_override = look;
+    scene(1);
+    render(pixels);
+    rs64_sky_override = NULL;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        cloudy += pixels[i * 4] > pixels[i * 4 + 2];
+    }
+    return cloudy;
+}
+
+TEST(breaks_open_gaps_in_the_clouds) {
+    int streaks;
+
+    for (streaks = 0; streaks < 2; streaks++) {
+        int whole_sky = cloudy_pixels(0, (float)streaks);
+        int broken = cloudy_pixels(1, (float)streaks);
+        checkf(broken < whole_sky * 0.75f && broken > whole_sky * 0.1f, "streaks %d: %d pixels of cloud, %d with breaks", streaks,
+               whole_sky, broken);
+    }
+}
+
+TEST(each_colour_has_its_own_clouds) {
+    static Rs64SkyLook look;
+    int only[3] = {0, 0, 0};
+    int mixed = 0;
+    int i, j;
+
+    look = *rs64_sky_for(BARKHESH);
+    memset(look.haze, 0, sizeof(look.haze));
+    memset(look.sky_low, 0, sizeof(look.sky_low));
+    memset(look.sky_top, 0, sizeof(look.sky_top));
+    memset(look.cloud_light, 0, sizeof(look.cloud_light));
+    memset(look.cloud_shade, 0, sizeof(look.cloud_shade));
+    memset(look.second_colour, 0, sizeof(look.second_colour));
+    memset(look.third_colour, 0, sizeof(look.third_colour));
+    look.cloud_light[0] = look.second_colour[1] = look.third_colour[2] = 1;
+    look.sun = look.wisps = 0;
+    look.cloud_amount = 0.5f;
+    look.cloud_size = 0.5f;
+    look.second_amount = 0.5f;
+    look.streaks = look.separate = 1;
+    rs64_sky_override = &look;
+    scene(1);
+    render(pixels);
+    rs64_sky_override = NULL;
+    for (i = 0; i < SIZE * SIZE; i++) {
+        const u8 *p = &pixels[i * 4];
+        int bright = 0;
+        for (j = 0; j < 3; j++) {
+            bright += p[j] > 40;
+        }
+        for (j = 0; j < 3 && bright == 1; j++) {
+            only[j] += p[j] > 40;
+        }
+        mixed += bright > 1;
+    }
+    checkf(only[0] > 100 && only[1] > 100 && only[2] > 100, "%d, %d and %d pixels of each colour", only[0], only[1], only[2]);
+    checkf(mixed < (only[0] + only[1] + only[2]) / 2, "%d pixels with two colours, %d with one", mixed, only[0] + only[1] + only[2]);
 }
 
 int main(void) {

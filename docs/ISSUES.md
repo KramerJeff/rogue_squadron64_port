@@ -340,7 +340,7 @@ picture".
 | 179 | A replacement building can be split by the original's materials, so the original's state and texture commands are enough to draw it (Drawing models on the GPU, phase 3) | Fit the first replacement building in phase 4 | A replacement needs a texture or a render state the original does not have: the group must then carry its own |
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
-| 182 | A cut in a cutscene that paints the whole cloud map at once is not noticed (New sky). The first paint took roughly 30 ms on the Thor, worked out from an average | Watch Barkhesh's opening on the Thor with FRAME TIMES on | A stutter at a camera cut |
+| 182 | A cut in a cutscene that paints the whole cloud map at once is not noticed (New sky). The first paint takes 0.13 s of GPU time on level 1 and about 0.25 on levels 8 and 9, measured on the Thor on 2026-12-25. The Kessel levels paint it only as they start, or when SKY is turned on | Watch the openings of levels 1, 8 and 9 on the Thor with FRAME TIMES on | A stutter at a camera cut or as a level starts |
 | 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; the Thor's speed is not measured | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
 
 ### Tables
@@ -415,7 +415,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Colour grading and LOOK TOGGLE (Y) on levels 0 to 18 and 20, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
-| SKY at N64 and REAL on level 1, in flight, the pause menu and the opening | "Look" | 182 |
+| SKY at N64 and REAL on levels 1, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |

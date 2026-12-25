@@ -9,4 +9,4 @@ RS64_SKY_FROM=274 RS64_SKY_NAME=3 bash "$H/play.sh" $L "$C/b" level.txt &
 RS64_SKY_FROM=120 RS64_SKY_NAME=4 bash "$H/play.sh" $L "$C/c" climb.txt &
 RS64_SKY_BODY=1 RS64_SKY_FROM=60 RS64_SKY_NAME=5 bash "$H/play.sh" $L "$C/d" turn.txt &
 wait
-${PYTHON:-$HOME/venvs/rs64_hd/bin/python} -B "$H/pack.py" $L "$C"
+${PYTHON:-$HOME/venvs/rs64_hd/bin/python} -B "$H/pack.py" $L "$C" && ${PYTHON:-$HOME/venvs/rs64_hd/bin/python} -B "$H/gather.py"

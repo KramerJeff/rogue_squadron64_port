@@ -446,6 +446,8 @@ add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
 add_test(NAME sky_tuner_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_shader_text.py)
+add_test(NAME sky_tuner_page
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_gather.py)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool
@@ -723,7 +725,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs sky_tuner_tool compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
+    test_recomp_funcs sky_tuner_tool sky_tuner_page compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

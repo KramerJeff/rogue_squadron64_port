@@ -18,7 +18,11 @@ typedef struct {
     float sky_top[3], sun_brightness;
     float cloud_light[3], sun_size;
     float cloud_shade[3], sun_glow;
-    float sun_colour[3];
+    float sun_colour[3], streaks;
+    float wisp_colour[3], band_texture;
+    float second_colour[3], second_amount;
+    float breaks, third_colour[3];
+    float separate;
 } Rs64SkyLook;
 
 extern const char rs64_gles_sky_block[];

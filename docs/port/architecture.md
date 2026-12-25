@@ -354,9 +354,11 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 ### The new sky
 
 At SKY REAL, a level with a table in `gles/sky.c` gets its sky from a shader. Working clouds out for every pixel of every
-frame is too slow for the Thor, so they are painted into a square map of the whole sky dome, up to 2048 pixels a side,
-1/128 of it a picture. When a map is full the sky fades to it while the next is painted. Between paintings the map
-slides with the wind and the camera, so the clouds move evenly. The first map is painted whole, when the level starts.
+frame is too slow for the Thor, so they are painted into a square map of the whole sky dome, up to 1024 pixels a side,
+1/128 of it every picture, or 1/256 when the clouds have `separate` colours, which cost more. When a map is full the sky fades to it while the next is painted. Between paintings the map
+slides with the wind and the camera, so the clouds move evenly. With `streaks` the clouds are bands around the horizon
+(`sk_ring`), which slide less the stronger they are and change shape over time instead. The first map is painted whole, when the level starts. At `streaks` 1 nothing slides, so a jump of
+the camera does not paint the map again.
 
 The sky's own draws are found by their far depth (`rs64_gles_sky_kind`) and get the new shader; anything see-through
 there, such as Barkhesh's moon, is hidden by the clouds in front of it. The clock is game time, so a paused sky stands

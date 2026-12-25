@@ -17,17 +17,27 @@ static char *whole(const char *path) {
     return text;
 }
 
-TEST(the_game_has_the_settings_the_owner_tuned) {
+static void same_numbers(int level, const char *path) {
     Rs64SkyLook look;
-    const Rs64SkyLook *game = rs64_sky_for(2);
+    const Rs64SkyLook *game = rs64_sky_for((u8)(level + 1));
     const float *a = (const float *)&look;
     const float *b = (const float *)game;
     unsigned i;
 
-    check(rs64_sky_look_load(SKY_SETTINGS "/01_barkhesh.json", &look), "the settings file is read");
+    check(game != NULL, "the level has a sky");
+    if (!rs64_sky_look_load(path, &look)) {
+        checkf(0, "%s is not read", path);
+        return;
+    }
     for (i = 0; game != NULL && i < sizeof(look) / sizeof(float); i++) {
         checkf(a[i] == b[i], "number %u is %g in the file and %g in the game", i, (double)a[i], (double)b[i]);
     }
+}
+
+TEST(the_game_has_the_settings_the_owner_tuned) {
+    same_numbers(1, SKY_SETTINGS "/01_barkhesh.json");
+    same_numbers(8, SKY_SETTINGS "/08_kessel_rescue.json");
+    same_numbers(9, SKY_SETTINGS "/09_kessel_prison.json");
 }
 
 TEST(a_file_with_a_missing_or_broken_setting_is_refused) {
