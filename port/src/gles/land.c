@@ -6,35 +6,24 @@
 #include "gles.h"
 #include "land.h"
 #include "../land.h"
+#include "../land_grain.h"
+
+#define TEXT_OF(x) #x
+#define TEXT(x) TEXT_OF(x)
 
 const char rs64_gles_land_noise[] =
-    "precision highp int;\n"
     "uniform highp sampler2D u_land_map;\n"
-    "float land_hash(ivec3 p) {\n"
-    "    uvec3 q = uvec3(p) * uvec3(1597334673u, 3812015801u, 2798796415u);\n"
-    "    uint n = (q.x ^ q.y ^ q.z) * 1597334673u;\n"
-    "    n ^= n >> 15;\n"
-    "    return float(n) * (1.0 / 4294967295.0);\n"
+    "uniform mediump sampler2D u_land_grain;\n"
+    "const float land_cells = " TEXT(RS64_LAND_GRAIN_CELLS) ".0, land_size = " TEXT(RS64_LAND_GRAIN_SIZE) ".0;\n"
+    "vec3 land_layers(vec2 at, float foot) {\n"
+    "    float level = log2(foot * land_size / land_cells);\n"
+    "    return textureLod(u_land_grain, at / land_cells, level).xyz * (1.0 - smoothstep(0.25, 0.6, foot));\n"
     "}\n"
-    "vec4 land_noise(vec3 x) {\n"
-    "    ivec3 i = ivec3(floor(x));\n"
-    "    vec3 f = x - floor(x);\n"
-    "    vec3 u = f * f * (3.0 - 2.0 * f);\n"
-    "    vec3 d = 6.0 * f * (1.0 - f);\n"
-    "    float a = land_hash(i);\n"
-    "    float b = land_hash(i + ivec3(1, 0, 0));\n"
-    "    float c = land_hash(i + ivec3(0, 1, 0));\n"
-    "    float e = land_hash(i + ivec3(1, 1, 0));\n"
-    "    float g = land_hash(i + ivec3(0, 0, 1));\n"
-    "    float h = land_hash(i + ivec3(1, 0, 1));\n"
-    "    float j = land_hash(i + ivec3(0, 1, 1));\n"
-    "    float l = land_hash(i + ivec3(1));\n"
-    "    float k1 = b - a, k2 = c - a, k3 = g - a, k4 = a - b - c + e;\n"
-    "    float k5 = a - c - g + j, k6 = a - b - g + h, k7 = -a + b + c - e + g - h - j + l;\n"
-    "    float value = a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z;\n"
-    "    return vec4(value - 0.5, d * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,\n"
-    "                                      k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,\n"
-    "                                      k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));\n"
+    "vec3 land_grain(vec2 at, float foot) {\n"
+    "    const float finer = 4.54, weaker = 0.5184;\n"
+    "    vec3 n = land_layers(at, foot);\n"
+    "    if (foot * finer < 0.6) n += land_layers(at * finer + 17.3, foot * finer) * weaker;\n"
+    "    return n * vec3(vec2(" TEXT(RS64_LAND_GRAIN_SLOPE) " * 0.5), 0.5);\n"
     "}\n"
     "float land_bright(vec2 uv) { return dot(texture(u_tex0, uv).rgb, vec3(0.3, 0.5, 0.2)); }\n"
     "vec2 land_picture_slope() {\n"
@@ -69,15 +58,26 @@ const char rs64_gles_land_fragment[] =
     "    vec3 rough = vec3(0.0);\n"
     "    float tone = 0.0;\n"
     "    float fine = 16.0 / grain_size;\n"
-    "    float much = 0.5;\n"
-    "    for (int i = 0; i < 4; i++) {\n"
-    "        float seen = 1.0 - smoothstep(0.25, 0.6, foot * fine);\n"
-    "        if (seen <= 0.0) break;\n"
-    "        vec4 n = land_noise(vec3(v_world.x, -v_world.y, v_world.z) * fine + float(i) * 17.3);\n"
-    "        rough += n.yzw * much * seen;\n"
-    "        tone += n.x * much * seen;\n"
-    "        fine *= 2.13;\n"
-    "        much *= 0.72;\n"
+    "    vec3 at = vec3(v_world.x, -v_world.y, v_world.z) * fine;\n"
+    "    foot *= fine;\n"
+    "    if (foot < 0.6) {\n"
+    "        vec3 side = max(abs(up) - 0.53, 0.0);\n"
+    "        side /= length(side);\n"
+    "        if (side.y > 0.0) {\n"
+    "            vec3 n = land_grain(at.xz, foot) * side.y;\n"
+    "            rough.xz = n.xy;\n"
+    "            tone = n.z;\n"
+    "        }\n"
+    "        if (side.x > 0.0) {\n"
+    "            vec3 n = land_grain(at.zy, foot) * side.x;\n"
+    "            rough.zy += n.xy;\n"
+    "            tone += n.z;\n"
+    "        }\n"
+    "        if (side.z > 0.0) {\n"
+    "            vec3 n = land_grain(at.xy, foot) * side.z;\n"
+    "            rough.xy += n.xy;\n"
+    "            tone += n.z;\n"
+    "        }\n"
     "    }\n"
     "    rough -= up * dot(rough, up);\n"
     "    vec3 dent = vec3(-picture.x, 0.0, -picture.y);\n"
@@ -89,6 +89,8 @@ const char rs64_gles_land_fragment[] =
 
 static GLuint texture;
 static GLuint sampler;
+static GLuint grain_texture;
+static GLuint grain_sampler;
 static u32 generation;
 static float place[4];
 static float grain;
@@ -120,6 +122,29 @@ static int make_map(void) {
     return 1;
 }
 
+static int make_grain(void) {
+    s8 *texels = malloc((size_t)RS64_LAND_GRAIN_SIZE * RS64_LAND_GRAIN_SIZE * 4);
+    int level;
+
+    if (texels == NULL) {
+        return 0;
+    }
+    RS64_GL(glGenTextures)(1, &grain_texture);
+    RS64_GL(glGenSamplers)(1, &grain_sampler);
+    RS64_GL(glSamplerParameteri)(grain_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    RS64_GL(glSamplerParameteri)(grain_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, grain_texture);
+    RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
+    RS64_GL(glTexStorage2D)(GL_TEXTURE_2D, RS64_LAND_GRAIN_LEVELS, GL_RGBA8_SNORM, RS64_LAND_GRAIN_SIZE, RS64_LAND_GRAIN_SIZE);
+    for (level = 0; level < RS64_LAND_GRAIN_LEVELS; level++) {
+        int size = RS64_LAND_GRAIN_SIZE >> level;
+        rs64_land_grain(level, texels);
+        RS64_GL(glTexSubImage2D)(GL_TEXTURE_2D, level, 0, 0, size, size, GL_RGBA, GL_BYTE, texels);
+    }
+    free(texels);
+    return 1;
+}
+
 int rs64_gles_land_begin(void) {
     int ready = 1;
 
@@ -130,6 +155,10 @@ int rs64_gles_land_begin(void) {
     if (ready) {
         RS64_GL(glBindTexture)(GL_TEXTURE_2D, texture);
         RS64_GL(glBindSampler)(RS64_GLES_LAND_UNIT, sampler);
+        RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_LAND_GRAIN_UNIT);
+        ready = grain_texture != 0 || make_grain();
+        RS64_GL(glBindTexture)(GL_TEXTURE_2D, grain_texture);
+        RS64_GL(glBindSampler)(RS64_GLES_LAND_GRAIN_UNIT, grain_sampler);
     }
     RS64_GL(glActiveTexture)(GL_TEXTURE0);
     return ready;
@@ -141,13 +170,17 @@ void rs64_gles_land_constants(Rs64SunConstants *k) {
 }
 
 void rs64_gles_land_unbind(void) {
-    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_LAND_UNIT);
-    RS64_GL(glBindTexture)(GL_TEXTURE_2D, 0);
-    RS64_GL(glBindSampler)(RS64_GLES_LAND_UNIT, 0);
+    int unit;
+
+    for (unit = RS64_GLES_LAND_UNIT; unit <= RS64_GLES_LAND_GRAIN_UNIT; unit++) {
+        RS64_GL(glActiveTexture)(GL_TEXTURE0 + unit);
+        RS64_GL(glBindTexture)(GL_TEXTURE_2D, 0);
+        RS64_GL(glBindSampler)(unit, 0);
+    }
     RS64_GL(glActiveTexture)(GL_TEXTURE0);
 }
 
 void rs64_gles_land_forget(void) {
-    texture = sampler = 0;
+    texture = sampler = grain_texture = grain_sampler = 0;
     generation = 0;
 }

@@ -4,6 +4,7 @@
 #include "sun.h"
 
 #define RS64_GLES_LAND_UNIT 8
+#define RS64_GLES_LAND_GRAIN_UNIT 9
 
 enum { RS64_LAND_NONE, RS64_LAND_DRY, RS64_LAND_WET };
 
