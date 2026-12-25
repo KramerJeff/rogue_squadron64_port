@@ -170,6 +170,17 @@ static int append_cycle(char *out, size_t size, const Key *k, int n) {
                     pick(colour_d, d, "vec3(0.0)"), alpha_abd[aa], alpha_abd[ab], alpha_c[ac], alpha_abd[ad]);
 }
 
+static const char *holes(u32 alpha_compare, int smooth) {
+    if (smooth) {
+        return "    float cover = clamp((c.a - max(u_blend.a, 1.0 / 255.0)) / max(fwidth(c.a), 1.0 / 255.0) + 0.5, 0.0, 1.0);\n"
+               "    if (cover == 0.0) discard;\n";
+    }
+    if (alpha_compare == G_AC_THRESHOLD) {
+        return "    if (c.a == 0.0 || c.a < u_blend.a) discard;\n";
+    }
+    return alpha_compare == G_AC_DITHER ? "    if (c.a < 0.5) discard;\n" : NULL;
+}
+
 static void fragment_source(char *out, size_t size, const Key *k) {
     size_t at = 0;
     int real = k->water == RS64_WATER_REAL;
@@ -210,14 +221,8 @@ static void fragment_source(char *out, size_t size, const Key *k) {
             at += append_cycle(out + at, size - at, k, 1);
         }
     }
-    if (k->smooth) {
-        at += snprintf(out + at, size - at,
-                       "    float cover = clamp((c.a - max(u_blend.a, 1.0 / 255.0)) / max(fwidth(c.a), 1.0 / 255.0) + 0.5, 0.0, 1.0);\n"
-                       "    if (cover == 0.0) discard;\n");
-    } else if (k->alpha_compare == G_AC_THRESHOLD) {
-        at += snprintf(out + at, size - at, "    if (c.a == 0.0 || c.a < u_blend.a) discard;\n");
-    } else if (k->alpha_compare == G_AC_DITHER) {
-        at += snprintf(out + at, size - at, "    if (c.a < 0.5) discard;\n");
+    if (holes(k->alpha_compare, k->smooth) != NULL) {
+        at += snprintf(out + at, size - at, "%s", holes(k->alpha_compare, k->smooth));
     }
     if (real) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, water(c.rgb), smoothstep(0.0, 0.05, t0.b - t0.r));\n");
@@ -346,6 +351,7 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_map"), RS64_GLES_SUN_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_depth"), RS64_GLES_SUN_DEPTH_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_map"), RS64_GLES_LAND_UNIT);
+        RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_grain"), RS64_GLES_LAND_GRAIN_UNIT);
     }
 }
 
@@ -416,6 +422,17 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
         locate(&e->program, p);
         return &e->program;
     }
+}
+
+int rs64_gles_has_holes(const Rs64GfxDraw *d, int smooth) {
+    return holes(d->othermode_l & 3, smooth) != NULL;
+}
+
+const Rs64GlesProgram *rs64_gles_solid_program(void) {
+    static const Rs64GfxDraw solid = {
+        .combine_hi = 0x00119623, .combine_lo = 0xff2fffff, .othermode_h = G_CYC_FILL};
+
+    return rs64_gles_program(&solid, 0, 0, 0);
 }
 
 void rs64_gles_shader_forget(void) {

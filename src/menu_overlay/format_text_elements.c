@@ -338,12 +338,12 @@ struct TextureContext *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16
         flags |= 0x2000;
     }
     tex.flags_type = flags;
-    tex.plte_offset = (u8 *)ctx->image + 0xC;
+    tex.plte_offset = (u8 *)ctx->image + sizeof(struct partial_image_header);
     tex.pixel_offsets[0] = rs_malloc((ctx->width * ctx->height * ctx->nibblesPerPixel) / 2, 0U);
-    src = (u8 *)ctx->image + 0xC + ((ctx->image->flags_type.as_u16 & 0x8000) ? paletteSize * 4 : paletteSize * 3);
+    src = (u8 *)ctx->image + sizeof(struct partial_image_header) + ((ctx->image->flags_type.as_u16 & 0x8000) ? paletteSize * 4 : paletteSize * 3);
     format = ctx->image->flags_type.as_u16 & 0xF;
     if ((format == 4 || format == 5) || (u16)format == 2 || (u16)format == 3) {
-        src = (u8 *)ctx->image + 0xC;
+        src = (u8 *)ctx->image + sizeof(struct partial_image_header);
     }
     for (i = 0; i < ctx->tileCount; i++) {
         sprintf(mat.material_name + 2, strTileIndexFmt, i);

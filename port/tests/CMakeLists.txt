@@ -20,6 +20,8 @@ rs64_add_run(compare_check_counts_tool
 rs64_add_run(backdrop_pack_check COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_LIST_DIR}/test_backdrop_pack.py)
 rs64_add_run(build_hd_pack_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_build_hd_pack.py)
 rs64_add_run(ground_layout_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_ground_layout.py)
+rs64_add_run(layout_check_cases
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_LIST_DIR}/test_layout_check.py ${CMAKE_C_COMPILER} ${RS64_ROOT}/port/layout_checks)
 rs64_add_test(test_fp_helpers)
 rs64_add_run(test_helper_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DHELPERS=${RS64_ROOT}/port/tests
@@ -126,6 +128,7 @@ rs64_add_test(test_vi_place gfx/vi_place.c)
 rs64_add_test(test_water water.c)
 rs64_add_test(test_sun sun.c)
 rs64_add_test(test_land land.c)
+rs64_add_test(test_land_grain land_grain.c)
 rs64_add_test(test_image_bounds gfx/addr.c rdram.c DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_gfx_walk ${GFX} DEFS F3DEX_GBI LIBS rs64_os)
 rs64_add_test(test_gfx_geometry ${GFX} DEFS F3DEX_GBI LIBS rs64_os SANITIZE float-cast-overflow)

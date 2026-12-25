@@ -157,6 +157,20 @@ one is missed.
 by N64 offset, and each gets a test that compiles the game file and checks the fields it reads
 (`port/tests/test_game_*.c`). Many layout facts are `_Static_assert`s.
 
+**Layout checks.** `port/layout_checks/<segment>_<file>.c` includes one game file and compares the structs in it that
+describe the same memory, field by field (`layout_check.h`). The game objects depend on these files, so a field that
+moves on one side only stops the build, on desktop and on Android. They are in `port/` so that game files gain no lines.
+
+| Macro | Checks |
+|---|---|
+| `RS64_SAME_FIELD` | Same place and same size |
+| `RS64_SAME_PLACE` | Same place; the sizes differ on purpose |
+| `RS64_PLACE_INSIDE` | A field that lies some bytes into an array of the other struct |
+| `RS64_AT` | A level-file struct keeps its N64 place |
+
+When you add a struct that is a view of another one, add its fields to that game file's checks. The checks only cover
+the pairs listed there. In game code, use a field name, or `offsetof` and `sizeof`, not a number added to an address.
+
 ---
 
 ## Memory
@@ -338,7 +352,8 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
-| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights |
+| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
+| `glow.c` | GLOW: the small picture of the lights and its blur. `draw_lights` in `draw.c` fills it, with the solid shapes joined and drawn black |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `sky.c`, `sky_shader.c` | The new sky: its settings per level, the cloud map and the shader |
 | `model.c` | The GPU buffers of static models, and their place in the picture |

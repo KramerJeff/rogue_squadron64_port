@@ -1213,9 +1213,9 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
                 }
             }
             if (checkView == 1) {
-                viewDir[0] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x30);
-                viewDir[1] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x3C);
-                viewDir[2] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x48);
+                viewDir[0] = gSceneViewSlots[0].camera->mtx.m[0][2];
+                viewDir[1] = gSceneViewSlots[0].camera->mtx.m[1][2];
+                viewDir[2] = gSceneViewSlots[0].camera->mtx.m[2][2];
                 normalize_vector(viewDir);
                 if (vec3Dot(viewDir, terrain->prevViewDir) >= 0.9999f) {
                     gSceneViSetFlags |= 0x11;
@@ -1464,7 +1464,7 @@ void updateTerrainViewDistance(u8 *camera) {
     f32 fogDist;
     f32 cameraY;
 
-    cameraY = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x50);
+    cameraY = gSceneViewSlots[0].camera->mtx.m[3][1];
     if ((gTerrainViewDistUpperY < cameraY) || (gTerrainViewDistUpperY <= gTerrainViewDistLowerY)) {
         gTerrainViewDistance = gTerrainViewDistUpper;
     } else if (cameraY < gTerrainViewDistLowerY) {
