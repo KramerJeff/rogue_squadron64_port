@@ -7,12 +7,25 @@
 #include "land.h"
 #include "../land.h"
 #include "../land_grain.h"
+#include "../land_look.h"
 
 #define TEXT_OF(x) #x
 #define TEXT(x) TEXT_OF(x)
 
-const char rs64_gles_land_noise[] =
-    "uniform highp sampler2D u_land_map;\n"
+const char rs64_gles_land_names[] =
+    "#define P_RELIEF u_land_look[0].x\n"
+    "#define P_STEEP u_land_look[0].y\n"
+    "#define P_HOLLOW u_land_look[0].z\n"
+    "#define P_BUMPS u_land_look[0].w\n"
+    "#define P_GRAIN u_land_look[1].x\n"
+    "#define P_GRAIN_SIZE u_land_look[1].y\n"
+    "#define P_MOTTLE u_land_look[1].z\n"
+    "#define P_BRIGHTNESS u_land_look[1].w\n"
+    "#define P_CONTRAST u_land_look[2].x\n"
+    "#define P_SATURATION u_land_look[2].y\n"
+    "#define P_TINT u_land_look[3].xyz\n";
+
+const char rs64_gles_land_paint[] =
     "uniform mediump sampler2D u_land_grain;\n"
     "const float land_cells = " TEXT(RS64_LAND_GRAIN_CELLS) ".0, land_size = " TEXT(RS64_LAND_GRAIN_SIZE) ".0;\n"
     "vec3 land_layers(vec2 at, float foot) {\n"
@@ -25,40 +38,18 @@ const char rs64_gles_land_noise[] =
     "    if (foot * finer < 0.6) n += land_layers(at * finer + 17.3, foot * finer) * weaker;\n"
     "    return n * vec3(vec2(" TEXT(RS64_LAND_GRAIN_SLOPE) " * 0.5), 0.5);\n"
     "}\n"
-    "float land_bright(vec2 uv) { return dot(texture(u_tex0, uv).rgb, vec3(0.3, 0.5, 0.2)); }\n"
-    "vec2 land_picture_slope() {\n"
-    "#ifndef LAND_PICTURE\n"
-    "    return vec2(0.0);\n"
-    "#endif\n"
-    "    const float e = 1.2 / 64.0;\n"
-    "    vec2 g = vec2(land_bright(v_uv0 + vec2(e, 0.0)) - land_bright(v_uv0 - vec2(e, 0.0)),\n"
-    "                  land_bright(v_uv0 + vec2(0.0, e)) - land_bright(v_uv0 - vec2(0.0, e))) / (2.0 * e);\n"
-    "    vec2 px = dFdx(v_world.xz), py = dFdy(v_world.xz);\n"
-    "    vec2 s = vec2(dot(g, dFdx(v_uv0)), dot(g, dFdy(v_uv0)));\n"
-    "    float area = px.x * py.y - px.y * py.x;\n"
-    "    if (abs(area) < 1e-12) return vec2(0.0);\n"
-    "    vec2 b = vec2(s.x * py.y - s.y * px.y, s.y * px.x - s.x * py.x) / area;\n"
-    "    return b * min(1.0, length(g) / max(length(b), 1e-6)) * 0.35;\n"
-    "}\n";
-
-const char rs64_gles_land_fragment[] =
-    "vec3 land(vec3 c) {\n"
-    "    const float relief = 0.88, steep = 1.02, hollow = 0.15;\n"
-    "    const float bumps = 0.7, grain = 0.67, grain_size = 1.21, mottle = 0.86;\n"
-    "    vec3 shape = texture(u_land_map, ((v_world.xz - u_land_place.xy) * 4.0 + 0.5) * u_land_place.zw).xyz;\n"
-    "    vec3 sun = vec3(u_towards.x, -u_towards.y, u_towards.z);\n"
-    "    float foot = max(length(dFdx(v_world)), length(dFdy(v_world)));\n"
-    "    foot = min(foot, length(v_world - u_sun_eye.xyz) * 0.004 + foot * 0.25);\n"
-    "    vec2 picture = land_picture_slope();\n"
-    "    float r = clamp(dot(normalize(vec3(-shape.x * steep, 1.0, -shape.y * steep)), sun) - sun.y, -0.7, 0.7) * relief;\n"
-    "    c = r > 0.0 ? c + c * (1.0 - c) * r * 1.6 * vec3(1.06, 1.0, 0.9) : c * exp(r * vec3(1.08, 1.0, 0.86));\n"
+    "vec3 land_paint(vec3 c, vec3 shape, vec2 picture, vec3 sun, vec3 place, float foot) {\n"
+    "    float light = dot(c, vec3(0.3, 0.5, 0.2));\n"
+    "    c = mix(vec3(light), c, P_SATURATION) * P_TINT * (P_BRIGHTNESS * pow(max(light, 0.001) / 0.35, P_CONTRAST - 1.0));\n"
+    "    float r = clamp(dot(normalize(vec3(-shape.x * P_STEEP, 1.0, -shape.y * P_STEEP)), sun) - sun.y, -0.7, 0.7) * P_RELIEF;\n"
+    "    c = r > 0.0 ? c + c * max(1.0 - c, 0.0) * r * 1.6 * vec3(1.06, 1.0, 0.9) : c * exp(r * vec3(1.08, 1.0, 0.86));\n"
     "    float low = max(shape.z, 0.0) * 3.0;\n"
-    "    c *= exp(-low / (1.0 + low) * hollow * vec3(1.05, 1.0, 0.9));\n"
+    "    c *= exp(-low / (1.0 + low) * P_HOLLOW * vec3(1.05, 1.0, 0.9));\n"
     "    vec3 up = normalize(vec3(-shape.x, 1.0, -shape.y));\n"
     "    vec3 rough = vec3(0.0);\n"
     "    float tone = 0.0;\n"
-    "    float fine = 16.0 / grain_size;\n"
-    "    vec3 at = vec3(v_world.x, -v_world.y, v_world.z) * fine;\n"
+    "    float fine = 16.0 / P_GRAIN_SIZE;\n"
+    "    vec3 at = vec3(place.x, -place.y, place.z) * fine;\n"
     "    foot *= fine;\n"
     "    if (foot < 0.6) {\n"
     "        vec3 side = max(abs(up) - 0.53, 0.0);\n"
@@ -82,10 +73,41 @@ const char rs64_gles_land_fragment[] =
     "    rough -= up * dot(rough, up);\n"
     "    vec3 dent = vec3(-picture.x, 0.0, -picture.y);\n"
     "    dent -= up * dot(dent, up);\n"
-    "    vec3 facing = normalize(up - (rough * 0.30 * grain - dent * bumps) * u_land_detail.x);\n"
+    "    vec3 facing = normalize(up - rough * 0.30 * P_GRAIN + dent * P_BUMPS);\n"
     "    c *= exp(clamp(dot(facing, sun) - dot(up, sun), -0.6, 0.6) * 1.1);\n"
-    "    return c * (1.0 + tone * mottle * u_land_detail.x * vec3(0.55, 0.5, 0.42));\n"
+    "    return c * (1.0 + tone * P_MOTTLE * vec3(0.55, 0.5, 0.42));\n"
     "}\n";
+
+const char rs64_gles_land_fragment[] =
+    "uniform highp sampler2D u_land_map;\n"
+    "float land_bright(vec2 uv) { return dot(texture(u_tex0, uv).rgb, vec3(0.3, 0.5, 0.2)); }\n"
+    "vec2 land_picture_slope() {\n"
+    "#ifndef LAND_PICTURE\n"
+    "    return vec2(0.0);\n"
+    "#endif\n"
+    "    const float e = 1.2 / 64.0;\n"
+    "    vec2 g = vec2(land_bright(v_uv0 + vec2(e, 0.0)) - land_bright(v_uv0 - vec2(e, 0.0)),\n"
+    "                  land_bright(v_uv0 + vec2(0.0, e)) - land_bright(v_uv0 - vec2(0.0, e))) / (2.0 * e);\n"
+    "    vec2 px = dFdx(v_world.xz), py = dFdy(v_world.xz);\n"
+    "    vec2 s = vec2(dot(g, dFdx(v_uv0)), dot(g, dFdy(v_uv0)));\n"
+    "    float area = px.x * py.y - px.y * py.x;\n"
+    "    if (abs(area) < 1e-12) return vec2(0.0);\n"
+    "    vec2 b = vec2(s.x * py.y - s.y * px.y, s.y * px.x - s.x * py.x) / area;\n"
+    "    return b * min(1.0, length(g) / max(length(b), 1e-6)) * 0.35;\n"
+    "}\n"
+    "vec3 land_shape() {\n"
+    "    return texture(u_land_map, ((v_world.xz - u_land_place.xy) * 4.0 + 0.5) * u_land_place.zw).xyz;\n"
+    "}\n"
+    "float land_foot() {\n"
+    "    float foot = max(length(dFdx(v_world)), length(dFdy(v_world)));\n"
+    "    return min(foot, length(v_world - u_sun_eye.xyz) * 0.004 + foot * 0.25);\n"
+    "}\n"
+    "vec3 land(vec3 c) {\n"
+    "    vec3 sun = vec3(u_towards.x, -u_towards.y, u_towards.z);\n"
+    "    return land_paint(c, land_shape(), land_picture_slope(), sun, v_world, land_foot());\n"
+    "}\n";
+
+const char *rs64_gles_land_probe;
 
 static GLuint texture;
 static GLuint sampler;
@@ -93,7 +115,7 @@ static GLuint grain_texture;
 static GLuint grain_sampler;
 static u32 generation;
 static float place[4];
-static float grain;
+static int level;
 
 static int make_map(void) {
     Rs64LandMap m;
@@ -116,7 +138,7 @@ static int make_map(void) {
     place[1] = m.z;
     place[2] = 1.0f / (float)m.width;
     place[3] = 1.0f / (float)m.height;
-    grain = m.grain;
+    level = m.level;
     generation = m.generation;
     free(m.texels);
     return 1;
@@ -165,8 +187,20 @@ int rs64_gles_land_begin(void) {
 }
 
 void rs64_gles_land_constants(Rs64SunConstants *k) {
+    const Rs64LandLook *l = rs64_land_look(level);
+
     memcpy(k->land, place, sizeof(place));
-    k->land_detail[0] = grain;
+    k->land_look[0][0] = l->relief;
+    k->land_look[0][1] = l->steep;
+    k->land_look[0][2] = l->hollow;
+    k->land_look[0][3] = l->bumps;
+    k->land_look[1][0] = l->grain;
+    k->land_look[1][1] = l->grain_size;
+    k->land_look[1][2] = l->mottle;
+    k->land_look[1][3] = l->brightness;
+    k->land_look[2][0] = l->contrast;
+    k->land_look[2][1] = l->saturation;
+    memcpy(k->land_look[3], l->tint, sizeof(l->tint));
 }
 
 void rs64_gles_land_unbind(void) {

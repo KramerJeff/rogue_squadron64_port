@@ -1,0 +1,148 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terrain tuner</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#14150f;color:#e6e4da;font:15px/1.45 system-ui,sans-serif}
+header{padding:16px 16px 8px}h1{font-size:21px;margin:0}header p{margin:2px 0 0;color:#b3b09f;max-width:80ch}
+main{display:grid;gap:16px;padding:8px 16px 40px;grid-template-columns:minmax(0,1fr)}
+.stage{position:sticky;top:0;background:#14150f;padding:6px 0;z-index:2;align-self:start}
+.view{position:relative;touch-action:pan-y;cursor:ew-resize;user-select:none}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;background:#000}
+.line{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.tag{position:absolute;bottom:8px;padding:1px 8px;border-radius:4px;background:#000b;font-size:12px;pointer-events:none}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+button,select{font:inherit;font-size:14px;background:#2d2e22;color:inherit;border:1px solid #4b4c39;border-radius:5px;padding:4px 11px;cursor:pointer}
+select{padding:5px 8px;max-width:100%}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:#e0b45c;color:#14150f;border-color:#e0b45c}
+:focus-visible{outline:2px solid #e0b45c;outline-offset:2px}
+h2{font-size:15px;margin:16px 0 4px;padding-top:10px;border-top:1px solid #35362a}h2:first-child{margin-top:0;border:0;padding-top:0}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 48px;gap:10px;align-items:center;min-height:32px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;color:#b3b09f;font-size:13px}
+input[type=range]{width:100%;accent-color:#e0b45c}
+input[type=color]{width:56px;height:26px;padding:0;border:1px solid #4b4c39;border-radius:4px;background:none}
+textarea{width:100%;height:110px;background:#0c0d08;color:#e6e4da;border:1px solid #4b4c39;border-radius:5px;font:12px/1.4 ui-monospace,monospace;padding:8px}
+.note{color:#b3b09f;font-size:13px;margin:4px 0}#err{color:#ffb4a8}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 340px}}
+</style></head><body>
+<header><h1 id="title"></h1><p>Real game frames with the ground drawn live. Drag across the picture to compare. The radar and lives are left out, and so is the glow around bright lights.</p></header>
+<main><div class="stage"><div class="bar" style="margin:0 0 8px"><button id="prev" aria-label="Previous level">&larr;</button><select id="level" aria-label="Level"></select><button id="next" aria-label="Next level">&rarr;</button><span class="note" id="state"></span></div>
+<div class="view"><canvas id="c" width="1280" height="720"></canvas><div class="line"></div><span class="tag" style="left:8px" id="tl"></span><span class="tag" style="right:8px" id="tr">Yours</span></div>
+<div class="bar"><span id="views" class="bar" style="margin:0"></span><span class="note">Left side:</span><button id="n64">N64</button><button id="game">Game today</button><button id="reset">Reset this level</button></div><p id="err" role="alert"></p></div>
+<div><h2>Start from another level</h2><div class="bar"><select id="from" aria-label="Level to copy from"></select><button id="takesome">Copy all but colour</button><button id="takeall">Copy everything</button></div>
+<h2>Controls</h2><div id="panel"></div>
+<h2>Your settings</h2><p class="note">Every level is saved as you go. When you're done, press Copy all levels and paste the text into the chat. To bring settings back, paste them here and press Load.</p><textarea id="out" aria-label="Settings" spellcheck="false"></textarea><div class="bar"><button id="copy">Copy all levels</button><button id="copyone">Copy this level</button><button id="load">Load</button><span class="note" id="said" role="status"></span></div></div></main>
+<script src="grain.js"></script>
+<script>
+const LEVELS=/*DATA*/;
+const P=/*PARAMS*/;
+const PAINT=/*PAINT*/;
+const $=i=>document.getElementById(i),ps=P.filter(p=>p.id),key=n=>"rs64-land-"+n;
+const keep=(k,x)=>{try{localStorage[k]=x}catch(e){}},kept=k=>{try{return localStorage[k]}catch(e){}};
+const defs=o=>Object.fromEntries(ps.map(p=>[p.id,structuredClone(o[p.id]??p.def)]));
+const take=(v,o)=>{for(const p of ps){const x=o[p.id];if(p.colour?Array.isArray(x)&&x.length==3&&x.every(Number.isFinite):Number.isFinite(x))v[p.id]=structuredClone(x)}};
+const looks={};
+for(const L of LEVELS){const v=looks[L.level]=defs(L.start);try{take(v,JSON.parse(kept(key(L.level))||"{}"))}catch(e){}}
+const tuned=L=>JSON.stringify(looks[L.level])!=JSON.stringify(defs(L.start));
+let D=LEVELS.find(L=>L.level==kept("rs64-land-level"))||LEVELS[0],S=looks[D.level],rows={},dirty=true,view=0,cut=.35,left="n64";
+const hex=c=>"#"+c.map(x=>Math.round(Math.min(1,Math.max(0,x))*255).toString(16).padStart(2,"0")).join("");
+const un=h=>[1,3,5].map(i=>+(parseInt(h.substr(i,2),16)/255).toFixed(3));
+for(const p of P){
+ if(p.group){const h=document.createElement("h2");h.textContent=p.group;$("panel").append(h);continue}
+ const r=document.createElement("label");r.className="row";const s=document.createElement("span");s.textContent=p.label;
+ const i=document.createElement("input"),o=document.createElement("output");
+ i.type=p.colour?"color":"range";if(!p.colour){i.min=p.min;i.max=p.max;i.step=p.step}
+ i.oninput=()=>{S[p.id]=p.colour?un(i.value):+i.value;changed()};r.append(s,i,o);rows[p.id]=r;$("panel").append(r)}
+const look=L=>({level:L.level,...looks[L.level]});
+const label=L=>L.name+(tuned(L)?" (changed)":L.kept?" (saved)":"");
+const store=L=>keep(key(L.level),tuned(L)?JSON.stringify(look(L)):"");
+const every=()=>JSON.stringify({levels:LEVELS.map(L=>({...look(L),CHANGED:tuned(L)}))});
+function changed(){for(const p of ps){const i=rows[p.id].children[1];if(p.colour)i.value=hex(S[p.id]);else{i.value=S[p.id];rows[p.id].children[2].textContent=+(+S[p.id]).toFixed(2)}}
+ $("out").value=JSON.stringify(look(D));store(D);for(const q of $("level").options)q.textContent=label(LEVELS[q.index]);
+ $("state").textContent=LEVELS.filter(tuned).length+" of "+LEVELS.length+" changed";dirty=true}
+const copy=async t=>{$("out").value=t;$("out").select();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{ok=document.execCommand("copy")}catch(e){}}$("said").textContent=ok?"Copied.":"Selected: press Ctrl+C."};
+$("copy").onclick=()=>copy(every());$("copyone").onclick=()=>copy(JSON.stringify(look(D)));
+$("load").onclick=()=>{let o;try{o=JSON.parse($("out").value)}catch(e){}
+ if(!o||typeof o!="object"){$("said").textContent="That isn't valid settings text.";return}
+ if(Array.isArray(o.levels)){let n=0;for(const x of o.levels){const L=LEVELS.find(L=>L.level===x?.level);if(L){take(looks[L.level],x);store(L);n++}}$("said").textContent="Loaded "+n+" levels."}
+ else{take(S,o);$("said").textContent=o.level!==undefined&&o.level!==D.level?"Loaded from another level.":"Loaded."}
+ changed()};
+$("reset").onclick=()=>{Object.assign(S,defs(D.start));changed()};
+const borrow=all=>{const from=looks[$("from").value];let on=true;for(const p of P){if(p.group)on=all||p.group!="Colour";else if(on)S[p.id]=structuredClone(from[p.id])}changed()};
+$("takesome").onclick=()=>borrow(false);$("takeall").onclick=()=>borrow(true);
+
+const g=$("c").getContext("webgl2",{preserveDrawingBuffer:true,antialias:false,alpha:false});
+let draw=()=>{},prepare=async()=>({});
+const pending={};
+window.loaded=(n,data)=>pending[n]?.(data);
+const fetchLevel=n=>new Promise((ok,no)=>{pending[n]=d=>{delete pending[n];ok(d)};const s=document.createElement("script");s.src=`level_${String(n).padStart(2,"0")}.js`;s.onload=()=>s.remove();s.onerror=()=>no(Error("This level's file did not load. Open the page in a normal browser, or capture the level again."));document.head.append(s)});
+const open_=async t=>{const b=Uint8Array.from(atob(t),c=>c.charCodeAt(0));return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())};
+if(!g)$("err").textContent="This browser can't draw the ground (WebGL 2 is missing).";
+else{
+const FS=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+uniform sampler2D black,through,colour,rest,shapes;uniform highp usampler2D depth;
+uniform mat3 cam;uniform vec3 sunDir,eye,gs,gl;uniform vec4 curve;uniform vec2 corner,mapSize;uniform float night,graded,plain;
+${ps.map(p=>`uniform ${p.colour?"vec3":"float"} P_${p.id};`).join("\n")}
+out vec4 o;
+${PAINT}
+vec3 grade(vec3 c){if(graded<.5)return c;vec3 v=pow(c,vec3(curve.z));vec3 q=v+(v*v*(3.-2.*v)-v)*curve.x;float l=dot(q,vec3(.2126,.7152,.0722));vec3 t=mix(gs,gl,smoothstep(.1,.8,l));t=mix(t,vec3(1.),curve.w*smoothstep(-.05,.2,c.b-c.r));vec3 r=clamp((l+(q-l)*curve.y)*t,0.,1.);float b=max(c.r,max(c.g,c.b));return mix(c,r,night>0.?smoothstep(.25*night,night,b):1.);}
+void main(){ivec2 size=textureSize(black,0);ivec2 at=ivec2(gl_FragCoord.x,float(size.y)-gl_FragCoord.y);
+vec3 k=texelFetch(through,at,0).rgb,c=texelFetch(black,at,0).rgb;uint d=texelFetch(depth,at,0).r;
+if(d>0u&&max(k.r,max(k.g,k.b))>0.){vec3 ground=texelFetch(colour,at,0).rgb;
+if(plain<.5){vec3 p=eye+cam*vec3(gl_FragCoord.xy/vec2(size)*2.-1.,1.)/(float(d)/16777215./16.);
+vec3 r=texelFetch(rest,at,0).rgb*255.;float foot=exp2(r.x/12.-16.);vec2 s=(r.yz-128.)/127.;s=sign(s)*s*s*8.;
+vec3 shape=texture(shapes,((p.xz-corner)*4.+.5)/mapSize).xyz;
+ground=land_paint(ground,shape,s,vec3(sunDir),p,foot);}
+c+=k*ground;}
+o=vec4(grade(clamp(c,0.,1.)),1.);}`;
+const VS=`#version 300 es
+void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}`;
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(x));return x};
+try{const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,VS));g.attachShader(pr,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));
+g.useProgram(pr);g.bindVertexArray(g.createVertexArray());g.pixelStorei(g.UNPACK_ALIGNMENT,1);
+const spots={},U=n=>spots[n]??=g.getUniformLocation(pr,n);
+const names=["black","through","colour","rest","depth","shapes","u_land_grain"];names.forEach((n,i)=>g.uniform1i(U(n),i));
+const tex=(ifm,w,h,fm,ty,d,filter)=>{const t=g.createTexture();g.activeTexture(g.TEXTURE9);g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,ifm,w,h,0,fm,ty,d);
+ for(const q of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,q,filter);for(const q of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,q,g.CLAMP_TO_EDGE);return t};
+const grain=(async()=>{const b=new Int8Array((await open_(GRAIN)).buffer),t=g.createTexture();g.activeTexture(g.TEXTURE9);g.bindTexture(g.TEXTURE_2D,t);g.texStorage2D(g.TEXTURE_2D,4,g.RGBA8_SNORM,1024,1024);
+ for(let l=0,at=0,n=1024;l<4;l++,n>>=1){g.texSubImage2D(g.TEXTURE_2D,l,0,0,n,n,g.RGBA,g.BYTE,b.subarray(at,at+n*n*4));at+=n*n*4}
+ g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);return t})();
+const three=(b,at,w,h)=>{const n=w*h,r=new Uint8Array(n*3);for(let k=0;k<3;k++)for(let y=0,i=0;y<h;y++){let v=0;for(let x=0;x<w;x++,i++){v=v+b[at+k*n+i]&255;r[i*3+k]=v}}return r};
+prepare=async L=>{const data=await fetchLevel(L.level),[mw,mh]=data.map.size,m=await open_(data.map.data),n=mw*mh,f=new Float32Array(n*4);
+ for(let k=0;k<3;k++)for(let y=0,i=0;y<mh;y++){let v=0;for(let x=0;x<mw;x++,i++){v=v+(m[k*2*n+i]|m[(k*2+1)*n+i]<<8)<<16>>16;f[i*4+k]=v/1024}}
+ const shapes=tex(g.RGBA16F,mw,mh,g.RGBA,g.FLOAT,f,g.LINEAR),u_land_grain=await grain;
+ const scenes=await Promise.all(data.scenes.map(async s=>{const [w,h]=s.size,n=w*h,b=await open_(s.data),t={shapes,u_land_grain};
+  ["black","through","colour","rest"].forEach((q,i)=>t[q]=tex(g.RGB8,w,h,g.RGB,g.UNSIGNED_BYTE,three(b,i*3*n,w,h),g.NEAREST));
+  const d=new Uint32Array(n),a=12*n;for(let y=0,i=0;y<h;y++){let v=0,dv=0;for(let x=0;x<w;x++,i++){dv=dv+(b[a+i]|b[a+n+i]<<8|b[a+2*n+i]<<16)&0xffffff;v=v+dv&0xffffff;d[i]=v}}
+  t.depth=tex(g.R32UI,w,h,g.RED_INTEGER,g.UNSIGNED_INT,d,g.NEAREST);return{...s,data:null,t}}));
+ return{map:data.map,scenes}};
+draw=(X,i,v,plain,x0,x1)=>{const s=X.scenes[i],c=$("c"),[w,h]=s.size;if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+ g.viewport(0,0,w,h);g.enable(g.SCISSOR_TEST);g.scissor(Math.round(x0*w),0,Math.round(x1*w)-Math.round(x0*w),h);
+ names.forEach((n,k)=>{g.activeTexture(g.TEXTURE0+k);g.bindTexture(g.TEXTURE_2D,s.t[n])});
+ g.uniformMatrix3fv(U("cam"),false,s.camera);g.uniform3fv(U("sunDir"),s.sun);g.uniform3fv(U("eye"),s.eye);
+ g.uniform2fv(U("corner"),X.map.corner);g.uniform2fv(U("mapSize"),X.map.size);g.uniform1f(U("plain"),plain?1:0);g.uniform1f(U("graded"),s.grade?1:0);
+ if(s.grade){g.uniform4fv(U("curve"),s.grade.curve);g.uniform3fv(U("gs"),s.grade.shadow);g.uniform3fv(U("gl"),s.grade.light);g.uniform1f(U("night"),s.grade.night)}
+ for(const p of ps)p.colour?g.uniform3fv(U("P_"+p.id),v[p.id]):g.uniform1f(U("P_"+p.id),v[p.id]);g.drawArrays(g.TRIANGLES,0,3)};
+}catch(e){$("err").textContent="The ground couldn't be drawn: "+e.message}}
+let X=null;
+const free=X=>{for(const t of new Set(X.scenes.flatMap(s=>Object.entries(s.t).filter(([n])=>n!="u_land_grain").map(([,t])=>t))))g.deleteTexture(t)};
+function paint(){dirty=false;if(!X)return;if(cut>0)draw(X,view,defs(D.game),left=="n64",0,cut);if(cut<1)draw(X,view,S,false,cut,1)}
+window.shot=(i,v,plain)=>{draw(X,i,{...defs(D.game),...v},plain,0,1);const [w,h]=X.scenes[i].size,b=new Uint8Array(w*h*4);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,b);dirty=true;return b};
+const loop=()=>{if(dirty&&!document.hidden)paint();requestAnimationFrame(loop)};loop();
+const press=(box,on)=>[...box].forEach(b=>b.setAttribute("aria-pressed",on(b)));
+async function open(L){D=L;S=looks[L.level];keep("rs64-land-level",L.level);view=0;if(X){free(X);X=null}delete document.body.dataset.ready;
+ $("title").textContent=L.name+": terrain tuner";$("level").value=L.level;$("said").textContent="";$("views").replaceChildren();$("err").textContent="";
+ $("prev").disabled=L==LEVELS[0];$("next").disabled=L==LEVELS.at(-1);
+ const others=LEVELS.filter(o=>o!=L),was=$("from").value;$("from").replaceChildren(...others.map(o=>new Option(o.name,o.level)));
+ $("from").value=(others.find(o=>o.level==was)||others[0])?.level;$("takesome").disabled=$("takeall").disabled=!others.length;changed();
+ try{const got=await prepare(L);if(D!==L){if(got.scenes)free(got);return}if(!got.scenes)return;X=got;
+  $("views").replaceChildren(...X.scenes.map((s,i)=>{const b=document.createElement("button");b.textContent="View "+(i+1);b.setAttribute("aria-pressed",i==0);b.onclick=()=>{view=i;dirty=true;press($("views").children,x=>x==b)};return b}));
+  dirty=true;document.body.dataset.ready=L.level}catch(e){if(D===L)$("err").textContent=e.message}}
+for(const L of LEVELS)$("level").append(new Option(label(L),L.level));
+$("level").onchange=e=>open(LEVELS.find(L=>L.level==e.target.value));
+const step=n=>open(LEVELS[LEVELS.indexOf(D)+n]);$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+const side=x=>{left=x;$("n64").setAttribute("aria-pressed",x=="n64");$("game").setAttribute("aria-pressed",x=="game");$("tl").textContent=x=="n64"?"N64":"Game today";dirty=true};
+$("n64").onclick=()=>side("n64");$("game").onclick=()=>side("game");side("n64");
+const box=document.querySelector(".view"),line=()=>{document.querySelector(".line").style.left=`calc(${cut*100}% - 1px)`;$("tl").hidden=cut<.1;$("tr").hidden=cut>.92;dirty=true};
+const mv=e=>{const b=box.getBoundingClientRect();cut=Math.min(1,Math.max(0,(e.clientX-b.left)/b.width));if(cut<.02)cut=0;if(cut>.98)cut=1;line()};
+box.onpointerdown=e=>{box.setPointerCapture(e.pointerId);mv(e)};box.onpointermove=e=>{if(e.buttons)mv(e)};line();open(D);
+</script></body></html>

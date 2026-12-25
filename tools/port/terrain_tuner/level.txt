@@ -1,0 +1,4 @@
+wait mission_start
+idle 60
+stick 40 -20 120
+stick -40 10 200

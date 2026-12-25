@@ -22,7 +22,7 @@ const char rs64_gles_sun_block[] =
     "    highp vec4 u_towards;\n"
     "    highp vec4 u_sun_eye;\n"
     "    highp vec4 u_land_place;\n"
-    "    highp vec4 u_land_detail;\n"
+    "    highp vec4 u_land_look[4];\n"
     "};\n";
 
 const char rs64_gles_sun_fragment[] =

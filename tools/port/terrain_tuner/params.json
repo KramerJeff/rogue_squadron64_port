@@ -1,0 +1,16 @@
+[
+{"group":"Colour"},
+{"id":"BRIGHTNESS","label":"Brightness","min":0.3,"max":2.5,"step":0.01,"def":1},
+{"id":"CONTRAST","label":"Contrast","min":0.5,"max":2,"step":0.01,"def":1},
+{"id":"SATURATION","label":"Colour strength","min":0,"max":2,"step":0.01,"def":1},
+{"id":"TINT","label":"Tint","colour":true,"def":[1,1,1]},
+{"group":"Relief light"},
+{"id":"RELIEF","label":"Strength","min":0,"max":2,"step":0.01,"def":0.88},
+{"id":"STEEP","label":"Steeper slopes","min":0.3,"max":4,"step":0.01,"def":1.02},
+{"id":"HOLLOW","label":"Darker hollows","min":0,"max":1,"step":0.01,"def":0.15},
+{"group":"Surface"},
+{"id":"BUMPS","label":"Bumps","min":0,"max":3,"step":0.005,"def":0.7},
+{"id":"GRAIN","label":"Fine grain","min":0,"max":3,"step":0.005,"def":0.67},
+{"id":"GRAIN_SIZE","label":"Grain size","min":0.3,"max":4,"step":0.01,"def":1.21},
+{"id":"MOTTLE","label":"Colour variation","min":0,"max":2,"step":0.005,"def":0.86}
+]
