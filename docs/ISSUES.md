@@ -80,7 +80,6 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 |---|---|---|---|
 | On the Thor at full resolution, 3 of 198 logged seconds ran at 24 fps, each with one frame of about 240 ms. Drawing was not slow then and the owner felt no stutter. The cause (loading or sound) is open. | level 0, build 678bab4 | game | 2026-12-19; `port/thor_app.md`, "Full resolution" |
 | The `bottom:` log line's average counts idle frames, so it reads low (0.0 ms average, 0.5 ms worst). Minor. | the bottom screen's timing line | game | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
-| FRAME RATE 60 runs the game in slow motion in a window on a display slower than 60 Hz: 10 s of level 0 took about 14 s over Remote Desktop (32 Hz), and 10 s at the 30 setting. `rs64_vi_display_frame` gives at most one retrace per display frame. Fix it by posting the missed retraces when the display period is longer than 1/60 s, with the 60 Hz path unchanged. Until then use 30. | `port/src/os/vi.c` | game | 2026-12-25 |
 
 ### Memory
 
@@ -101,6 +100,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
+| At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
 
 ### Game code not converted yet
 
