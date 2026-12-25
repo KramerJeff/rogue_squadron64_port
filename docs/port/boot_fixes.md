@@ -1014,3 +1014,9 @@ so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_
 | File | What | Why | Test |
 |---|---|---|---|
 | `src/main/terrain_grid_raster.c` | `load_level_hmp` calls `rs64_land_load` with the level's tiles | the renderer needs the heights to light the ground | `test_land`, `look_land` |
+
+## Save-slot pictures missing
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/format_text_elements.c` | `runBackdropDecodeWorker` answers from a ring of 9 replies, one more than the main loop's queue holds | it reused one reply and only a pointer is queued, so when two pictures decoded before the menu read the first answer, both named the last slot and the other slots' pictures never faded in | `test_game_format_text` |
