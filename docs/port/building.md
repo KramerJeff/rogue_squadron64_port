@@ -1,6 +1,6 @@
 # Building the port
 
-How to set up a checkout and build `rs64` for desktop Linux and for Android. Running it is in
+How to set up a checkout and build `rs64` for desktop Linux, Windows and Android. Running it is in
 [`running.md`](running.md), the tests in [`testing.md`](testing.md), and the Android app (APK) in
 [`thor_app.md`](thor_app.md).
 
@@ -71,6 +71,29 @@ cmake --build build/native --clean-first
 
 `make` and the decomp's `Makefile` are not maintained in this repository and may no longer build a matching ROM.
 
+## Windows build (x86-64)
+
+The Windows program is built on Linux or in WSL, with clang and the MinGW-w64 toolchain:
+
+```sh
+sudo apt install gcc-mingw-w64-x86-64-posix
+tools/port/fetch_sdl2.sh
+cmake -S port -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/windows.toolchain.cmake \
+    "-DRS64_ANGLE_DIR=/path/to/angle"
+cmake --build build/windows
+ctest --test-dir build/windows
+```
+
+SDL2 is built into `rs64.exe`. Without its source the program has no window, sound or gamepad.
+
+Drawing needs ANGLE's `libEGL.dll` and `libGLESv2.dll` next to `rs64.exe`; the build copies them from `RS64_ANGLE_DIR`.
+Any 64-bit copy will do for development, such as the one in VS Code's program folder. The repository does not ship them
+yet. Without them the program says why there is no window and runs headless.
+
+To play, start `rs64.exe` on Windows with `--rom` and `--save-dir`, as on Linux ([`running.md`](running.md)). From WSL,
+`ctest` starts the `.exe` files on Windows itself. How the Windows code is laid out is in
+[`architecture.md`](architecture.md), "Windows".
+
 ## Android build (arm64)
 
 ```sh
@@ -103,6 +126,9 @@ command-line `rs64` keeps `--mission` and `--fixed-step`, to time a level on the
 | `RS64_OPTIMIZE` | `ON` | Game code at `-O2`, port code at `-O3`. `OFF` builds both at `-O0`, for debugging |
 | `RS64_PACING_LOG` | `OFF` | Android only: a `librs64.so` that logs when each frame reaches the screen. Never ship it |
 | `RS64_SDL2_ANDROID_DIR` | `build/sdl2/SDL2-2.30.12` | The SDL2 source tree that `librs64.so` is built against |
+| `RS64_ANGLE_DIR` | empty | Windows only: the folder with ANGLE's two DLLs |
+| `RS64_SDL2_DIR` | `build/sdl2/SDL2-2.30.12` | Windows only: the SDL2 source tree |
+| `RS64_GL_HEADERS` | `/usr/include` | Windows only: the folder with the Khronos `EGL`, `GLES2`, `GLES3` and `KHR` headers |
 | `RS64_N64RECOMP`, `RS64_N64RECOMP_INCLUDE` | `~/ppl-tools/N64Recomp-build/N64Recomp` | Where the difftests find N64Recomp |
 
 Example: `CC=clang cmake -S port -B build/debug -G Ninja -DRS64_OPTIMIZE=OFF`.
@@ -122,6 +148,10 @@ Set in `port/CMakeLists.txt`. CTest `build_flags` checks the optimisation level 
 | `-fno-strict-aliasing -fwrapv -fcommon` | all | The game's code relies on all three |
 | `-ffreestanding -fno-builtin` | game only | The game brings its own `memcpy`, `sprintf` and friends |
 | `-Wno-int-conversion` and the other `-Wno-` pointer and integer warnings | all | The game mixes pointers and integers freely |
+| `-mno-ms-bitfields` | all, Windows only | Bitfields packed as on Linux; without it `Gfx` is not 8 bytes |
+| `-femulated-tls` | all, Windows only | Without it, thread-local variables crash at run time (seen with clang 18 and GNU ld 2.41) |
+| `-fms-extensions` | overlay files, Windows only | Turns on the `data_seg` and `bss_seg` pragmas |
+| `-include port/src/windows/rs64_windows.h` | port only, Windows only | The POSIX calls that MinGW lacks |
 | `-include port/include/rs64_game_prelude.h` | game and game tests | See [`architecture.md`](architecture.md) |
 | `-include port/src/overlay_sections/<overlay>.h -fno-common` | each overlay's files | Puts the overlay's data and bss in their own sections |
 | `-Wall -Wno-unused-parameter` | `port/src/os`, `gfx`, `gles`, `audio`, `debug` | |

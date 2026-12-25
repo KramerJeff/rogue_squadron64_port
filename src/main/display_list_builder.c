@@ -3846,6 +3846,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     struct SubtitleNode *n;
     u32 sunWords[RS64_SUN_WORDS];
     s32 sunWordCount;
+    u32 skyTime;
     s32 i;
 
     guPerspective((Mtx *)gMtxBufferHead, &perspNorm, cam->fov,
@@ -3904,6 +3905,12 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         DL_ENSURE_ROOM();
         gDisplayListHead->words.w0 = RS64_WATER_MARK;
         gDisplayListHead->words.w1 = rs64_water_mark(gCurrentLevel);
+        gDisplayListHead++;
+    }
+    if (rs64_sky_word(&skyTime)) {
+        DL_ENSURE_ROOM();
+        gDisplayListHead->words.w0 = RS64_SKY_MARK;
+        gDisplayListHead->words.w1 = skyTime;
         gDisplayListHead++;
     }
     sunWordCount = rs64_sun_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam),

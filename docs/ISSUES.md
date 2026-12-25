@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (184 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (185 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -101,6 +101,8 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
+| At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
+| `look_grading` failed once in a full `-j4` run on a machine also busy with another build (load about 30). The failure text was lost. It passed when repeated beside a copy of `master`, under the same load. Not traced. | `port/tests/look_grading.cmake` | test | 2026-12-25 |
 
 ### Game code not converted yet
 
@@ -338,11 +340,13 @@ picture".
 | 177 | Building 10 more shaders for sun shadows does not make the app start visibly slower on the Thor: about 0.05 to 0.25 s, worked out from the time a link takes, not timed (Sun shadows) | Start the app on the Thor at REMASTER and at N64 and compare the time to the first logo | The app starts visibly slower at REMASTER |
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
-| 182 | The new buildings' light looks right in flight (New buildings). Only still pictures of levels 0, 16 and 20 were looked at, on the desktop | Fly over Mos Eisley at REMASTER | Buildings look too bright or dark beside the sand |
+| 182 | A cut in a cutscene that paints the whole cloud map at once is not noticed (New sky). The first paint takes 0.13 s of GPU time on level 1 and about 0.25 on levels 8 and 9, measured on the Thor on 2026-12-25. The Kessel levels paint it only as they start, or when SKY is turned on | Watch the openings of levels 1, 8 and 9 on the Thor with FRAME TIMES on | A stutter at a camera cut or as a level starts |
 | 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; on the Thor levels 1 and 2 take about 8.2 and 6.4 ms of GPU time a frame with TERRAIN at DETAIL, the other levels are not timed | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
-| 184 | Corellia's painted night light looks right in flight (New buildings). Only still pictures were looked at, on the desktop | Fly over the city in level 3 at REMASTER | Walls or windows look too bright or too dark beside the ground, or windows shimmer far away |
-| 185 | Taloraan's new models look right in flight and keep the frame rate at the longest draw distance (New buildings). The level grows from about 14,600 triangles to 93,900, and only still pictures were looked at, on the desktop | Fly level 10 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, models too bright or dark beside the ships, or a turret's gun that does not follow its aim |
-| 186 | Gerrard V's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,500 triangles to 92,000, and only still pictures were looked at, on the desktop | Fly level 4 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or gun turrets that float above or sink into a roof |
+| 184 | A real gamepad works on Windows, with rumble, and the sound is clean (Windows build). Only a virtual pad was read, and the sound was counted, not listened to | Play a mission on a Windows PC with a pad and speakers | Buttons on the wrong action, no rumble, crackling |
+| 185 | The new buildings' light looks right in flight (New buildings). Only still pictures of levels 0, 16 and 20 were looked at, on the desktop | Fly over Mos Eisley at REMASTER | Buildings look too bright or dark beside the sand |
+| 186 | Corellia's painted night light looks right in flight (New buildings). Only still pictures were looked at, on the desktop | Fly over the city in level 3 at REMASTER | Walls or windows look too bright or too dark beside the ground, or windows shimmer far away |
+| 187 | Taloraan's new models look right in flight and keep the frame rate at the longest draw distance (New buildings). The level grows from about 14,600 triangles to 93,900, and only still pictures were looked at, on the desktop | Fly level 10 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, models too bright or dark beside the ships, or a turret's gun that does not follow its aim |
+| 188 | Gerrard V's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,500 triangles to 92,000, and only still pictures were looked at, on the desktop | Fly level 4 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or gun turrets that float above or sink into a roof |
 
 ### Tables
 
@@ -417,9 +421,10 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Colour grading and LOOK TOGGLE (Y) on levels 0 to 18 and 20, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
+| SKY at N64 and REAL on levels 0, 1, 2, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
-| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4 | "Look" | 182, 184, 185, 186 |
+| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4 | "Look" | 185, 186, 187, 188 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

@@ -22,6 +22,9 @@ long long rs64_host_now_ns(void) {
 
 void rs64_host_sleep_until_ns(long long until) {
     long long at = base_ns + (until - base_ns + speed - 1) / speed;
+#ifdef _WIN32
+    rs64_windows_sleep_until_ns(at);
+#else
     struct timespec t;
     if (at <= 0) {
         return;
@@ -30,6 +33,7 @@ void rs64_host_sleep_until_ns(long long until) {
     t.tv_nsec = (long)(at % SECOND_NS);
     while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL) == EINTR) {
     }
+#endif
 }
 
 int rs64_host_clock_set_speed(const char *text) {

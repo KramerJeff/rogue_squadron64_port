@@ -7,6 +7,7 @@
 
 #define RS64_CAST_MARK 0x00575404u
 #define RS64_SUN_MARK 0x00575500u
+#define RS64_SKY_MARK 0x00575406u
 #define RS64_SUN_WORDS 16
 #define RS64_SUN_FULL 1
 #define RS64_SUN_CAMERA_ONLY 2
@@ -14,6 +15,9 @@
 #define RS64_SUN_REACH 16.0f
 
 void rs64_sun_set(int mode);
+void rs64_sky_set(int on);
+void rs64_sky_tick(float dt);
+int rs64_sky_word(u32 *time);
 void rs64_sun_camera_set(int on);
 void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out);

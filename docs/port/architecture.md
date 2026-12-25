@@ -69,7 +69,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Game code | `src/`, `include/` | The decomp's C, compiled with clang and `-DTARGET_NATIVE` |
 | Native headers | `port/include/` | Headers that come before the game's on the include path |
 | OS layer | `port/src/os/` | libultra stand-ins: threads, messages, timers, PI, SI, VI, AI, SP, EEPROM |
-| Memory | `port/src/rdram.c` | The arena that stands in for RDRAM, the low block, the crash handler |
+| Memory | `port/src/rdram.c`, `port/src/host_memory.c` | The arena that stands in for RDRAM, the low block, the crash handler |
 | Microcode interpreter | `port/src/gfx/` | Walks the game's display lists and builds draw records |
 | GL backend | `port/src/gles/` | Draws the records with OpenGL ES 3 |
 | Presenter | `port/src/present.c` | The thread that owns the GL context, the windows and the screenshots |
@@ -175,7 +175,7 @@ the pairs listed there. In game code, use a field name, or `offsetof` and `sizeo
 
 ## Memory
 
-Source: `port/src/rdram.c`, `port/src/gfx/addr.c`, `port/src/fn_handle.c`, `port/src/smoke_ramps.c`.
+Source: `port/src/rdram.c`, `port/src/host_memory.c`, `port/src/gfx/addr.c`, `port/src/fn_handle.c`, `port/src/smoke_ramps.c`.
 
 **Pointer width.** The game assumes 32-bit pointers and big-endian data. The port is 64-bit and little-endian.
 Integer fields that hold pointers became `uintptr_t` where the game allowed it; byte offsets and sizes that assumed
@@ -192,9 +192,16 @@ game addresses through 32-bit words, such as the smoke colour ramps and one stri
 **Function handles.** Where the game keeps a function pointer in a 32-bit field, `rs64_fn_handle` gives a small
 number and `rs64_fn_ptr` turns it back.
 
-**The low-memory guard.** On desktop Linux `rs64_guard_low_memory` reserves every free range below 4 GiB with no
+**The low-memory guard.** On desktop Linux and Windows `rs64_guard_low_memory` reserves every free range below 4 GiB with no
 access before game memory is used, so a pointer cut to 32 bits faults at once instead of reading other memory. It is
 off inside the Android app, where the runtime needs that space.
+
+**Windows.** `port/src/host_memory.h` lists what each system does its own way: mapping a fixed address, finding the
+program image, the low-memory guard and the crash handler. `port/src/host_memory.c` is the Linux and Android version and
+`port/src/windows/host_memory.c` the Windows one. `port/src/windows/posix.c` and `rs64_windows.h` supply the POSIX calls
+MinGW lacks (`pread`, `fsync`, a `rename` that replaces the target, an exact sleep), so the other port files stay the
+same. The program is linked at a fixed address clear of the arena, so it never has to restart itself. Overlay data is
+grouped by section name with a marker at each end (`overlay_state.c`), because Windows has no `__start_` symbols.
 
 **Where the program sits.** Display lists hold 32-bit addresses of game globals, so the program image must not cross
 a 4 GiB boundary and must not overlap the arena. On the desktop `rs64` checks this at start and re-executes itself
@@ -355,6 +362,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `land.c` | Colour, bumps and relief light on the ground, by the level's look in `port/src/land_look.c`, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
 | `glow.c` | GLOW: the small picture of the lights and its blur. `draw_lights` in `draw.c` fills it, with the solid shapes joined and drawn black |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
+| `sky.c`, `sky_shader.c` | The new sky: its settings per level, the cloud map and the shader |
 | `model.c` | The GPU buffers of static models, and their place in the picture |
 | `scale.c` | Scaling rules for sizes above 320x240 |
 | `gpu_timer.c` | GPU time for the performance numbers |
@@ -364,6 +372,19 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
   uniform block. Adjacent draws with equal state go out as one call.
 - A lost GL context is handled: shaders are rebuilt and cached textures uploaded again on the next frame
   (`rs64_gles_context_lost`).
+
+### The new sky
+
+At SKY REAL, a level with a table in `gles/sky.c` gets its sky from a shader. Working clouds out for every pixel of every
+frame is too slow for the Thor, so they are painted into a square map of the whole sky dome, up to 1024 pixels a side,
+1/128 of it every picture, or 1/256 when the clouds have `separate` colours, which cost more. When a map is full the sky fades to it while the next is painted. Between paintings the map
+slides with the wind and the camera, so the clouds move evenly. With `streaks` the clouds are bands around the horizon
+(`sk_ring`), which slide less the stronger they are and change shape over time instead. The first map is painted whole, when the level starts. At `streaks` 1 nothing slides, so a jump of
+the camera does not paint the map again.
+
+The sky's own draws are found by their far depth (`rs64_gles_sky_kind`) and get the new shader; anything see-through
+there, such as Barkhesh's moon, is hidden by the clouds in front of it. The clock is game time, so a paused sky stands
+still. How a level's sky is tuned is in [`sky_tuner.md`](sky_tuner.md).
 
 ### Static models
 
@@ -626,6 +647,7 @@ command line overrides a setting for that run and is not written back.
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
+| `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
@@ -795,6 +817,7 @@ it.
 | `audio_slow.c` | `RS64_AUDIO_SLOW`: hold every audio task back |
 | `screens.c` | `--screen <name>`: boot straight to one menu screen or cutscene and hold it |
 | `bars.c` | `--paint-bars`: paint the widescreen side bars magenta |
+| `sky_tool.c` | `RS64_SKY_LOOK` and `RS64_SKY_SHOTS`: a sky from a settings file, and the pictures for the [sky tuner](sky_tuner.md) |
 | `draw_survey.c`, `draw_survey_run.c` | `RS64_DRAW_SURVEY`: what kinds of draws make up each picture |
 | `extra_triangles.c` | `RS64_EXTRA_TRIANGLES`: a made-up mesh over each mission frame, to time the drawing path; one stored model when `RS64_STATIC_MODELS` is on |
 | `static_models.c` | `RS64_STATIC_MODELS`: turns on the static model path, with models made from the game's own meshes at run time |

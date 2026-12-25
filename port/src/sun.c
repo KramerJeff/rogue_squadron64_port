@@ -10,6 +10,9 @@
 
 static int wanted;
 static int mode;
+static int sky_wanted;
+static int sky;
+static float sky_time;
 static int camera_wanted;
 static int camera_on;
 static int in_view;
@@ -24,11 +27,25 @@ void rs64_sun_set(int new_mode) {
     __atomic_store_n(&wanted, new_mode, __ATOMIC_RELAXED);
 }
 
+void rs64_sky_set(int on) {
+    __atomic_store_n(&sky_wanted, on != 0, __ATOMIC_RELAXED);
+}
+
+void rs64_sky_tick(float dt) {
+    sky_time += dt;
+}
+
+int rs64_sky_word(u32 *time) {
+    memcpy(time, &sky_time, sizeof(*time));
+    return sky;
+}
+
 void rs64_sun_camera_set(int on) {
     __atomic_store_n(&camera_wanted, on != 0, __ATOMIC_RELAXED);
 }
 
 void rs64_sun_latch(void) {
+    sky = __atomic_load_n(&sky_wanted, __ATOMIC_RELAXED);
     camera_on = __atomic_load_n(&camera_wanted, __ATOMIC_RELAXED);
     mode = __atomic_load_n(&wanted, __ATOMIC_RELAXED);
     placed = 0;
@@ -63,7 +80,7 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     int i;
     int j;
 
-    if (mode == RS64_SUN_OFF && !camera_on) {
+    if (mode == RS64_SUN_OFF && !sky && !camera_on) {
         return 0;
     }
     out[0] = 0;
@@ -75,7 +92,7 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
         in_view = lit && mode != RS64_SUN_OFF;
     }
     if (!lit) {
-        if (!camera_on) {
+        if (!sky && !camera_on) {
             return 1;
         }
         lifted_light(light, &f[12]);

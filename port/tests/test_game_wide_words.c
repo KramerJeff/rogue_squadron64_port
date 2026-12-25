@@ -246,6 +246,17 @@ TEST(the_scene_camera_sends_the_sun) {
     sun(RS64_SUN_OFF);
 }
 
+TEST(the_scene_camera_sends_the_sky_time) {
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SKY_MARK) == 0, "sky: no word at N64");
+    rs64_sky_set(1);
+    rs64_sun_latch();
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SKY_MARK) == 2, "sky: one word a camera");
+    rs64_sky_set(0);
+    rs64_sun_latch();
+}
+
 static int setup_list_ends_in_bounds(u32 list) {
     const struct DisplayListBuffer *chunk =
         (const struct DisplayListBuffer *)(uintptr_t)(list - (u32)offsetof(struct DisplayListBuffer, displayList));

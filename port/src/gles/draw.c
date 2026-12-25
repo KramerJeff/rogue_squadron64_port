@@ -9,6 +9,7 @@
 #include "glow.h"
 #include "grade.h"
 #include "model.h"
+#include "sky.h"
 #include "land.h"
 #include "sun.h"
 #include "water.h"
@@ -70,6 +71,7 @@ typedef struct {
     int sharp_textures;
     int smooth_cuts;
     int sun;
+    int sky;
     int land;
     struct DrawState *states;
     u32 state_cap;
@@ -934,9 +936,14 @@ static GLenum cull_state(const Rs64GfxDraw *d) {
 }
 
 static int light_kind(const DrawCache *c, const Rs64GfxDraw *d) {
-    int kind = c->sun || c->land ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE;
-    int land = c->land && kind == RS64_SUNLIT_GROUND ? d->wet ? RS64_LAND_WET : RS64_LAND_DRY : RS64_LAND_NONE;
+    int kind = c->sky ? rs64_gles_sky_kind(d) : RS64_SUNLIT_NONE;
+    int land;
 
+    if (kind != RS64_SUNLIT_NONE) {
+        return kind;
+    }
+    kind = c->sun || c->land ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE;
+    land = c->land && kind == RS64_SUNLIT_GROUND ? d->wet ? RS64_LAND_WET : RS64_LAND_DRY : RS64_LAND_NONE;
     return (c->sun ? kind : RS64_SUNLIT_NONE) + land * RS64_SUNLIT_KINDS;
 }
 
@@ -1340,13 +1347,14 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         rs64_gles_frame_hook(f, mode);
     }
     setup(c);
+    c->sky = mode == RS64_PASS_TOP && rs64_gles_sky_begin(f, out_h);
     c->land = mode == RS64_PASS_TOP && __atomic_load_n(&land_on, __ATOMIC_RELAXED) && f->sun.on && rs64_gles_land_begin();
     c->sun = mode == RS64_PASS_TOP && f->sun.on == RS64_SUN_FULL && f->cast_count != 0 && rs64_gles_sun_begin();
     cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
     water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
     sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
-    models = sun + (c->sun || c->land ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
+    models = sun + (c->sun || c->sky || c->land ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
     base = models + f->model_count * MODEL_STRIDE(ubo_align);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
@@ -1391,7 +1399,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     if (c->sun) {
         memcpy(c->staging + vertex_bytes, f->cast_vertices, cast_bytes);
     }
-    if (c->sun || c->land) {
+    if (c->sun || c->sky || c->land) {
         rs64_gles_sun_constants(&f->sun, (Rs64SunConstants *)(c->staging + sun));
         rs64_gles_land_constants((Rs64SunConstants *)(c->staging + sun));
     }
@@ -1399,7 +1407,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
     RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
     RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
-    if (c->land) {
+    if (c->sky || c->land) {
         RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_SUN_BLOCK, c->vbo[c->ring], (GLintptr)sun,
                                    (GLsizeiptr)sizeof(Rs64SunConstants));
     }
@@ -1470,6 +1478,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     finish_frame(c);
     if (c->sun) {
         rs64_gles_sun_unbind();
+    }
+    if (c->sky) {
+        rs64_gles_sky_unbind();
     }
     if (c->land) {
         rs64_gles_land_unbind();

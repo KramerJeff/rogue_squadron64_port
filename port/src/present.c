@@ -208,6 +208,8 @@ static int window_shown(int event) {
 
 static int window_open(void) {
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "rs64: no window: %s\n", SDL_GetError());
         return 0;
@@ -303,6 +305,17 @@ static void bottom_window_blit(void) {
     SDL_GL_SwapWindow(bottom_window);
     SDL_GL_MakeCurrent(window, window_context);
     bottom_blit = 0;
+}
+
+static void bottom_window_close(void) {
+    SDL_Window *closed = bottom_window;
+
+    bottom_window = NULL;
+    pthread_mutex_lock(&lock);
+    bottom_surface = 0;
+    bottom_request_locked();
+    pthread_mutex_unlock(&lock);
+    SDL_DestroyWindow(closed);
 }
 
 static void bottom_window_event(int event) {
@@ -443,6 +456,23 @@ void rs64_present_app_event(unsigned int type) {
     }
 }
 
+int rs64_present_event_goes_to(unsigned int type, int event, unsigned int id, unsigned int main_id,
+                               unsigned int bottom_id) {
+    if (type == SDL_QUIT) {
+        return RS64_EVENT_QUIT;
+    }
+    if (type != SDL_WINDOWEVENT) {
+        return RS64_EVENT_NONE;
+    }
+    if (id == main_id) {
+        return event == SDL_WINDOWEVENT_CLOSE ? RS64_EVENT_QUIT : RS64_EVENT_MAIN;
+    }
+    if (bottom_id != 0 && id == bottom_id) {
+        return event == SDL_WINDOWEVENT_CLOSE ? RS64_EVENT_CLOSE_BOTTOM : RS64_EVENT_BOTTOM;
+    }
+    return RS64_EVENT_NONE;
+}
+
 static void window_events(void) {
 #ifndef __ANDROID__
     SDL_Event e;
@@ -451,15 +481,20 @@ static void window_events(void) {
         return;
     }
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_QUIT) {
-            rs64_exit(0);
-        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE) {
-            rs64_exit(0);
-        } else if (e.type == SDL_WINDOWEVENT && bottom_window != NULL &&
-                   e.window.windowID == SDL_GetWindowID(bottom_window)) {
-            bottom_window_event(e.window.event);
-        } else if (e.type == SDL_WINDOWEVENT) {
-            rs64_present_window_event(e.window.event);
+        switch (rs64_present_event_goes_to(e.type, e.window.event, e.window.windowID, SDL_GetWindowID(window),
+                                           bottom_window != NULL ? SDL_GetWindowID(bottom_window) : 0)) {
+            case RS64_EVENT_QUIT:
+                rs64_exit(0);
+                break;
+            case RS64_EVENT_MAIN:
+                rs64_present_window_event(e.window.event);
+                break;
+            case RS64_EVENT_BOTTOM:
+                bottom_window_event(e.window.event);
+                break;
+            case RS64_EVENT_CLOSE_BOTTOM:
+                bottom_window_close();
+                break;
         }
     }
 #endif
@@ -554,7 +589,7 @@ int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int paus
 static int has_display(void) {
 #ifndef RS64_HAVE_SDL2
     return 0;
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(_WIN32)
     return 1;
 #else
     const char *x = getenv("DISPLAY");
@@ -623,11 +658,13 @@ static void follow_texture_filter(void) {
 static void follow_look(void) {
     int grading = rs64_look_value(RS64_SET_LOOK_GRADING);
     int glow = rs64_look_value(RS64_SET_LOOK_GLOW);
+    int sky = rs64_look_value(RS64_SET_LOOK_SKY);
     int land = rs64_look_value(RS64_SET_LOOK_LAND);
 
-    rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF);
+    rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF || sky);
     rs64_gles_set_grading(grading);
     rs64_gles_set_glow(glow);
+    rs64_sky_set(sky);
     rs64_gles_set_land(land);
     rs64_sun_camera_set(land);
     rs64_water_mark_always(land);
@@ -639,6 +676,7 @@ static void follow_look(void) {
 static void warm_shaders(void) {
     static int warmed;
     static int warmed_sun;
+    static int warmed_sky;
     static int warmed_land;
     static int warmed_buildings[2];
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
@@ -651,6 +689,10 @@ static void warm_shaders(void) {
         warmed = 1;
         warmed_sun = sun;
         rs64_gles_warm_shaders(sun);
+    }
+    if (rs64_look_value(RS64_SET_LOOK_SKY) && !warmed_sky) {
+        warmed_sky = 1;
+        rs64_gles_warm_sky();
     }
     if (rs64_look_value(RS64_SET_LOOK_LAND) && warmed_land != 1 + sun) {
         warmed_land = 1 + sun;

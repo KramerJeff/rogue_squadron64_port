@@ -5,6 +5,7 @@
 
 #include "gles.h"
 #include "model.h"
+#include "sky.h"
 #include "land.h"
 #include "sun.h"
 #include "water.h"
@@ -183,6 +184,7 @@ static const char *holes(u32 alpha_compare, int smooth) {
 static void fragment_source(char *out, size_t size, const Key *k) {
     size_t at = 0;
     int real = k->water == RS64_WATER_REAL;
+    int sky = k->sunlit >= RS64_SUNLIT_SKY;
 
     at += snprintf(out + at, size - at,
                    "#version 300 es\n"
@@ -192,9 +194,9 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "in vec2 v_uv1;\n"
                    "uniform sampler2D u_tex0;\n"
                    "uniform sampler2D u_tex1;\n"
-                   "%s%s%s"
+                   "%s%s%s%s"
                    "out vec4 o;\n"
-                   "%s%s%s%s%s%s%s"
+                   "%s%s%s%s%s%s%s%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
@@ -202,9 +204,9 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "%s"
                    "    vec4 c = vec4(0.0);\n",
                    draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land ? rs64_gles_sun_block : "",
-                   k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
-                   k->sunlit ? rs64_gles_sun_fragment : k->land ? "in vec3 v_world;\n" : "",
-                   k->land ? k->textures > 0 ? "#define LAND_PICTURE\n" : "" : "",
+                   sky ? rs64_gles_sky_block : "", k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
+                   sky ? rs64_gles_sky_paint : k->sunlit ? rs64_gles_sun_fragment : k->land ? "in vec3 v_world;\n" : "",
+                   sky ? rs64_gles_sky_fragment : "", k->land && k->textures > 0 ? "#define LAND_PICTURE\n" : "",
                    k->land ? rs64_gles_land_names : "", k->land ? rs64_gles_land_paint : "", k->land ? rs64_gles_land_fragment : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
                    k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0",
@@ -236,6 +238,11 @@ static void fragment_source(char *out, size_t size, const Key *k) {
         at += snprintf(out + at, size - at, "    c.rgb *= mix(vec3(0.62, 0.65, 0.74), vec3(1.0), sun_seen(1.0));\n");
     } else if (k->sunlit == RS64_SUNLIT_GROUND) {
         at += snprintf(out + at, size - at, "    c.rgb *= mix(vec3(0.50, 0.53, 0.64), vec3(1.0), sun_seen(0.0));\n");
+    }
+    if (k->sunlit == RS64_SUNLIT_SKY) {
+        at += snprintf(out + at, size - at, "    c = vec4(sky_here(), 1.0);\n");
+    } else if (k->sunlit == RS64_SUNLIT_BODY) {
+        at += snprintf(out + at, size - at, "    sky_here();\n    c.a *= 1.0 - sk_cover;\n");
     }
     if (k->fog == FOG_BY_SHADE) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, u_fog.rgb, shade.a);\n");
@@ -307,7 +314,10 @@ static GLuint link(const char *fragment, int real, int sunlit, int model) {
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
+    static const GLint units[RS64_GLES_SKY_UNITS] = {RS64_GLES_SKY_UNIT, RS64_GLES_SKY_UNIT + 1, RS64_GLES_SKY_UNIT + 2,
+                                                    RS64_GLES_SKY_UNIT + 3};
     GLuint block = RS64_GL(glGetUniformBlockIndex)(p, "Draw");
+    GLuint sky;
 
     out->program = p;
     if (block != GL_INVALID_INDEX) {
@@ -325,6 +335,10 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_SUN_BLOCK);
     }
+    sky = RS64_GL(glGetUniformBlockIndex)(p, "Sky");
+    if (sky != GL_INVALID_INDEX) {
+        RS64_GL(glUniformBlockBinding)(p, sky, RS64_GLES_SKY_BLOCK);
+    }
     out->tex[0] = RS64_GL(glGetUniformLocation)(p, "u_tex0");
     out->tex[1] = RS64_GL(glGetUniformLocation)(p, "u_tex1");
     RS64_GL(glUseProgram)(p);
@@ -334,7 +348,9 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     if (out->tex[1] >= 0) {
         RS64_GL(glUniform1i)(out->tex[1], 1);
     }
-    if (block != GL_INVALID_INDEX) {
+    if (sky != GL_INVALID_INDEX) {
+        RS64_GL(glUniform1iv)(RS64_GL(glGetUniformLocation)(p, "u_sky_map"), RS64_GLES_SKY_UNITS, units);
+    } else if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_map"), RS64_GLES_SUN_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_depth"), RS64_GLES_SUN_DEPTH_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_map"), RS64_GLES_LAND_UNIT);
@@ -364,15 +380,17 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     GLuint p;
 
     memset(&k, 0, sizeof(k));
-    k.combine_hi = d->combine_hi;
-    k.combine_lo = d->combine_lo;
-    k.cycle = (u8)field(d->othermode_h, G_MDSFT_CYCLETYPE, 2);
-    k.alpha_compare = (u8)(d->othermode_l & 3);
-    k.textures = (u8)d->texture_count;
-    k.fog = (u8)fog_on(d);
-    k.sharp = (u8)(sharp != 0);
-    k.smooth = (u8)(smooth != 0);
-    k.water = d->water;
+    if (light % RS64_SUNLIT_KINDS != RS64_SUNLIT_SKY) {
+        k.combine_hi = d->combine_hi;
+        k.combine_lo = d->combine_lo;
+        k.cycle = (u8)field(d->othermode_h, G_MDSFT_CYCLETYPE, 2);
+        k.alpha_compare = (u8)(d->othermode_l & 3);
+        k.textures = (u8)d->texture_count;
+        k.fog = (u8)fog_on(d);
+        k.sharp = (u8)(sharp != 0);
+        k.smooth = (u8)(smooth != 0);
+        k.water = d->water;
+    }
     k.sunlit = (u8)(light % RS64_SUNLIT_KINDS);
     k.land = (u8)(light / RS64_SUNLIT_KINDS);
     k.model = d->model != 0;

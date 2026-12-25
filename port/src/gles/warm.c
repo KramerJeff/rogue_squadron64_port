@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "gles.h"
+#include "sky.h"
 #include "land.h"
 #include "sun.h"
 #include "../gfx/static_model.h"
@@ -80,6 +81,15 @@ int rs64_gles_warm_shaders(int sun) {
         warmed += rs64_gles_sun_warm_models();
     }
     return warmed;
+}
+
+int rs64_gles_warm_sky(void) {
+    Rs64GfxDraw d;
+    int warmed = rs64_gles_sky_warm();
+
+    memset(&d, 0, sizeof(d));
+    rs64_gles_program(&d, 0, 0, RS64_SUNLIT_SKY);
+    return warmed + 1;
 }
 
 int rs64_gles_warm_land(int sun) {

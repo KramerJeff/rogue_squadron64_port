@@ -150,6 +150,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `look_land` | TERRAIN at DETAIL changes the ground on level 0, and the sky and the radar keep their colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
+| `look_sky` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
 | `look_buildings` | NEW BUILDINGS changes the houses in view on level 16, and little else |
 | `look_buildings_night` | The same for the city in view at the start of level 3 |
 | `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |
@@ -157,6 +158,14 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |
+
+### Windows tests (`port/tests/windows.cmake`)
+
+`ctest --test-dir build/windows` runs the `.exe` files on Windows. Unit tests: `test_windows_posix`,
+`test_windows_memory`, `test_overlay_state`, `test_host_clock`, `test_windows_input` (a virtual gamepad) and
+`test_audio_sink_sdl`. Boot tests, which need the ROM: `windows_boot_title` and `windows_boot_mission` run headless;
+`windows_window_title` opens both windows with sound and takes their pictures, and is only added when ANGLE's DLLs are
+in the build folder. The other tests are not built for Windows.
 
 ### Menu tests (label `menus`)
 
@@ -271,6 +280,7 @@ Each `test_<tool>.py` beside a tool is that tool's own test and runs under CTest
 | `gen_stubs.py` | Build step: stubs for missing functions and definitions for `port/src/data_symbols.tsv` |
 | `gen_milestones.py` | Build step: the list of milestone names, from the source |
 | `gen_data_symbols.py` | Build `data_symbols.tsv` rows from the matching build's ELF |
+| `sky_tuner/` | Make and check a new sky for a level: [`sky_tuner.md`](sky_tuner.md) |
 | `undefined_symbols.py` | Regenerate or check [`undefined_symbols.md`](undefined_symbols.md): `python3 tools/port/undefined_symbols.py build/native` |
 | `recomp_funcs.py` | Recompile named functions of the matching build with N64Recomp, for the difftests |
 | `rsp_replay.py` | Build the local replay of the original audio microcode |

@@ -8,6 +8,7 @@
 
 enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
 enum { RS64_IDLE_POLL, RS64_IDLE_TICK, RS64_IDLE_SLEEP, RS64_IDLE_SWAP };
+enum { RS64_EVENT_NONE, RS64_EVENT_QUIT, RS64_EVENT_MAIN, RS64_EVENT_BOTTOM, RS64_EVENT_CLOSE_BOTTOM };
 
 typedef int (*Rs64BottomLatest)(Rs64BottomState *out);
 typedef void (*Rs64BottomBuild)(const Rs64BottomState *s, Rs64GfxFrame *f);
@@ -35,6 +36,8 @@ void rs64_present_surface_lost(void);
 void rs64_present_surface_restored(void);
 int rs64_present_surface_ok(void);
 void rs64_present_window_event(int event);
+int rs64_present_event_goes_to(unsigned int type, int event, unsigned int id, unsigned int main_id,
+                               unsigned int bottom_id);
 void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh);
 float rs64_widescreen_aspect(int wide, int drawable_w, int drawable_h);
 void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw, int *vh);

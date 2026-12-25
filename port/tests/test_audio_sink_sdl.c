@@ -20,7 +20,6 @@ static int done;
 
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
-#include "fixtures.h"
 
 void rs64_ai_set_sink(void (*s)(const u8 *bytes, u32 size, u32 rate)) {
     sink = s;
@@ -48,7 +47,7 @@ TEST(pause_queues_sound_without_waiting_for_the_mixer) {
     pthread_create(&t, NULL, ai_while_android_holds_the_mixer, NULL);
     pthread_detach(t);
     for (i = 0; i < 100 && !__atomic_load_n(&done, __ATOMIC_SEQ_CST); i++) {
-        sleep_ms(10);
+        SDL_Delay(10);
     }
     check(__atomic_load_n(&done, __ATOMIC_SEQ_CST),
           "sound from the game and a second pause do not wait for the mixer SDL holds while the app is paused");

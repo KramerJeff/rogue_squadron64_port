@@ -99,6 +99,7 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_WATER_MARK 0x00575403u
 #define RS64_CAST_MARK 0x00575404u
 #define RS64_MODEL_MARK 0x00575405u
+#define RS64_SKY_MARK 0x00575406u
 #define RS64_WHOLE_MARK 0x00575410u
 #define RS64_WHOLE_TINT_MARK 0x00575411u
 #define RS64_WHOLE_LIGHT_MARK 0x00575414u
@@ -143,6 +144,8 @@ void rs64_water_origin(float x, float z);
 void rs64_water_picture_list(unsigned int list, const unsigned short *map, unsigned int count, float at);
 unsigned int rs64_water_mark(int level);
 int rs64_water_height(const signed char *heights, unsigned int point);
+void rs64_sky_tick(float dt);
+int rs64_sky_word(unsigned int *time);
 void rs64_land_load(int level, const unsigned short *map, const void *tiles, int width, int height, float scale, float base,
                     float x, float z);
 void rs64_sun_latch(void);

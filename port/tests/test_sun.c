@@ -62,6 +62,57 @@ TEST(a_picture_without_a_sun_says_off) {
     check(!rs64_sun_hides_flat(1, at), "the flat shadow stays");
 }
 
+static void sky(int on) {
+    rs64_sky_set(on);
+    rs64_sun_latch();
+}
+
+TEST(a_sky_needs_the_camera_but_no_shadows) {
+    static const float at[3] = {10, 0, 40};
+    static int player;
+    sky(1);
+    check(look(RS64_SUN_OFF, 1, down) == RS64_SUN_WORDS, "the sky alone sends every word");
+    check(!rs64_sun_hides_flat(1, at), "the flat shadows stay");
+    rs64_sun_submit(&player, 1, "xwing");
+    rs64_sun_object(&player);
+    rs64_sun_drawn(0, 1, 0, 0);
+    check(!rs64_sun_casts(0, 0), "nothing casts");
+    sky(0);
+    check(look(RS64_SUN_OFF, 1, down) == 0, "without it there are no words");
+}
+
+TEST(a_sky_without_a_usable_light_still_gets_the_camera) {
+    static const float level[3] = {3, 0.01f, 4};
+    static const float at[3] = {10, 0, 40};
+    sky(1);
+    check(look(RS64_SUN_ALL, 1, level) == RS64_SUN_WORDS, "a light along the ground");
+    check(words[15] == 2, "the last word says camera only");
+    check(word(9) == -10 && word(12) < 0 && word(13) < -0.3f && word(14) < 0, "the light is lifted towards its own side");
+    check(!rs64_sun_hides_flat(1, at), "the flat shadow stays");
+    check(look(RS64_SUN_ALL, 1, NULL) == RS64_SUN_WORDS && word(13) < -0.3f, "no light at all");
+    check(look(RS64_SUN_ALL, 0, down) == 1, "a menu still says off");
+    sky(0);
+}
+
+TEST(the_sky_clock_runs_with_the_game) {
+    u32 first;
+    u32 later;
+    float a;
+    float b;
+    sky(0);
+    check(!rs64_sky_word(&first), "off sends no time");
+    rs64_sky_set(1);
+    check(!rs64_sky_word(&first), "a change waits for the next frame");
+    rs64_sun_latch();
+    check(rs64_sky_word(&first), "on sends the time");
+    rs64_sky_tick(0.5f);
+    rs64_sky_word(&later);
+    memcpy(&a, &first, sizeof(a));
+    memcpy(&b, &later, sizeof(b));
+    check(near(b - a, 0.5f), "half a second later");
+    sky(0);
+}
+
 TEST(flat_shadows_go_only_where_the_sun_draws_one) {
     static const float close[3] = {10, 0, 40};
     static const float far[3] = {10, 0, 75};
