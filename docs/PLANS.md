@@ -264,7 +264,7 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun` and `look_land`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun`, `look_sky` and `look_land`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -468,6 +468,10 @@ for this item. Left over:
 - **Risk:** medium: easy to make the land look muddy. Tuned per level, off where it does not help. **Size:** M.
 
 #### 7. Sky: sun, flare and smooth gradient
+
+**Partly built (2026-12-24):** Barkhesh has a new sky with moving clouds and a sun, tuned by the owner (SKY on the LOOK
+page), and since 2026-12-25 Mos Eisley, Nonnah and both Kessel levels have one. Other levels follow once the owner has tuned them ([`port/sky_tuner.md`](port/sky_tuner.md)). The lens flare is not
+built.
 
 - **Player sees:** a sun disc where the light comes from, a soft lens flare and glare when looking toward it, and sky
   gradients without bands.

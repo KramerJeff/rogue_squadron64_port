@@ -34,6 +34,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->scene_end = 0;
     f->water_view_count = 0;
     f->sun.on = 0;
+    f->sky = 0;
     f->cast_count = 0;
     f->cast_vertex_count = 0;
     f->model_count = 0;

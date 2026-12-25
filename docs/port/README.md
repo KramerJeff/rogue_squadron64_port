@@ -59,6 +59,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`f5_microcode.md`](f5_microcode.md) | The Factor 5 graphics microcode: command formats and what the renderer draws for each |
 | [`f5_audio_microcode.md`](f5_audio_microcode.md) | The Factor 5 audio microcode: the parameter block and voice records the mixer reads |
 | [`hd_pack.md`](hd_pack.md) | HD texture packs: format, backdrops, adding wider backdrops, the MENU ART setting, sky tiles that meet |
+| [`sky_tuner.md`](sky_tuner.md) | How to tune a new sky for a level and put it in the game |
 | [`thor_app.md`](thor_app.md) | The Android app: building and installing it, what the Thor showed, and the owner's device checks |
 | [`terrain_tuner.md`](terrain_tuner.md) | The slider page for tuning each level's ground, and how its settings get into the game |
 | [`thor_display_probe.md`](thor_display_probe.md) | What the probe app showed about the Thor's two displays |

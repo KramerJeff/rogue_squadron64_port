@@ -129,6 +129,8 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_CLOCK_SPEED=<1-16>` | Desktop only: run video, audio and game time this many times faster than the real clock (see [`testing.md`](testing.md)) |
 | `RS64_DRAW_SURVEY=1\|paint` | Debug: print what kinds of draws make up each picture; `paint` also colours them |
 | `RS64_EXTRA_TRIANGLES=<1-20000>` | Debug: draw a made-up mesh of this many triangles over each mission frame, through the normal drawing path, to time it with `RS64_PERF=1`. A bad count exits 1 |
+| `RS64_SKY_LOOK=<file>` | Debug: at SKY REAL, give every level the sky in this settings file ([`sky_tuner.md`](sky_tuner.md)) |
+| `RS64_SKY_SHOTS=<dir>` | Debug: write pictures of the sky for the sky tuner and stop. `RS64_SKY_FROM`, `RS64_SKY_EVERY`, `RS64_SKY_COUNT`, `RS64_SKY_NAME`, `RS64_SKY_BODY` and `RS64_SKY_PARTS` say which |
 | `RS64_STATIC_MODELS=1` | Debug: draw the game's opaque meshes as models kept in GPU buffers, built from the game's own data at run time. The picture should be the same. Prints how many at exit. With `RS64_EXTRA_TRIANGLES` the made-up mesh is one stored model |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
 | `RS64_LAND_LOOK=<file>` | Debug: draw the ground of every level with the settings in this file from the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). A bad file exits 1 |

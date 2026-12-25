@@ -158,6 +158,23 @@ def check_glow(off, soft, strong):
     check_kept("radar ring", off, strong, range(width * 2 // 3, width), range(height // 3), is_red)
 
 
+def check_new_sky(n64, real):
+    height = n64[1]
+    share = changed_share(n64, real)
+    top = changed_share((n64[0], height // 3, n64[2]), real)
+    print(f"sky: {share:.2f} of the picture and {top:.2f} of its top changed")
+    if top < GRADED_SHARE or share > 0.9:
+        raise SystemExit("the sky is not new, or more than the sky changed")
+    check_kept("radar ring", n64, real, range(n64[0] * 2 // 3, n64[0]), range(height // 3), is_red, RING_EDGE_STEPS)
+
+
+def check_old_sky(n64, real):
+    share = changed_share(n64, real)
+    print(f"sky: {share:.3f} of a level without a new sky changed")
+    if share > 0:
+        raise SystemExit("a level without a new sky changed")
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
@@ -172,6 +189,10 @@ def main(kind, *paths):
         check_land(*images)
     elif kind == "glow":
         check_glow(*images)
+    elif kind in ("sky_0", "sky_1", "sky_2", "sky_8", "sky_9"):
+        check_new_sky(*images)
+    elif kind == "sky_3":
+        check_old_sky(*images)
     elif kind == "differ":
         check_differ(*images)
     else:

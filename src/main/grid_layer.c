@@ -255,6 +255,7 @@ void updateWaterWaves(f32 dt) {
     u8 *bot0;  /* tile 2 */
     u8 *bot1;  /* tile 3 */
 
+    rs64_sky_tick(dt);
     if (gWaterEnabled == 0) {
         return;
     }

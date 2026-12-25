@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sky tuner</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#11161b;color:#dfe6ea;font:15px/1.45 system-ui,sans-serif}
+header{padding:16px 16px 8px}h1{font-size:21px;margin:0}header p{margin:2px 0 0;color:#a9b6bf;max-width:80ch}
+main{display:grid;gap:16px;padding:8px 16px 40px;grid-template-columns:minmax(0,1fr)}
+button:disabled{opacity:.4;cursor:default}
+.stage{position:sticky;top:0;background:#11161b;padding:6px 0;z-index:2;align-self:start}
+.view{position:relative;touch-action:pan-y;cursor:ew-resize;user-select:none}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;background:#000}
+.line{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.tag{position:absolute;bottom:8px;padding:1px 8px;border-radius:4px;background:#000b;font-size:12px;pointer-events:none}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+button{font:inherit;font-size:14px;background:#24303a;color:inherit;border:1px solid #3a4a57;border-radius:5px;padding:4px 11px;cursor:pointer}
+select{font:inherit;font-size:14px;background:#24303a;color:inherit;border:1px solid #3a4a57;border-radius:5px;padding:5px 8px;max-width:100%}
+button[aria-pressed=true]{background:#7fc4ea;color:#0b1014;border-color:#7fc4ea}
+:focus-visible{outline:2px solid #7fc4ea;outline-offset:2px}
+h2{font-size:15px;margin:16px 0 4px;padding-top:10px;border-top:1px solid #2a363f}h2:first-child{margin-top:0;border:0;padding-top:0}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 48px;gap:10px;align-items:center;min-height:32px}
+.row.off{opacity:.4}.row output{text-align:right;font-variant-numeric:tabular-nums;color:#a9b6bf;font-size:13px}
+input[type=range]{width:100%;accent-color:#7fc4ea}input[type=checkbox]{width:18px;height:18px;accent-color:#7fc4ea;justify-self:start}
+input[type=color]{width:56px;height:26px;padding:0;border:1px solid #3a4a57;border-radius:4px;background:none}
+textarea{width:100%;height:110px;background:#0b1014;color:#cfe0ea;border:1px solid #3a4a57;border-radius:5px;font:12px/1.4 ui-monospace,monospace;padding:8px}
+.note{color:#a9b6bf;font-size:13px;margin:4px 0}#err{color:#ffb4a8}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 340px}.stage{top:0}}
+</style></head><body>
+<header><h1 id="title"></h1><p>Real game frames with the new sky drawn live. Drag across the picture to compare. The radar and lives are left out so they don't cover the sky.</p></header>
+<main><div class="stage"><div class="bar" style="margin:0 0 8px"><button id="prev" aria-label="Previous level">&larr;</button><select id="level" aria-label="Level"></select><button id="next" aria-label="Next level">&rarr;</button><span class="note" id="state"></span></div><div class="view"><canvas id="c" width="1280" height="720"></canvas><div class="line"></div><span class="tag" style="left:8px" id="tl">Today</span><span class="tag" style="right:8px" id="tr">New</span></div>
+<div class="bar" id="views"></div><div class="bar"><button id="play">Pause clouds</button><button id="fast" aria-pressed="false">8x speed</button><button id="sharp" aria-pressed="false">Sharp</button><button id="reset">Reset this level</button></div><p id="err" role="alert"></p></div>
+<div><h2>Start from another level</h2><p class="note">Copies that level's clouds and movement. This level keeps its own colours and sun.</p><div class="bar"><select id="from" aria-label="Level to copy clouds from"></select><button id="take">Copy clouds</button></div><h2>Controls</h2><div id="panel"></div><h2>Your settings</h2><p class="note">Every level is saved as you go. When you're done, press Copy all levels and paste the text into the chat. To bring settings back, paste them here and press Load.</p><textarea id="out" aria-label="Settings" spellcheck="false"></textarea><div class="bar"><button id="copy">Copy all levels</button><button id="copyone">Copy this level</button><button id="load">Load</button><span class="note" id="said" role="status"></span></div></div></main>
+<script>
+const LEVELS=/*DATA*/;
+const P=/*PARAMS*/;
+const SKY=/*SKY*/;
+const $=i=>document.getElementById(i),ps=P.filter(p=>p.id),key=n=>"rs64-skies-"+n;
+const keep=(k,x)=>{try{localStorage[k]=x}catch(e){}},kept=k=>{try{return localStorage[k]}catch(e){}};
+const defs=L=>Object.fromEntries(ps.map(p=>[p.id,structuredClone(L.start[p.id]??p.def)]));
+const take=(s,o)=>{if(!o.WISP_COLOUR&&o.CLOUD_LIGHT)o={...o,WISP_COLOUR:o.CLOUD_LIGHT};for(const p of ps){const x=o[p.id];if(p.colour?Array.isArray(x)&&x.length==3&&x.every(Number.isFinite):Number.isFinite(x))s.v[p.id]=x}
+ if(typeof o.SHOW_OWN=="boolean")s.own=o.SHOW_OWN};
+const skies={};
+for(const L of LEVELS){const s=skies[L.level]={v:defs(L),own:true};try{take(s,JSON.parse(kept(key(L.level))||"{}"))}catch(e){}}
+const wanted=+(kept("rs64-skies-level")??-1);
+let D=LEVELS.find(L=>L.level==wanted)||LEVELS[0],S=skies[D.level];
+const tuned=L=>{const s=skies[L.level];return !s.own||JSON.stringify(s.v)!=JSON.stringify(defs(L))};
+const hex=c=>"#"+c.map(x=>Math.round(Math.min(1,Math.max(0,x))*255).toString(16).padStart(2,"0")).join("");
+const un=h=>[1,3,5].map(i=>+(parseInt(h.substr(i,2),16)/255).toFixed(3));
+let rows={};
+function controls(){rows={};$("panel").replaceChildren();
+for(const p of P){
+ if(p.group){const h=document.createElement("h2");h.textContent=p.group;$("panel").append(h);
+  if(p.group=="Sun"){const n=document.createElement("p");n.className="note";n.textContent=D.own=="suns"?"This level already has its own suns.":(D.own=="moon"?"The original sky has a moon but no sun.":"The original sky has no separate sun.")+(D.low?" The level's light comes from below or near the horizon, so the sun's place is a guess.":"");$("panel").append(n);
+   if(D.own){const r=document.createElement("label");r.className="row";r.innerHTML='<span>Show original '+D.own+'</span><input type="checkbox"><output></output>';r.children[1].checked=S.own;r.children[1].onchange=e=>{S.own=e.target.checked;changed()};rows.OWN=r;$("panel").append(r)}}continue}
+ if(D.own=="suns"&&p.id=="SUN")continue;
+ if(D.own=="suns"&&p.sun)continue;
+ const r=document.createElement("label");r.className="row";const s=document.createElement("span");s.textContent=p.label;
+ const i=document.createElement("input"),o=document.createElement("output");
+ i.type=p.check?"checkbox":p.colour?"color":"range";if(i.type=="range"){i.min=p.min;i.max=p.max;i.step=p.step}
+ i.oninput=()=>{S.v[p.id]=p.check?+i.checked:p.colour?un(i.value):+i.value;changed()};r.append(s,i,o);rows[p.id]=r;$("panel").append(r)}}
+const sky=L=>({level:L.level,...skies[L.level].v,HAZE:L.scenes[0].haze,HORIZON:L.horizon,...(L.own?{SHOW_OWN:skies[L.level].own}:{})});
+const store=L=>keep(key(L.level),tuned(L)?JSON.stringify(sky(L)):"");
+const label=L=>L.name+(tuned(L)?" (changed)":L.kept?" (saved)":"");
+const every=()=>JSON.stringify({levels:LEVELS.map(L=>({...sky(L),CHANGED:tuned(L)}))});
+function changed(){const v=S.v;for(const p of ps){const r=rows[p.id];if(!r)continue;const i=r.children[1];if(p.check)i.checked=!!v[p.id];else if(p.colour)i.value=hex(v[p.id]);else{i.value=v[p.id];r.children[2].textContent=+(+v[p.id]).toFixed(2)}
+  if(p.sun){r.classList.toggle("off",!v.SUN);i.disabled=!v.SUN}}
+ if(rows.OWN)rows.OWN.children[1].checked=S.own;$("out").value=JSON.stringify(sky(D));store(D);
+ $("level").selectedOptions[0].textContent=label(D);$("state").textContent=LEVELS.filter(tuned).length+" of "+LEVELS.length+" changed";dirty=true}
+const copy=async t=>{$("out").value=t;$("out").select();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){try{ok=document.execCommand("copy")}catch(e){}}$("said").textContent=ok?"Copied.":"Selected: press Ctrl+C."};
+$("copy").onclick=()=>copy(every());$("copyone").onclick=()=>copy(JSON.stringify(sky(D)));
+$("load").onclick=()=>{let o;try{o=JSON.parse($("out").value)}catch(e){}
+ if(!o||typeof o!="object"){$("said").textContent="That isn't valid settings text.";return}
+ if(Array.isArray(o.levels)){let n=0;for(const x of o.levels){const L=LEVELS.find(L=>L.level===x?.level);if(L){take(skies[L.level],x);store(L);n++}}
+  for(const q of $("level").options)q.textContent=label(LEVELS[q.index]);$("said").textContent="Loaded "+n+" levels."}
+ else{take(S,o);$("said").textContent=o.level!==undefined&&o.level!==D.level?"Loaded from another level.":"Loaded."}
+ changed()};
+$("reset").onclick=()=>{S.v=defs(D);S.own=true;changed()};
+$("take").onclick=()=>{const from=skies[$("from").value].v;let on=false;for(const p of P){if(p.group)on=p.group=="Clouds"||p.group=="Movement";else if(on)S.v[p.id]=structuredClone(from[p.id])}changed()};
+let load=()=>{},leave=()=>{},dirty=true,scene=0,cut=.35,play=true,fast=false,time=0,last=0;
+const g=$("c").getContext("webgl2",{preserveDrawingBuffer:true});
+if(!g)$("err").textContent="This browser can't draw the live sky (WebGL 2 is missing).";
+else{
+const FS=`#version 300 es
+precision highp float;precision highp int;
+uniform sampler2D raw,black,through,bodyblack,bodythrough;uniform mat3 cam;uniform vec3 sunDir,P_HAZE,gs,gl;uniform vec4 curve;uniform float P_HORIZON,night,graded,body,T,cut;uniform vec2 eye,size;
+${ps.map(p=>`uniform ${p.colour?"vec3":"float"} P_${p.id};`).join("\n")}
+out vec4 o;
+${SKY}
+vec3 grade(vec3 c){if(graded<.5)return c;vec3 v=pow(c,vec3(curve.z));vec3 q=v+(v*v*(3.-2.*v)-v)*curve.x;float l=dot(q,vec3(.2126,.7152,.0722));vec3 t=mix(gs,gl,smoothstep(.1,.8,l));t=mix(t,vec3(1.),curve.w*smoothstep(-.05,.2,c.b-c.r));vec3 r=clamp((l+(q-l)*curve.y)*t,0.,1.);float b=max(c.r,max(c.g,c.b));return mix(c,r,night>0.?smoothstep(.25*night,night,b):1.);}
+void main(){vec2 uv=gl_FragCoord.xy/size;vec2 tx=vec2(uv.x,1.-uv.y);
+if(uv.x<cut){o=vec4(grade(texture(raw,tx).rgb),1.);return;}
+vec3 b=texture(black,tx).rgb,k=texture(through,tx).rgb;vec3 c=b;
+if(max(k.r,max(k.g,k.b))>.004){vec3 d=normalize(cam*vec3(uv*2.-1.,1.));vec3 s=sky_colour(d,sunDir,eye,T);c=b+s*k;
+if(body>.5)c=mix(c,texture(bodyblack,tx).rgb+s*texture(bodythrough,tx).rgb,1.-sk_cover);}
+o=vec4(grade(clamp(c,0.,1.)),1.);}`;
+const VS=`#version 300 es
+void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}`;
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(x));return x};
+let pr;try{pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,VS));g.attachShader(pr,sh(g.FRAGMENT_SHADER,FS));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr))}catch(e){$("err").textContent="The sky couldn't be drawn: "+e.message;pr=null}
+if(pr){g.useProgram(pr);g.bindVertexArray(g.createVertexArray());const U=n=>g.getUniformLocation(pr,n);
+const names=["raw","black","through","bodyblack","bodythrough"];names.forEach((n,i)=>g.uniform1i(U(n),i));
+const tex=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const t=g.createTexture();g.activeTexture(g.TEXTURE7);g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,i);for(const q of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,q,g.LINEAR);for(const q of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,q,g.CLAMP_TO_EDGE);ok(t)};i.onerror=()=>no(Error("a picture is broken"));i.src=src});
+let sharp=false,cost=0;
+const size=()=>{const w=sharp?1280:640;$("c").width=w;$("c").height=w*9/16;dirty=true};size();
+window.renderAt=(t,s)=>{time=t;if(s!==undefined)scene=s;play=false;paint()};
+function paint(){const s=D.scenes[scene],v=S.v;if(!s.t)return;const c=$("c");g.viewport(0,0,c.width,c.height);
+ names.forEach((n,i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,s.t[n]||s.t.black)});
+ g.uniformMatrix3fv(U("cam"),false,s.cam);g.uniform3fv(U("sunDir"),s.sun);g.uniform3fv(U("P_HAZE"),s.haze);g.uniform2f(U("eye"),s.eye[0],s.eye[2]);g.uniform2f(U("size"),c.width,c.height);
+ g.uniform1f(U("T"),time);g.uniform1f(U("P_HORIZON"),D.horizon);g.uniform1f(U("cut"),cut);g.uniform1f(U("body"),s.body&&S.own?1:0);g.uniform1f(U("graded"),s.grade?1:0);
+ if(s.grade){g.uniform4fv(U("curve"),s.grade.curve);g.uniform3fv(U("gs"),s.grade.shadow);g.uniform3fv(U("gl"),s.grade.light);g.uniform1f(U("night"),s.grade.night)}
+ for(const p of ps)p.colour?g.uniform3fv(U("P_"+p.id),v[p.id]):g.uniform1f(U("P_"+p.id),v[p.id]);
+ g.drawArrays(g.TRIANGLES,0,3);dirty=false}
+const drop=L=>{for(const s of L.scenes){for(const x of Object.values(s.t||{}))g.deleteTexture(x);delete s.t}};
+load=async L=>{delete document.body.dataset.ready;try{for(const s of L.scenes){const t={};for(const n of names)if(s[n])t[n]=await tex(s[n]);s.t=t;if(D!==L){drop(L);return}dirty=true}
+  $("err").textContent="";document.body.dataset.ready=L.level}catch(e){$("err").textContent=e.message}};
+leave=drop;
+const loop=n=>{const dt=Math.min(.2,(n-last)/1000);last=n;if(play&&!document.hidden){time+=dt*(fast?8:1);if(n-cost>45){cost=n;dirty=true}}if(dirty&&!document.hidden)paint();requestAnimationFrame(loop)};requestAnimationFrame(loop);
+$("sharp").onclick=e=>{sharp=!sharp;e.target.setAttribute("aria-pressed",sharp);size()}}}
+function open(L){leave(D);D=L;S=skies[L.level];scene=0;time=L.scenes[0].time;keep("rs64-skies-level",L.level);
+ $("title").textContent=L.name+": sky tuner";$("level").value=L.level;$("said").textContent="";
+ $("prev").disabled=L==LEVELS[0];$("next").disabled=L==LEVELS.at(-1);
+ $("views").replaceChildren(...L.scenes.map((s,i)=>{const b=document.createElement("button");b.textContent="View "+(i+1);b.setAttribute("aria-pressed",i==0);b.onclick=()=>{scene=i;dirty=true;[...$("views").children].forEach((x,j)=>x.setAttribute("aria-pressed",j==i))};return b}));
+ const others=LEVELS.filter(o=>o!=L),was=$("from").value;$("from").replaceChildren(...others.map(o=>new Option(o.name,o.level)));
+ $("from").value=(others.find(o=>o.level==was)||others.find(o=>o.kept)||others[0])?.level;$("take").disabled=!others.length;
+ controls();changed();load(L)}
+for(const L of LEVELS)$("level").append(new Option(label(L),L.level));
+$("level").onchange=e=>open(LEVELS.find(L=>L.level==e.target.value));
+const step=n=>open(LEVELS[LEVELS.indexOf(D)+n]);$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("play").onclick=()=>{play=!play;$("play").textContent=play?"Pause clouds":"Play clouds"};
+$("fast").onclick=()=>{fast=!fast;$("fast").setAttribute("aria-pressed",fast)};
+const view=document.querySelector(".view"),line=()=>{document.querySelector(".line").style.left=`calc(${cut*100}% - 1px)`;$("tl").hidden=cut<.1;$("tr").hidden=cut>.92;dirty=true};
+const mv=e=>{const b=view.getBoundingClientRect();cut=Math.min(1,Math.max(0,(e.clientX-b.left)/b.width));if(cut<.02)cut=0;if(cut>.98)cut=1;line()};
+view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);mv(e)};view.onpointermove=e=>{if(e.buttons)mv(e)};line();open(D);
+</script></body></html>
