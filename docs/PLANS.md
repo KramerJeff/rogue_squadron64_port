@@ -263,7 +263,7 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine` and `look_sun`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun` and `look_land`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 

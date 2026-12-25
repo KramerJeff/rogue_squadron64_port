@@ -1008,3 +1008,9 @@ so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/gles/msaa.c`, `egl.c` | `rs64_gles_context_lost` also forgets the multisampled framebuffer | with ANTI-ALIASING on, the new context kept using the old one's framebuffer name, so the game picture was black until the setting or the picture size changed | `test_gles_rebuild` (`context_loss_rebuilds_the_anti_aliased_picture`) |
+
+## Ground heights for the terrain look (2026-12-24)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/terrain_grid_raster.c` | `load_level_hmp` calls `rs64_land_load` with the level's tiles | the renderer needs the heights to light the ground | `test_land`, `look_land` |

@@ -147,6 +147,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 11 and 18, not the HUD, other levels or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
+| `look_land` | TERRAIN at DETAIL changes the ground on level 0, and the sky and the radar keep their colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |

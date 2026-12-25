@@ -338,6 +338,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
+| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `model.c` | The GPU buffers of static models, and their place in the picture |
 | `scale.c` | Scaling rules for sizes above 320x240 |
@@ -580,6 +581,7 @@ command line overrides a setting for that run and is not written back.
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
+| `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 

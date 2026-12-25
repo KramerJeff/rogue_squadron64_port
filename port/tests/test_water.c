@@ -172,3 +172,13 @@ TEST(time_runs_with_the_game) {
     check(rs64_water_view(0) == NULL, "no mark, no view");
 }
 
+
+TEST(the_terrain_can_ask_where_the_water_is) {
+    rs64_water_mark_always(1);
+    start(RS64_WATER_N64);
+    waves(0, 0.3f, 0.7f);
+    check(rs64_water_mark(3) != 0 && rs64_water_view(rs64_water_mark(3))->mode == RS64_WATER_N64, "N64 water is marked too");
+    rs64_water_mark_always(0);
+    start(RS64_WATER_N64);
+    check(rs64_water_mark(3) == 0, "and is not once it is off");
+}

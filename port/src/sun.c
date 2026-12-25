@@ -10,6 +10,8 @@
 
 static int wanted;
 static int mode;
+static int camera_wanted;
+static int camera_on;
 static int in_view;
 static int placed;
 static float centre[3];
@@ -22,7 +24,12 @@ void rs64_sun_set(int new_mode) {
     __atomic_store_n(&wanted, new_mode, __ATOMIC_RELAXED);
 }
 
+void rs64_sun_camera_set(int on) {
+    __atomic_store_n(&camera_wanted, on != 0, __ATOMIC_RELAXED);
+}
+
 void rs64_sun_latch(void) {
+    camera_on = __atomic_load_n(&camera_wanted, __ATOMIC_RELAXED);
     mode = __atomic_load_n(&wanted, __ATOMIC_RELAXED);
     placed = 0;
     in_view = in_view && mode != RS64_SUN_OFF;
@@ -41,6 +48,14 @@ static int towards_sun(const float *light, float out[3]) {
     return 1;
 }
 
+static void lifted_light(const float *light, float out[3]) {
+    float flat = light == NULL ? 0.0f : sqrtf(light[0] * light[0] + light[2] * light[2]);
+
+    out[0] = flat > 0.0f ? -light[0] / flat * 0.94f : 0.55f;
+    out[1] = flat > 0.0f ? -0.342f : -0.64f;
+    out[2] = flat > 0.0f ? -light[2] / flat * 0.94f : 0.54f;
+}
+
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) {
     float f[RS64_SUN_WORDS - 1];
     float middle[3];
@@ -48,7 +63,7 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     int i;
     int j;
 
-    if (mode == RS64_SUN_OFF) {
+    if (mode == RS64_SUN_OFF && !camera_on) {
         return 0;
     }
     out[0] = 0;
@@ -57,10 +72,13 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     }
     lit = towards_sun(light, &f[12]);
     if (!placed) {
-        in_view = lit;
+        in_view = lit && mode != RS64_SUN_OFF;
     }
     if (!lit) {
-        return 1;
+        if (!camera_on) {
+            return 1;
+        }
+        lifted_light(light, &f[12]);
     }
     for (i = 0; i < 3; i++) {
         middle[i] = camera[2][i] * RS64_SUN_AHEAD;
@@ -75,7 +93,7 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
         placed = 1;
     }
     memcpy(out, f, sizeof(f));
-    out[RS64_SUN_WORDS - 1] = 1;
+    out[RS64_SUN_WORDS - 1] = lit ? RS64_SUN_FULL : RS64_SUN_CAMERA_ONLY;
     return RS64_SUN_WORDS;
 }
 

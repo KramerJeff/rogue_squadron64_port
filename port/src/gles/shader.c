@@ -5,6 +5,7 @@
 
 #include "gles.h"
 #include "model.h"
+#include "land.h"
 #include "sun.h"
 #include "water.h"
 #include "../settings.h"
@@ -17,7 +18,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, model;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model;
 } Key;
 
 typedef struct {
@@ -182,16 +183,18 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "uniform sampler2D u_tex1;\n"
                    "%s%s%s"
                    "out vec4 o;\n"
-                   "%s%s%s"
+                   "%s%s%s%s%s%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
                    "    vec4 t1 = %s;\n"
                    "%s"
                    "    vec4 c = vec4(0.0);\n",
-                   draw_block, real ? rs64_gles_water_block : "", k->sunlit ? rs64_gles_sun_block : "",
+                   draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land ? rs64_gles_sun_block : "",
                    k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
-                   k->sunlit ? rs64_gles_sun_fragment : "",
+                   k->sunlit ? rs64_gles_sun_fragment : k->land ? "in vec3 v_world;\n" : "",
+                   k->land ? k->textures > 0 ? "#define LAND_PICTURE\n" : "" : "",
+                   k->land ? rs64_gles_land_noise : "", k->land ? rs64_gles_land_fragment : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
                    k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0",
                    k->water != RS64_WATER_N64 ? "    t0 = t1 = mix(t0, t1, u_lod);\n" : "");
@@ -216,6 +219,10 @@ static void fragment_source(char *out, size_t size, const Key *k) {
     }
     if (real) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, water(c.rgb), smoothstep(0.0, 0.05, t0.b - t0.r));\n");
+    }
+    if (k->land) {
+        at += snprintf(out + at, size - at, "    c.rgb = %s;\n",
+                       k->land == RS64_LAND_WET ? "mix(land(c.rgb), c.rgb, smoothstep(0.0, 0.05, t0.b - t0.r))" : "land(c.rgb)");
     }
     if (k->sunlit == RS64_SUNLIT_OBJECT) {
         at += snprintf(out + at, size - at, "    c.rgb *= mix(vec3(0.62, 0.65, 0.74), vec3(1.0), sun_seen(1.0));\n");
@@ -322,6 +329,7 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_map"), RS64_GLES_SUN_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_depth"), RS64_GLES_SUN_DEPTH_UNIT);
+        RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_map"), RS64_GLES_LAND_UNIT);
     }
 }
 
@@ -339,11 +347,11 @@ static u32 hash(const Key *k) {
     return (u32)rs64_hash_bytes(0, k, sizeof(*k));
 }
 
-const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int smooth, int sunlit) {
+const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int smooth, int light) {
     Key k;
     u32 at;
     u32 probe;
-    char source[16384];
+    char source[24576];
     GLuint p;
 
     memset(&k, 0, sizeof(k));
@@ -356,7 +364,8 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     k.sharp = (u8)(sharp != 0);
     k.smooth = (u8)(smooth != 0);
     k.water = d->water;
-    k.sunlit = (u8)sunlit;
+    k.sunlit = (u8)(light % RS64_SUNLIT_KINDS);
+    k.land = (u8)(light / RS64_SUNLIT_KINDS);
     k.model = d->model != 0;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
@@ -370,7 +379,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     }
     fragment_source(source, sizeof(source), &k);
     rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
-    p = link(source, k.water == RS64_WATER_REAL, sunlit, k.model);
+    p = link(source, k.water == RS64_WATER_REAL, light, k.model);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);
         p = link(fallback_source, 0, 0, k.model);
