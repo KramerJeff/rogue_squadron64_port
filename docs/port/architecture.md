@@ -338,7 +338,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `egl.c` | Off-screen EGL contexts (surfaceless first, then a pbuffer) |
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
-| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights |
+| `land.c` | Bumps and relief light on the ground, from the map `port/src/land.c` makes of a level's heights and the grain picture `port/src/land_grain.c` makes |
 | `glow.c` | GLOW: the small picture of the lights and its blur. `draw_lights` in `draw.c` fills it, with the solid shapes joined and drawn black |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
 | `model.c` | The GPU buffers of static models, and their place in the picture |

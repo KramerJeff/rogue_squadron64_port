@@ -190,6 +190,33 @@ TEST(a_snowy_level_has_less_grain_and_the_same_relief) {
     level = 0;
 }
 
+TEST(a_steep_wall_gets_grain_up_and_down_it) {
+    int changes = 0;
+    int y;
+
+    ground(60);
+    scene();
+    frame.sun.world[0] = 0;
+    frame.sun.world[2] = 2;
+    frame.sun.world[5] = 2;
+    frame.sun.world[6] = 0;
+    frame.sun.world[12] = 4.25f;
+    render(pixels, 1);
+    for (y = 1; y < SIZE; y++) {
+        changes += abs(pixels[(y * SIZE + SIZE / 2) * 4] - pixels[((y - 1) * SIZE + SIZE / 2) * 4]) > 1;
+    }
+    checkf(changes > SIZE / 8, "%d changes up the wall", changes);
+}
+
+TEST(far_ground_has_no_grain) {
+    ground(0);
+    scene();
+    frame.sun.world[0] = frame.sun.world[6] = 40;
+    frame.sun.eye[1] = -3000;
+    render(pixels, 1);
+    checkf(varied(pixels) <= 2, "it is plain: %d", varied(pixels));
+}
+
 TEST(slopes_that_face_the_sun_are_brighter) {
     float towards;
     float away;
