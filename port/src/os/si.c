@@ -5,6 +5,7 @@
 #include <PR/os_pfs.h>
 #include <PR/os_motor.h>
 
+#undef errno
 #undef osMotorStart
 #undef osMotorStop
 

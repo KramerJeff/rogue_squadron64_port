@@ -81,6 +81,11 @@ static EGLDisplay surfaceless_display(void) {
 }
 
 int rs64_gles_offscreen_init(int width, int height) {
+#ifdef _WIN32
+    if (!rs64_windows_has_gl()) {
+        return NO_EGL;
+    }
+#endif
     if (display == EGL_NO_DISPLAY && !try_display(surfaceless_display(), 0, width, height) &&
         !try_display(eglGetDisplay(EGL_DEFAULT_DISPLAY), 1, width, height)) {
         return NO_EGL;

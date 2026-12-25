@@ -14,7 +14,8 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Quick start
 
-The build runs on Linux, or WSL on Windows (Ubuntu 24.04). Put your ROM at the root as `rogue_squadron.z64`, then:
+The build runs on Linux, or WSL on Windows (Ubuntu 24.04). A native Windows program can be built too
+([`docs/port/building.md`](docs/port/building.md)). Put your ROM at the root as `rogue_squadron.z64`, then:
 
 ```
 git submodule update --init
