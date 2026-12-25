@@ -131,6 +131,7 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_EXTRA_TRIANGLES=<1-20000>` | Debug: draw a made-up mesh of this many triangles over each mission frame, through the normal drawing path, to time it with `RS64_PERF=1`. A bad count exits 1 |
 | `RS64_STATIC_MODELS=1` | Debug: draw the game's opaque meshes as models kept in GPU buffers, built from the game's own data at run time. The picture should be the same. Prints how many at exit. With `RS64_EXTRA_TRIANGLES` the made-up mesh is one stored model |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
+| `RS64_LAND_LOOK=<file>` | Debug: draw the ground of every level with the settings in this file from the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). A bad file exits 1 |
 | `RS64_MISSION_STATE=<file>` | Debug: write the pad, random seed, object count and state hashes of every mission frame. Use with `--fixed-step` and compare two runs with `cmp` |
 | `RS64_MISSION_SLOW=<ms>` | Debug, with `RS64_MISSION_STATE`: add a varying delay to mission frames, to show that speed does not change the state |
 | `RS64_MISSION_EVENT=<frame>:count:<index>:<value>` or `<frame>:camera:<name>` | Debug: at a mission frame, set a mission counter or start a cutscene camera |
