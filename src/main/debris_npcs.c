@@ -1080,7 +1080,7 @@ struct UnkDatCamera {
 };
 
 struct UnkDatAttachOwner {
-    u8 pad00[8];
+    u8 pad00[offsetof(struct MeshInstance, flags)];
     u16 flags;
 };
 
@@ -1168,7 +1168,7 @@ struct UnkSfxMeshFlag {
 struct UnkSfxMesh {
     u8 pad00[0x10];
     struct UnkSfxMeshSub {
-        u8 pad00[0x18];
+        u8 pad00[offsetof(struct meshdef0_inner, two_floats) + sizeof(f32)];
         s32 glowFlags;
     } *rootNode;
 };
