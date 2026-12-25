@@ -145,7 +145,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
-| `look_grading` | Colour grading alone changes the scene of levels 0 to 12 and 18, not the HUD, other levels or a paused picture twice |
+| `look_grading` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
