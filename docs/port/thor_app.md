@@ -511,6 +511,15 @@ SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast 
 3. Look for shadows that pop in at the edges of the screen, crawl or flicker, or lie on top of one painted on the ground.
 4. Note AVG in FRAME TIMES at OFF and at ALL in the same place.
 
+TERRAIN (N64 or DETAIL) adds fine bumps and relief light to the ground; REMASTER uses DETAIL.
+
+### Owner check (terrain)
+
+1. Fly level 4 (Gerrard V) low over the hills, open LOOK and set TERRAIN to N64 and DETAIL. The ground changes behind the panel at once.
+2. Look at the ground on levels 2, 7 and 17, which are dark, and 11, 14 and 18, where the grain is turned down.
+3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
+4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.

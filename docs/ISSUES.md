@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (182 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (184 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -340,6 +340,7 @@ picture".
 | 179 | A replacement building can be split by the original's materials, so the original's state and texture commands are enough to draw it (Drawing models on the GPU, phase 3) | Fit the first replacement building in phase 4 | A replacement needs a texture or a render state the original does not have: the group must then carry its own |
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
+| 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; the Thor's speed is not measured | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
 
 ### Tables
 
@@ -414,6 +415,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
+| TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

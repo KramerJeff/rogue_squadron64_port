@@ -559,21 +559,35 @@ static int water_picture(Rs64GfxFrame *f, int like, int number) {
     return entry_texture(f, e, &t);
 }
 
-int rs64_gfx_bind_water(Rs64GfxFrame *f, Rs64GfxState *s) {
+static int water_number(const Rs64GfxState *s) {
     const Rs64WaterView *v = rs64_water_view(s->water);
-    Rs64GfxDraw *d = &s->draw;
-    const char *name;
+    const Rs64GfxDraw *d = &s->draw;
+    const char *name = v != NULL && d->texture_count > 0 && d->texture[0] >= 0 ? rs64_gfx_tmem_tag(d->tile[0].tmem) : NULL;
     int number;
     int from;
     int to;
     float mix;
 
-    if (v == NULL || v->mode == RS64_WATER_N64 || d->texture_count < 1 || d->texture[0] < 0) {
-        return 0;
-    }
-    name = rs64_gfx_tmem_tag(d->tile[0].tmem);
     if (name == NULL || sscanf(name, "data/level/tex/%d", &number) != 1 || number < 0 || number >= WATER_NUMBERS ||
         !rs64_water_fade(v, number, &from, &to, &mix)) {
+        return -1;
+    }
+    return number;
+}
+
+int rs64_gfx_over_water(const Rs64GfxState *s) {
+    return water_number(s) >= 0;
+}
+
+int rs64_gfx_bind_water(Rs64GfxFrame *f, Rs64GfxState *s) {
+    const Rs64WaterView *v = rs64_water_view(s->water);
+    Rs64GfxDraw *d = &s->draw;
+    int number = water_number(s);
+    int from;
+    int to;
+    float mix;
+
+    if (number < 0 || v->mode == RS64_WATER_N64 || !rs64_water_fade(v, number, &from, &to, &mix)) {
         return 0;
     }
     if (water_level != rs64_gfx_texture_tag_clears()) {

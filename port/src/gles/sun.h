@@ -10,13 +10,15 @@
 #define RS64_GLES_SUN_DEPTH_UNIT 3
 #define RS64_GLES_SUN_MAPS 2
 
-enum { RS64_SUNLIT_NONE, RS64_SUNLIT_GROUND, RS64_SUNLIT_OBJECT };
+enum { RS64_SUNLIT_NONE, RS64_SUNLIT_GROUND, RS64_SUNLIT_OBJECT, RS64_SUNLIT_KINDS = 8 };
 
 typedef struct {
     float world[16];
     float light[RS64_GLES_SUN_MAPS][16];
     float towards[4];
     float eye[4];
+    float land[4];
+    float land_detail[4];
 } Rs64SunConstants;
 
 extern const char rs64_gles_sun_block[];

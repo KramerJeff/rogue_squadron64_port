@@ -16,10 +16,15 @@ static int now;
 static float clock_time;
 static int wanted_mode;
 static int wanted_shine;
+static int wanted_mark;
 
 void rs64_water_set(int mode, int shine) {
     __atomic_store_n(&wanted_mode, mode, __ATOMIC_RELAXED);
     __atomic_store_n(&wanted_shine, shine, __ATOMIC_RELAXED);
+}
+
+void rs64_water_mark_always(int on) {
+    __atomic_store_n(&wanted_mark, on, __ATOMIC_RELAXED);
 }
 
 void rs64_water_reset(void) {
@@ -50,6 +55,7 @@ int rs64_water_waves(int slot, const u8 *heights, s32 level, float amplitude, fl
     clock_time += dt;
     v->mode = __atomic_load_n(&wanted_mode, __ATOMIC_RELAXED);
     v->shine = __atomic_load_n(&wanted_shine, __ATOMIC_RELAXED);
+    v->marked = v->mode != RS64_WATER_N64 || __atomic_load_n(&wanted_mark, __ATOMIC_RELAXED);
     v->time = clock_time;
     v->amplitude = amplitude;
     v->phase_x = phase_x;
@@ -135,7 +141,7 @@ void rs64_water_picture_list(u32 list, const u16 *map, u32 count, float at) {
 }
 
 u32 rs64_water_mark(int level) {
-    if (views[now].tiles == NULL || views[now].mode == RS64_WATER_N64) {
+    if (views[now].tiles == NULL || !views[now].marked) {
         return 0;
     }
     views[now].level = level;

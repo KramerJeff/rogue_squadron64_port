@@ -78,6 +78,7 @@ typedef struct Rs64GfxDraw {
     u8 water, water_view;
     float water_mix;
     u8 sunlit;
+    u8 wet;
     u32 model;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
@@ -241,6 +242,7 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile);
 int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxPictureView *out);
 void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
+int rs64_gfx_over_water(const Rs64GfxState *s);
 int rs64_gfx_bind_water(Rs64GfxFrame *f, Rs64GfxState *s);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
