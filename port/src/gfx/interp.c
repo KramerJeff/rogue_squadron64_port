@@ -112,6 +112,10 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             if (w0 == RS64_WATER_MARK) {
                 state.water = w1;
             }
+            if (w0 == RS64_SKY_MARK) {
+                f->sky = 1;
+                memcpy(&f->sky_time, &w1, sizeof(w1));
+            }
             if (w0 == RS64_CAST_MARK) {
                 state.casting = w1 != 0;
             }

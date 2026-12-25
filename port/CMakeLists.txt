@@ -494,6 +494,10 @@ add_test(NAME gen_milestones_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_milestones.py)
 add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
+add_test(NAME sky_tuner_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_shader_text.py)
+add_test(NAME sky_tuner_page
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_gather.py)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool
@@ -729,6 +733,8 @@ if(NOT ANDROID)
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(look_sun SCRIPT look_sun.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(look_sky SCRIPT look_sky.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE})
     foreach(sea 2 3 4 15)
         rs64_add_rom_test(look_water_${sea} SCRIPT look_water.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
             ARGS -DPYTHON=${Python3_EXECUTABLE} -DSEA=${sea})
@@ -769,7 +775,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
+    test_recomp_funcs sky_tuner_tool sky_tuner_page compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio
