@@ -154,6 +154,14 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |
 
+### Windows tests (`port/tests/windows.cmake`)
+
+`ctest --test-dir build/windows` runs the `.exe` files on Windows. Unit tests: `test_windows_posix`,
+`test_windows_memory`, `test_overlay_state`, `test_host_clock`, `test_windows_input` (a virtual gamepad) and
+`test_audio_sink_sdl`. Boot tests, which need the ROM: `windows_boot_title` and `windows_boot_mission` run headless;
+`windows_window_title` opens both windows with sound and takes their pictures, and is only added when ANGLE's DLLs are
+in the build folder. The other tests are not built for Windows.
+
 ### Menu tests (label `menus`)
 
 Scripted input through the real menus: `menus_bridge`, `menus_back`, `menus_passcode_letter`, `menus_mission_start`,

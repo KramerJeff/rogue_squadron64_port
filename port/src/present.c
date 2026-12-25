@@ -207,6 +207,8 @@ static int window_shown(int event) {
 
 static int window_open(void) {
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "rs64: no window: %s\n", SDL_GetError());
         return 0;
@@ -553,7 +555,7 @@ int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int paus
 static int has_display(void) {
 #ifndef RS64_HAVE_SDL2
     return 0;
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(_WIN32)
     return 1;
 #else
     const char *x = getenv("DISPLAY");

@@ -71,21 +71,28 @@ cmake --build build/native --clean-first
 
 `make` and the decomp's `Makefile` are not maintained in this repository and may no longer build a matching ROM.
 
-## Windows build (x86-64, no window yet)
+## Windows build (x86-64)
 
 The Windows program is built on Linux or in WSL, with clang and the MinGW-w64 toolchain:
 
 ```sh
 sudo apt install gcc-mingw-w64-x86-64-posix
-cmake -S port -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/windows.toolchain.cmake
+tools/port/fetch_sdl2.sh
+cmake -S port -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/windows.toolchain.cmake \
+    "-DRS64_ANGLE_DIR=/path/to/angle"
 cmake --build build/windows
 ctest --test-dir build/windows
 ```
 
-`build/windows/rs64.exe` runs on Windows without any other files but the ROM. From WSL, `ctest` starts the `.exe`
-files on Windows itself. So far it runs headless only: there is no window, sound output or gamepad (no SDL2 yet) and no
-picture (no `libEGL.dll` and `libGLESv2.dll` from ANGLE yet). The program looks for the two DLLs when it first draws.
-How the Windows code is laid out is in [`architecture.md`](architecture.md), "Windows".
+SDL2 is built into `rs64.exe`. Without its source the program has no window, sound or gamepad.
+
+Drawing needs ANGLE's `libEGL.dll` and `libGLESv2.dll` next to `rs64.exe`; the build copies them from `RS64_ANGLE_DIR`.
+Any 64-bit copy will do for development, such as the one in VS Code's program folder. The repository does not ship them
+yet. Without them the program says why there is no window and runs headless.
+
+To play, start `rs64.exe` on Windows with `--rom` and `--save-dir`, as on Linux ([`running.md`](running.md)). From WSL,
+`ctest` starts the `.exe` files on Windows itself. How the Windows code is laid out is in
+[`architecture.md`](architecture.md), "Windows".
 
 ## Android build (arm64)
 
@@ -119,6 +126,8 @@ command-line `rs64` keeps `--mission` and `--fixed-step`, to time a level on the
 | `RS64_OPTIMIZE` | `ON` | Game code at `-O2`, port code at `-O3`. `OFF` builds both at `-O0`, for debugging |
 | `RS64_PACING_LOG` | `OFF` | Android only: a `librs64.so` that logs when each frame reaches the screen. Never ship it |
 | `RS64_SDL2_ANDROID_DIR` | `build/sdl2/SDL2-2.30.12` | The SDL2 source tree that `librs64.so` is built against |
+| `RS64_ANGLE_DIR` | empty | Windows only: the folder with ANGLE's two DLLs |
+| `RS64_SDL2_DIR` | `build/sdl2/SDL2-2.30.12` | Windows only: the SDL2 source tree |
 | `RS64_GL_HEADERS` | `/usr/include` | Windows only: the folder with the Khronos `EGL`, `GLES2`, `GLES3` and `KHR` headers |
 | `RS64_N64RECOMP`, `RS64_N64RECOMP_INCLUDE` | `~/ppl-tools/N64Recomp-build/N64Recomp` | Where the difftests find N64Recomp |
 

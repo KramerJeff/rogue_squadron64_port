@@ -339,6 +339,7 @@ picture".
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
 | 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; on the Thor levels 1 and 2 take about 8.2 and 6.4 ms of GPU time a frame with TERRAIN at DETAIL, the other levels are not timed | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
+| 184 | A real gamepad works on Windows, with rumble, and the sound is clean (Windows build). Only a virtual pad was read, and the sound was counted, not listened to | Play a mission on a Windows PC with a pad and speakers | Buttons on the wrong action, no rumble, crackling |
 
 ### Tables
 

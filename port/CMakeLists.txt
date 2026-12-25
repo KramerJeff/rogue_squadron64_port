@@ -130,7 +130,9 @@ add_library(rs64_debug STATIC ${RS64_DEBUG_SOURCES})
 target_compile_options(rs64_debug PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_debug PRIVATE ${RS64_NATIVE_INCLUDES})
 
-if(NOT ANDROID)
+if(WIN32)
+    include(cmake/windows_sdl2.cmake)
+elseif(NOT ANDROID)
     find_package(SDL2 CONFIG)
 endif()
 
@@ -147,7 +149,7 @@ target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gles PRIVATE F3DEX_GBI)
 target_link_libraries(rs64_gles PUBLIC ${RS64_GLES_LIBS})
 
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT WIN32)
     find_package(SDL2 CONFIG)
 endif()
 

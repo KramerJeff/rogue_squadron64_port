@@ -10,7 +10,7 @@ set(ENV{RS64_CLOCK_SPEED} 8)
 set(ENV{RS64_AUDIO_STATS} 1)
 set(ENV{WSLENV} "RS64_CLOCK_SPEED:RS64_AUDIO_STATS:$ENV{WSLENV}")
 execute_process(
-    COMMAND "${RS64}" --rom rom.z64 --save-dir save --no-settings --headless --exit-at "${MILESTONE}" --timeout 90 ${args}
+    COMMAND "${RS64}" --rom rom.z64 --save-dir save --no-settings --exit-at "${MILESTONE}" --timeout 90 ${args}
     WORKING_DIRECTORY "${WORK}"
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
@@ -25,6 +25,14 @@ if("${err}" MATCHES "unimplemented:|crash:")
 endif()
 if(NOT "${err}" MATCHES "audio: musyx active 1")
     message(FATAL_ERROR "MusyX is not active")
+endif()
+foreach(picture title bottom)
+    if("${ARGS}" MATCHES "${picture}[.]png" AND NOT EXISTS "${WORK}/${picture}.png")
+        message(FATAL_ERROR "no ${picture} picture was written")
+    endif()
+endforeach()
+if("${ARGS}" MATCHES "--window" AND "${err}" MATCHES "no window|no bottom window|no audio")
+    message(FATAL_ERROR "a window or the sound did not open")
 endif()
 if(NOT EXISTS "${WORK}/save/eeprom.bin")
     message(FATAL_ERROR "no save was written")

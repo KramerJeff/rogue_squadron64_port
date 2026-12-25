@@ -843,18 +843,18 @@ A5, B1, B2, B3, B4, B5, C1, C2, C3, C4, D1, D2, D3, D4, D5, E1, E2, E3, E4, E5. 
 
 ## Windows and macOS builds
 
-One code base; each system gets its own small files behind `port/src/host_memory.h`. The Windows program boots headless
-to the title and through missions (`port/building.md`, "Windows build").
+One code base; each system gets its own small files behind `port/src/host_memory.h`. The Windows program plays in a
+window with sound, keyboard and gamepad (`port/building.md`, "Windows build").
 
 Left for Windows, in order:
 
-1. **Picture:** ship ANGLE's `libEGL.dll` and `libGLESv2.dll` (OpenGL ES 3.0 on Direct3D 11) and compare the golden
-   images. Tried on 2026-12-25 with the ANGLE that VS Code installs: the title matches the Linux reference with no bad
-   pixels, and level 0 draws.
-2. **Window, sound and gamepad:** build SDL2 2.30.12 with the same toolchain. `has_display` in `present.c` only knows
-   Linux displays.
-3. **Automatic build** on every push, without tests that need the ROM.
-4. **Release zip**, tried on a PC without the build tools.
+1. **Ship ANGLE:** choose where `libEGL.dll` and `libGLESv2.dll` come from, and add their licence. With VS Code's copy
+   (2026-12-25) the title matches the Linux reference with no bad pixels.
+2. **Automatic build** on every push, without tests that need the ROM.
+3. **Release zip**, tried on a PC without the build tools. It needs a default save folder, a way to pick the ROM, and no
+   console window.
+4. **Dragging or resizing the window** stops the picture until the mouse is let go, because Windows holds the thread that
+   owns the window.
 
 macOS comes after Windows. Apple Silicon does not reliably let a program use addresses below 4 GB, so the arena has to
 move up and 32-bit addresses need a base added wherever game code turns them into pointers. macOS also wants window work
