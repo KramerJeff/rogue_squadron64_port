@@ -144,6 +144,12 @@ set(RS64_GAME_PRELUDE -include ${RS64_ROOT}/port/include/rs64_game_prelude.h)
 target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GAME_PRELUDE})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
+file(GLOB RS64_LAYOUT_CHECKS CONFIGURE_DEPENDS ${RS64_ROOT}/port/layout_checks/*.c)
+add_library(rs64_layout_checks OBJECT ${RS64_LAYOUT_CHECKS})
+target_compile_options(rs64_layout_checks PRIVATE ${RS64_NATIVE_FLAGS} ${RS64_GAME_PRELUDE} -O0 -g0)
+target_include_directories(rs64_layout_checks PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_ROOT}/src ${RS64_ROOT}/port/layout_checks)
+add_dependencies(rs64_game rs64_layout_checks)
+
 if(NOT ANDROID)
     function(rs64_add_game_test name)
         add_library(${name}_objects OBJECT ${RS64_ROOT}/port/tests/${name}.c ${ARGN})

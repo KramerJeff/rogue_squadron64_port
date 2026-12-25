@@ -201,7 +201,7 @@ void allocNpcDataBlock(struct NpcContext *npc) {
     if (b == NULL) {
         b = rs_malloc(RS64_NPC_HDR + 0x4000, 0);
         i = 0x3F;
-        q = (s8 *)b + 0x3F;
+        q = b->idx + 0x3E;
         b->prev = NULL;
         b->next = NULL;
         do {

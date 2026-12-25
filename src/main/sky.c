@@ -885,13 +885,11 @@ void addSkyHorizonScreenRects(struct SkyDrawCtx *ctx, struct SkyState *walker, f
 }
 
 
-/* light->dir is read through a u8 cast (and bodyMesh[0] stored through one below) so that these accesses are not
-   reordered against each other; the plain struct member forms schedule differently */
 static inline void orientSkyBody(f32 *v, f32 *out, struct SkyLightDir *light, f32 heightDivisor, f32 rotX, f32 rotZ, f32 rotY) {
     Mat4x3 m;
 
-    v[0] = -*(f32 *)((u8 *)light + 0x10);
-    v[2] = -*(f32 *)((u8 *)light + 0x18);
+    v[0] = -light->dir.x;
+    v[2] = -light->dir.z;
     if (v[0] == 0.0f) {
         v[0] = 1.0f;
     }

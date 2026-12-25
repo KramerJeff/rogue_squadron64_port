@@ -166,7 +166,7 @@ struct PhasedDatItem {
     f32 pos[3];
     f32 ang[3];
     f32 scale[3];
-    u8 pad34[0x5C - 0x34];
+    u16 triggerZones[(0x5C - 0x34) / 2];
     s32 meshName;
     u8 pad60[0x70 - 0x60];
     s32 f70;
@@ -364,7 +364,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             o->state = 1;
             /* fall through */
         case 1:
-            checkDatTriggerZoneCrossings((struct MovingPoint *)o->frame.m, dt, (u16 *)((u8 *)o->item + 0x34));
+            checkDatTriggerZoneCrossings((struct MovingPoint *)o->frame.m, dt, o->item->triggerZones);
             dispatchEffectByActorType(o->actor, dt);
             buildMat34FromFrame(o->mesh.view->mtx, o->frame.m, o->scale);
             o->bobPhase += dt * o->bobSpeed;

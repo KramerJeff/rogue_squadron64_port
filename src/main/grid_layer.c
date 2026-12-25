@@ -429,8 +429,7 @@ void initTerrainTextureAnims(s32 textureCount) {
         j = 0;
         if (rec[2] != 0) {
             do {
-                /* matching artifact: this operand order (an OR of the +2) is what the target does */
-                *(u16 *)((((j * 4) | 2) + (u8 *)rec + 0xC)) = 0xFFFF;
+                rec[7 + j * 2] = 0xFFFF;
                 j++;
             } while (j < rec[2]);
         }

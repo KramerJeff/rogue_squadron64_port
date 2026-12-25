@@ -33,6 +33,7 @@
 #include "main/npc_slots.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/debris_npcs.h"
+#include "npc_common.h"
 #include "main/musyx_synth.h"
 #include "main/speech_playback.h"
 #include "main/dat_npc_setup.h"
@@ -715,6 +716,20 @@ typedef struct {
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct NpcContext;
 
+struct WmDatRecord {
+    u8 pad00[0x10];
+    f32 pos[3];
+    f32 angles[3];
+    f32 scale[3];
+    u8 pad34[0x8C - 0x34];
+    u32 craft;
+    u8 pad90[4];
+    s32 pathName;
+    u8 pad98[0xAC - 0x98];
+    s32 unkAC;
+    s32 unkB0;
+};
+
 s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
     WmObj *wm = self->ctx;
     s32 act = action;
@@ -728,7 +743,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
     case 1:
         {
         u8 *rec = ((u8 *)payload);
-        switch (*(u32 *)(((u8 *)payload) + 0x8C)) {
+        switch (((struct WmDatRecord *)payload)->craft) {
         case 0:
         default:
             name = "wmxwng";
@@ -757,29 +772,29 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
         }
         wm->mesh = instantiateHobObjectByName(name);
         wm->rec = ((u8 *)payload);
-        wm->frame.v.pos[0] = *(f32 *)(((u8 *)payload) + 0x10);
-        wm->frame.v.pos[1] = *(f32 *)(((u8 *)payload) + 0x14);
-        wm->frame.v.pos[2] = *(f32 *)(((u8 *)payload) + 0x18);
-        setFrameFromEulerAngles(wm->frame.m, *(f32 *)(((u8 *)payload) + 0x1C), *(f32 *)(((u8 *)payload) + 0x20), *(f32 *)(((u8 *)payload) + 0x24));
+        wm->frame.v.pos[0] = ((struct WmDatRecord *)payload)->pos[0];
+        wm->frame.v.pos[1] = ((struct WmDatRecord *)payload)->pos[1];
+        wm->frame.v.pos[2] = ((struct WmDatRecord *)payload)->pos[2];
+        setFrameFromEulerAngles(wm->frame.m, ((struct WmDatRecord *)payload)->angles[0], ((struct WmDatRecord *)payload)->angles[1], ((struct WmDatRecord *)payload)->angles[2]);
         wm->frame.v.vel[0] = wm->frame.v.vel[1] = wm->frame.v.vel[2] = 0.0f;
         {
             f32 inv = 1.0f / wm->mesh->object_entry->afloat;
-            wm->scale = inv * *(f32 *)(((u8 *)payload) + 0x28);
-            buildScaleMat34(wm->mesh->meshdef0[0].mtx, inv * *(f32 *)(((u8 *)payload) + 0x28), inv * *(f32 *)(((u8 *)payload) + 0x2C), inv * *(f32 *)(((u8 *)payload) + 0x30));
+            wm->scale = inv * ((struct WmDatRecord *)payload)->scale[0];
+            buildScaleMat34(wm->mesh->meshdef0[0].mtx, inv * ((struct WmDatRecord *)payload)->scale[0], inv * ((struct WmDatRecord *)payload)->scale[1], inv * ((struct WmDatRecord *)payload)->scale[2]);
         }
-        rotateMat34X(wm->mesh->meshdef0[0].mtx, *(f32 *)(((u8 *)payload) + 0x1C));
-        rotateMat34Y(wm->mesh->meshdef0[0].mtx, *(f32 *)(((u8 *)payload) + 0x20));
-        rotateMat34Z(wm->mesh->meshdef0[0].mtx, *(f32 *)(((u8 *)payload) + 0x24));
+        rotateMat34X(wm->mesh->meshdef0[0].mtx, ((struct WmDatRecord *)payload)->angles[0]);
+        rotateMat34Y(wm->mesh->meshdef0[0].mtx, ((struct WmDatRecord *)payload)->angles[1]);
+        rotateMat34Z(wm->mesh->meshdef0[0].mtx, ((struct WmDatRecord *)payload)->angles[2]);
         translateMat34(wm->mesh->meshdef0[0].mtx, wm->frame.v.pos[0], wm->frame.v.pos[1], wm->frame.v.pos[2]);
         self->frame = (void *)wm;
         self->mesh = (u32)(uintptr_t)wm->mesh;
         wm->radius = wm->mesh->object_entry->afloat_list[2] * *(f32 *)(wm->rec + 0x28);
         /* matching artifact: act is always 1 here, so the last argument is always 0 */
         createAndInitObject((struct ActorObject **)&wm->obj, 0, self, npcWingmanResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)rec : 0);
-        wm->type = (u8)*(u32 *)(((u8 *)payload) + 0x8C);
+        wm->type = (u8)((struct WmDatRecord *)payload)->craft;
         initWingmanFireCallback(wm);
         if (wm->mode != 4) {
-            name = (char *)payload + *(s32 *)(((u8 *)payload) + 0x94);
+            name = (char *)payload + ((struct WmDatRecord *)payload)->pathName;
             if (*name != '-') {
                 struct UnkType1Src *item = getLevelDatItemByName(name);
                 u8 *r = wm->rec;
@@ -793,14 +808,14 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
                 wm->slot48 = linkNpcIntoChain(*(u16 *)(heads + 0x1C), self);
                 wm->slot4A = linkNpcIntoChain(*(u16 *)(heads + 0x24), self);
                 headOffset = 0;
-                if (*(s32 *)(((u8 *)payload) + 0xAC) == 1) {
+                if (((struct WmDatRecord *)payload)->unkAC == 1) {
                     headOffset = 0xA;
                 }
                 wm->slot4C = linkNpcIntoChain(*(u16 *)(headOffset + heads), self);
                 linkNpcIntoChain(*(u16 *)(heads + 0x1E), self);
-                if (*(s32 *)(((u8 *)payload) + 0xB0) != 0) {
+                if (((struct WmDatRecord *)payload)->unkB0 != 0) {
                     s32 headOffset2 = 0x18;
-                    if (*(s32 *)(((u8 *)payload) + 0xAC) == 1) {
+                    if (((struct WmDatRecord *)payload)->unkAC == 1) {
                         headOffset2 = 0x1A;
                     }
                     wm->slot4E = linkNpcIntoChain(*(u16 *)(headOffset2 + heads), self);
@@ -1583,8 +1598,8 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             break;
         }
         if (tie->ctx != 0) {
-            *(f32 *)((u8 *)tie->ctx + 0x14) = 7.0f;
-            *(f32 *)((u8 *)tie->ctx + 0x10) = 1.0f;
+            ((struct CraftShadow *)tie->ctx)->fadeHeight = 7.0f;
+            ((struct CraftShadow *)tie->ctx)->lightShift = 1.0f;
         }
         tie->outCount = 0;
         tie->radius = tie->mesh->object_entry->afloat_list[2] * *(f32 *)(tie->def + 0x28);
