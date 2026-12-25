@@ -7,7 +7,7 @@ typedef struct {
     u32 generation;
     int width, height;
     float x, z;
-    float grain;
+    int level;
     float *texels;
 } Rs64LandMap;
 
