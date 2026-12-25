@@ -1020,3 +1020,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Two lighting differences are accepted:** (1) the CPU keeps results by normal, so with a point light all corners that share a normal get the first corner's light, and the shader gives each corner its own; (2) the CPU rounds halves to even, the shader rounds them up — how far off: at most 1 step of 255 in 1 of 65,536 pixels in the made-up scenes, where every corner has its own normal. (1) can be more (guess 180)
 - **Fog** may differ by 1 step (1 pixel of 65,536 in one scene of four on the desktop, 3 on the Thor)
 - **Sun casters** are drawn from both sides, as faces are: the old path casts before it culls
+
+## Windows build (2026-12-25)
+
+- **Built with clang and MinGW-w64 on Linux or WSL**, not Visual Studio — why: the game code needs clang, and the same tools and checkout build every system
+- **`-mno-ms-bitfields`** — why: with Windows bitfields `Gfx` is not 8 bytes and 34 game files fail their size checks
+- **The program has a fixed address** (no `--dynamicbase`) — why: it must stay clear of the arena at 0x10000000 — cost if wrong: Windows cannot move the program in memory, which makes some attacks easier
+- **OpenGL ES through ANGLE**, not the graphics driver's own — why: every PC with Direct3D 11 gets the same ES 3.0, and the renderer stays as it is
+- **SDL2 is linked in, the ANGLE DLLs are loaded when first needed** — why: headless runs and tests work without ANGLE
+- **SDL watches gamepads on its own thread** (`SDL_HINT_JOYSTICK_THREAD`) — why: on Windows it otherwise needs messages handled on the thread that started it, and that game thread handles none
+- **Closing the bottom window closes only that window** (owner, 2026-12-25), and the N64's HUD comes back on the main screen, as with `--one-screen`; closing the main window quits. Each window event goes to the window it names — why: SDL sends a "hidden" event for a window it destroys, which would otherwise pause the game

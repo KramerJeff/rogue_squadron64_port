@@ -2,6 +2,7 @@ import importlib.util
 import os
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
@@ -141,6 +142,17 @@ class TestStubsTest(unittest.TestCase):
     def test_allowed_name_that_is_not_missing_is_an_error(self):
         _, errors = gen_stubs.render_test_stubs({"a"}, set(), {"a", "stale"}, {})
         self.assertEqual(errors, ["allowed stub stale is not a missing symbol"])
+
+
+class DataOnlyTest(unittest.TestCase):
+    def test_data_only_writes_the_table_without_a_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "sub" / "stubs.c"
+            self.assertEqual(gen_stubs.main(["--data-only", str(out)]), 0)
+            text = out.read_text()
+        self.assertIn("rs64_rom_symbol_count", text)
+        self.assertIn("unsigned char D_800B1EF0[256]", text)
+        self.assertNotIn("(void) {", text)
 
 
 if __name__ == "__main__":

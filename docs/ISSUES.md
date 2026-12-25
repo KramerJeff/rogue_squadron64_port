@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (184 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (185 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -100,6 +100,8 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | Eleven tests of the HD pack tool are skipped in CTest here, because the system Python has no numpy. Run them with a Python that has it. | `build_hd_pack_tool` | test | 2026-12-22 |
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
+| At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
+| `look_grading` failed once in a full `-j4` run on a machine also busy with another build (load about 30). The failure text was lost. It passed when repeated beside a copy of `master`, under the same load. Not traced. | `port/tests/look_grading.cmake` | test | 2026-12-25 |
 
 ### Game code not converted yet
 
@@ -339,6 +341,7 @@ picture".
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
 | 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; on the Thor levels 1 and 2 take about 8.2 and 6.4 ms of GPU time a frame with TERRAIN at DETAIL, the other levels are not timed | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
+| 184 | A real gamepad works on Windows, with rumble, and the sound is clean (Windows build). Only a virtual pad was read, and the sound was counted, not listened to | Play a mission on a Windows PC with a pad and speakers | Buttons on the wrong action, no rumble, crackling |
 
 ### Tables
 

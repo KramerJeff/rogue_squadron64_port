@@ -145,7 +145,7 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 
 ## Windows, screenshots and render size
 
-- With a display (`DISPLAY` or `WAYLAND_DISPLAY`) `rs64` opens an SDL window and draws each frame with OpenGL ES 3.
+- With a display (`DISPLAY` or `WAYLAND_DISPLAY`; always on Windows) `rs64` opens an SDL window and draws each frame with OpenGL ES 3.
   Without one it prints `rs64: no display, running headless` and carries on.
 - In a window the picture is drawn at the window's own size. Off screen it is 320x240 unless `--render-size` says
   otherwise.
@@ -153,6 +153,8 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 - To compare two looks, use the same `--exit-at mission_frame#<n>` with `--fixed-step`: both pictures are then of the
   same game frame.
 - The bottom window shares the top window's GL context. If it cannot be opened the run continues with one screen.
+- Closing the bottom window closes only that window: play goes on with the N64's HUD until the next start. Closing the
+  main window quits.
 
 ## Controls
 

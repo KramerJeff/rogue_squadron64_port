@@ -138,6 +138,28 @@ TEST(a_pause_menu_due_before_the_panel_opened_stays_due) {
     check(rs64_app_pause_take(1), "the pause menu from the trip without the panel is still to come");
 }
 
+TEST(closing_the_bottom_window_closes_only_that_window) {
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_CLOSE, 2, 1, 2) == RS64_EVENT_CLOSE_BOTTOM,
+          "closing the bottom window closes the bottom window");
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_CLOSE, 1, 1, 2) == RS64_EVENT_QUIT,
+          "closing the main window quits");
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_CLOSE, 1, 1, 0) == RS64_EVENT_QUIT,
+          "closing the main window quits with the bottom window gone");
+    check(rs64_present_event_goes_to(SDL_QUIT, 0, 0, 1, 2) == RS64_EVENT_QUIT, "a quit from the system quits");
+}
+
+TEST(events_reach_their_own_window) {
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_MINIMIZED, 1, 1, 2) == RS64_EVENT_MAIN,
+          "the main window's events reach the main window");
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_MINIMIZED, 2, 1, 2) == RS64_EVENT_BOTTOM,
+          "the bottom window's events reach the bottom window");
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_HIDDEN, 2, 1, 0) == RS64_EVENT_NONE,
+          "a late event of a closed bottom window does not pause the game");
+    check(rs64_present_event_goes_to(SDL_WINDOWEVENT, SDL_WINDOWEVENT_CLOSE, 2, 1, 0) == RS64_EVENT_NONE,
+          "a second close of the bottom window does not quit");
+    check(rs64_present_event_goes_to(SDL_KEYDOWN, 0, 1, 1, 2) == RS64_EVENT_NONE, "other events go nowhere");
+}
+
 TEST(window_events_pause_and_resume) {
     int before;
 
