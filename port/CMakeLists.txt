@@ -329,7 +329,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/screen_area.c
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/perf_scene.c ${RS64_ROOT}/port/src/screen_area.c
     ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
     ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
@@ -343,7 +343,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
-        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
+        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/settings.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -493,6 +493,8 @@ add_test(NAME build_flags
 set_tests_properties(build_flags PROPERTIES SKIP_RETURN_CODE 77 LABELS unit)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
+add_test(NAME performance_table_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_performance_table.py)
 add_test(NAME perf_report_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_perf_report.py)
 add_test(NAME boot_title
@@ -516,6 +518,11 @@ if(NOT ANDROID)
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_run_log.cmake)
     set_tests_properties(boot_run_log PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no (ROM|EGL)" TIMEOUT 180 LABELS boot)
+    add_test(NAME mission_perf_log
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DTOOL=${RS64_ROOT}/tools/port/performance_table.py
+        -P ${RS64_ROOT}/port/tests/mission_perf_log.cmake)
+    set_tests_properties(mission_perf_log PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no (ROM|EGL)" TIMEOUT 460 LABELS boot)
 endif()
 add_test(NAME boot_audio
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
@@ -729,7 +736,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool
+    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool performance_table_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

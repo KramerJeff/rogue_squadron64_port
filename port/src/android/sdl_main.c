@@ -7,6 +7,7 @@
 #include "input/rumble.h"
 #include "jni_bridge.h"
 #include "present_events.h"
+#include "perf_log.h"
 #include "run_log.h"
 #include "rs64_native.h"
 
@@ -47,6 +48,7 @@ static void open_run_log(void) {
 
     if (files != NULL && snprintf(dir, sizeof(dir), "%s/logs", files) < (int)sizeof(dir)) {
         rs64_run_log_open(dir);
+        rs64_perf_log_set_dir(dir);
     }
 }
 
@@ -64,6 +66,7 @@ int SDL_main(int argc, char **argv) {
     }
     rs64_input_internal_pads = rs64_android_internal_pads;
     rs64_rumble_sink = rumble;
+    rs64_perf_log_battery = rs64_android_battery;
     rs64_android_bottom_start();
     return rs64_app_run_beside(rs64_main, argc, argv, pump);
 }

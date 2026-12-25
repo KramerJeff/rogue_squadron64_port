@@ -332,6 +332,27 @@ TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
     rs64_settings_reset();
 }
 
+TEST(performance_log_defaults_to_off) {
+    char text[2048];
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_LOG) == 0, "the log starts OFF");
+    check(strcmp(rs64_settings_label(RS64_SET_PERFORMANCE_LOG), "PERFORMANCE LOG") == 0, "the row is PERFORMANCE LOG");
+    check(rs64_settings_values(RS64_SET_PERFORMANCE_LOG) == 2, "it has two values");
+    check(strcmp(rs64_settings_value_label(RS64_SET_PERFORMANCE_LOG, 0), "OFF") == 0, "OFF label");
+    check(strcmp(rs64_settings_value_label(RS64_SET_PERFORMANCE_LOG, 1), "ON") == 0, "ON label");
+    check(RS64_SET_FRAME_TIMES + 1 == RS64_SET_PERFORMANCE_LOG, "it follows FRAME TIMES");
+    check(load_text("performance_log=on\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_LOG) == 1, "on loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "performance_log=on\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(settings_give_their_names_in_the_file) {
+    check(strcmp(rs64_settings_key(RS64_SET_ANTI_ALIASING), "anti_aliasing") == 0, "the key");
+    check(strcmp(rs64_settings_value_name(RS64_SET_ANTI_ALIASING, RS64_AA_4X), "4x") == 0, "the value");
+    check(strcmp(rs64_settings_value_name(RS64_SET_ANTI_ALIASING, 9), "") == 0, "no name for a value it does not have");
+}
+
 TEST(medal_page_defaults_to_on) {
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "the medal page starts ON");

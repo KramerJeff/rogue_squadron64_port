@@ -23,6 +23,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
+    {"performance_log", "PERFORMANCE LOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"menu_art", "MENU ART", 2, {"wide", "original", 0}, {"WIDE", "ORIGINAL", 0}},
     {"texture_filter", "TEXTURE FILTER", 2, {"n64", "sharp", 0}, {"N64", "SHARP", 0}},
     {"medal_page", "MEDAL PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
@@ -120,6 +121,14 @@ const char *rs64_settings_label(Rs64Setting s) {
 
 const char *rs64_settings_value_label(Rs64Setting s, int value) {
     return valid_value(s, value) ? infos[s].value_labels[value] : "";
+}
+
+const char *rs64_settings_key(Rs64Setting s) {
+    return infos[s].key;
+}
+
+const char *rs64_settings_value_name(Rs64Setting s, int value) {
+    return valid_value(s, value) ? infos[s].values[value] : "";
 }
 
 unsigned rs64_settings_generation(void) {

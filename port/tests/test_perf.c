@@ -1,6 +1,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/perf.h"
 
@@ -173,6 +174,62 @@ TEST(test_disabled_costs_no_lock) {
     check(rs64_perf_last()->stage_ns[RS64_PERF_GAME] == 0, "stage time made while disabled is dropped");
     check(!rs64_perf_last()->gpu_valid, "GPU time made while disabled is dropped");
     check(rs64_perf_lock_count() > locks, "enabled frame ends do take the lock");
+}
+
+TEST(test_logging_times_without_printing) {
+    const struct Rs64PerfFrame *f;
+    char line[256];
+    FILE *err = tmpfile();
+    int saved = dup(2);
+    int i;
+
+    rs64_perf_enable(0);
+    rs64_perf_log_stages(1);
+    check(rs64_perf_enabled(), "the log turns the timers on");
+    fflush(stderr);
+    dup2(fileno(err), 2);
+    for (i = 0; i < 130; i++) {
+        rs64_perf_frame_end();
+    }
+    fflush(stderr);
+    dup2(saved, 2);
+    close(saved);
+    rewind(err);
+    check(fgets(line, sizeof(line), err) == NULL, "but prints no perf lines");
+    fclose(err);
+    at(1000);
+    rs64_perf_begin(RS64_PERF_INTERPRET);
+    rs64_perf_begin(RS64_PERF_TEXTURE);
+    at(1500);
+    rs64_perf_end(RS64_PERF_TEXTURE);
+    rs64_perf_end(RS64_PERF_INTERPRET);
+    rs64_perf_frame_end();
+    f = rs64_perf_last();
+    check(f->stage_ns[RS64_PERF_INTERPRET] == 500, "stages are timed");
+    check(f->stage_ns[RS64_PERF_TEXTURE] == 0, "except TEXTURE, which runs thousands of times a frame");
+    check(f->core[RS64_PERF_INTERPRET] >= 0, "the core of a stage that ran");
+    check(f->core[RS64_PERF_AUDIO] == -1, "no core for one that did not");
+    rs64_perf_log_stages(0);
+    check(!rs64_perf_enabled(), "and off again");
+    rs64_perf_enable(1);
+    rs64_perf_log_stages(1);
+    rs64_perf_log_stages(0);
+    check(rs64_perf_enabled(), "RS64_PERF=1 keeps its timers when the log stops");
+}
+
+TEST(test_a_stage_from_before_a_break_is_dropped) {
+    rs64_perf_enable(0);
+    rs64_perf_log_stages(1);
+    at(1000);
+    rs64_perf_begin(RS64_PERF_GAME);
+    rs64_perf_log_stages(0);
+    at(9000000000LL);
+    rs64_perf_log_stages(1);
+    rs64_perf_frame_end();
+    rs64_perf_end(RS64_PERF_GAME);
+    rs64_perf_frame_end();
+    check(rs64_perf_last()->stage_ns[RS64_PERF_GAME] == 0, "the time while the log was off is no game time");
+    rs64_perf_log_stages(0);
 }
 
 #define FORMAT_HEAD                                                                                                    \

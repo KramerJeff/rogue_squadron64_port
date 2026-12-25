@@ -78,6 +78,38 @@ static int jni_failed(JNIEnv *env) {
     return 0;
 }
 
+int rs64_android_battery(int *milliamps, int *millivolts, int *plugged) {
+    JNIEnv *env = SDL_AndroidGetJNIEnv();
+    jobject activity = env != NULL ? (jobject)SDL_AndroidGetActivity() : NULL;
+    jintArray values = NULL;
+    jmethodID method;
+    jclass cls;
+    jint got[3];
+    int ok = 0;
+
+    if (activity == NULL) {
+        return 0;
+    }
+    cls = (*env)->GetObjectClass(env, activity);
+    method = (*env)->GetMethodID(env, cls, "battery", "()[I");
+    if (!jni_failed(env) && method != NULL) {
+        values = (jintArray)(*env)->CallObjectMethod(env, activity, method);
+    }
+    if (!jni_failed(env) && values != NULL && (*env)->GetArrayLength(env, values) == 3) {
+        (*env)->GetIntArrayRegion(env, values, 0, 3, got);
+        *milliamps = got[0];
+        *millivolts = got[1];
+        *plugged = got[2];
+        ok = 1;
+    }
+    if (values != NULL) {
+        (*env)->DeleteLocalRef(env, values);
+    }
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return ok;
+}
+
 static int add_internal_pad(JNIEnv *env, jclass cls, jobject device, Rs64PadId *out) {
     jmethodID get_sources = (*env)->GetMethodID(env, cls, "getSources", "()I");
     jmethodID is_external = (*env)->GetMethodID(env, cls, "isExternal", "()Z");

@@ -2,9 +2,11 @@ package rs64.app;
 
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -289,6 +291,17 @@ public class GameActivity extends SDLActivity {
         if (p != null) {
             p.dismiss();
         }
+    }
+
+    public int[] battery() {
+        int microamps = getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (microamps == Integer.MIN_VALUE || state == null) {
+            return null;
+        }
+        int millivolts = state.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+        int plugged = state.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? 1 : 0;
+        return millivolts > 0 ? new int[] {microamps / 1000, millivolts, plugged} : null;
     }
 
     public void vibrate(boolean on) {

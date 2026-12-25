@@ -1020,3 +1020,11 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Two lighting differences are accepted:** (1) the CPU keeps results by normal, so with a point light all corners that share a normal get the first corner's light, and the shader gives each corner its own; (2) the CPU rounds halves to even, the shader rounds them up — how far off: at most 1 step of 255 in 1 of 65,536 pixels in the made-up scenes, where every corner has its own normal. (1) can be more (guess 180)
 - **Fog** may differ by 1 step (1 pixel of 65,536 in one scene of four on the desktop, 3 on the Thor)
 - **Sun casters** are drawn from both sides, as faces are: the old path casts before it culls
+
+## Performance log (owner, 2026-12-25)
+
+- **Setting:** PERFORMANCE LOG, OFF (the default) or ON (`performance_log=off|on`), is the row under FRAME TIMES. It works at once, also in a mission, and is remembered
+- **Contents (owner ruling):** each frame its times, cores and draw counts; once a second the battery power; the level, settings and activity when they change. Nothing leaves the device
+- **Files (owner ruling):** a new one at each start, the last three kept, each with a size limit. A full file stops instead of rolling over — why: a log left ON would otherwise push out the older recordings by itself
+- **No texture time** — why: that stage starts and stops thousands of times a frame, and timing it would change what is measured
+- **Battery from Android's `BatteryManager`, on its own thread** — why: the call may take milliseconds, and the app is not known to be allowed to read `/sys/class/power_supply`

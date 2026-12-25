@@ -36,6 +36,8 @@ struct Rs64PerfFrame {
     unsigned long long counter[RS64_PERF_COUNTERS];
     long long gpu_ns;
     int gpu_valid;
+    unsigned long long gpu_samples;
+    int core[RS64_PERF_STAGES];
 };
 
 struct Rs64PerfSum {
@@ -57,6 +59,7 @@ const struct Rs64PerfFrame *rs64_perf_last(void);
 
 int rs64_perf_enabled(void);
 void rs64_perf_enable(int on);
+void rs64_perf_log_stages(int on);
 void rs64_perf_set_clock(long long (*clock)(void));
 unsigned long rs64_perf_lock_count(void);
 void rs64_perf_format(char *out, size_t size, const char *tag, const struct Rs64PerfSum *sum);
