@@ -101,6 +101,7 @@ and the radar map left of its ring (guess 124, the same fault as the radar row a
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 | At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
+| `look_grading` failed once in a full `-j4` run on a machine also busy with another build (load about 30). The failure text was lost. It passed when repeated beside a copy of `master`, under the same load. Not traced. | `port/tests/look_grading.cmake` | test | 2026-12-25 |
 
 ### Game code not converted yet
 

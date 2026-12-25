@@ -152,6 +152,8 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 - To compare two looks, use the same `--exit-at mission_frame#<n>` with `--fixed-step`: both pictures are then of the
   same game frame.
 - The bottom window shares the top window's GL context. If it cannot be opened the run continues with one screen.
+- Closing the bottom window closes only that window: play goes on with the N64's HUD until the next start. Closing the
+  main window quits.
 
 ## Controls
 

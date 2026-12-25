@@ -306,6 +306,17 @@ static void bottom_window_blit(void) {
     bottom_blit = 0;
 }
 
+static void bottom_window_close(void) {
+    SDL_Window *closed = bottom_window;
+
+    bottom_window = NULL;
+    pthread_mutex_lock(&lock);
+    bottom_surface = 0;
+    bottom_request_locked();
+    pthread_mutex_unlock(&lock);
+    SDL_DestroyWindow(closed);
+}
+
 static void bottom_window_event(int event) {
     if (window_shown(event) == 0) {
         rs64_present_bottom_surface_lost();
@@ -444,6 +455,23 @@ void rs64_present_app_event(unsigned int type) {
     }
 }
 
+int rs64_present_event_goes_to(unsigned int type, int event, unsigned int id, unsigned int main_id,
+                               unsigned int bottom_id) {
+    if (type == SDL_QUIT) {
+        return RS64_EVENT_QUIT;
+    }
+    if (type != SDL_WINDOWEVENT) {
+        return RS64_EVENT_NONE;
+    }
+    if (id == main_id) {
+        return event == SDL_WINDOWEVENT_CLOSE ? RS64_EVENT_QUIT : RS64_EVENT_MAIN;
+    }
+    if (bottom_id != 0 && id == bottom_id) {
+        return event == SDL_WINDOWEVENT_CLOSE ? RS64_EVENT_CLOSE_BOTTOM : RS64_EVENT_BOTTOM;
+    }
+    return RS64_EVENT_NONE;
+}
+
 static void window_events(void) {
 #ifndef __ANDROID__
     SDL_Event e;
@@ -452,15 +480,20 @@ static void window_events(void) {
         return;
     }
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_QUIT) {
-            rs64_exit(0);
-        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE) {
-            rs64_exit(0);
-        } else if (e.type == SDL_WINDOWEVENT && bottom_window != NULL &&
-                   e.window.windowID == SDL_GetWindowID(bottom_window)) {
-            bottom_window_event(e.window.event);
-        } else if (e.type == SDL_WINDOWEVENT) {
-            rs64_present_window_event(e.window.event);
+        switch (rs64_present_event_goes_to(e.type, e.window.event, e.window.windowID, SDL_GetWindowID(window),
+                                           bottom_window != NULL ? SDL_GetWindowID(bottom_window) : 0)) {
+            case RS64_EVENT_QUIT:
+                rs64_exit(0);
+                break;
+            case RS64_EVENT_MAIN:
+                rs64_present_window_event(e.window.event);
+                break;
+            case RS64_EVENT_BOTTOM:
+                bottom_window_event(e.window.event);
+                break;
+            case RS64_EVENT_CLOSE_BOTTOM:
+                bottom_window_close();
+                break;
         }
     }
 #endif

@@ -1028,3 +1028,4 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **OpenGL ES through ANGLE**, not the graphics driver's own — why: every PC with Direct3D 11 gets the same ES 3.0, and the renderer stays as it is
 - **SDL2 is linked in, the ANGLE DLLs are loaded when first needed** — why: headless runs and tests work without ANGLE
 - **SDL watches gamepads on its own thread** (`SDL_HINT_JOYSTICK_THREAD`) — why: on Windows it otherwise needs messages handled on the thread that started it, and that game thread handles none
+- **Closing the bottom window closes only that window** (owner, 2026-12-25), and the N64's HUD comes back on the main screen, as with `--one-screen`; closing the main window quits. Each window event goes to the window it names — why: SDL sends a "hidden" event for a window it destroys, which would otherwise pause the game
