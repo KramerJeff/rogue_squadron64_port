@@ -511,6 +511,14 @@ SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast 
 3. Look for shadows that pop in at the edges of the screen, crawl or flicker, or lie on top of one painted on the ground.
 4. Note AVG in FRAME TIMES at OFF and at ALL in the same place.
 
+SKY (N64 or REAL) gives Barkhesh a new sky with moving clouds; REMASTER uses REAL. Other levels keep their own sky.
+
+### Owner check (sky)
+
+1. Fly level 1 (Barkhesh), open LOOK and set SKY to N64 and REAL. The clouds drift, and stand still in the pause menu.
+2. Watch the level's opening for a stutter when the camera cuts.
+3. Note AVG in FRAME TIMES at N64 and at REAL in the same place.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.

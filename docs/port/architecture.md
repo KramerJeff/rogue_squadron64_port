@@ -339,6 +339,7 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
 | `msaa.c` | The multisampled target for anti-aliasing |
 | `supersample.c` | The double-size target for supersampling |
 | `grade.c` | Colour grading of the 3D scene, before the 2D is drawn |
+| `sky.c`, `sky_shader.c` | The new sky: its settings per level, the cloud map and the shader |
 | `model.c` | The GPU buffers of static models, and their place in the picture |
 | `scale.c` | Scaling rules for sizes above 320x240 |
 | `gpu_timer.c` | GPU time for the performance numbers |
@@ -348,6 +349,17 @@ and the MENU ART setting are in [`hd_pack.md`](hd_pack.md); how a pack is found 
   uniform block. Adjacent draws with equal state go out as one call.
 - A lost GL context is handled: shaders are rebuilt and cached textures uploaded again on the next frame
   (`rs64_gles_context_lost`).
+
+### The new sky
+
+At SKY REAL, a level with a table in `gles/sky.c` gets its sky from a shader. Working clouds out for every pixel of every
+frame is too slow for the Thor, so they are painted into a square map of the whole sky dome, up to 2048 pixels a side,
+1/128 of it a picture. When a map is full the sky fades to it while the next is painted. Between paintings the map
+slides with the wind and the camera, so the clouds move evenly. The first map is painted whole, when the level starts.
+
+The sky's own draws are found by their far depth (`rs64_gles_sky_kind`) and get the new shader; anything see-through
+there, such as Barkhesh's moon, is hidden by the clouds in front of it. The clock is game time, so a paused sky stands
+still. How a level's sky is tuned is in [`sky_tuner.md`](sky_tuner.md).
 
 ### Static models
 
@@ -580,6 +592,7 @@ command line overrides a setting for that run and is not written back.
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
+| `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 
@@ -747,6 +760,7 @@ it.
 | `audio_slow.c` | `RS64_AUDIO_SLOW`: hold every audio task back |
 | `screens.c` | `--screen <name>`: boot straight to one menu screen or cutscene and hold it |
 | `bars.c` | `--paint-bars`: paint the widescreen side bars magenta |
+| `sky_tool.c` | `RS64_SKY_LOOK` and `RS64_SKY_SHOTS`: a sky from a settings file, and the pictures for the [sky tuner](sky_tuner.md) |
 | `draw_survey.c`, `draw_survey_run.c` | `RS64_DRAW_SURVEY`: what kinds of draws make up each picture |
 | `extra_triangles.c` | `RS64_EXTRA_TRIANGLES`: a made-up mesh over each mission frame, to time the drawing path; one stored model when `RS64_STATIC_MODELS` is on |
 | `static_models.c` | `RS64_STATIC_MODELS`: turns on the static model path, with models made from the game's own meshes at run time |

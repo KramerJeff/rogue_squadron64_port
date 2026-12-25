@@ -148,6 +148,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 11 and 18, not the HUD, other levels or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
+| `look_sky` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |
@@ -265,6 +266,7 @@ Each `test_<tool>.py` beside a tool is that tool's own test and runs under CTest
 | `gen_stubs.py` | Build step: stubs for missing functions and definitions for `port/src/data_symbols.tsv` |
 | `gen_milestones.py` | Build step: the list of milestone names, from the source |
 | `gen_data_symbols.py` | Build `data_symbols.tsv` rows from the matching build's ELF |
+| `sky_tuner/` | Make and check a new sky for a level: [`sky_tuner.md`](sky_tuner.md) |
 | `undefined_symbols.py` | Regenerate or check [`undefined_symbols.md`](undefined_symbols.md): `python3 tools/port/undefined_symbols.py build/native` |
 | `recomp_funcs.py` | Recompile named functions of the matching build with N64Recomp, for the difftests |
 | `rsp_replay.py` | Build the local replay of the original audio microcode |

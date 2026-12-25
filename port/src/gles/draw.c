@@ -9,6 +9,7 @@
 #include "glow.h"
 #include "grade.h"
 #include "model.h"
+#include "sky.h"
 #include "sun.h"
 #include "water.h"
 #include "../gfx/hd_pack.h"
@@ -68,6 +69,7 @@ typedef struct {
     int sharp_textures;
     int smooth_cuts;
     int sun;
+    int sky;
     struct DrawState *states;
     u32 state_cap;
     u8 *staging;
@@ -919,6 +921,12 @@ static GLenum cull_state(const Rs64GfxDraw *d) {
     return d->viewport_scale[0] * d->viewport_scale[1] < 0.0f ? GL_FRONT : GL_BACK;
 }
 
+static int light_kind(const DrawCache *c, const Rs64GfxDraw *d) {
+    int kind = c->sky ? rs64_gles_sky_kind(d) : RS64_SUNLIT_NONE;
+
+    return kind == RS64_SUNLIT_NONE && c->sun ? rs64_gles_sunlit(d) : kind;
+}
+
 static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
                         float fb_h, int out_h, u32 water, u32 models, u32 base, u32 stride) {
     u32 used = base;
@@ -942,7 +950,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         sharp = d->screen_space && point_filtered(d) && pl->sx > 1.0f;
         blend_state(d, cycle, s);
         s->smooth = (u32)smooth_cut(c, d, cycle, s);
-        s->program = rs64_gles_program(d, sharp, (int)s->smooth, c->sun ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE)->program;
+        s->program = rs64_gles_program(d, sharp, (int)s->smooth, light_kind(c, d))->program;
         colour(k.prim, d->prim_color);
         colour(k.env, d->env_color);
         colour(k.fog, d->fog_color);
@@ -1294,12 +1302,13 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         rs64_gles_frame_hook(f, mode);
     }
     setup(c);
+    c->sky = mode == RS64_PASS_TOP && rs64_gles_sky_begin(f, out_h);
     c->sun = mode == RS64_PASS_TOP && f->sun.on && f->cast_count != 0 && rs64_gles_sun_begin();
     cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
     water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
     sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
-    models = sun + (c->sun ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
+    models = sun + (c->sun || c->sky ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
     base = models + f->model_count * MODEL_STRIDE(ubo_align);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
@@ -1343,12 +1352,18 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     if (c->sun) {
         memcpy(c->staging + vertex_bytes, f->cast_vertices, cast_bytes);
+    }
+    if (c->sun || c->sky) {
         rs64_gles_sun_constants(&f->sun, (Rs64SunConstants *)(c->staging + sun));
     }
     c->ring = (c->ring + 1) % RING;
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
     RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
     RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
+    if (c->sky) {
+        RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_SUN_BLOCK, c->vbo[c->ring], (GLintptr)sun,
+                                   (GLsizeiptr)sizeof(Rs64SunConstants));
+    }
     if (c->sun) {
         draw_sun_maps(c, f, sun, models);
     }
@@ -1416,6 +1431,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     finish_frame(c);
     if (c->sun) {
         rs64_gles_sun_unbind();
+    }
+    if (c->sky) {
+        rs64_gles_sky_unbind();
     }
     if (mode == RS64_PASS_TARGET) {
         drop_depth();

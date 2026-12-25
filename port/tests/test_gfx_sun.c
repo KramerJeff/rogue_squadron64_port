@@ -19,7 +19,6 @@ static const float lens[4][4] = {{1.5f, 0, 0, 0}, {0, 2, 0, 0}, {0, 0, 1.02f, 1}
 static const float other_lens[4][4] = {{1.5f, 0, 0, 0}, {0, 2, 0, 0}, {0, 0, 1.5f, 1}, {0, 0, -20.2f, 0}};
 static const float object[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 1280, 1}};
 static float camera[4][3] = {{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {4, 1, 2}};
-static const float light[3] = {0, 1, 0};
 
 static void cmd(Gfx **p, u32 w0, u32 w1) {
     (*p)->words.w0 = w0;
@@ -38,6 +37,8 @@ static void matrix(Gfx **p, int slot, const float m[4][4], u32 flags) {
     }
     cmd(p, 0x01000040 | (flags << 16), addr32(out));
 }
+
+static float light[3] = {0, 1, 0};
 
 static void sun(Gfx **p, int mode, int scene) {
     u32 words[RS64_SUN_WORDS];
@@ -100,6 +101,34 @@ static void world_of(const Rs64GfxVertex *v, float out[3]) {
 
 static int at(const float *p, float x, float y, float z) {
     return fabsf(p[0] - x) < 0.02f && fabsf(p[1] - y) < 0.02f && fabsf(p[2] - z) < 0.02f;
+}
+
+TEST(a_camera_without_a_sun_casts_nothing) {
+    rs64_sky_set(1);
+    light[1] = 0;
+    light[0] = 1;
+    draw(RS64_SUN_ALL, 1, G_RM_ZB_OPA_SURF);
+    check(frame.sun.on && frame.draws[0].sunlit, "the camera is known");
+    check(frame.cast_count == 0, "nothing casts");
+    light[1] = 1;
+    light[0] = 0;
+    draw(RS64_SUN_ALL, 1, G_RM_ZB_OPA_SURF);
+    check(frame.cast_count != 0, "with a sun it does");
+    rs64_sky_set(0);
+}
+
+TEST(the_sky_time_reaches_the_picture) {
+    float time = 12.5f;
+    u32 word;
+    Gfx *p;
+    Gfx *list = begin(&p, lens);
+    memcpy(&word, &time, sizeof(word));
+    cmd(&p, RS64_SKY_MARK, word);
+    run(list, p);
+    check(frame.sky && frame.sky_time == 12.5f, "the mark turns the sky on");
+    list = begin(&p, lens);
+    run(list, p);
+    check(!frame.sky, "the next picture starts without it");
 }
 
 TEST(off_keeps_nothing) {

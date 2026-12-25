@@ -34,6 +34,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_water", "WATER", 3, {"n64", "smooth", "real"}, {"N64", "SMOOTH", "REAL"}, RS64_WATER_SMOOTH},
     {"look_shine", "WATER SHINE", 3, {"medium", "high", "low"}, {"MEDIUM", "HIGH", "LOW"}, RS64_SHINE_MEDIUM},
     {"look_sun", "SUN SHADOWS", 3, {"off", "craft", "all"}, {"OFF", "CRAFT", "ALL"}, RS64_SUN_ALL},
+    {"look_sky", "SKY", 2, {"n64", "real", 0}, {"N64", "REAL", 0}, RS64_SKY_REAL},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 

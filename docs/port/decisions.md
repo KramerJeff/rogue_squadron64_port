@@ -681,6 +681,17 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Sun shadows (shaders built ahead):** with sun shadows on, `gles/warm.c` builds 10 more shaders before the first picture, or when they are turned on later. They are the ones that 11 or more of levels 0 to 18 built in the first 10 seconds at REMASTER on the desktop; rarer ones (the sea, a few others) are still built when first drawn - why: a link took 5 to 24 ms on the Thor and these landed as a level began - cost if wrong: the first picture comes later (guess 177)
 - **Sun shadows (tests):** `test_sun` checks who casts and which flat shadows go, `test_gfx_sun` the caster list and the way back to world positions, `test_gles_sun` the drawn shadow, `test_game_wide_words` and `test_game_far_view` the game code, and `look_sun` flies level 18 at each value
 
+## New sky
+
+- **Sky (owner ruling, 2026-12-24):** the LOOK page has SKY: N64 or REAL. REMASTER uses REAL. Only Barkhesh (level 1) has a new sky; the owner tuned its settings, sun included, and tunes each other level before it gets one
+- **Sky (nothing invented):** a sun, or anything else the original sky lacks, is added only when the owner ticks it - why: the first mockup had a sun nobody asked for
+- **Sky (cloud map):** clouds are painted into a map in 128 parts, one a picture, and the map slides with the wind (`architecture.md`, "The new sky"). A jump of the camera, as in a cutscene, paints the whole map at once - why: the same clouds drawn for every pixel are far too slow - cost if wrong: a dropped picture at a cut
+- **Sky (parts are copied in):** each part is drawn into a small picture and copied to the map, not drawn into the map
+- **Sky (cost):** measured on the Thor on 2026-12-24 on level 1 at 1920x1080 with supersampling, 60 fps and the other effects on: about 3 ms of GPU time a picture, 2 to paint and 1 to draw, for a total of about 9
+- **Sky (clock):** `updateWaterWaves` in `grid_layer.c` runs it, on every level. The sky object never gets the frame's time, and this function gets 0 in the pause menu
+- **Sky (the camera's words):** the sky needs the sun shadows' camera words, so they are written when either is on. With SUN SHADOWS off nothing casts and the flat shadows stay
+- **Sky (tests):** `test_gles_sky` checks the drawn sky, `test_sky_look` that the game has the owner's numbers, `look_sky` flies levels 1 and 0, and `sky_tuner_tool` the tuner's copy of the shader
+
 ## Look toggle
 
 - **Toggle (owner ruling, 2026-12-20 and 2026-12-22):** LOOK TOGGLE, on Y, swaps between N64 and the player's preset at any time, with a label (`N64` or `REMASTER`) in the top left corner for a second. If the saved preset is N64 it swaps to REMASTER. CUSTOM is labelled REMASTER too. A CUSTOM with every effect off counts as N64

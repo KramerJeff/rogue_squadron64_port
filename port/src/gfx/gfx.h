@@ -166,6 +166,8 @@ typedef struct Rs64GfxFrame {
     Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
     u32 water_view_count;
     Rs64GfxSun sun;
+    u8 sky;
+    float sky_time;
     Rs64GfxDraw *casts;
     u32 cast_count, cast_cap;
     Rs64GfxVertex *cast_vertices;
