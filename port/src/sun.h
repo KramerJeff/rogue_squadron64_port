@@ -18,6 +18,7 @@ void rs64_sun_set(int mode);
 void rs64_sky_set(int on);
 void rs64_sky_tick(float dt);
 int rs64_sky_word(u32 *time);
+void rs64_sun_camera_set(int on);
 void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out);
 int rs64_sun_hides_flat(int player, const float *pos);

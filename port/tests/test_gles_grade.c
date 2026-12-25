@@ -108,7 +108,12 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
     static const double prison[] = {0.30, 1.0, 0.70, 0, 0.92, 0.97, 1.22, 1.06, 1.03, 0.92};
     static const double taloraan[] = {0.35, 1.1, 0.85, 0, 1.02, 0.94, 0.96, 1.08, 1.0, 0.90};
     static const double fest[] = {0.38, 0.75, 0.80, 0, 0.99, 0.985, 1.0, 1.04, 1.02, 0.97};
-    const double *n = look == 1   ? mos
+    static const double chandrila[] = {0.30, 1.20, 0.80, 0.9, 0.97, 1.02, 0.97, 1.03, 1.02, 0.95};
+    static const double sullust[] = {0.30, 1.15, 0.72, 0, 1.04, 0.97, 0.95, 1.10, 1.0, 0.88};
+    static const double thyferra[] = {0.32, 1.55, 0.76, 0, 0.94, 1.09, 0.88, 1.0, 1.0, 0.99};
+    static const double calamari[] = {0.35, 1.15, 0.82, 0.9, 1.02, 1.0, 0.97, 1.05, 1.01, 0.94};
+    static const double trench[] = {0.35, 1.0, 0.72, 0, 0.93, 0.98, 1.12, 1.0, 1.0, 1.02};
+    const double *n = look == 1 || look == 17 ? mos
                       : look == 2 ? barkhesh
                       : look == 3 ? nonnah
                       : look == 4 ? corellia
@@ -120,6 +125,11 @@ static void expected(const u8 in[3], u8 look, int out[3]) {
                       : look == 10 ? prison
                       : look == 11 ? taloraan
                       : look == 12 ? fest
+                      : look == 13 || look == 21 ? chandrila
+                      : look == 14 ? sullust
+                      : look == 15 ? thyferra
+                      : look == 16 ? calamari
+                      : look == 18 ? trench
                                   : hoth;
     double o[3];
     double luma;
@@ -190,20 +200,17 @@ static void check_scene_and_hud(int size, const char *name) {
     checkf(hud_kept(size), "%s: the 2D keeps its colour", name);
 }
 
-TEST(looks_exist_for_thirteen_levels) {
+TEST(looks_exist_for_every_level) {
     int look;
     int found = 0;
 
     for (look = 0; look < 256; look++) {
         found += rs64_grade_for((u8)look) != NULL;
     }
-    check(found == 13, "looks: thirteen levels have one");
-    check(rs64_grade_for(1) != NULL && rs64_grade_for(2) != NULL && rs64_grade_for(3) != NULL &&
-              rs64_grade_for(4) != NULL && rs64_grade_for(5) != NULL && rs64_grade_for(6) != NULL &&
-              rs64_grade_for(7) != NULL && rs64_grade_for(8) != NULL && rs64_grade_for(9) != NULL &&
-              rs64_grade_for(10) != NULL && rs64_grade_for(11) != NULL && rs64_grade_for(12) != NULL &&
-              rs64_grade_for(19) != NULL,
-          "looks: levels 0 to 11 and 18");
+    check(found == 20, "looks: twenty levels have one");
+    for (look = 1; look <= 21; look++) {
+        checkf((rs64_grade_for((u8)look) != NULL) == (look != 20), "looks: level %d", look - 1);
+    }
 }
 
 TEST(scene_is_graded_and_2d_is_not) {
@@ -403,6 +410,104 @@ TEST(fest_has_whiter_snow_and_keeps_a_turquoise_shield) {
     check(p[1] > p[0] + 100 && p[2] > p[0] + 100, "fest: the shield stays turquoise");
 }
 
+TEST(chandrila_has_greener_hills_and_a_blue_sky) {
+    static const u8 grass[3] = {60, 80, 35};
+    static const u8 sky[3] = {70, 140, 220};
+    static const u8 wall[3] = {190, 190, 195};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, grass, 13);
+    render();
+    check(graded(SIZE, grass, 13), "chandrila: the grass follows the formula");
+    check(p[1] > grass[1] + 10, "chandrila: the grass is brighter");
+    check(p[1] - p[0] > grass[1] - grass[0], "chandrila: the grass is greener");
+    check(hud_kept(SIZE), "chandrila: the 2D keeps its colour");
+    scene_and_hud(SIZE, sky, 13);
+    render();
+    check(graded(SIZE, sky, 13), "chandrila: the sky follows the formula");
+    check(p[2] - p[0] > 130 && p[2] > p[1] + 40, "chandrila: the sky stays blue");
+    scene_and_hud(SIZE, wall, 13);
+    render();
+    check(graded(SIZE, wall, 13), "chandrila: the city follows the formula");
+    check(abs(p[0] - p[1]) < 12 && abs(p[1] - p[2]) < 16, "chandrila: the city stays white");
+}
+
+TEST(sullust_has_brighter_rock_and_orange_lava) {
+    static const u8 rock[3] = {22, 18, 18};
+    static const u8 lava[3] = {200, 80, 20};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, rock, 14);
+    render();
+    check(graded(SIZE, rock, 14), "sullust: the rock follows the formula");
+    check(p[0] > rock[0] + 10, "sullust: the rock is brighter");
+    check(hud_kept(SIZE), "sullust: the 2D keeps its colour");
+    scene_and_hud(SIZE, lava, 14);
+    render();
+    check(graded(SIZE, lava, 14), "sullust: the lava follows the formula");
+    check(p[0] > lava[0] + 10 && p[0] > p[1] + 80 && p[1] > p[2], "sullust: the lava is brighter and stays orange");
+}
+
+TEST(thyferra_has_greener_jungle_and_a_neutral_cloud) {
+    static const u8 jungle[3] = {45, 60, 35};
+    static const u8 cloud[3] = {190, 192, 192};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, jungle, 15);
+    render();
+    check(graded(SIZE, jungle, 15), "thyferra: the jungle follows the formula");
+    check(p[1] - p[0] > jungle[1] - jungle[0] + 10, "thyferra: the jungle is greener");
+    check(hud_kept(SIZE), "thyferra: the 2D keeps its colour");
+    scene_and_hud(SIZE, cloud, 15);
+    render();
+    check(graded(SIZE, cloud, 15), "thyferra: the cloud follows the formula");
+    check(abs(p[0] - p[1]) < 12 && abs(p[1] - p[2]) < 12, "thyferra: the cloud stays neutral");
+}
+
+TEST(calamari_has_a_bluer_sea_and_warmer_sand) {
+    static const u8 sea[3] = {40, 80, 130};
+    static const u8 sand[3] = {170, 150, 110};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, sea, 16);
+    render();
+    check(graded(SIZE, sea, 16), "calamari: the sea follows the formula");
+    check(p[2] - p[0] > sea[2] - sea[0], "calamari: the sea is bluer");
+    check(hud_kept(SIZE), "calamari: the 2D keeps its colour");
+    scene_and_hud(SIZE, sand, 16);
+    render();
+    check(graded(SIZE, sand, 16), "calamari: the sand follows the formula");
+    check(p[0] - p[2] > sand[0] - sand[2], "calamari: the sand is warmer");
+}
+
+TEST(trench_has_cool_metal_and_keeps_green_lasers) {
+    static const u8 metal[3] = {50, 50, 50};
+    static const u8 laser[3] = {40, 230, 40};
+    const u8 *p = &pixels[(SIZE / 2 * SIZE + 48) * 4];
+
+    scene_and_hud(SIZE, metal, 18);
+    render();
+    check(graded(SIZE, metal, 18), "trench: the metal follows the formula");
+    check(p[0] > metal[0] + 5, "trench: the metal is brighter");
+    check(p[2] > p[0] + 5, "trench: the metal is cool");
+    check(hud_kept(SIZE), "trench: the 2D keeps its colour");
+    scene_and_hud(SIZE, laser, 18);
+    render();
+    check(graded(SIZE, laser, 18), "trench: the lasers follow the formula");
+    check(p[1] > p[0] + 100 && p[1] > p[2] + 100, "trench: the lasers stay green");
+}
+
+TEST(two_levels_share_the_look_of_another) {
+    check(rs64_grade_for(17) != NULL && rs64_grade_for(17) == rs64_grade_for(1), "shared: beggar's canyon is mos eisley");
+    check(rs64_grade_for(21) != NULL && rs64_grade_for(21) == rs64_grade_for(13), "shared: the AT-ST level is chandrila");
+    scene_and_hud(SIZE, scene, 17);
+    render();
+    check(graded(SIZE, scene, 17), "beggar's canyon: the scene follows the formula");
+    scene_and_hud(SIZE, scene, 21);
+    render();
+    check(graded(SIZE, scene, 21), "at-st: the scene follows the formula");
+}
+
 TEST(blue_sky_is_spared_the_warm_tint) {
     scene_and_hud(SIZE, sky, 1);
     render();
@@ -449,10 +554,25 @@ TEST(black_stays_black) {
     scene_and_hud(SIZE, black, 12);
     render();
     check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: fest");
+    scene_and_hud(SIZE, black, 13);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: chandrila");
+    scene_and_hud(SIZE, black, 14);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: sullust");
+    scene_and_hud(SIZE, black, 15);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: thyferra");
+    scene_and_hud(SIZE, black, 16);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: calamari");
+    scene_and_hud(SIZE, black, 18);
+    render();
+    check(pixel_near(SIZE, 48, 0, 0, 0, 0), "black: trench");
 }
 
 TEST(no_look_changes_nothing) {
-    static const u8 looks[] = {0, 13, 255};
+    static const u8 looks[] = {0, 20, 255};
     size_t i;
 
     for (i = 0; i < sizeof(looks); i++) {

@@ -86,6 +86,8 @@ struct FormatMsgReply {
     u32 token;
 }; // size 0x18
 
+#define BACKDROP_REPLIES (8 + 1)
+
 int sprintf(char *, const char *, ...);
 extern char strTileIndexFmt[];
 
@@ -446,7 +448,9 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
 }
 
 void runBackdropDecodeWorker(OSId *workerId) {
-    struct FormatMsgReply reply;
+    static struct FormatMsgReply replies[BACKDROP_REPLIES];
+    struct FormatMsgReply *reply;
+    u32 replyIndex = 0;
     struct BackdropDecoder dec;
     struct FormatMsgReq *msg;
     struct TextureContext *ctx;
@@ -484,8 +488,10 @@ void runBackdropDecodeWorker(OSId *workerId) {
         }
         rs_free(dec.tex.pixel_offsets[0]);
         freeJfifDecodeState((struct JfifState *)dec.image);
-        reply.token = msg->token;
-        sendServiceMessage(*workerId, msg->replyTo, (struct ServiceMessage *)&reply, 0);
+        reply = &replies[replyIndex];
+        replyIndex = (replyIndex + 1) % BACKDROP_REPLIES;
+        reply->token = msg->token;
+        sendServiceMessage(*workerId, msg->replyTo, (struct ServiceMessage *)reply, 0);
         rs_free(msg);
     }
 }

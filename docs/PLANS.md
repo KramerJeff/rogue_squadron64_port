@@ -235,7 +235,7 @@ Never stretch a picture, logo or text. The original stays pixel-exact in the mid
 **Status: for review; partly done.** Written 2026-12-20 for the owner, updated 2026-12-21 and 2026-12-22. The owner
 answered its open questions (below) but has not approved the plan as a whole; on 2026-12-23 they approved a first
 version of [colour grading](#3-colour-grading), the water and the glow. Built so far: full screen everywhere
-(milestone W0), the LOOK page of the settings panel, colour grading for levels 0 to 11 and 18, and the LOOK TOGGLE button.
+(milestone W0), the LOOK page of the settings panel, colour grading for levels 0 to 18 and 20, and the LOOK TOGGLE button.
 
 **Intent:** the polish roadmap makes the same game cleaner. This is the next step: the original art and levels, lit
 and finished the way a 2026 remaster would be. Glowing lasers and engines, smooth per-pixel lighting with highlights
@@ -263,7 +263,7 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun` and `look_sky`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun`, `look_sky` and `look_land`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -416,13 +416,13 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
 - **Thor cost:** under 0.2 ms (fused with tonemap). **Risk:** low technically; the risk is taste. The owner picks
   each look. **Size:** S for the code; the LUTs are an afternoon per level.
 
-**First version: built (2026-12-23)** for Mos Eisley (level 0) and Hoth (level 18), then Barkhesh (level 1), Nonnah (level 2) and Corellia (level 3), in flight and in cutscenes. Each look
+**First version: built (2026-12-24)** for every level (0 to 18 and 20), in flight and in cutscenes. Each look
 is a few numbers in a shader formula, not a LUT. The formula, the numbers and the rulings are in
 [`port/decisions.md`](port/decisions.md), "Colour grading". It replaces the text above and the foundation's steps 3 and 4
 for this item. Left over:
 
-- **The other levels, and the menus:** the owner picks each look from pictures. A new look is one row in
-  `rs64_grade_for` (`port/src/gles/grade.c`).
+- **The menus:** the owner picks the look from pictures. A new look is one row in `rs64_grade_for`
+  (`port/src/gles/grade.c`).
 - **Film grain and vignette,** as their own rows.
 
 #### 4. Per-pixel fog and height fog
@@ -631,7 +631,7 @@ today's drawing at 1920x1080, so 60 fps holds with room for Fill (2400x1080) and
 |---|---|---|---|
 | W0 Full screen | Item 0 | No black bars on any screen at 16:9 and FILL, and a swipe that covers the display | Built; owner check of every screen at FILL still owed |
 | R0 Foundation | The draw survey, remaster goldens, the 2D marker, scene target and post chain, material tags, frame light record, shader builder room, LOOK page, the texture memory cap | Nothing changes yet; the LOOK page exists. Proves the defaults are untouched | LOOK page built; a survey tool exists; the rest not started |
-| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Colour grading for levels 0 to 11 and 18 and the toggle built; the rest not started |
+| R1 Glow and grade | Bloom, HDR and tonemap, colour grading, per-pixel and height fog, and the N64 / remaster toggle with the first of them | The first clearly "remastered" picture, cheaply | Colour grading for levels 0 to 18 and 20 and the toggle built; the rest not started |
 | R2 Light | Per-pixel lighting and specular, sky sun and flare, terrain relief, baked model AO | Craft and terrain that read as lit 3D, not painted | Not started |
 | R3 Art | The missing pack tools, sharper 2D and fonts, upscaled textures (player craft, common enemies, terrain, HUD first), normal maps | Sharp textures and detail; then art grows pack by pack | Not started as a milestone; the owner has a Tatooine pack |
 | R4 Effects | Particle upgrades and heat haze, water, optional SSAO and light shafts | Explosions and seas worth looking at | Not started |

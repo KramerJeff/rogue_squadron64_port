@@ -18,6 +18,11 @@ static const Rs64Grade kessel = {0.35f, 1.0f, 0.80f, 0.0f, {0.92f, 0.97f, 1.22f}
 static const Rs64Grade kessel_prison = {0.30f, 1.0f, 0.70f, 0.0f, {0.92f, 0.97f, 1.22f}, {1.06f, 1.03f, 0.92f}, 0.0f};
 static const Rs64Grade taloraan = {0.35f, 1.1f, 0.85f, 0.0f, {1.02f, 0.94f, 0.96f}, {1.08f, 1.0f, 0.90f}, 0.0f};
 static const Rs64Grade fest = {0.38f, 0.75f, 0.80f, 0.0f, {0.99f, 0.985f, 1.0f}, {1.04f, 1.02f, 0.97f}, 0.0f};
+static const Rs64Grade chandrila = {0.30f, 1.20f, 0.80f, 0.9f, {0.97f, 1.02f, 0.97f}, {1.03f, 1.02f, 0.95f}, 0.0f};
+static const Rs64Grade sullust = {0.30f, 1.15f, 0.72f, 0.0f, {1.04f, 0.97f, 0.95f}, {1.10f, 1.0f, 0.88f}, 0.0f};
+static const Rs64Grade thyferra = {0.32f, 1.55f, 0.76f, 0.0f, {0.94f, 1.09f, 0.88f}, {1.0f, 1.0f, 0.99f}, 0.0f};
+static const Rs64Grade calamari = {0.35f, 1.15f, 0.82f, 0.9f, {1.02f, 1.0f, 0.97f}, {1.05f, 1.01f, 0.94f}, 0.0f};
+static const Rs64Grade trench = {0.35f, 1.0f, 0.72f, 0.0f, {0.93f, 0.98f, 1.12f}, {1.0f, 1.0f, 1.02f}, 0.0f};
 static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}, 0.0f};
 
 static const char *const vertex_source =
@@ -59,6 +64,7 @@ static struct {
 const Rs64Grade *rs64_grade_for(u8 scene_look) {
     switch (scene_look) {
         case 1:
+        case 17:
             return &mos_eisley;
         case 2:
             return &barkhesh;
@@ -82,6 +88,17 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
             return &taloraan;
         case 12:
             return &fest;
+        case 13:
+        case 21:
+            return &chandrila;
+        case 14:
+            return &sullust;
+        case 15:
+            return &thyferra;
+        case 16:
+            return &calamari;
+        case 18:
+            return &trench;
         case 19:
             return &hoth;
         default:

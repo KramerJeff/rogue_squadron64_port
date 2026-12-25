@@ -184,3 +184,22 @@ TEST(the_list_ends_are_safe) {
     rs64_sun_drawn(0x1FF, 0x300, -1, 0x300);
     check(rs64_sun_casts(0, 0x1FF) == 1 && rs64_sun_casts(0, 0x200) == 0 && rs64_sun_casts(1, -1) == 0, "past the end is no caster");
 }
+
+TEST(the_terrain_gets_the_camera_without_shadows) {
+    static const float up[3] = {0, -1, 0};
+    static const float low[3] = {3, 0, 4};
+    static const float at[3] = {10, 0, 40};
+
+    rs64_sun_camera_set(1);
+    check(look(RS64_SUN_OFF, 1, down) == RS64_SUN_WORDS && words[15] == RS64_SUN_FULL, "SUN SHADOWS off, a level with a sun");
+    check(near(word(13), -0.6f), "the way to its sun");
+    check(!rs64_sun_hides_flat(1, at), "the flat shadow stays");
+    check(look(RS64_SUN_ALL, 1, low) == RS64_SUN_WORDS && words[15] == RS64_SUN_CAMERA_ONLY, "a light too low for shadows");
+    check(near(word(12), -0.564f) && near(word(13), -0.342f) && near(word(14), -0.752f), "is lifted");
+    check(!rs64_sun_hides_flat(1, at), "and the flat shadow stays");
+    check(look(RS64_SUN_OFF, 1, up) == RS64_SUN_WORDS && word(13) < -0.6f, "a light from below turns into one from above");
+    check(look(RS64_SUN_OFF, 1, NULL) == RS64_SUN_WORDS, "so does none");
+    check(look(RS64_SUN_OFF, 0, down) == 1 && words[0] == 0, "a menu says off");
+    rs64_sun_camera_set(0);
+    check(look(RS64_SUN_OFF, 1, down) == 0, "nothing once it is off");
+}

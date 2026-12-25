@@ -116,6 +116,7 @@ else()
     set(RS64_GLES_LIBS EGL GLESv2)
 endif()
 file(GLOB RS64_GLES_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gles/*.c)
+list(APPEND RS64_GLES_SOURCES ${RS64_ROOT}/port/src/land.c)
 add_library(rs64_gles OBJECT ${RS64_GLES_SOURCES})
 target_compile_options(rs64_gles PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -675,6 +676,8 @@ if(NOT ANDROID)
     rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(look_glow SCRIPT look_glow.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(look_land SCRIPT look_land.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(look_sun SCRIPT look_sun.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})

@@ -60,6 +60,13 @@ int rs64_gles_warm_sky(void) {
     return 0;
 }
 
+void rs64_gles_set_land(int on) {
+}
+
+int rs64_gles_warm_land(int sun) {
+    return 0;
+}
+
 int rs64_gles_warm_shaders(int sun) {
     gl_used();
     if (sun) {

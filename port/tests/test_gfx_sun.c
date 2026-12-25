@@ -163,6 +163,29 @@ TEST(only_marked_solid_draws_cast) {
     check(frame.cast_count == 0, "a decal");
 }
 
+TEST(a_camera_without_a_sun_places_draws_but_casts_nothing) {
+    static const float up[3] = {0, -1, 0};
+    u32 words[RS64_SUN_WORDS];
+    Gfx *p;
+    Gfx *list = begin(&p, lens);
+    int i;
+
+    rs64_sun_camera_set(1);
+    rs64_sun_set(RS64_SUN_ALL);
+    rs64_sun_latch();
+    rs64_sun_words(1, camera, up, words);
+    rs64_sun_camera_set(0);
+    for (i = 0; i < RS64_SUN_WORDS; i++) {
+        cmd(&p, RS64_SUN_MARK + i, words[i]);
+    }
+    matrix(&p, 2, object, G_MTX_LOAD);
+    cmd(&p, RS64_CAST_MARK, 1);
+    triangle(&p, 1, G_RM_ZB_OPA_SURF);
+    run(list, p);
+    check(frame.sun.on == RS64_SUN_CAMERA_ONLY && frame.draws[0].sunlit, "the draw has its place");
+    check(frame.cast_count == 0, "nothing casts");
+}
+
 TEST(another_camera_takes_no_shadows) {
     Gfx *p;
     Gfx *list = begin(&p, lens);

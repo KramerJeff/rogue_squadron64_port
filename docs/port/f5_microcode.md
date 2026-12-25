@@ -267,7 +267,7 @@ in a list wins (`scene_end` and `scene_look` in `Rs64GfxFrame`), and the rendere
 in the 0x005753xx range, so it does not count as a widescreen word.
 
 A sixth word, `w0` 0x00575403 (water), says which slot of `port/src/water.c` holds this frame's waves; `w1` is the slot + 1.
-`setupCameraMatrices` writes it for each camera on a level with a sea, and never while the look's WATER is N64.
+`setupCameraMatrices` writes it for each camera on a level with a sea, and never while the look's WATER and TERRAIN are both N64.
 
 `w0` 0x00575405 (static model) draws one group of a static model with the state of that moment (`port/src/gfx/static_model.h`).
 `w1` is what `rs64_model_mark` gave: the model's number in the high 24 bits, the group in the low 8. The triangles after it, up
@@ -279,10 +279,9 @@ while the static model path is on.
 `w0` 0x00575406 (sky) turns the new sky on for the frame; `w1` is its clock in seconds, as float bits.
 `setupCameraMatrices` writes it for every camera, and never while SKY is N64.
 
-Two more words carry the sun shadows (`port/src/sun.h`), and neither is written while SUN SHADOWS is off. `w0` 0x00575404
+Two more words carry the sun shadows (`port/src/sun.h`), and the first is not written while SUN SHADOWS is off. The second is also written while TERRAIN is DETAIL or SKY is REAL. `w0` 0x00575404
 (casts) with `w1` 1 or 0 says whether the draws after it cast a shadow; `beginFrameDLChunk` writes it when the answer
 changes. `w0` 0x00575500 to 0x0057550F (sun) are 16 words `setupCameraMatrices` writes for the mission camera and level
 cutscenes: the camera's rotation by rows (0 to 8), its position (9 to 11) and the direction towards the sun (12 to 14),
-all float bits, then 1. Other cameras write the last word alone, with 0. While the new sky is on they are written even when
-SUN SHADOWS is off, and the last word is 2 when the level's light is too low to cast shadows. The first camera of a list owns the shadow; a
+all float bits, then 1, or 2 when only the terrain or the sky needs the camera or the sun is too low for shadows (its direction is then lifted, and nothing casts). Other cameras write the last word alone, with 0. The first camera of a list owns the shadow; a
 later one takes shadows only if its lens and position are the same, so the HUD and the cockpit take none.

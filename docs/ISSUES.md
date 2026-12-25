@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (183 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (184 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -326,7 +326,7 @@ picture".
 | 163 | The still things that stand-ins show at Far and Max (`far_props.c`) look the same as the real ones when they change places, and a far walker's head or gun sits right with the model's rest pose and one turn | Fly levels 0, 3, 10 and 17 at Max towards buildings and turrets, and levels 5 and 11 towards walkers, and watch the hand-over | A building, turret or head jumps, turns, doubles or vanishes on the way in |
 | 164 | A friendly that is lost stays lost, so a medal crossed out for too few friendlies can never come back: no level data in the ROM and no game code lowers a counter used for friendlies (Medal page; found by a scan, not a test) | Watch SAVED on the medal page while flying levels 0, 9 and 14 | SAVED rises during a mission, or a crossed-out medal becomes whole |
 | 165 | On the Thor the medal page reads well at a glance: number size, the ticks and crosses, the 0.3 s page fade, and a whole flight without the radar (Medal page) | Press RB in flight on level 0, read the page, press RB again; do the same in the pause menu | Numbers are too small or too coarse, the fade feels slow, or the player misses the shields |
-| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Measured on 2026-12-23 at 16:9 with 4X on level 3: 0.3 ms. Fill has not been measured | Fly levels 0 to 11 and 18 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0 to 11 and 18 |
+| 166 | On the Thor, colour grading costs well under 1 ms of GPU time a frame, also at Fill with 4X anti-aliasing, although it copies the picture in the middle of the frame (Colour grading). Measured on 2026-12-23 at 16:9 with 4X on level 3: 0.3 ms. Fill has not been measured | Fly levels 0 to 18 and 20 and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES, at N64 and at REMASTER (press Y) | Frames run late at REMASTER on levels 0 to 18 and 20 |
 | 168 | On the Thor's Adreno, smooth cut-outs look even at 2X and 4X: the driver chooses which samples a part-covered pixel gets, and only Mesa's choice has been seen (Anti-aliasing) | Fly level 18 at 4X past the lattice towers, then level 10 | A dotted or crawling pattern along the edges of cut-outs |
 | 169 | On the Thor, SUPERSAMPLING is quick enough to be worth choosing in flight, at 1920x1080 and at FILL. It shades four times the pixels; only a software renderer has run it (Supersampling) | Fly levels 0, 10 and 18 with it OFF and ON, at ANTI-ALIASING OFF, 2X and 4X, and compare the GPU time in `RS64_PERF=1`, or AVG in FRAME TIMES | AVG over 33 ms (16.7 ms at 60 fps), or the device gets hot |
 | 170 | The HUD, menus and text look right when they are drawn at twice the size and averaged down: softer at most, never blurred (Supersampling) | Compare the title, the menus, the flight HUD and the pause menu with SUPERSAMPLING OFF and ON | Text or the radar looks blurred |
@@ -341,6 +341,7 @@ picture".
 | 180 | A point light on a flat face looks right when each corner is lit on its own (Drawing models on the GPU, phase 3). The original gives all corners that share a normal the light of the first one it met, and the models do not copy that. No scene seen so far shows it | Fly a level with point lights on lit meshes with `RS64_STATIC_MODELS=1` and without | Buildings near explosions or lamps look clearly different by the two paths |
 | 181 | Eight lights are enough for a model (Drawing models on the GPU, phase 3). A mesh with more direction and point lights is drawn the old way | Count the meshes left to the faces in a night level with many lights | Replacement buildings fall back to the N64 model when many lights are on |
 | 182 | A cut in a cutscene that paints the whole cloud map at once is not noticed (New sky). The first paint took roughly 30 ms on the Thor, worked out from an average | Watch Barkhesh's opening on the Thor with FRAME TIMES on | A stutter at a camera cut |
+| 183 | The relief numbers suit every level, and the grain is right at full strength, half (2, 7, 17) and a quarter (11, 14, 18) (Terrain), and the Thor can draw it in time. Looked at on one or two still pictures of each level on the desktop; the Thor's speed is not measured | Fly every level at DETAIL with FRAME TIMES on | Ground too dark (levels 2, 7, 17) or too rough (11, 14, 18), or AVG over 33 ms |
 
 ### Tables
 
@@ -411,11 +412,12 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
-| Colour grading and LOOK TOGGLE (Y) on levels 0 to 11 and 18, in flight, the pause menu and a cutscene | "Look" | 166 |
+| Colour grading and LOOK TOGGLE (Y) on levels 0 to 18 and 20, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |
 | GLOW at OFF, SOFT and STRONG, on levels 5, 11 and 13 | "Look" | 172 |
 | SKY at N64 and REAL on level 1, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
+| TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

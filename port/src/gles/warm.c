@@ -2,6 +2,7 @@
 
 #include "gles.h"
 #include "sky.h"
+#include "land.h"
 #include "sun.h"
 #include "../gfx/static_model.h"
 
@@ -88,4 +89,30 @@ int rs64_gles_warm_sky(void) {
     memset(&d, 0, sizeof(d));
     rs64_gles_program(&d, 0, 0, RS64_SUNLIT_SKY);
     return warmed + 1;
+}
+
+int rs64_gles_warm_land(int sun) {
+    int count = (int)(sizeof(known) / sizeof(known[0]));
+    int warmed = 0;
+    Rs64GfxDraw d;
+    int i;
+
+    memset(&d, 0, sizeof(d));
+    for (i = 0; i < count; i++) {
+        if (!(known[i].sunlit & GROUND)) {
+            continue;
+        }
+        d.combine_hi = known[i].combine_hi;
+        d.combine_lo = known[i].combine_lo;
+        d.othermode_h = known[i].cycle;
+        d.othermode_l = known[i].othermode_l;
+        d.texture_count = known[i].textures;
+        rs64_gles_program(&d, 0, 0, RS64_LAND_DRY * RS64_SUNLIT_KINDS);
+        warmed++;
+        if (sun) {
+            rs64_gles_program(&d, 0, 0, RS64_LAND_DRY * RS64_SUNLIT_KINDS + RS64_SUNLIT_GROUND);
+            warmed++;
+        }
+    }
+    return warmed;
 }

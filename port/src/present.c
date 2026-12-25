@@ -623,11 +623,15 @@ static void follow_look(void) {
     int grading = rs64_look_value(RS64_SET_LOOK_GRADING);
     int glow = rs64_look_value(RS64_SET_LOOK_GLOW);
     int sky = rs64_look_value(RS64_SET_LOOK_SKY);
+    int land = rs64_look_value(RS64_SET_LOOK_LAND);
 
     rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF || sky);
     rs64_gles_set_grading(grading);
     rs64_gles_set_glow(glow);
     rs64_sky_set(sky);
+    rs64_gles_set_land(land);
+    rs64_sun_camera_set(land);
+    rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
@@ -636,6 +640,7 @@ static void warm_shaders(void) {
     static int warmed;
     static int warmed_sun;
     static int warmed_sky;
+    static int warmed_land;
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
     if (!warmed || (sun && !warmed_sun)) {
@@ -646,6 +651,10 @@ static void warm_shaders(void) {
     if (rs64_look_value(RS64_SET_LOOK_SKY) && !warmed_sky) {
         warmed_sky = 1;
         rs64_gles_warm_sky();
+    }
+    if (rs64_look_value(RS64_SET_LOOK_LAND) && warmed_land != 1 + sun) {
+        warmed_land = 1 + sun;
+        rs64_gles_warm_land(sun);
     }
 }
 

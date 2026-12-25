@@ -605,7 +605,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **LOOK (owner ruling, 2026-12-22):** the N64 preset does not turn HD TEXTURES off for now; it stays a separate GRAPHICS setting — why: HD TEXTURES takes effect only at startup; decide again when packs can be swapped live — cost if wrong: N64 with HD TEXTURES on is not the plain N64 picture
 - **LOOK (owner ruling, 2026-12-22):** the plain look is called N64 everywhere, never CLASSIC, the toggle's label included — why: one name for one thing — cost if wrong: a label to change
 - **LOOK (owner ruling, 2026-12-22):** the quick toggle button (LOOK TOGGLE, on Y) waits for the first real effect — why: until then it would show REMASTER and change nothing — cost if wrong: none, it lands with that effect
-- **LOOK:** the preset (`look=n64|remaster|custom`) and the effects (`look_hdr`, `look_grading`, `look_fog`, each `off|on`, and `look_glow`, `look_water`, `look_shine` and `look_sun` with three values) are in `settings.ini`. An effect must read `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and the stored value at CUSTOM. An effect must skip its whole path when it reads 0 — why: N64 must stay the picture the same GRAPHICS settings give today — cost if wrong: an effect shows at N64
+- **LOOK:** the preset (`look=n64|remaster|custom`) and the effects (`look_hdr`, `look_grading`, `look_fog`, each `off|on`, `look_land` `n64|detail`, and `look_glow`, `look_water`, `look_shine` and `look_sun` with three values) are in `settings.ini`. An effect must read `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and the stored value at CUSTOM. An effect must skip its whole path when it reads 0 — why: N64 must stay the picture the same GRAPHICS settings give today — cost if wrong: an effect shows at N64
 - **LOOK:** changing an effect row copies the values in use into the stored ones, makes the change and sets CUSTOM last. Left and right on PRESET skip CUSTOM while every stored effect is off — why: the renderer never sees half a change, and an all-off CUSTOM is N64 under another name — cost if wrong: none seen
 - **LOOK:** `main.c` hides the row of each effect that is not built, as it does DRAW DISTANCE; each effect removes its own line when it lands. Hiding a row also tells the settings that the effect is not ready (`rs64_look_set_ready`): it reads 0 at every preset, cannot be edited, does not count towards CUSTOM, and an edit of another row stores it as off — why: an edit at REMASTER would otherwise store unseen effects as on, so CUSTOM could look like N64, and an effect that lands later would turn on unasked — cost if wrong: a player at CUSTOM turns each new effect on by hand. Once a row shows, the page has `REMASTER USES MORE BATTERY` instead of the first note. A new graphics setting goes before `RS64_SET_LOOK` in `settings.h`: that entry and every later one belong to the LOOK page
 - **LOOK:** the panel is 30 columns wide instead of 28, so the three page names fit (`LB GRAPHICS CONTROLS [LOOK] RB`); its scale on the Thor stays 4. LB and RB move one page and stop at the ends — cost if wrong: from LOOK it takes two presses to reach GRAPHICS
@@ -626,6 +626,14 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Grading (Prisons of Kessel, owner ruling, 2026-12-24):** Prisons of Kessel (level 9) is graded too. The owner chose A, Spice, from pictures: the tints of level 8, so both missions look like one planet, with a lower gamma for the darker canyon rock - cost if wrong: the two Kessel levels look too different in brightness on the Thor
 - **Grading (Taloraan, owner ruling, 2026-12-24):** Battle Above Taloraan (level 10) is graded too. The owner chose A, Amber, from pictures: warmer gold clouds with deeper contrast, the green gas kept as patches and the platforms still grey - cost if wrong: the clouds look too orange on the Thor
 - **Grading (Fest, owner ruling, 2026-12-24):** Escape from Fest (level 11) is graded too. The owner chose C, Fresh Snow, from pictures: most of the violet is taken out, so the snow is white, the rock dark and the haze a neutral grey, warmer than Hoth - cost if wrong: the two snow levels look too much alike on the Thor
+- **Grading (Chandrila, owner ruling, 2026-12-24):** Blockade on Chandrila (level 12) is graded too. The owner chose A, Meadow, from pictures: brighter, greener hills, and the blue sky is spared the tint - cost if wrong: the grass looks too bright on the Thor
+- **Grading (the last six levels, owner ruling, 2026-12-24):** the owner chose A for each from pictures, so every level is graded - cost if wrong: one row in `rs64_grade_for` to change
+  - Raid on Sullust (level 13), Lava: a low gamma lifts the almost black rock, and the lava is a brighter orange
+  - Moff Seerdon's Revenge (level 14), Rainforest: greener jungle, with a brighter, neutral cloud
+  - Battle of Calamari (level 15), Clear Sea: a bluer sea and warmer sand. The pictures showed the N64's water, not REAL
+  - Beggar's Canyon (level 16): the look of Mos Eisley, as both are on Tatooine
+  - Death Star Trench Run (level 17), Cold Steel: brighter blue-grey metal, with black space and green lasers
+  - The hidden AT-ST level (level 20): the look of Chandrila
 - **Grading (formula):** for each channel `c`, `v = c^gamma`, then `o = v + (v*v*(3-2v) - v) * contrast`. With `luma = 0.2126 r + 0.7152 g + 0.0722 b` of `o`, the tint is `mix(shadow, light, smoothstep(0.1, 0.8, luma))`, pulled back to 1 by `sky * smoothstep(-0.05, 0.2, blue - red)` of the original colour. The result is `clamp((luma + (o - luma) * saturation) * tint)` - why: a few numbers per level are easier to tune and review than a lookup picture - cost if wrong: a look the formula cannot make needs a lookup table
 
   | Level | contrast | saturation | gamma | shadow | light | sky | night |
@@ -642,13 +650,20 @@ A ruling marked "deferred" below was open when written; what is still open today
   | 9 Prisons of Kessel | 0.30 | 1.0 | 0.70 | 0.92, 0.97, 1.22 | 1.06, 1.03, 0.92 | 0 | 0 |
   | 10 Taloraan | 0.35 | 1.1 | 0.85 | 1.02, 0.94, 0.96 | 1.08, 1.0, 0.90 | 0 | 0 |
   | 11 Fest | 0.38 | 0.75 | 0.80 | 0.99, 0.985, 1.0 | 1.04, 1.02, 0.97 | 0 | 0 |
+  | 12 Chandrila | 0.30 | 1.20 | 0.80 | 0.97, 1.02, 0.97 | 1.03, 1.02, 0.95 | 0.9 | 0 |
+  | 13 Sullust | 0.30 | 1.15 | 0.72 | 1.04, 0.97, 0.95 | 1.10, 1.0, 0.88 | 0 | 0 |
+  | 14 Thyferra | 0.32 | 1.55 | 0.76 | 0.94, 1.09, 0.88 | 1.0, 1.0, 0.99 | 0 | 0 |
+  | 15 Calamari | 0.35 | 1.15 | 0.82 | 1.02, 1.0, 0.97 | 1.05, 1.01, 0.94 | 0.9 | 0 |
+  | 16 Beggar's Canyon | as level 0 | | | | | | |
+  | 17 Death Star trench | 0.35 | 1.0 | 0.72 | 0.93, 0.98, 1.12 | 1.0, 1.0, 1.02 | 0 | 0 |
   | 18 Hoth | 0.28 | 0.72 | 0.98 | 0.90, 0.99, 1.06 | 0.955, 1.01, 1.02 | 0 | 0 |
+  | 20 AT-ST | as level 12 | | | | | | |
 
 - **Grading (where):** the game writes a port-only word, "scene ends" (`w0` 0x00575402, `f5_microcode.md`), and the last one in a frame counts. There the renderer copies the picture to a texture, draws it back graded into the same target and goes on with the 2D, so depth and anti-aliasing carry on (`port/src/gles/grade.c`) - why: a separate target for the scene needs its own depth for the 2D, and grading the finished picture would colour the HUD - cost if wrong: see-through parts of the HUD show the graded scene behind them
 - **Grading (off):** the present thread turns the words on and off before each picture from `rs64_look_value` (`follow_look` in `present.c`). At N64 no word is written and no grading object is made, so the picture is today's. The game takes a change at the start of its next frame (`rs64_scene_marks_latch` in `frameStartReset`), so a cutscene frame with several passes is never half graded - cost if wrong: `look_n64_same_picture` fails
 - **Grading (clear):** a graded picture starts from black - why: the game leaves a few places undrawn (the last column at 4:3), and what stood there would be graded again every frame until it burnt out - cost if wrong: such a place is black at REMASTER, where N64 shows an old picture
 - **Grading (failure):** if the shader or the copy cannot be made, the log says `gles: no colour grading` once and the picture stays ungraded until the GL context is made again - cost if wrong: a player at REMASTER sees the N64 colours
-- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0 to 12 and 18, a cutscene and the pause menu: the scene changes (on level 5 the ground, while the black sky keeps its colour), solid HUD pixels do not, level 12 is the same at both looks, and a paused picture does not drift. The radar ring check counts only solid red pixels: over a dark sky the ring's see-through edge is red too, and the graded scene shows through it. For the same reason a ring pixel may differ by 4 steps of 255 (Gerrard V's bright sunset); a graded ring differs by far more
+- **Grading (tests):** `test_gles_grade` checks the formula, anti-aliasing, a resize and a lost context. `look_grading` flies levels 0 to 18 and 20, a cutscene and the pause menu: the scene changes (on level 5 the ground, while the black sky keeps its colour), solid HUD pixels do not, the title screen is the same at both looks, and a paused picture does not drift. The radar ring check counts only solid red pixels: over a dark sky the ring's see-through edge is red too, and the graded scene shows through it. For the same reason a ring pixel may differ by 4 steps of 255 (Gerrard V's bright sunset); a graded ring differs by far more
 
 ## Water
 
@@ -691,6 +706,16 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Sky (clock):** `updateWaterWaves` in `grid_layer.c` runs it, on every level. The sky object never gets the frame's time, and this function gets 0 in the pause menu
 - **Sky (the camera's words):** the sky needs the sun shadows' camera words, so they are written when either is on. With SUN SHADOWS off nothing casts and the flat shadows stay
 - **Sky (tests):** `test_gles_sky` checks the drawn sky, `test_sky_look` that the game has the owner's numbers, `look_sky` flies levels 1 and 0, and `sky_tuner_tool` the tuner's copy of the shader
+
+## Terrain
+
+- **Terrain (owner ruling, 2026-12-24):** the LOOK page has TERRAIN: N64 or DETAIL. REMASTER uses DETAIL. DETAIL adds fine bumps and relief light to the ground of every level, with the numbers the owner picked in a slider mockup of Gerrard V. The mockup's rounder hills and new fog are left out
+- **Terrain (numbers):** they are constants at the top of `land()` in `port/src/gles/land.c`: relief 0.88, steep 1.02, hollow 0.15, bumps 0.7, grain 0.67, grain size 1.21, mottle 0.86 - cost if wrong: a level that needs its own numbers looks too dark or too rough (guess 183)
+- **Terrain (less grain, owner ruling, 2026-12-24):** the grain is weaker on the dark levels (2, 7, 17: half) and on 11, 14 and 18 (a quarter), where it looked rough. `level_grain` in `port/src/land.c` scales bumps, grain and mottle; the relief light stays the same. The strengths were picked from pictures at 1, 0.5 and 0.25
+- **Terrain (light):** it uses the level's own sun. When that is below or near the horizon, it is lifted, so the hills still have a light and a dark side; sun shadows stay off there, as before
+- **Terrain (map):** `rs64_land_load` keeps the heights as a level loads, and the first ground draw makes a half-float picture of slopes and hollows from them. Only the light changes: the ground's shape, collisions and object heights do not
+- **Terrain (water):** sea tiles are marked even when WATER is N64. In them, texels that are more blue than red keep their picture, so the sea stays flat and the beach gets its grain
+- **Terrain (tests):** `test_land` checks the map, `test_gles_land` the drawn light, `test_sun` and `test_gfx_sun` the camera words without shadows, `test_water` the mark, and `look_land` flies level 0 at each value
 
 ## Look toggle
 

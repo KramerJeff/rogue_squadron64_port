@@ -959,6 +959,8 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
     gLevelTerrain.origin[0] = originX;
     gLevelTerrain.origin[1] = hmpFile->floats[1];
     gLevelTerrain.origin[2] = originZ;
+    rs64_land_load(gCurrentLevel, gLevelTerrain.tile_indices, gLevelTerrain.tiles, gLevelTerrain.width,
+                   gLevelTerrain.height, gLevelTerrain.heightScale, gLevelTerrain.origin[1], originX, originZ);
     gLevelTerrain.cellListHeads = rs_malloc(gLevelTerrain.width * gLevelTerrain.height * 2, 0);
     for (i = 0; i < gLevelTerrain.width * gLevelTerrain.height; i++) {
         gLevelTerrain.cellListHeads[i] = 0xFFFF;

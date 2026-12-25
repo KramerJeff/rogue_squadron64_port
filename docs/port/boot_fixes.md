@@ -1009,3 +1009,15 @@ so were the structs of messages 4, 5, 9, 10 and 11, and the level items of `dat_
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/gles/msaa.c`, `egl.c` | `rs64_gles_context_lost` also forgets the multisampled framebuffer | with ANTI-ALIASING on, the new context kept using the old one's framebuffer name, so the game picture was black until the setting or the picture size changed | `test_gles_rebuild` (`context_loss_rebuilds_the_anti_aliased_picture`) |
+
+## Ground heights for the terrain look (2026-12-24)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/terrain_grid_raster.c` | `load_level_hmp` calls `rs64_land_load` with the level's tiles | the renderer needs the heights to light the ground | `test_land`, `look_land` |
+
+## Save-slot pictures missing
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/format_text_elements.c` | `runBackdropDecodeWorker` answers from a ring of 9 replies, one more than the main loop's queue holds | it reused one reply and only a pointer is queued, so when two pictures decoded before the menu read the first answer, both named the last slot and the other slots' pictures never faded in | `test_game_format_text` |
