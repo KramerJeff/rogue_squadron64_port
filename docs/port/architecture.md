@@ -157,6 +157,20 @@ one is missed.
 by N64 offset, and each gets a test that compiles the game file and checks the fields it reads
 (`port/tests/test_game_*.c`). Many layout facts are `_Static_assert`s.
 
+**Layout checks.** `port/layout_checks/<segment>_<file>.c` includes one game file and compares the structs in it that
+describe the same memory, field by field (`layout_check.h`). The game objects depend on these files, so a field that
+moves on one side only stops the build, on desktop and on Android. They are in `port/` so that game files gain no lines.
+
+| Macro | Checks |
+|---|---|
+| `RS64_SAME_FIELD` | Same place and same size |
+| `RS64_SAME_PLACE` | Same place; the sizes differ on purpose |
+| `RS64_PLACE_INSIDE` | A field that lies some bytes into an array of the other struct |
+| `RS64_AT` | A level-file struct keeps its N64 place |
+
+When you add a struct that is a view of another one, add its fields to that game file's checks. The checks only cover
+the pairs listed there. In game code, use a field name, or `offsetof` and `sizeof`, not a number added to an address.
+
 ---
 
 ## Memory

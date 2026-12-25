@@ -2356,7 +2356,7 @@ inline s32 mcmdIfModulation(struct UnkSynthVoice *svoice, u8 *cstep) {
     MacroStep *step = (MacroStep *)cstep;
 
     if (svoice->midi != 0xFF) {
-        u8 level = (u32)inpGetInputValue((u8 *)svoice, (u8 *)svoice + 0x11A) >> 7;
+        u8 level = inpGetModulation((u8 *)svoice) >> 7;
 
         if (level >= (u8)(step->para[0] >> 8)) {
             macroGotoStep(svoice, step);

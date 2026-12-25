@@ -370,9 +370,9 @@ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *pa
             vel = getNpcFrame(*state);
             len = sqrtfAsm(*(f32 *)(vel + 0x24) * *(f32 *)(vel + 0x24) + *(f32 *)(vel + 0x28) * *(f32 *)(vel + 0x28) +
                            *(f32 *)(vel + 0x2C) * *(f32 *)(vel + 0x2C));
-            eye[0] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x4C);
-            eye[1] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x50);
-            eye[2] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x54);
+            eye[0] = gSceneViewSlots[0].camera->mtx.m[3][0];
+            eye[1] = gSceneViewSlots[0].camera->mtx.m[3][1];
+            eye[2] = gSceneViewSlots[0].camera->mtx.m[3][2];
             updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)state, eye, len);
         }
         return 1;

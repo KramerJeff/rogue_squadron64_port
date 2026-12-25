@@ -92,6 +92,7 @@ test does not supply. Some are built with a sanitizer (address, thread or float-
 |---|---|
 | `native_object_count` | Every `src/**/*.c` is in the build |
 | `game_prelude_only` | Game files do not include the prelude's headers themselves |
+| `layout_check_cases` | The layout check macros refuse a moved or resized field ([layout checks](architecture.md#compiling-the-game-code-natively)) |
 | `build_flags` | Objects were built at the right optimisation level with the main flags |
 | `undefined_symbols_current` | [`undefined_symbols.md`](undefined_symbols.md) is up to date |
 | `undefined_symbols_no_hand_asm` | No hand-written assembly routine is still missing |

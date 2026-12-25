@@ -106,7 +106,7 @@ static void rs64BootMission(struct game_config_0x10 *videoMode) {
     loadOverlay(0);
     saveSettingsForDemoMission();
     applyLevelScreenAndCameraSettings();
-    applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
+    applyVideoConfig(videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
     gDataManifestSlot = loadDataBlockManifest("data");
     rs64_mission_note(level, gGameSettings.vehicleId);
     initMission();
@@ -240,7 +240,7 @@ void mainGameLoop(s32 *self) {
                 gMissionState.numLives[0] = one;
             }
             applyLevelScreenAndCameraSettings();
-            applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
+            applyVideoConfig(videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
             gDataManifestSlot = loadDataBlockManifest("data");
             initMission();
             runMissionLoop();
@@ -265,7 +265,7 @@ void mainGameLoop(s32 *self) {
             loadOverlay(0);
             saveSettingsForDemoMission();
             applyLevelScreenAndCameraSettings();
-            applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
+            applyVideoConfig(videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
             gDataManifestSlot = loadDataBlockManifest("data");
             initMission();
             runMissionLoop();
