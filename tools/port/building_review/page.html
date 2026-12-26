@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$heading</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--bg:#17150f;--fg:#ece5d6;--mut:#a89f8b;--ln:#3a3528;--ac:#e2a24a}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:32px 20px 110px}
+h1{font-size:28px;margin:0 0 8px}
+p{max-width:70ch;margin:0 0 16px}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:15px;margin:0 0 4px;color:var(--mut);font-weight:600}
+.b{border-top:1px solid var(--ln);padding:28px 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+figure{margin:0}
+img{display:block;width:100%;height:auto;border-radius:4px}
+figcaption{padding:6px 0;font-weight:600}
+small{color:var(--mut);font-weight:400;font-size:14px;margin-left:6px}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:10px 0}
+ul{margin:0;padding-left:20px}
+summary{cursor:pointer;padding:8px 0;color:var(--ac)}
+.ans{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;color:var(--fg);background:none;border:1px solid #6b624c;border-radius:4px;padding:9px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--ac)}
+button[aria-pressed=true],#copy{background:var(--ac);border-color:var(--ac);color:#17150f;font-weight:600}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+input{font:inherit;color:var(--fg);background:#211e16;border:1px solid #6b624c;border-radius:4px;padding:9px 12px;min-height:44px;flex:1 1 260px;min-width:0}
+input::placeholder{color:var(--mut)}
+.bar{position:fixed;inset:auto 0 0 0;background:#211e16;border-top:1px solid var(--ln);padding:10px 20px;z-index:5}
+.bar>div{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+textarea{width:100%;height:240px;font:14px/1.5 monospace;color:var(--fg);background:#211e16;border:1px solid #6b624c;border-radius:4px;padding:12px}
+@media(max-width:720px){.two,.why{grid-template-columns:1fr}
+.why{gap:12px}
+.ans button{flex:1 1 100%}
+}
+.lv{margin:0 0 26px}
+.lv h3{margin:0 0 8px;color:var(--fg)}
+</style>
+</head>
+<body>
+<main>
+<h1>$heading</h1>
+<p>$intro</p>
+<p>Pick an answer for each building, then copy your answers and paste them in the chat.</p>
+<p>$cost</p>
+<h2>In the level</h2>
+<p>These are mockup pictures, not game screenshots, so the light is close to the game’s but not the same.</p>
+$views
+$cards
+<section class="b"><h2>Your answers</h2><textarea id="box" readonly aria-label="Your answers as text"></textarea></section>
+</main>
+<div class="bar"><div><span id="n" role="status"></span><button type="button" id="copy">Copy my answers</button></div></div>
+<script>
+const store = $store, title = $title, words = $words;
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem(store)) || {}; } catch (e) {}
+const cards = [...document.querySelectorAll(".b[data-name]")];
+const count = document.getElementById("n"), box = document.getElementById("box");
+const answer = card => kept[card.id] = kept[card.id] || {};
+const text = () => title + "\n" + cards.map(card => {
+    const a = answer(card);
+    return card.dataset.name + ": " + (words[a.a] || "no answer") + (a.t ? " (" + a.t + ")" : "");
+}).join("\n");
+function draw() {
+    cards.forEach(card => card.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.a === answer(card).a)));
+    count.textContent = cards.filter(card => answer(card).a).length + " of " + cards.length + " answered";
+    box.value = text();
+    try { localStorage.setItem(store, JSON.stringify(kept)); } catch (e) {}
+}
+cards.forEach(card => {
+    const note = card.querySelector("input");
+    note.value = answer(card).t || "";
+    note.addEventListener("input", () => { answer(card).t = note.value.trim(); draw(); });
+    card.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+        answer(card).a = answer(card).a === b.dataset.a ? "" : b.dataset.a;
+        draw();
+    }));
+});
+document.getElementById("copy").addEventListener("click", async () => {
+    let done = false;
+    try { await navigator.clipboard.writeText(text()); done = true; } catch (e) {
+        box.select();
+        try { done = document.execCommand("copy"); } catch (e) {}
+    }
+    if (!done) { box.scrollIntoView(); box.select(); }
+    count.textContent = done ? "Copied. Paste it in the chat." : "Copy the text in the box, then paste it in the chat.";
+});
+draw();
+</script>
+</body>
+</html>
