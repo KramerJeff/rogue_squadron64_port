@@ -185,6 +185,28 @@ class Lamps(unittest.TestCase):
         self.assertEqual(lamp, 1)
 
 
+class LevelView(unittest.TestCase):
+    def setUp(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("needs numpy")
+        import level_view
+        self.np, self.level_view = numpy, level_view
+
+    def test_a_building_turns_the_same_way_as_in_the_game(self):
+        for turn in ((0, 18, 0), (180, 162, 180)):
+            along = self.level_view.turned(originals.standing(turn)) @ (0, 0, 1)
+            self.assertAlmostEqual(along[0], -0.309, 3)
+            self.assertAlmostEqual(along[2], 0.951, 3)
+
+    def test_the_edge_of_the_sky_fades_into_the_horizon(self):
+        sky = self.np.array([[[.4, .5, .6, 1], [.2, .25, .3, .5], [0, 0, 0, 0], [0, 0, 0, 1]]])
+        out = self.level_view.behind(sky, (.4, .5, .6))
+        for i in range(4):
+            self.np.testing.assert_allclose(out[0, i], (.4, .5, .6))
+
+
 class Levels(unittest.TestCase):
     def test_every_level_says_what_is_kept_and_what_is_new(self):
         files = sorted((Path(__file__).parent / "levels").glob("*.json"))

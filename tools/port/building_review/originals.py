@@ -101,6 +101,10 @@ def upright(turn):
     return 180 - y if abs(abs(x) - 180) < 1 else y
 
 
+def standing(turn):
+    return 0, upright(turn), 0
+
+
 def placed(data):
     return [Placed(t.name, upright(t.turn), t.scale, t.place, t.kind) for t in things(data) if t.name]
 

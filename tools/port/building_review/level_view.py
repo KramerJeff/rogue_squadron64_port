@@ -84,7 +84,13 @@ def sky(level, eye, at, fov, size, threads):
             for one in ([0, 1, 2], [0, 2, 3])[:len(face.corners) - 2]:
                 scene.add(np.array(face.corners)[one][None], np.tile([0., 1, 0], (1, 3, 1)), np.array(face.uv)[one][None], scene.names[name])
     way = np.subtract(at, eye) / np.linalg.norm(np.subtract(at, eye))
-    return pictures.render(scene, (0, 0, 0), way, fov, size, 4, (0, 1, 0), (0, 0, 0), np.zeros((4, 8, 3), np.float32), threads=threads)[..., :3]
+    return pictures.render(scene, (0, 0, 0), way, fov, size, 4, (0, 1, 0), (0, 0, 0), np.zeros((4, 8, 3), np.float32), threads=threads)
+
+
+def behind(sky, horizon):
+    seen = sky[..., 3:]
+    part = np.where(seen > .999, np.clip(sky[..., :3].max(-1, keepdims=True) / .03, 0, 1), 1)
+    return sky[..., :3] * part + np.array(horizon) * (1 - np.where(seen > .999, part, seen))
 
 
 def picture(level, data, view, make, width, rays, threads):
@@ -109,8 +115,7 @@ def picture(level, data, view, make, width, rays, threads):
         if not close(thing.place):
             continue
         if thing.name:
-            upright = originals.upright(thing.turn)
-            add(thing.name, lambda part, name=thing.name: make(part, name), turned((0, -upright, 0)), thing.scale, thing.place)
+            add(thing.name, lambda part, name=thing.name: make(part, name), turned(originals.standing(thing.turn)), thing.scale, thing.place)
         elif thing.kind in standing:
             pack, name = standing[thing.kind]
             add(name, lambda part, p=pack, n=name: pictures.add_original(part, level.pack(p)[n]), turned(thing.turn), thing.scale, thing.place)
@@ -120,8 +125,7 @@ def picture(level, data, view, make, width, rays, threads):
     front = pictures.render(scene, eye, at, fov, size, rays, view["sun"], light["sun"], pictures.surroundings(*light["around"]),
                             fog=light["fog"], limit=4, threads=threads)
     back = sky(level, eye, at, fov, size, threads)
-    part = np.clip(back.max(-1) / .03, 0, 1)[..., None]
-    back = back * part + np.array(light["horizon"]) * (1 - part)
+    back = behind(back, light["horizon"])
     alpha = np.clip(front[..., 3:], 0, 1)
     out = pictures.toned(front[..., :3] + back * (1 - alpha), light["exposure"])
     return Image.fromarray((out * 255 + .5).astype(np.uint8))
