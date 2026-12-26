@@ -116,6 +116,15 @@ class Page(unittest.TestCase):
         self.assertNotIn("You asked", self.made(review()))
 
 
+    def test_an_approved_building_is_counted_but_not_asked_about_again(self):
+        data = review()
+        data["buildings"].append({"name": "b_old_hi", "title": "Old hut", "kept": ["All"], "new": ["Door"], "approved": True})
+        self.facts["b_old_hi"] = {"today": 10, "new": 100, "placed": 1}
+        out = self.made(data)
+        self.assertNotIn("Old hut", out)
+        self.assertIn("46 to 4,600 triangles", out)
+        self.assertNotIn(("card", "b_old_hi", "new"), self.pictures)
+
 
 class Differences(unittest.TestCase):
     def setUp(self):
@@ -149,6 +158,24 @@ class Differences(unittest.TestCase):
         new = self.today.copy()
         new[30:34, 30:34, :3] = .4
         self.assertEqual(self.notes(new), ["light and dark parts differ"])
+
+
+class Lamps(unittest.TestCase):
+    def test_a_lamp_is_not_darkened_with_the_wall_it_sits_on(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("needs numpy")
+        import pictures
+        corners = numpy.array([(0, 0, 0), (1, 0, 0), (1, 1, 0)], float)
+        scene = pictures.Scene()
+        for name, light in (("wall", 0), ("lamp", 2.0)):
+            scene.add(corners[None], numpy.tile([0., 0, 1], (1, 3, 1)), numpy.zeros((1, 3, 2)), scene.mat(name, (1, 1, 1), 0, .8, light))
+        dark = originals.Face([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], None, 0, (50, 50, 50))
+        done = pictures.shaded_like(scene, [(dark, None)])
+        wall, lamp = (struct.unpack("<7fif", done.mats[part["m"][0]])[0] for part in done.t)
+        self.assertLess(wall, .1)
+        self.assertEqual(lamp, 1)
 
 
 class Levels(unittest.TestCase):

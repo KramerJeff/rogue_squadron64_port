@@ -15,7 +15,8 @@ WSL: `~/venvs/rs64_hd/bin/python -B tools/port/building_review/review.py <level>
    or the light and dark parts differ. The notes are things to look at, not failures. Look at every sheet by eye too.
 5. **`views`** draws both versions standing in the level.
 6. **`page`** makes `<level>_review.html`, with Approve, Change it and Keep today's for each building. For the next round,
-   raise `round` and give each changed building an `asked` text.
+   raise `round`, give each changed building an `asked` text, and mark the others `"approved": true`: they still count in
+   the level's triangles but are not asked about again. `views --new-only` keeps the pictures of today.
 7. **After approval,** add the designs to `tools/port/new_buildings/export.py`, which puts them in the game.
 
 - `--rays 6` is enough while working; a full set of sheets then takes about 3 minutes. `--jobs` sets how many cores it uses.

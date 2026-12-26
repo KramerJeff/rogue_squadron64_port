@@ -41,12 +41,13 @@ def card(building, facts, picture):
 def build(data, facts, picture):
     title, number = data["title"], data["round"]
     buildings = data["buildings"]
+    asked = [b for b in buildings if not b.get("approved")]
     heading = f"{title} review" + (f" {number}" if number > 1 else "")
     before, after = (sum(facts[b["name"]][which] * facts[b["name"]]["placed"] for b in buildings) for which, _ in WHICH)
     views = "".join(f'<div class="lv"><h3>{html.escape(v["title"])}</h3>{pair("view", v["name"], v["title"], picture)}</div>' for v in data["views"])
     return Template((HERE / "page.html").read_text(encoding="utf-8")).substitute(
         heading=html.escape(heading), intro=html.escape(data["intro"]), views=views,
         cost=f"These buildings go from {before:,} to {after:,} triangles in the whole level.",
-        cards="".join(card(b, facts[b["name"]], picture) for b in buildings),
+        cards="".join(card(b, facts[b["name"]], picture) for b in asked),
         store=json.dumps(f"{title.lower().replace(' ', '-')}-{number}"), title=json.dumps(heading),
         words=json.dumps({"approve": "approve", "change": "change it", "keep": "keep today's"}))

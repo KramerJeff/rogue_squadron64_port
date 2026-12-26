@@ -1,6 +1,7 @@
 from taloraan import np, math, PI, Kit, cached, Sheet, at, cap, inset
 
 LIT = (226, 236, 210)
+LAMP = .95
 WINDOW = {True: [(3, 4), (5, 11), (12, 16), (26, 33), (42, 48), (50, 51), (66, 73), (77, 87), (101, 109), (114, 117)],
           False: [(6, 10), (40, 48), (50, 55), (69, 77), (101, 106), (108, 115)]}
 DIM = {True: {(5, 11): .66, (42, 48): .5, (50, 51): .45, (66, 73): .52, (101, 109): .46, (114, 117): .5}, False: {}}
@@ -142,6 +143,10 @@ def command(v=1):
         t.plate(k - 1.7, 0, k + 1.7, 14, (92, 90, 92), .3)
         t.plate(k + 30.3, 0, k + 33.7, 14, (92, 90, 92), .3)
     t.rect(0, 14, 64, 27, (12, 12, 13))
+    for k in (16, 48):
+        for x in np.arange(-10.5, 10.6, 3):
+            t.pipe(k + x - .55, k + x + .55, 14, 22.6, (128, 132, 138))
+        t.pipe(k - 12.6, k + 12.6, 17.9, 18.8, (112, 116, 122), False)
     t.plate(0, 22.6, 64, 25.2, (164, 172, 176), .3, 1.2, .7)
     t.plate(0, 25.6, 64, 27.6, (196, 206, 208), .3, 1.1, .8)
     t.rect(0, 27.6, 64, 28.6, (84, 84, 90))
@@ -264,10 +269,60 @@ def plain(c, seed, step=16, v=1):
 @cached
 def box_skin(v=1):
     t = sheet((106, 106, 107), 713, 32, 32, k=16)
-    for x0, y0, x1, y1, g in ((4, 0, 13, 11, 106), (13, 0, 28, 8, 112), (13, 8, 28, 15, 106), (4, 11, 13, 24, 110), (13, 15, 28, 24, 114), (4, 24, 15, 32, 106), (15, 24, 20, 32, 128), (20, 24, 28, 32, 108)):
-        t.plate(x0, y0, x1, y1, (g, g, g + 1), .15, 1.1, .8)
+    for x0, y0, x1, y1, g in ((4, 0, 13, 11, 106), (13, 0, 28, 8, 112), (13, 8, 28, 15, 106), (4, 11, 13, 24, 109), (13, 15, 28, 24, 111), (4, 24, 15, 32, 106), (15, 24, 20, 32, 117), (20, 24, 28, 32, 107)):
+        t.rect(x0, y0, x1, y1, (g, g, g + 1))
     for x0, x1, g in ((0, 2, 76), (2, 3, 58), (3, 4, 84), (28, 29, 66), (29, 32, 80)):
         t.rect(x0, 0, x1, 32, (g, g, g + 1))
+    return t.out()
+
+
+@cached
+def hatch_skin(v=1):
+    t = sheet((104, 104, 105), 726, 64, 64)
+    for q, g in (([(0, 0), (64, 0), (53, 11), (11, 11)], 122), ([(64, 0), (64, 64), (53, 53), (53, 11)], 106), ([(0, 64), (64, 64), (53, 53), (11, 53)], 84), ([(0, 0), (11, 11), (11, 53), (0, 64)], 106)):
+        t.poly(q, (g, g, g + 1))
+    for q in ([(0, 0), (2.4, 0), (12, 9.6), (9.6, 12), (0, 2.4)], [(64, 0), (64, 2.4), (54.4, 12), (52, 9.6), (61.6, 0)], [(0, 64), (0, 61.6), (9.6, 52), (12, 54.4), (2.4, 64)], [(64, 64), (61.6, 64), (52, 54.4), (54.4, 52), (64, 61.6)]):
+        t.poly(q, (168, 168, 170))
+    t.rect(9.6, 9.6, 54.4, 54.4, (172, 172, 174))
+    t.rect(12, 12, 52, 52, (58, 58, 59))
+    t.plate(15, 15, 49, 49, (112, 112, 113), .4)
+    t.plate(20, 18, 44, 26, (170, 170, 172), .3)
+    t.rect(22, 20.4, 42, 23.8, (14, 14, 15))
+    t.plate(20, 30, 44, 45, (126, 126, 127), .4)
+    return t.out()
+
+
+@cached
+def bars(v=1, n=14, dark=(12, 12, 13), bar=(84, 84, 86), frame=(112, 112, 114)):
+    t = sheet(frame, 727)
+    t.plate(0, 0, 64, 64, frame, .6)
+    t.rect(3, 6, 61, 58, dark)
+    w = 58 / n
+    for i in range(n):
+        x = 3 + w * (i + .5)
+        t.pipe(x - w * .24, x + w * .24, 6, 58, bar)
+    return t.out()
+
+
+@cached
+def louvres(v=1, n=5, dark=(26, 26, 27), bar=(104, 104, 107), frame=(100, 100, 102)):
+    t = sheet(frame, 728)
+    t.plate(0, 0, 64, 64, frame, .8)
+    t.rect(4, 4, 60, 60, dark)
+    h = 56 / n
+    for i in range(n):
+        y = 4 + h * (i + .5)
+        t.plate(4, y - h * .3, 60, y + h * .3, bar, .7)
+    return t.out()
+
+
+@cached
+def machine(v=1):
+    t = sheet((112, 112, 114), 729)
+    t.plate(0, 0, 64, 64, (112, 112, 114), .6)
+    t.rect(3, 5, 61, 59, (12, 12, 13))
+    for a, b, x, y, g in ((.06, .12, .1, .9, 92), (.16, .20, .1, .9, 60), (.24, .33, .1, .9, 66), (.37, .41, .1, .9, 92), (.46, .56, .3, .74, 124), (.60, .64, .1, .9, 60), (.68, .72, .1, .9, 60), (.76, .92, .1, .34, 62), (.86, .94, .4, .72, 44)):
+        t.plate(a * 64, x * 64, b * 64, y * 64, (g, g, g + 1), .6)
     return t.out()
 
 
@@ -290,11 +345,12 @@ def silo(v=1):
 def mats(s):
     m = {}
     for k, a in dict(conc=concrete(), win=windows(), wall=walls(), rib=ribbed(), pad=pad(), com=command(), cor=corridor(), arm=armour(), tank=tank_wall(), troof=tank_roof(), corr=corrugated(),
-                     skin=box_skin(), silo=silo(), bun=plain((92, 92, 93), 721), end=plain((74, 74, 75), 724), cap=plain((122, 122, 122), 725), hull=plain((104, 104, 108), 722, 8), gun=plain((64, 64, 66), 723)).items():
+                     skin=box_skin(), silo=silo(), hatch=hatch_skin(), bars=bars(), ebars=bars(1, 13, (20, 20, 21), (74, 74, 76), (80, 80, 82)), louv=louvres(1, 5), slot=louvres(1, 9, (24, 24, 25), (88, 88, 90), (70, 70, 72)), slats=louvres(1, 4), mach=machine(), bun=plain((92, 92, 93), 721), end=plain((74, 74, 75), 724), cap=plain((122, 122, 122), 725), hull=plain((104, 104, 108), 722, 8), gun=plain((64, 64, 66), 723)).items():
         m[k] = s.mat(k, (1, 1, 1), 0, .85, 0, 0, s.texture(a))
     for k, c in dict(black=(9, 9, 10), dark=(44, 45, 47), iron=(76, 78, 81), steel=(118, 122, 127), pale=(150, 154, 160), white=(236, 240, 238), red=(220, 90, 92), grey=(112, 112, 115), light=(140, 140, 143),
                      blind=(60, 60, 62), iron2=(34, 34, 36), mid=(92, 92, 95), mid2=(118, 118, 122), low=(74, 74, 76), edge=(128, 128, 131), frame=(182, 184, 188)).items():
         m[k] = s.mat(k, tuple((np.array(c) / 255) ** 2.2), 0, .75)
+    m["lamp"] = s.mat("lamp", (1, .84, .58), 0, .6, LAMP)
     return m
 
 
@@ -362,6 +418,20 @@ class Face:
         (a, b), (c, d) = f.limits(v0), f.limits(v1)
         f.plate([(c - .01, v1), (c + w, v1), (a + w, v0), (a - .01, v0)], d0, d1, mat)
         f.plate([(d - w, v1), (d + .01, v1), (b + .01, v0), (b - w, v0)], d0, d1, mat)
+
+    def picture(f, u0, u1, v0, v1, d, mat):
+        P = np.array([f.at(u, v, d)[0] for u, v in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))])
+        U = np.array([(0, 1), (1, 1), (1, 0), (0, 0)], float)
+        if (f.a[1] < f.a[0]) != (f.v[1] > f.v[0]):
+            P, U = P[::-1], U[::-1]
+        T = [(0, 1, 2), (0, 2, 3)]
+        f.p.tri(np.array([P[list(t)] for t in T]), np.array([U[list(t)] for t in T]), mat, 20)
+
+    def panel(f, u0, u1, v0, v1, d0, d1, mat, side):
+        q = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
+        for (a, b), (c, e) in zip(q, q[1:] + q[:1]):
+            f.put([(c, e, d1), (a, b, d1), (a, b, d0), (c, e, d0)], side)
+        f.picture(u0, u1, v0, v1, d1, mat)
 
     def bands(f, rows, mat=None):
         lo, hi = f.ends()
@@ -433,18 +503,21 @@ def turn(way, *pairs):
     return [q if way > 0 else q[::-1] for q in pairs]
 
 
-def panelled(f, d=.08, base=True, depth=.16):
-    f.bands([(0, t(54), 0), (t(54), t(55.2), d), (t(55.2), 1, -depth if base else 0)])
-    for i, j in f.tiles():
-        for x0, y0, x1, y1 in PLATES:
-            f.box(i + t(x0), i + t(x1), t(y0), t(y1), 0, d)
+def panelled(f, d=.08, depth=.16, details=False):
+    f.bands([(0, t(54), 0), (t(54), t(55.2), d), (t(55.2), 1, -depth)])
+    for i, _ in f.tiles() if details else ():
         for x, y in VENTS:
             f.box(i + t(x - 1.6), i + t(x + 1.6), t(y - 1.4), t(y + 1.5), 0, d * 2.2)
-        if base:
-            for y0, y1 in ((56.2, 58.8), (59.3, 61.2), (61.6, 63.6)):
-                f.box(i, i + 1, t(y0), t(y1), -depth, -.03)
-            for x in (7, 21, 33, 46, 58):
-                f.box(i + t(x), i + t(x + 1.6), t(55.2), t(63.9), -depth, d)
+        for y0, y1 in ((56.2, 58.8), (59.3, 61.2), (61.6, 63.6)):
+            f.box(i, i + 1, t(y0), t(y1), -depth, -.03)
+        for x in (7, 21, 33, 46, 58):
+            f.box(i + t(x), i + t(x + 1.6), t(55.2), t(63.9), -depth, d)
+
+
+def sheeted(f):
+    lo, hi = f.ends()
+    a, b = sorted(f.v)
+    f.put([(lo, b, 0), (hi, b, 0), (hi, a, 0), (lo, a, 0)])
 
 
 def slabbed(f, d=.1, every=True):
@@ -473,10 +546,10 @@ def gs1(s, M):
     A, B, C, D = quad(-12.36, 12.36, -10.24, 10.24), quad(-10.94, 10.94, -9.07, 9.07), quad(-14.77, 14.77, -11.96, 11.96), quad(-5.61, 5.61, -4.55, 4.55)
     for j in range(4):
         panelled(side(p, A, 0, B, 5.26, j, M["wall"], *turn((-1, 1, 1, 1)[j], (0, 2), (.12, 1.88))))
-        slabbed(side(p, B, 5.26, C, 8.53, j, M["conc"], *turn((-1, 1, 1, 1)[j], (.26, 1.74), (0, 2)), v=(1, -1)), .14, False)
+        sheeted(side(p, B, 5.26, C, 8.53, j, M["conc"], *turn((-1, 1, 1, 1)[j], (.26, 1.74), (0, 2)), v=(1, -1)))
         windowed(side(p, C, 8.53, C, 9.98, j, M["win"], *turn(WAY[j], (0, 2))))
-        slabbed(side(p, C, 9.98, D, 13.07, j, M["conc"], *turn(WAY[j], (0, 2), (.62, 1.38)), v=(1, -1)))
-    slabbed(lid(p, D, 13.07, M["conc"], (2, 0), (1, -1)))
+        sheeted(side(p, C, 9.98, D, 13.07, j, M["conc"], *turn(WAY[j], (0, 2), (.62, 1.38)), v=(1, -1)))
+    sheeted(lid(p, D, 13.07, M["conc"], (2, 0), (1, -1)))
 
 
 def gs2(s, M):
@@ -485,18 +558,15 @@ def gs2(s, M):
     F, w, y = quad(-11.32, 11.17, -11.55, 11.55), .3, 3.28
     I = quad(-12.01 + w, 11.85 - w, -12.45 + w, 12.45 - w)
     for j in range(4):
-        panelled(side(p, A, -.03, B, 4.49, j, M["wall"], *turn((-1, 1, 1, 1)[j], (0, 2), (.23, 1.8))), .1, depth=.2)
+        panelled(side(p, A, -.03, B, 4.49, j, M["wall"], *turn((-1, 1, 1, 1)[j], (0, 2), (.23, 1.8))), .1, .2)
         a, b = at(B, 4.49), at(I, 4.49)
         k = (j + 1) % 4
         flat(p, a[j], a[k], b[k], b[j], M["rib"], (0, 2), v=(t(8), 0)).bands([(0, t(8), 0)])
         f = side_in(p, F, y, I, 4.49, j, M["rib"])
         f.bands([(0, t(14.8), 0), (t(14.8), t(19.2), -.06), (t(19.2), t(21), .05), (t(21), 1, 0)])
-        for q, _ in f.tiles():
-            for x0, x1 in ((3.4, 18.6), (25.2, 39), (45.6, 59.6)):
-                f.box(q + t(x0), q + t(x1), 0, t(14.4), 0, .12)
     g = lid(p, F, y, M["pad"], (0, 2), (2, 0))
     g.put([(0, 2, 0), (2, 2, 0), (2, 0, 0), (0, 0, 0)])
-    n = 36
+    n = 24
     c = [(math.cos(2 * PI * k / n) * 25.8 / 64, math.sin(2 * PI * k / n) * 25.8 / 64) for k in range(n)]
     for a in (.5, 1.5):
         for b in (.5, 1.5):
@@ -504,16 +574,6 @@ def gs2(s, M):
             for k in range(n):
                 (x0, z0), (x1, z1) = c[k], c[(k + 1) % n]
                 g.put([(a + x1, b - z1, .12), (a + x0, b - z0, .12), (a + x0 * 1.03, b - z0 * 1.03, 0), (a + x1 * 1.03, b - z1 * 1.03, 0)], ang=40)
-    for k in range(2):
-        for q in SPOTS:
-            for e in (0, 1, 2):
-                e = min(max(e, .012), 1.988)
-                g.box(k + t(q - 1.1), k + t(q + 1.1), e - .012, e + .012, 0, .14, M["white"], M["steel"])
-                g.box(e - .012, e + .012, k + t(q - 1.1), k + t(q + 1.1), 0, .14, M["white"], M["steel"])
-        for e in range(2):
-            for a in (2.5, 61.5):
-                for b in (2.5, 61.5):
-                    g.box(k + t(a - .7), k + t(a + .7), e + t(b - .7), e + t(b + .7), 0, .12, M["red"], M["steel"])
 
 
 def side_in(p, low, y0, high, y1, j, mat):
@@ -530,16 +590,11 @@ def gs4(s, M):
     A, B = quad(-4.99, 5.01, -4.94, 5.06), quad(-2.87, 2.88, -2.82, 2.93)
     for j in range(4):
         f = side(p, A, .04, B, 10.04, j, M["com"], (1, 0), (.79, .21))
-        f.bands([(0, t(14), 0), (t(14), t(22.6), -.34, M["black"]), (t(22.6), t(25.4), .02), (t(25.4), t(27.6), .16), (t(27.6), t(28.6), -.04), (t(28.6), 1, 0)])
+        f.bands([(0, t(14), 0), (t(14), t(22.6), -.2), (t(22.6), t(25.4), .02), (t(25.4), t(27.6), .16), (t(27.6), t(28.6), -.04), (t(28.6), 1, 0)])
         for k in (0, 32, 64):
             f.box(t(k - 4), t(k + 4), 0, t(14), 0, .1)
             f.box(t(k - 1.7), t(k + 1.7), 0, t(14), .1, .2)
-            f.plate([(t(k - 10), t(22.6)), (t(k + 10), t(22.6)), (t(k + 3.4), t(17.5)), (t(k + 3.4), t(14)), (t(k - 3.4), t(14)), (t(k - 3.4), t(17.5))], -.34, 0, M["pale"], M["steel"])
-        for k in (16, 48):
-            for x in (-1, 1):
-                f.plate([(t(k + x * 6.6), t(22.6)), (t(k + x * 5.2), t(22.6)), (t(k), t(16.2)), (t(k), t(18))], -.34, -.06, M["pale"], M["steel"])
-            for x in (-9.5, -5, 0, 5, 9.5):
-                f.box(t(k + x - .35), t(k + x + .35), t(14), t(22.6), -.34, -.2, M["iron"], M["iron"])
+            f.plate([(t(k - 10), t(22.6)), (t(k + 10), t(22.6)), (t(k + 3.4), t(17.5)), (t(k + 3.4), t(14)), (t(k - 3.4), t(14)), (t(k - 3.4), t(17.5))], -.2, 0, M["pale"], M["steel"])
         for x0, y0, x1, y1 in ((0, 28.6, 16, 46), (50, 28.6, 62, 41), (16, 48, 37, 55), (0, 46.4, 16, 64), (37, 28.6, 44, 46)):
             f.box(t(x0 + .3), t(x1 - .3), t(y0 + .3), t(y1 - .3), 0, .07)
         for x0, y0, x1, y1 in ((45, 37, 49.6, 43.4), (43.4, 56.4, 48.6, 63.1), (49, 56.4, 55.6, 60.6)):
@@ -602,7 +657,7 @@ def gs8(s, M):
     p = Kit(s)
     A, B = quad(-2.95, 3.05, -2.87, 3.13), quad(-1.66, 1.76, -2.39, 2.65)
     for j in range(4):
-        panelled(side(p, A, .02, B, 2.42, j, M["wall"], *turn(1 if j == 1 else -1, (0, 1), (.22, .78) if j % 2 == 0 else (.08, .92))), .045, depth=.09)
+        panelled(side(p, A, .02, B, 2.42, j, M["wall"], *turn(1 if j == 1 else -1, (0, 1), (.22, .78) if j % 2 == 0 else (.08, .92))), .045, .09, True)
     slabbed(lid(p, B, 2.42, M["conc"], (1, 0), (0, 1)), .05)
 
 
@@ -706,21 +761,6 @@ def block(p, x0, x1, y0, y1, z0, z1, mat, bottom=False):
         p.face(a[::-1], mat)
 
 
-def slats(f, u0, u1, v0, v1, n, d0, d1, frame, bar, across=True, share=.45):
-    f.box(u0, u1, v0, v1, d0, d1 - .02, frame)
-    a, b = (u1 - u0) * .06, (v1 - v0) * .08
-    f.put([(u0 + a, v1 - b, d1 - .015), (u1 - a, v1 - b, d1 - .015), (u1 - a, v0 + b, d1 - .015), (u0 + a, v0 + b, d1 - .015)], f.black)
-    for i in range(n):
-        if across:
-            h = (v1 - v0 - 2 * b) / n
-            c = v0 + b + h * (i + .5)
-            f.box(u0 + a, u1 - a, c - h * share / 2, c + h * share / 2, d1 - .015, d1 + .05, bar)
-        else:
-            h = (u1 - u0 - 2 * a) / n
-            c = u0 + a + h * (i + .5)
-            f.box(c - h * share / 2, c + h * share / 2, v0 + b, v1 - b, d1 - .015, d1 + .05, bar)
-
-
 def arch(x0, x1, y0, y1, r, n=5):
     q = [(x1, y0)]
     q += [(x1 - r + r * math.cos(a), y1 - r + r * math.sin(a)) for a in np.linspace(0, PI / 2, n)]
@@ -733,21 +773,8 @@ def ibar(s, M):
     z0, z1 = -8.9, 9.1
     f = flat(p, (3, 0, z1), (3, 0, z0), (3, 6, z0), (3, 6, z1), M["corr"], (8, 0))
     f.bands([(0, t(8), .1), (t(8), t(9.4), -.05), (t(9.4), t(37), .04), (t(37), t(42), -.08), (t(42), t(44.4), .16), (t(44.4), 1, -.04)])
-    for i in range(8):
-        for a, b in ((0, 3.5), (56, 64)):
-            f.box(i + t(a), i + t(b), t(37), t(40.6), -.08, .04)
-        f.box(i + t(60.6), i + t(62.6), t(10.4), t(32), .04, .1)
-        for a, b in GRILLES:
-            louvred(f, i + t(a), i + t(b), t(46), t(62), -.04)
     g = flat(p, (-3, 0, z0), (-3, 0, z1), (-1.05, 6, z1), (-1.05, 6, z0), M["corr"], (0, 8), v=(1.58, 0))
     g.bands([(0, t(8), .1), (t(8), t(9.4), -.05), (t(9.4), t(37), .04), (t(37), t(42), -.08), (t(42), t(44.4), .16), (t(44.4), 1, -.04), (1, 1 + t(8), .1), (1 + t(8), 1 + t(9.4), -.05), (1 + t(9.4), 1.58, .04)])
-    for i in range(8):
-        for a, b in ((0, 3.5), (56, 64)):
-            g.box(i + t(a), i + t(b), t(37), t(40.6), -.08, .04)
-        for v0, v1 in ((t(10.4), t(32)), (1 + t(10.4), 1.56)):
-            g.box(i + t(60.6), i + t(62.6), v0, v1, .04, .1)
-        for a, b in GRILLES:
-            louvred(g, i + t(a), i + t(b), t(46), t(62), -.04)
     r = flat(p, (3, 6, z1), (3, 6, z0), (-1.05, 6, z0), (-1.05, 6, z1), M["corr"], (8, 0), v=(0, .53))
     r.bands([(0, t(8), .06), (t(8), t(9.4), -.03), (t(9.4), .53, .02)])
     for z in (7.6, 2.6, -2.4, -7.4):
@@ -756,32 +783,19 @@ def ibar(s, M):
         gable(p, way, z, end, M)
 
 
-def louvred(f, u0, u1, v0, v1, d):
-    f.box(u0 - t(.8), u1 + t(.8), v0 - t(.8), v1 + t(.8), d, d + .08)
-    h = (v1 - v0) / 4
-    for i in range(1, 4):
-        f.box(u0, u1, v0 + h * i - h * .22, v0 + h * i + h * .22, d + .08, d + .14)
-
-
 def buttress(p, z, M):
     a, b = z - .5, z + .5
     f = flat(p, (4.6, 0, b), (4.6, 0, a), (3, 6, a), (3, 6, b), M["gun"], (0, 1))
     f.bands([(0, 1, 0, M["light"])])
-    f.black = M["black"]
     for v0, v1 in ((.04, .30), (.36, .62), (.68, .94)):
-        slats(f, .14, .86, v0, v1, 4, 0, .06, M["grey"], M["blind"])
-    for v in (.33, .65):
-        f.box(0, 1, v - .012, v + .012, 0, .1, M["edge"])
+        f.picture(.14, .86, v0, v1, .02, M["slats"])
     for q in ([(3, 0, b), (4.6, 0, b), (3, 6, b)], [(4.6, 0, a), (3, 0, a), (3, 6, a)]):
         p.face(q, M["gun"], [(0, 1), (.3, 1), (.15, 0)])
     for w, m in ((b, 1), (a, -1)):
         for off in (.22, .5):
             q = [(4.6 - off, 0, w), (4.6 - off - .1, 0, w), (3, 6 * (1 - (off + .1) / 1.6), w), (3, 6 * (1 - off / 1.6), w)]
-            strip = [np.array(k) + (0, 0, m * .05) for k in q]
+            strip = [np.array(k) + (0, 0, m * .02) for k in q]
             p.face(strip if m < 0 else strip[::-1], M["mid"])
-            for i, j in ((0, 3), (1, 2)):
-                e = [q[i], q[j], strip[j], strip[i]]
-                p.face(e if (i == 0) == (m > 0) else e[::-1], M["blind"])
 
 
 def gable(p, way, z, end, M):
@@ -859,9 +873,6 @@ def con(s, M):
         f.bands([(-1, 1, 0)])
         for a, b in ((4.1 * w, 27.9 * w),):
             f.box(a, b, -1, 1, 0, .06)
-        for v in (-1, 0):
-            f.box(13 * w, 27.4 * w, v + 15 * w, v + 23.6 * w, .06, .09)
-            f.box(4.6 * w, 12.6 * w, v + 1 * w, v + 10.6 * w, .06, .09)
     for way, z in ((1, z1), (-1, z0)):
         hatch(p, way, z, M)
 
@@ -870,51 +881,34 @@ def hatch(p, way, z, M):
     for h in (-1, 1):
         q = [(h, 0, z), (h * 3, .6, z), (h * 3, 1.4, z), (h, 2, z)]
         p.face(q if h * way > 0 else q[::-1], M["skin"], [(0, 1), (1, .76), (1, .24), (0, 0)] if h * way > 0 else [(0, 0), (1, .24), (1, .76), (0, 1)])
-    f = flat(p, (-way, 0, z), (way, 0, z), (way, 2, z), (-way, 2, z), M["skin"], (0, 1))
-    out, mid = [(0, 1), (1, 1), (1, 0), (0, 0)], [(.17, .81), (.83, .81), (.83, .17), (.17, .17)]
-    for i, m in enumerate(("mid", "light", "pale", "light")):
-        j = (i + 1) % 4
-        f.put([(*out[i], 0), (*out[j], 0), (*mid[j], -.3), (*mid[i], -.3)], M[m])
-        a, b = np.array(out[i]), np.array(mid[i])
-        side_ = np.array((b[1] - a[1], a[0] - b[0])) / np.linalg.norm(b - a) * .022
-        A, B, C, D = f.at(*(a - side_), .03)[0], f.at(*(a + side_), .03)[0], f.at(*(b + side_), -.25)[0], f.at(*(b - side_), -.25)[0]
-        q = [A, B, C, D]
-        n = np.cross(q[1] - q[0], q[2] - q[0])[2]
-        p.face(q if n * way > 0 else q[::-1], M["frame"])
-    f.put([(.17, .81, -.3), (.83, .81, -.3), (.83, .17, -.3), (.17, .17, -.3)], M["blind"])
-    for u0, u1, v0, v1 in ((.17, .83, .17, .205), (.17, .83, .775, .81), (.17, .205, .205, .775), (.795, .83, .205, .775)):
-        f.box(u0, u1, v0, v1, -.3, -.2, M["frame"])
-    f.box(.25, .75, .24, .74, -.3, -.2, M["grey"])
-    f.box(.33, .67, .27, .41, -.2, -.14, M["frame"])
-    f.box(.365, .635, .305, .375, -.14, -.135, M["black"])
-    f.box(.33, .67, .46, .69, -.2, -.15, M["light"])
+    f = flat(p, (-way, 0, z), (way, 0, z), (way, 2, z), (-way, 2, z), M["hatch"], (0, 1))
+    f.put([(0, 1, 0), (1, 1, 0), (1, 0, 0), (0, 0, 0)])
+    f.box(t(15), t(49), t(15), t(49), 0, .06)
+    f.box(t(20), t(44), t(18), t(26), .06, .1)
 
 
 def stor(s, M):
     p = Kit(s)
     for one in ([(1.27, 1.88), (4.07, 1.98), (5.03, -.66), (2.82, -2.38), (.49, -.82)], [(-3.29, 1.94), (-.63, 1.04), (-.66, -1.76), (-3.34, -2.6), (-4.96, -.32)]):
         A = np.array(one, float)
+        a, b = 6.5 / 16, 9.5 / 16
         for j in range(5):
             f = side(p, A, -.06, A, 11.92, j, M["silo"], (1, 0))
-            f.bands([(0, t(3), .06), (t(3), t(4.6), -.06), (t(4.6), t(34.6), -.3), (t(34.6), t(36.6), -.08), (t(36.6), t(41.4), .1), (t(41.4), t(62.4), -.42), (t(62.4), 1, .06)])
-            for a, b in ((0, 6.5), (9.5, 16)):
-                f.box(a / 16, b / 16, t(4.6), t(34.6), -.3, 0)
-            f.box(6.5 / 16, 9.5 / 16, t(31), t(34.6), -.3, 0)
-            for a, b, x, y in ((.4, 5.2, 18.4, 34), (10.8, 15.6, 14.4, 34), (.4, 5.2, 5.4, 17.6)):
-                f.box(a / 16, b / 16, t(x), t(y), 0, .06)
-            f.box(6.6 / 16, 9.4 / 16, t(37.6), t(40.4), .1, .2)
-            for k in range(4):
-                column(f, (k * 4 + 4) / 16 if k < 3 else 1, 1.05 / 16, t(41.4), t(62.4))
-            column(f, 0, 1.05 / 16, t(41.4), t(62.4))
+            f.bands([(0, t(3), .06), (t(3), t(4.6), -.06)])
+            f.put([(0, t(4.6), 0), (1, t(4.6), 0), (1, t(4.6), -.06), (0, t(4.6), -.06)])
+            for u0, u1, v0, v1 in ((0, a, t(4.6), t(34.6)), (b, 1, t(4.6), t(34.6)), (a, b, t(31), t(34.6))):
+                f.put([(u0, v1, 0), (u1, v1, 0), (u1, v0, 0), (u0, v0, 0)])
+            f.put([(a, t(31), -.24), (b, t(31), -.24), (b, t(4.6), -.24), (a, t(4.6), -.24)])
+            f.put([(a, t(31), 0), (a, t(31), -.24), (a, t(4.6), -.24), (a, t(4.6), 0)])
+            f.put([(b, t(31), -.24), (b, t(31), 0), (b, t(4.6), 0), (b, t(4.6), -.24)])
+            f.bands([(t(34.6), t(34.6), 0), (t(34.6), t(36.6), -.08), (t(36.6), t(41.4), .1), (t(41.4), t(62.4), -.42), (t(62.4), 1, .06)])
+            for k in range(5):
+                column(f, k / 4, 1.05 / 16, t(41.4), t(62.4))
         top = at(A, 11.92, .06)
-        q = at(inset(A, .25), 12.02)
-        for j in range(5):
-            k = (j + 1) % 5
-            p.face([top[j], top[k], q[k], q[j]], M["light"])
-        p.face(q, M["cap"], [(x / 8, y / 8) for x, _, y in q])
+        p.face(top, M["cap"], [(x / 8, y / 8) for x, _, y in top])
 
 
-def column(f, c, r, v0, v1, n=6):
+def column(f, c, r, v0, v1, n=4):
     e = [(c + r * math.cos(a), -.32 + .3 * math.sin(a)) for a in np.linspace(PI, 0, n)]
     for (a, x), (b, y) in zip(e[:-1], e[1:]):
         f.put([(a, v1, x), (b, v1, y), (b, v0, y), (a, v0, x)], ang=60)
@@ -944,42 +938,7 @@ def blast(p, f, M):
         f.plate(q, D, E, M["mid2"]); f.plate(mirror(q), D, E, M["mid2"])
     q = [(.108, .988), (.4955, .988), (.4955, .93), (.118, .93)]
     f.plate(q, D, E + .05, M["frame"]); f.plate(mirror(q), D, E + .05, M["frame"])
-    for i in range(4):
-        v = .82 - .13 * i
-        k = (.93 - v) / .63
-        for a, b in ((.146 + .097 * k + .004, .392 - .092 * k - .004), (.425 - .095 * k + .004, .464)):
-            if b - a > .02:
-                for u0, u1 in ((a, b), (1 - b, 1 - a)):
-                    f.box(u0, u1, v - .012, v, D, D + .04, M["dark"])
-    f.box(.27, .73, .025, .125, 0, .12, M["mid2"])
-    f.put([(.278, .115, .125), (.722, .115, .125), (.722, .035, .125), (.278, .035, .125)], M["black"])
-    for i in range(14):
-        x = .47 + .24 * i / 13
-        f.box(x - .004, x + .004, .035, .115, .12, .16, M["mid2"])
-
-
-def grate(f, u0, u1, v0, v1, n, M, along=True, share=.4, d=.14):
-    f.box(u0, u1, v0, v1, 0, d, M["mid2"])
-    a, b = .12 / 8 * (u1 - u0) / .5, (v1 - v0) * .1
-    f.put([(u0 + a, v1 - b, d + .005), (u1 - a, v1 - b, d + .005), (u1 - a, v0 + b, d + .005), (u0 + a, v0 + b, d + .005)], M["black"])
-    for i in range(n):
-        if along:
-            h = (u1 - u0 - 2 * a) / n
-            c = u0 + a + h * (i + .5)
-            f.box(c - h * share / 2, c + h * share / 2, v0 + b, v1 - b, d, d + .08, M["mid2"])
-        else:
-            h = (v1 - v0 - 2 * b) / n
-            c = v0 + b + h * (i + .5)
-            f.box(u0 + a, u1 - a, c - h * share / 2, c + h * share / 2, d, d + .08, M["mid2"])
-
-
-def machinery(f, u0, u1, v0, v1, M):
-    f.box(u0, u1, v0, v1, 0, .1, M["mid2"])
-    w, h = u1 - u0, v1 - v0
-    f.put([(u0 + .03 * w, v1 - .08 * h, .11), (u1 - .03 * w, v1 - .08 * h, .11), (u1 - .03 * w, v0 + .08 * h, .11), (u0 + .03 * w, v0 + .08 * h, .11)], M["black"])
-    for a, b, x, y, m, d in ((.06, .12, .1, .9, "mid", .2), (.16, .20, .1, .9, "blind", .18), (.24, .33, .1, .9, "blind", .22), (.37, .41, .1, .9, "mid", .18), (.46, .56, .3, .74, "mid2", .24), (.60, .64, .1, .9, "blind", .2),
-                             (.68, .72, .1, .9, "blind", .2), (.76, .92, .1, .34, "blind", .22), (.86, .94, .4, .72, "dark", .2)):
-        f.box(u0 + a * w, u0 + b * w, v0 + x * h, v0 + y * h, .1, d, M[m])
+    f.panel(.27, .73, .025, .125, 0, .12, M["bars"], M["mid2"])
 
 
 def ibun(s, M):
@@ -1002,39 +961,28 @@ def ibun(s, M):
                 e = (lambda u: u) if (way > 0) == (j == 0) else (lambda u: 1 - u)
                 b = lambda a, b, v0, v1, h, m: f.box(*sorted((e(a), e(b))), v0, v1, 0, h, M[m])
                 b(.03, .27, .05, .95, .1, "mid")
-                b(.07, .17, .08, .92, .14, "white")
-                for v in (.29, .50, .71):
-                    b(.06, .18, v - .012, v + .012, .17, "mid")
-                b(.34, .68, .14, .90, .08, "bun")
-                grate_u = sorted((e(.38), e(.64)))
-                f.box(*grate_u, .18, .86, .08, .12, M["dark"])
-                for i in range(8):
-                    f.box(*grate_u, .2 + .082 * i, .235 + .082 * i, .12, .17, M["mid"])
+                for v0, v1 in ((.08, .275), (.305, .485), (.515, .695), (.725, .92)):
+                    b(.085, .175, v0, v1, .13, "lamp")
+                f.panel(*sorted((e(.36), e(.66))), .16, .88, 0, .08, M["slot"], M["bun"])
                 q = [(e(.76), 1), (e(.98), 1), (e(.86), .1), (e(.74), .1)]
                 f.plate(q, 0, .14, M["bun"])
             elif (j == 1) == (way > 0):
-                grate(f, .27, .73, .55, .87, 13, dict(M, mid2=M["low"]))
-                f.box(.27, .73, .08, .44, 0, .06, M["blind"])
-                for v in (.09, .18, .27, .36):
-                    f.box(.28, .72, v, v + .065, .06, .22, M["low"])
+                f.panel(.27, .73, .55, .87, 0, .14, M["ebars"], M["low"])
+                f.panel(.27, .73, .08, .44, 0, .14, M["louv"], M["low"])
                 m = (lambda a, b: (a, b)) if way > 0 else (lambda a, b: (1 - b, 1 - a))
-                for v in (.14, .205, .27, .335, .40):
-                    f.box(*m(.17, .215), v - .035, v, 0, .03, M["dark"])
                 for (a, b), v0, v1 in ((m(.03, .14), .10, .44), (m(.04, .20), .58, .90), (m(.80, .96), .55, .90), (m(.80, .95), .08, .42)):
                     f.box(a, b, v0, v1, 0, .08, M["end"])
         g = lid(p, D, 4.5, M["bun"])
         g.bands([(0, 1, 0)])
         for v0, v1 in ((.03, .16), (.22, .345), (.68, .80), (.845, .97)):
-            grate(g, .1, .9, v0, v1, 9, M)
-        machinery(g, .1, .9, .37, .505, M)
-        grate(g, .1, .9, .527, .655, 4, M, False, .6)
+            g.panel(.1, .9, v0, v1, 0, .16, M["bars"], M["mid2"])
+        g.panel(.1, .9, .37, .505, 0, .16, M["mach"], M["mid2"])
+        g.panel(.1, .9, .527, .655, 0, .16, M["slats"], M["mid2"])
 
 
 def roof(f, u0, u1, M):
-    grate(f, u0, u1, .055, .245, 13, M)
-    machinery(f, u0, u1, .285, .495, M)
-    grate(f, u0, u1, .535, .715, 4, M, False, .6)
-    grate(f, u0, u1, .75, .937, 13, M)
+    for v0, v1, m in ((.055, .245, "bars"), (.285, .495, "mach"), (.535, .715, "slats"), (.75, .937, "bars")):
+        f.panel(u0, u1, v0, v1, 0, .16, M[m], M["mid2"])
 
 
 BUILDINGS = dict(b_gs1_hi=gs1, b_gs2_hi=gs2, b_gs4_hi=gs4, b_gs5_hi=gs5, b_gs6_hi=gs6, b_gs8_hi=gs8, b_gs9_hi=gs9, b_ful_hi=ful, i_bar_hi=ibar, b_con_hi=con, b_stor_hi=stor, i_bun_hi=ibun)

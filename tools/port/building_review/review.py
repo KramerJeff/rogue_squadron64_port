@@ -118,6 +118,7 @@ def main():
     ask.add_argument("--rays", type=int)
     ask.add_argument("--width", type=int, default=1280)
     ask.add_argument("--jobs", type=int, default=2)
+    ask.add_argument("--new-only", action="store_true", help="views: keep the pictures of today and redraw only the new ones")
     args = ask.parse_intermixed_args()
     data = json.loads((HERE / "levels" / f"{args.level}.json").read_text(encoding="utf-8"))
     folder = pictures.OUT / args.level
@@ -150,7 +151,7 @@ def main():
         facts_file.write_text(json.dumps(facts, indent=1))
     elif args.step == "views":
         jobs = [(which, v, args.width, args.rays or 48, args.jobs) for v in data["views"] if not args.names or v["name"] in args.names
-                for which, _ in page.WHICH]
+                for which, _ in page.WHICH if which == "new" or not args.new_only]
         for (which, view, *_), picture in map(view_shot, jobs):
             picture.save(folder / f"view_{view['name']}_{which}.png")
             print(view["name"], which, flush=True)

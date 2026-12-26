@@ -133,9 +133,10 @@ def shaded_like(scene, model):
         colour = np.round(weight @ sides[:, 4:] / weight.sum(1, keepdims=True) * 250) / 250
         faces = faces.copy()
         for i, (old, one) in enumerate(zip(faces["m"], colour)):
+            values = struct.unpack("<7fif", scene.mats[old])
+            one = one if values[5] <= 0 else np.ones(3)
             key = int(old), tuple(one)
             if key not in seen:
-                values = struct.unpack("<7fif", scene.mats[old])
                 seen[key] = len(done.mats)
                 done.mats.append(struct.pack("<7fif", *(np.array(values[:3]) * one), *values[3:]))
             faces["m"][i] = seen[key]
