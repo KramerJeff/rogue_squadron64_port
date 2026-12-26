@@ -38,13 +38,13 @@ def card(building, facts, picture):
             f'<input type="text" aria-label="Note for {shown}" placeholder="What should change? (optional)"></div></section>')
 
 
-def build(data, facts, picture):
+def build(data, facts, picture, shown=()):
     title, number = data["title"], data["round"]
     buildings = data["buildings"]
     asked = [b for b in buildings if not b.get("approved")]
     heading = f"{title} review" + (f" {number}" if number > 1 else "")
     before, after = (sum(facts[b["name"]][which] * facts[b["name"]]["placed"] for b in buildings) for which, _ in WHICH)
-    views = "".join(f'<div class="lv"><h3>{html.escape(v["title"])}</h3>{pair("view", v["name"], v["title"], picture)}</div>' for v in data["views"])
+    views = "".join(f'<div class="lv"><h3>{html.escape(v["title"])}</h3>{pair("view", v["name"], v["title"], picture)}</div>' for v in data["views"] if not shown or v["name"] in shown)
     return Template((HERE / "page.html").read_text(encoding="utf-8")).substitute(
         heading=html.escape(heading), intro=html.escape(data["intro"]), views=views,
         cost=f"These buildings go from {before:,} to {after:,} triangles in the whole level.",

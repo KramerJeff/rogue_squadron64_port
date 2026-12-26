@@ -1,3 +1,6 @@
+from PIL import Image, ImageFilter
+
+import kit
 from taloraan import np, math, PI, Kit, cached, Sheet, at, cap, inset
 
 LIT = (226, 236, 210)
@@ -73,6 +76,58 @@ def walls(v=1):
         t.pipe(0, 64, y0, y1, (g, g + 3, g + 4), False)
     for x in (7, 21, 33, 46, 58):
         t.plate(x, 55.6, x + 1.6, 63.6, (88, 92, 94), .25)
+    return t.out()
+
+
+def blended(t, seed, wander=.12, soft=.32):
+    h, w = t.a.shape[:2]
+    y, x = np.mgrid[:h, :w]
+    dx, dy = (((kit.fb(h, w, 9, 9, seed + i, 3) - .5) * 2 * wander * t.k).astype(int) for i in (0, 7))
+    a = t.a[np.clip(y + dy, 0, h - 1), (x + dx) % w]
+    n = int(4 * soft * t.k)
+    a = np.pad(np.pad(a, ((0, 0), (n, n), (0, 0)), "wrap"), ((n, n), (0, 0), (0, 0)), "edge")
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(soft * t.k))
+    t.a = np.asarray(im, float)[n:-n, n:-n] / 255
+
+
+@cached
+def soft_walls(v=1):
+    t = sheet(SLATE, 731)
+    lilac = tuple(np.array(SLATE) * .3 + np.array(LILAC) * .7)
+    for x0, y0, x1, y1, g in ((0, 0, 17, 17, 1.02), (17, 0, 42, 29, .97), (43, 0, 64, 17, .98), (17, 18, 42, 29, .94), (56, 31, 64, 47, .97)):
+        t.rect(x0, y0, x1, y1, tuple(np.array(SLATE) * g))
+    for x0, y0, x1, y1 in PLATES:
+        t.rect(x0, y0, x1, y1, lilac)
+    t.rect(25, 36, 36, 40, (105, 111, 119))
+    t.rect(49, 22, 61, 26, (101, 106, 114))
+    t.rect(42, 0, 42.8, 64, (92, 98, 103))
+    t.rect(0, 29.4, 17, 30.1, (98, 104, 109))
+    t.rect(43, 29.4, 64, 30.1, (98, 104, 109))
+    blended(t, 732)
+    for x, y in VENTS:
+        t.plate(x - 1.6, y - 1.4, x + 1.6, y + 1.5, (122, 128, 134), .25)
+        t.rect(x - 1, y - .7, x + 1, y + .7, (16, 17, 18))
+    t.rect(0, 54, 64, 64, (34, 36, 37))
+    for y0, y1, g in ((54, 55, 96), (56.4, 58.6, 74), (59.4, 61, 92), (61.8, 63.2, 66)):
+        t.pipe(0, 64, y0, y1, (g, g + 3, g + 4), False)
+    for x in (7, 21, 33, 46, 58):
+        t.plate(x, 55.6, x + 1.6, 63.6, (88, 92, 94), .25)
+    return t.out()
+
+
+@cached
+def soft_concrete(v=1):
+    t = sheet((152, 152, 153), 733)
+    for x0, y0, x1, y1, g in ((0, 0, 9, 11, 112), (9, 14, 22, 23, 128), (22, 3, 39, 30, 148), (39, 0, 64, 18, 158), (39, 18, 50, 30, 145), (50, 18, 64, 44, 157),
+                              (18, 44, 36, 64, 149), (36, 50, 44, 64, 132), (44, 44, 64, 64, 161), (0, 50, 18, 64, 138), (18, 30, 26, 44, 138)):
+        t.rect(x0, y0, x1, y1, (g, g, g + 1))
+    t.rect(28, 0, 35, 3, (92, 92, 93))
+    t.rect(9, 51, 16, 53.6, (96, 96, 97))
+    blended(t, 734)
+    t.plate(24.5, 33.5, 38.5, 44, (156, 156, 157), .3, 1.1, .7)
+    t.rect(26, 35, 37, 42, (62, 62, 63))
+    for y in np.arange(35.5, 42, 1.3):
+        t.rect(26, y, 37, y + .55, (86, 86, 88))
     return t.out()
 
 
@@ -344,8 +399,8 @@ def silo(v=1):
 
 def mats(s):
     m = {}
-    for k, a in dict(conc=concrete(), win=windows(), wall=walls(), rib=ribbed(), pad=pad(), com=command(), cor=corridor(), arm=armour(), tank=tank_wall(), troof=tank_roof(), corr=corrugated(),
-                     skin=box_skin(), silo=silo(), hatch=hatch_skin(), bars=bars(), ebars=bars(1, 13, (20, 20, 21), (74, 74, 76), (80, 80, 82)), louv=louvres(1, 5), slot=louvres(1, 9, (24, 24, 25), (88, 88, 90), (70, 70, 72)), slats=louvres(1, 4), mach=machine(), bun=plain((92, 92, 93), 721), end=plain((74, 74, 75), 724), cap=plain((122, 122, 122), 725), hull=plain((104, 104, 108), 722, 8), gun=plain((64, 64, 66), 723)).items():
+    for k, a in dict(conc=concrete(), win=windows(), wall=walls(), swall=soft_walls(), sconc=soft_concrete(), rib=ribbed(), pad=pad(), com=command(), cor=corridor(), arm=armour(), tank=tank_wall(), troof=tank_roof(), corr=corrugated(),
+                     skin=box_skin(), silo=silo(), hatch=hatch_skin(), bars=bars(), ebars=bars(1, 13, (20, 20, 21), (74, 74, 76), (80, 80, 82)), louv=louvres(1, 5), slot=louvres(1, 9, (24, 24, 25), (88, 88, 90), (70, 70, 72)), slats=louvres(1, 4), mach=machine(), bun=plain((92, 92, 93), 721), end=plain((74, 74, 75), 724), stop=plain((122, 122, 122), 725), hull=plain((104, 104, 108), 722, 8), gun=plain((64, 64, 66), 723)).items():
         m[k] = s.mat(k, (1, 1, 1), 0, .85, 0, 0, s.texture(a))
     for k, c in dict(black=(9, 9, 10), dark=(44, 45, 47), iron=(76, 78, 81), steel=(118, 122, 127), pale=(150, 154, 160), white=(236, 240, 238), red=(220, 90, 92), grey=(112, 112, 115), light=(140, 140, 143),
                      blind=(60, 60, 62), iron2=(34, 34, 36), mid=(92, 92, 95), mid2=(118, 118, 122), low=(74, 74, 76), edge=(128, 128, 131), frame=(182, 184, 188)).items():
@@ -657,8 +712,8 @@ def gs8(s, M):
     p = Kit(s)
     A, B = quad(-2.95, 3.05, -2.87, 3.13), quad(-1.66, 1.76, -2.39, 2.65)
     for j in range(4):
-        panelled(side(p, A, .02, B, 2.42, j, M["wall"], *turn(1 if j == 1 else -1, (0, 1), (.22, .78) if j % 2 == 0 else (.08, .92))), .045, .09, True)
-    slabbed(lid(p, B, 2.42, M["conc"], (1, 0), (0, 1)), .05)
+        panelled(side(p, A, .02, B, 2.42, j, M["swall"], *turn(1 if j == 1 else -1, (0, 1), (.22, .78) if j % 2 == 0 else (.08, .92))), .045, .09, True)
+    slabbed(lid(p, B, 2.42, M["sconc"], (1, 0), (0, 1)), .05, False)
 
 
 def gs9(s, M):
@@ -905,7 +960,7 @@ def stor(s, M):
             for k in range(5):
                 column(f, k / 4, 1.05 / 16, t(41.4), t(62.4))
         top = at(A, 11.92, .06)
-        p.face(top, M["cap"], [(x / 8, y / 8) for x, _, y in top])
+        p.face(top, M["stop"], [(x / 8, y / 8) for x, _, y in top])
 
 
 def column(f, c, r, v0, v1, n=4):
@@ -986,3 +1041,22 @@ def roof(f, u0, u1, M):
 
 
 BUILDINGS = dict(b_gs1_hi=gs1, b_gs2_hi=gs2, b_gs4_hi=gs4, b_gs5_hi=gs5, b_gs6_hi=gs6, b_gs8_hi=gs8, b_gs9_hi=gs9, b_ful_hi=ful, i_bar_hi=ibar, b_con_hi=con, b_stor_hi=stor, i_bun_hi=ibun)
+HEIGHTS = {"b_gs1_hi": 3346, "b_gs2_hi": 1149, "b_gs4_hi": 2569, "b_gs5_hi": 3959, "b_gs6_hi": 526,
+           "b_gs8_hi": 619, "b_gs9_hi": 7036, "b_ful_hi": 1382, "i_bar_hi": 1536, "b_con_hi": 512,
+           "b_stor_hi": 3052, "i_bun_hi": 1152}
+FOOTPRINTS = {"b_gs1_hi": (7560, 6126), "b_gs2_hi": (7826, 8095), "b_gs4_hi": (2560, 2560), "b_gs5_hi": (3405, 3405),
+              "b_gs6_hi": (6472, 1221), "b_gs8_hi": (1536, 1536), "b_gs9_hi": (1695, 2212), "b_ful_hi": (3123, 3712),
+              "i_bar_hi": (1946, 5069), "b_con_hi": (1536, 1101), "b_stor_hi": (2557, 1172), "i_bun_hi": (4147, 2765)}
+PICTURES = {name: (256, 256) for name in ("sconc", "slats", "gun", "stop", "bars", "ebars", "louv", "slot", "mach", "bun", "end")}
+BRIGHTNESS = {"b_gs1_hi": ((0.432, 0.443, 0.393), (0.404, 0.411, 0.363)),
+              "b_gs2_hi": ((0.556, 0.568, 0.501), (0.503, 0.516, 0.455)),
+              "b_gs4_hi": ((0.527, 0.537, 0.478), (0.457, 0.467, 0.418)),
+              "b_gs5_hi": ((0.518, 0.529, 0.472), (0.518, 0.529, 0.472)),
+              "b_gs6_hi": ((0.62, 0.63, 0.56), (0.62, 0.63, 0.56)),
+              "b_gs8_hi": ((0.559, 0.568, 0.501), (0.496, 0.504, 0.447)),
+              "b_gs9_hi": ((0.563, 0.566, 0.506), (0.488, 0.491, 0.437)),
+              "b_ful_hi": ((0.379, 0.406, 0.374), (0.592, 0.646, 0.591)),
+              "i_bar_hi": ((0.543, 0.561, 0.515), (0.607, 0.627, 0.583)),
+              "b_con_hi": ((0.432, 0.462, 0.438), (0.575, 0.615, 0.578)),
+              "b_stor_hi": ((0.561, 0.573, 0.508), (0.72, 0.732, 0.653)),
+              "i_bun_hi": ((0.28, 0.28, 0.27), (0.292, 0.299, 0.286))}

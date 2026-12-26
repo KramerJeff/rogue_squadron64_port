@@ -161,7 +161,7 @@ def main():
                 return jpeg(both_rows(name, folder))
             return jpeg(Image.open(folder / (f"view_{name}_{which}.png" if kind == "view" else f"{name}_card_{which}.png")))
         out = folder / f"{args.level}_review{'' if data['round'] == 1 else '_' + str(data['round'])}.html"
-        out.write_text(page.build(data, facts, picture), encoding="utf-8")
+        out.write_text(page.build(data, facts, picture, args.names), encoding="utf-8")
         print(out, out.stat().st_size // 1024, "KB")
 
 

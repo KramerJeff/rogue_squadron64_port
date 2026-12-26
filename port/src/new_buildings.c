@@ -12,7 +12,7 @@
 #include "mesh_cover.h"
 
 #define NAME 16
-#define BUILDINGS 64
+#define BUILDINGS 128
 #define PARTS 4
 #define SAME_SIZE 0.08f
 #define WORLD_UNIT 256.0f
@@ -35,7 +35,7 @@ typedef struct {
 
 typedef struct {
     char name[NAME];
-    u32 vertex_count, index_count, vertices, indices, height, steps, group_count;
+    u32 vertex_count, index_count, vertices, indices, height, wide, deep, steps, group_count;
     FileGroup groups[];
 } FileBuilding;
 
@@ -99,15 +99,30 @@ static u32 number_of(const char *name) {
     return i;
 }
 
+static int stretched(float size, u32 usual, float scale) {
+    return usual != 0 && fabsf(size / (usual * scale) - 1.0f) > SAME_SIZE;
+}
+
 static float scale_of(const struct meshdef1 *mesh, u32 number) {
+    const FileBuilding *b = building(number);
+    float low[2] = {INFINITY, INFINITY};
+    float high[2] = {-INFINITY, -INFINITY};
     float height = 0.0f;
     float scale;
     u32 i;
 
     for (i = 0; i < mesh->vertex_counts[0]; i++) {
-        height = fmaxf(height, -mesh->vertex_pointers[0][i].y);
+        const struct vertex *v = &mesh->vertex_pointers[0][i];
+        height = fmaxf(height, -v->y);
+        low[0] = fminf(low[0], v->x);
+        high[0] = fmaxf(high[0], v->x);
+        low[1] = fminf(low[1], v->z);
+        high[1] = fmaxf(high[1], v->z);
     }
-    scale = height / building(number)->height;
+    scale = height / b->height;
+    if (height > 0.0f && (stretched(high[0] - low[0], b->wide, scale) || stretched(high[1] - low[1], b->deep, scale))) {
+        return 0.0f;
+    }
     return height > 0.0f && fabsf(scale - 1.0f) > SAME_SIZE ? scale : 1.0f;
 }
 
@@ -118,7 +133,10 @@ static void part_loaded(const char *object, u32 part, const struct meshdef1 *mes
     snprintf(name, sizeof(name), part == 0 ? "%.16s" : "%.16s/%u", object, part);
     number = number_of(name);
     if (number < head()->building_count && loaded_count < BUILDINGS) {
-        loaded[loaded_count++] = (Loaded){mesh, number, scale_of(mesh, number), 0};
+        float scale = scale_of(mesh, number);
+        if (scale > 0.0f) {
+            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0};
+        }
     }
 }
 

@@ -116,6 +116,13 @@ class Page(unittest.TestCase):
         self.assertNotIn("You asked", self.made(review()))
 
 
+    def test_only_the_named_views_are_shown(self):
+        data = review()
+        data["views"].append({"name": "near", "title": "Up close"})
+        out = page.build(data, self.facts, lambda *a: b"", ["near"])
+        self.assertIn("Up close", out)
+        self.assertNotIn("From above", out)
+
     def test_an_approved_building_is_counted_but_not_asked_about_again(self):
         data = review()
         data["buildings"].append({"name": "b_old_hi", "title": "Old hut", "kept": ["All"], "new": ["Door"], "approved": True})

@@ -9,11 +9,13 @@
 
 #include "rs64_test.h"
 
-#define NAMES 43
+#define NAMES 55
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
 #define GERRARD 35
+#define KILE 43
+#define BUNKER 54
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 5
 #define DIM 160
@@ -26,7 +28,9 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_tb7_hi", "b_tb8_hi", "b_trp_hi", "b_tsp_hi", "b_tc1_hi", "b_tc2_hi",
                                          "i_tc1_hi", "i_tc2_hi", "b_twp_hi", "b_ttu_hi",
                                          "b_km1_hi", "b_km2_hi", "b_km3_hi", "b_km4_hi", "b_km5new_hi", "b_km6_hi",
-                                         "b_km7_hi", "b_km9_hi"};
+                                         "b_km7_hi", "b_km9_hi",
+                                         "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
+                                         "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi"};
 
 static struct object_entry objects[NAMES + 1];
 static struct meshdef1_prelude preludes[NAMES + 1];
@@ -36,6 +40,7 @@ static uintptr_t turret_list[8];
 static u32 faces[2][FACE_WORDS];
 static struct facegroup group;
 static struct vertex tall[2];
+static struct vertex bunker[2];
 
 static void load_turret(void) {
     struct meshdef1_prelude *list = (struct meshdef1_prelude *)turret_list;
@@ -49,10 +54,18 @@ static void load_turret(void) {
     objects[TURRET].offs.hdr.meshdef1_prelude_offsets[0] = list;
 }
 
+static void bunker_size(float x, float y, float z) {
+    bunker[0] = (struct vertex){.x = (s16)(-2074 * x), .y = 0, .z = (s16)(-1382 * z)};
+    bunker[1] = (struct vertex){.x = (s16)(2074 * x), .y = (s16)(-1152 * y), .z = (s16)(1382 * z)};
+}
+
 static void load(void) {
     int i;
 
     tall[1].y = tall[1].y != 0 ? tall[1].y : -717;
+    if (bunker[1].y == 0) {
+        bunker_size(1.0f, 1.0f, 1.0f);
+    }
     rs64_buildings_forget(meshes, sizeof(meshes));
     rs64_buildings_forget(moving, sizeof(moving));
     memset(objects, 0, sizeof(objects));
@@ -65,6 +78,8 @@ static void load(void) {
         meshes[i].vertex_pointers[0] = tall;
         meshes[i].vertex_counts[0] = i == 0 ? 2 : 0;
     }
+    meshes[BUNKER].vertex_pointers[0] = bunker;
+    meshes[BUNKER].vertex_counts[0] = 2;
     for (i = 0; i < 2; i++) {
         faces[i][0] = 8;
         faces[i][1] = (u32)FACE_WORDS << 24 | (3 * 4) << 16 | (5 * 4) << 10 | (9 * 4) << 4 | 11;
@@ -100,8 +115,8 @@ TEST(every_building_has_a_model) {
         }
         for (g = 0; g < s->group_count; g++) {
             seen |= 1u << s->groups[g].level;
-            checkf(s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
-            checkf(s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(i == BUNKER || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
+            checkf((i == BUNKER && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
             checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
         }
         checkf(seen == (i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
@@ -217,7 +232,7 @@ TEST(the_turret_has_a_model_for_each_moving_part) {
 }
 
 TEST(gerrard_buildings_fill_the_space_of_the_originals) {
-    static const float sizes[NAMES - GERRARD][3] = {{6.64f, 5.43f, 15.0f}, {12.26f, 5.09f, 5.76f}, {6.64f, 7.77f, 19.8f},
+    static const float sizes[KILE - GERRARD][3] = {{6.64f, 5.43f, 15.0f}, {12.26f, 5.09f, 5.76f}, {6.64f, 7.77f, 19.8f},
                                                     {12.94f, 18.01f, 21.2f}, {6.37f, 19.66f, 6.13f}, {5.96f, 22.84f, 6.74f},
                                                     {14.92f, 21.72f, 5.14f}, {16.0f, 13.98f, 26.0f}};
     u32 words[RS64_BUILDING_WORDS];
@@ -226,7 +241,7 @@ TEST(gerrard_buildings_fill_the_space_of_the_originals) {
 
     load();
     turn(1);
-    for (i = GERRARD; i < NAMES; i++) {
+    for (i = GERRARD; i < KILE; i++) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
@@ -238,6 +253,74 @@ TEST(gerrard_buildings_fill_the_space_of_the_originals) {
         }
         checkf(b.high[1] < 0.1f, "%s goes down to %f", names[i], b.high[1]);
     }
+}
+
+TEST(kile_buildings_fill_the_space_of_the_originals) {
+    static const float sizes[NAMES - KILE][3] = {{29.53f, 13.05f, 23.93f}, {30.57f, 4.52f, 31.62f}, {10.0f, 10.0f, 10.0f},
+                                                 {13.3f, 15.42f, 13.3f}, {25.28f, 2.0f, 4.77f}, {6.0f, 2.4f, 6.0f},
+                                                 {6.62f, 27.46f, 8.64f}, {12.2f, 5.4f, 14.5f}, {7.6f, 6.0f, 19.8f},
+                                                 {6.0f, 2.0f, 4.3f}, {9.99f, 11.98f, 4.58f}, {16.2f, 4.5f, 10.8f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = KILE; i < NAMES; i++) {
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        b = box_of(words[0]);
+        for (k = 0; k < 3; k++) {
+            float size = b.high[k] - b.low[k];
+            float wanted = sizes[i - KILE][k];
+            checkf(fabsf(size - wanted) < 0.5f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+    }
+}
+
+TEST(the_bunker_light_strips_glow) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    u32 lamps = 0;
+    u32 g;
+    u32 k;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[BUNKER], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (g = 0; s != NULL && g < s->group_count; g++) {
+        for (k = 0; s->groups[g].glows && k < s->groups[g].index_count; k++) {
+            const Rs64ModelVertex *v = &s->vertices[s->indices[s->groups[g].first_index + k]];
+            checkf(v->r > 240 && v->g > 200 && v->b > 170 && v->r > v->b, "a strip is %d %d %d", v->r, v->g, v->b);
+        }
+        lamps += s->groups[g].glows ? s->groups[g].index_count / 3 : 0;
+    }
+    rs64_model_unlock();
+    checkf(lamps == 160, "%u glowing triangles", (unsigned)lamps);
+}
+
+TEST(a_stretched_bunker_keeps_the_original) {
+    u32 words[RS64_BUILDING_WORDS];
+    u32 usual;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[BUNKER], 0, words));
+    usual = words[0];
+    bunker_size(0.5f, 0.75f, 0.5f);
+    load();
+    CHECK(!rs64_building_words(&meshes[BUNKER], 0, words));
+    bunker_size(1.25f, 1.0f, 3.75f);
+    load();
+    CHECK(!rs64_building_words(&meshes[BUNKER], 0, words));
+    bunker_size(0.5f, 0.5f, 0.5f);
+    load();
+    CHECK(rs64_building_words(&meshes[BUNKER], 0, words) && words[0] != usual);
+    checkf(fabsf(height(words[0]) / height(usual) - 0.5f) < 0.01f, "%f", height(words[0]));
+    bunker_size(1.0f, 1.0f, 1.0f);
+    load();
 }
 
 TEST(the_far_card_is_the_same_model) {

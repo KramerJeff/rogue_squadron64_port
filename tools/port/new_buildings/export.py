@@ -13,6 +13,7 @@ import base_kit
 import corellia
 import etc1
 import gerrard
+import kile
 import kit
 import mos_eisley
 import taloraan
@@ -240,6 +241,7 @@ def corners(scene, faces, town, steps, brightness):
             uv = part["uv"]
             picture = town.numbers[name]
             shift = np.floor(uv.min(1, keepdims=True) + 1e-4)
+            shift += np.where((uv - shift).max(1, keepdims=True) > 7.9, 4, 0)
             uv = uv - shift
         elif name in town.cells and texture >= 0:
             uv = part["uv"]
@@ -254,8 +256,11 @@ def corners(scene, faces, town, steps, brightness):
             uv = in_cell(town.cells["white"], np.full_like(part["uv"], 0.5))
             picture = town.page
             texture = -1
-        if town.light == GLOWS:
-            emit = struct.unpack("<7fif", scene.mats[number])[5]
+        emit = struct.unpack("<7fif", scene.mats[number])[5]
+        glows = town.light == PAINTED and texture < 0 and emit > 0
+        if glows:
+            colour, shade = to_srgb(base), np.ones((len(part), 3, 1))
+        elif town.light == GLOWS:
             lamp = texture < 0 and emit > 0
             colour = np.ones(3) if texture >= 0 else to_srgb(np.asarray(base) * STRIP_LIGHT) if lamp else at_night(base, 0)
             shade = IN_SHADE + (1 - IN_SHADE) * np.maximum(0, part["n"] @ MOON)[..., None]
@@ -269,10 +274,10 @@ def corners(scene, faces, town, steps, brightness):
         rows[:, 3:6] = np.rint(part["n"].reshape(-1, 3) * [-1, -1, 1] * 127)
         rows[:, 6] = 0
         rows[:, 7:9] = np.rint(uv.reshape(-1, 2) * 4096)
-        rows[:, 9:12] = np.rint((shade * colour * sides(part["n"], brightness)).reshape(-1, 3) * 255)
+        rows[:, 9:12] = np.rint((shade * colour * (1 if glows else sides(part["n"], brightness))).reshape(-1, 3) * 255)
         rows[:, 12] = 255
-        out.setdefault(picture, []).append(rows)
-    return {picture: np.concatenate(rows) for picture, rows in sorted(out.items())}
+        out.setdefault((picture, GLOWS if glows else town.light), []).append(rows)
+    return {key: np.concatenate(rows) for key, rows in sorted(out.items())}
 
 
 VERTEX = np.dtype([("place", "<i2", 3), ("normal", "i1", 4), ("st", "<i2", 2), ("colour", "u1", 4)])
@@ -296,12 +301,12 @@ def building(name, number):
     for level in range(town.levels):
         scene, faces = triangles(town.source.BUILDINGS[name], town.mats, level)
         steps = steps or next(n for n in STEPS if np.abs(faces["p"]).max() * n < 32000)
-        for picture, rows in corners(scene, faces, town, steps, brightness).items():
+        for (picture, light), rows in corners(scene, faces, town, steps, brightness).items():
             assert np.abs(rows[:, :9]).max() < 32768
             unique, order = np.unique(rows, axis=0, return_inverse=True)
             vertices.append(packed(unique))
             indices.append(order.reshape(-1) + start)
-            groups.append((count, len(rows), level | town.light, picture + 1))
+            groups.append((count, len(rows), level | light, picture + 1))
             start += len(unique)
             count += len(rows)
     assert start <= 65536
@@ -322,7 +327,7 @@ def main():
     pages.append((atlas(used_pictures(taloraan, taloraan.mats), taloraan.CELLS), ATLAS[2]))
     pictures.append("sky_parts")
     painted = {}
-    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard)):
+    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile)):
         used = used_pictures(source, source.mats)
         painted[source] = {}
         for name in sorted(set(used) - set(taloraan.CELLS)):
@@ -335,6 +340,7 @@ def main():
         Town(corellia, corellia.mats, GLOWS, LEVELS, 512, CELLS, len(TILED), {name: pictures.index(name) for name in night}),
         Town(taloraan, taloraan.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[taloraan]),
         Town(gerrard, gerrard.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[gerrard]),
+        Town(kile, kile.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[kile]),
     ])
     with multiprocessing.Pool(4) as pool:
         made = [(name, pool.apply_async(building, (name, number)))
@@ -342,8 +348,8 @@ def main():
         packed_pages = pool.starmap_async(mips, pages, 1)
         built = {name: m.get() for name, m in made}
         packed_pages = packed_pages.get()
-    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS}
-    head = 12 + 16 * len(pages) + sum(44 + 16 * len(b[2]) for b in built.values())
+    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS}
+    head = 12 + 16 * len(pages) + sum(52 + 16 * len(b[2]) for b in built.values())
     table = struct.pack("<3I", MAGIC, len(pages), len(built))
     body = b""
 
@@ -356,8 +362,8 @@ def main():
     for (page, levels), data in zip(pages, packed_pages):
         table += struct.pack("<2H3I", page.shape[1], page.shape[0], levels, put(data), len(data))
     for name, (vertices, indices, groups, steps) in built.items():
-        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()),
-                             heights[name], steps, len(groups))
+        table += struct.pack("<16s9I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()),
+                             heights[name], *kile.FOOTPRINTS.get(name, (0, 0)), steps, len(groups))
         for group in groups:
             table += struct.pack("<4I", *group)
         print(name, [sum(g[1] for g in groups if g[2] & 0xFF == level) // 3 for level in range(1 + max(g[2] & 0xFF for g in groups))], steps, len(vertices), len(groups))
