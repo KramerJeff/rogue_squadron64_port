@@ -75,6 +75,11 @@ class Originals(unittest.TestCase):
         pictures = tile(0x0001) + tile(0xF801)
         self.assertEqual(originals.ground_picture(pictures, 1), (64, 64, bytes((255, 0, 0, 255)) * 4096))
 
+    def test_pictures_that_share_a_name_all_show_the_first_one(self):
+        files = {i: Path(n) for i, n in enumerate(("00_wall.png", "01_roof.png", "02_wall.png", "03_b_tem_hi_stairs_a.png", "04_b_tem_hi_stairs_b.png"))}
+        self.assertEqual([p.name for p in originals.as_drawn(files).values()],
+                         ["00_wall.png", "01_roof.png", "00_wall.png", "03_b_tem_hi_stairs_a.png", "03_b_tem_hi_stairs_a.png"])
+
     def test_other_things_in_the_level_are_not_buildings(self):
         self.assertEqual(originals.placed(level_data(0x0D, (0, 0, 0), (0, 0, 0), (1, 1, 1), "b_box_hi")), [])
 

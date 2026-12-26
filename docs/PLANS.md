@@ -747,8 +747,10 @@ Left from phase 2: the bottom screen's saving and the app's start-up time are un
 The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan, the eight buildings of Gerrard V and the twelve of Kile II are in the game behind NEW BUILDINGS on the LOOK page: see
 [`port/architecture.md`](port/architecture.md), "New buildings". Left:
 
-- Chandrila's seven designs are drawn (`tools/port/new_buildings/chandrila.py`) and wait for the owner's approval; they are
-  not in the game yet.
+- Chandrila's seven designs (`tools/port/new_buildings/chandrila.py`) are on hold: the owner sees too little gain over the
+  plain originals, which stay in the game.
+- Calamari's five designs (`tools/port/new_buildings/calamari.py`) wait for the owner's approval. They use the art the game
+  never shows (issue T1). Most copies in the level are stretched, so the game must learn to stretch new models first.
 - The buildings of the other levels, each design approved by the owner first. `b_me2_hi` (level 20 only) has no design yet,
   so one original house stands among new ones there.
 

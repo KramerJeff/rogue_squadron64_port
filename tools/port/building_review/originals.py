@@ -13,6 +13,7 @@ Thing = namedtuple("Thing", "kind place turn scale name")
 
 BUILDING_KINDS = (0x14, 0x4B)
 OBJECT_SIZE = 0x74
+NAME_SIZE = 16
 MATERIAL_SIZE = 0x24
 HAS_UV, QUAD, ONE_EACH, COLOURED, EXTRA_WORDS = 0x4, 0x8, 0x10, 0x20, 0x42
 
@@ -114,6 +115,11 @@ def ground_picture(data, number):
     return side, side, convert_images.decode_terrain_tile(data[number * size:(number + 1) * size])
 
 
+def as_drawn(pictures):
+    first = {}
+    return {number: first.setdefault(path.name[3:-4][:NAME_SIZE], path) for number, path in pictures.items()}
+
+
 class Level:
     def __init__(self, assets, code):
         self.assets, self.code = Path(assets), code
@@ -124,7 +130,7 @@ class Level:
 
     def pictures(self, pack):
         folder = self.assets / "png/data" / f"{pack}_HMT"
-        return {int(p.name[:2]): p for p in sorted(folder.glob("*.png"))}
+        return as_drawn({int(p.name[:2]): p for p in sorted(folder.glob("*.png"))})
 
     def pack(self, path):
         if path not in self.packs:

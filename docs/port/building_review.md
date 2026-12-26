@@ -22,6 +22,7 @@ WSL: `~/venvs/rs64_hd/bin/python -B tools/port/building_review/review.py <level>
 
 - `--rays 6` is enough while working; a full set of sheets then takes about 3 minutes. `--jobs` sets how many cores it uses.
 - The brightness notes compare the drawings, not the game. The in-game brightness is still measured after the export.
+- Textures that share a name all show the first one, as in the game (issue T1).
 - Before the final views, compare one with a game picture from the same camera: the turn of the buildings, the side the sun
   is on and the brightness should agree.
 - `lift` in a level's light brightens the buildings of both versions alike, because they carry the N64's own shading and

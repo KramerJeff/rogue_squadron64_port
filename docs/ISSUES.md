@@ -574,6 +574,7 @@ code. The rest are not reached by any caller or by the shipped data.
 | L2 | `find_manifest_entry` and its path building | `src/main/asset_dma_manifest.c` | A path component of 24 or more characters, or a path of 255 or more, overflows the stack buffers. Manifest names are at most 16 characters. |
 | H3 | `rs_strncat` | `src/main/asset_dma_manifest.c` | Ignores its size argument. No callers. |
 | D2 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | Writes past a 1x3 or 3x1 image and divides by zero for heights 4 and 5. No ROM texture has those sizes. |
+| T1 | `loadTextureToMemory` | `src/main/texture_loader.c` | Reuses a loaded texture whose name matches. All six building textures of The Battle of Calamari (`lv_f/opkg_HMT`) are named `f_calamaribuild`, so every building there shows the first one and the other five are never seen. The same happens to one repeated name each in `hangar`, `wrld_dvstr`, `lv_1/opkg`, `atpt_i` and `atpt_i_hi`; whether it shows there is not checked. **Normal path.** |
 
 Also original behaviour, judged not a problem for the shipped game: the old zlib's leaks and window overrun on
 corrupt streams (Z2, Z3; every shipped stream is valid), `slerpQuaternions(q, -q)` leaving `w` uninterpolated (H2),
