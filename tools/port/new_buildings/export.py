@@ -19,6 +19,7 @@ import kile
 import kit
 import mos_eisley
 import taloraan
+import thyferra
 
 ROOT = os.path.dirname(os.path.abspath(__file__)) + "/../../.."
 OUT = os.path.join(ROOT, "port", "data", "new_buildings.bin")
@@ -261,9 +262,9 @@ def corners(scene, faces, town, steps, brightness):
             picture = town.page
             texture = -1
         emit = struct.unpack("<7fif", scene.mats[number])[5]
-        glows = town.light == PAINTED and texture < 0 and emit > 0
+        glows = town.light == PAINTED and emit > 0
         if glows:
-            colour, shade = to_srgb(base), np.ones((len(part), 3, 1))
+            colour, shade = np.ones(3) if texture >= 0 else to_srgb(base), np.ones((len(part), 3, 1))
         elif town.light == GLOWS:
             lamp = texture < 0 and emit > 0
             colour = np.ones(3) if texture >= 0 else to_srgb(np.asarray(base) * STRIP_LIGHT) if lamp else at_night(base, 0)
@@ -333,7 +334,7 @@ def main():
     pages.append((atlas(used_pictures(taloraan, taloraan.mats), taloraan.CELLS), ATLAS[2]))
     pictures.append("sky_parts")
     painted = {}
-    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari)):
+    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari), ("vale_", thyferra)):
         used = used_pictures(source, source.mats)
         painted[source] = {}
         for name in sorted(set(used) - set(taloraan.CELLS)):
@@ -352,6 +353,7 @@ def main():
         Town(gerrard, gerrard.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[gerrard]),
         Town(kile, kile.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[kile]),
         Town(calamari, calamari.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[calamari]),
+        Town(thyferra, thyferra.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[thyferra]),
     ])
     with multiprocessing.Pool(4) as pool:
         made = [(name, pool.apply_async(building, (name, number)))
@@ -359,7 +361,7 @@ def main():
         packed_pages = pool.starmap_async(mips, pages, 1)
         built = {name: m.get() for name, m in made}
         packed_pages = packed_pages.get()
-    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS}
+    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS}
     head = 12 + 16 * len(pages) + sum(52 + 16 * len(b[2]) for b in built.values())
     table = struct.pack("<3I", MAGIC, len(pages), len(built))
     body = b""

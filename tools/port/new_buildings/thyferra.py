@@ -598,3 +598,18 @@ def tank(s, M):
 
 
 BUILDINGS = dict(i_bacta_cvl1=cvl1, i_bacta_cvl2=cvl2, i_bacta_cvl3=cvl3, r_bacta_hi=tank)
+HEIGHTS = {"i_bacta_cvl1": 1210, "i_bacta_cvl2": 2662, "i_bacta_cvl3": 1229, "r_bacta_hi": 1056}
+PICTURES = {**dict.fromkeys(("wall", "timber", "armour", "badge", "deck"), (512, 512)),
+            **dict.fromkeys(("footing", "trim", "jamb", "shadow", "flags", "gate"), (256, 256)),
+            **dict.fromkeys(("beam", "under"), (512, 512)), "pane": (64, 128), "bacta": (128, 256)}
+SHADED = {"jamb": .5, "shadow": .25, "beam": .8, "under": .3, "copper": .8, "copper_top": .8}
+DARKEST = .18
+TILT = {"i_bacta_cvl1": (.53, .34, .04, -.08), "i_bacta_cvl2": (.53, .34, .04, -.08), "i_bacta_cvl3": (.6, .37, .06, -.05),
+        "r_bacta_hi": (.55, .18, .13, -.07)}
+OLIVE, COOL = (1, 1, .91), (.96, 1, 1.05)
+
+
+def face_light(name, material, normals):
+    even, *tilt = TILT[name]
+    light = np.clip(even + normals @ np.array(tilt), DARKEST, .95) * SHADED.get(material, 1)
+    return light[..., None] * np.array(COOL if name == "r_bacta_hi" else OLIVE)

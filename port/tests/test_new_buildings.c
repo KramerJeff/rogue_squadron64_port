@@ -9,7 +9,7 @@
 
 #include "rs64_test.h"
 
-#define NAMES 60
+#define NAMES 64
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
@@ -17,6 +17,8 @@
 #define KILE 43
 #define BUNKER 54
 #define CALAMARI 55
+#define THYFERRA 60
+#define TANK 63
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 5
 #define DIM 160
@@ -32,7 +34,8 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_km7_hi", "b_km9_hi",
                                          "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
                                          "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi",
-                                         "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05"};
+                                         "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05",
+                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi"};
 
 static struct object_entry objects[NAMES + 1];
 static struct meshdef1_prelude preludes[NAMES + 1];
@@ -117,8 +120,8 @@ TEST(every_building_has_a_model) {
         }
         for (g = 0; g < s->group_count; g++) {
             seen |= 1u << s->groups[g].level;
-            checkf(i == BUNKER || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
-            checkf((i == BUNKER && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(i == BUNKER || i == TANK || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
+            checkf(((i == BUNKER || i == TANK) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
             checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
         }
         checkf(seen == (i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
@@ -282,7 +285,7 @@ TEST(kile_buildings_fill_the_space_of_the_originals) {
 }
 
 TEST(calamari_buildings_fill_the_space_of_the_originals) {
-    static const float sizes[NAMES - CALAMARI][3] = {{21.01f, 3.75f, 8.66f}, {6.25f, 18.6f, 6.25f}, {14.01f, 3.75f, 12.99f},
+    static const float sizes[THYFERRA - CALAMARI][3] = {{21.01f, 3.75f, 8.66f}, {6.25f, 18.6f, 6.25f}, {14.01f, 3.75f, 12.99f},
                                                      {14.64f, 11.4f, 8.66f}, {7.23f, 16.6f, 7.61f}};
     u32 words[RS64_BUILDING_WORDS];
     int i;
@@ -290,7 +293,7 @@ TEST(calamari_buildings_fill_the_space_of_the_originals) {
 
     load();
     turn(1);
-    for (i = CALAMARI; i < NAMES; i++) {
+    for (i = CALAMARI; i < THYFERRA; i++) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
@@ -369,6 +372,71 @@ TEST(the_porthole_tower_has_a_dark_side) {
     rs64_model_unlock();
     CHECK(count[0] > 0 && count[1] > 0);
     checkf(sum[0] / count[0] < 0.55f * sum[1] / count[1], "dark %f, light %f", sum[0] / count[0], sum[1] / count[1]);
+}
+
+TEST(thyferra_buildings_fill_the_space_of_the_originals) {
+    static const float sizes[NAMES - THYFERRA][3] = {{7.7f, 4.73f, 6.67f}, {12.84f, 10.4f, 12.84f}, {9.2f, 4.8f, 13.2f}, {6.09f, 4.13f, 6.24f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = THYFERRA; i < NAMES; i++) {
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        b = box_of(words[0]);
+        for (k = 0; k < 3; k++) {
+            float size = b.high[k] - b.low[k];
+            float wanted = sizes[i - THYFERRA][k];
+            checkf(fabsf(size - wanted) < 1.5f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+    }
+}
+
+TEST(only_the_bacta_windows_glow_on_thyferra) {
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+
+    load();
+    turn(1);
+    for (i = THYFERRA; i < NAMES; i++) {
+        const Rs64ModelShape *s;
+        u32 glowing = 0;
+        u32 g;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        s = rs64_model_lock(words[0]);
+        for (g = 0; s != NULL && g < s->group_count; g++) {
+            glowing += s->groups[g].glows ? s->groups[g].index_count / 3 : 0;
+        }
+        rs64_model_unlock();
+        checkf(glowing == (i == TANK ? 8u : 0u), "%s has %u glowing triangles", names[i], (unsigned)glowing);
+    }
+}
+
+TEST(the_stone_hall_has_a_dark_side) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    float sum[2] = {0.0f, 0.0f};
+    int count[2] = {0, 0};
+    u32 i;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[THYFERRA + 1], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (i = 0; s != NULL && i < s->vertex_count; i++) {
+        const Rs64ModelVertex *v = &s->vertices[i];
+        if (fabsf(v->nx) > 0.95f) {
+            sum[v->nx > 0.0f] += v->g;
+            count[v->nx > 0.0f]++;
+        }
+    }
+    rs64_model_unlock();
+    CHECK(count[0] > 0 && count[1] > 0);
+    checkf(sum[1] / count[1] < 0.42f * sum[0] / count[0], "dark %f, light %f", sum[1] / count[1], sum[0] / count[0]);
 }
 
 TEST(the_bunker_light_strips_glow) {

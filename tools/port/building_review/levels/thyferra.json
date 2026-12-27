@@ -6,7 +6,7 @@
  "borrowed": {
   "i_bun_hi": "kile"
  },
- "intro": "Round 3: the lights are gone from the three stone buildings. Their windows are now dark, like the originals. Nothing else on them changed. The bacta tank is approved.",
+ "intro": "The three stone buildings and the bacta tank of Moff Seerdon's Revenge. All four are approved and in the game.",
  "light": {
   "flip": 0,
   "sun": [
@@ -145,7 +145,8 @@
     "Wooden beam ends under the overhang"
    ],
    "most": 1200,
-   "asked": "Remove the lights."
+   "asked": "Remove the lights.",
+   "approved": true
   },
   {
    "name": "i_bacta_cvl2",
@@ -161,7 +162,8 @@
     "A raised stone edge around the roof"
    ],
    "most": 1450,
-   "asked": "Remove the lights."
+   "asked": "Remove the lights.",
+   "approved": true
   },
   {
    "name": "i_bacta_cvl3",
@@ -177,7 +179,8 @@
     "Beam ends and a stone edge along the walls"
    ],
    "most": 1600,
-   "asked": "Remove the lights."
+   "asked": "Remove the lights.",
+   "approved": true
   },
   {
    "name": "r_bacta_hi",
