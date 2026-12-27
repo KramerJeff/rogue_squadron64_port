@@ -750,7 +750,8 @@ The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Talor
 - Chandrila's seven designs (`tools/port/new_buildings/chandrila.py`) are on hold: the owner sees too little gain over the
   plain originals, which stay in the game.
 - Calamari's five designs (`tools/port/new_buildings/calamari.py`) wait for the owner's approval. They use the art the game
-  never shows (issue T1). Most copies in the level are stretched, so the game must learn to stretch new models first.
+  never shows (issue T1) and add up to about 25,000 triangles in the level. Most copies are
+  stretched, so the game must learn to stretch new models first.
 - The buildings of the other levels, each design approved by the owner first. `b_me2_hi` (level 20 only) has no design yet,
   so one original house stands among new ones there.
 

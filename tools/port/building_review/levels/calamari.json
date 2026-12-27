@@ -1,7 +1,7 @@
 {
  "code": "f",
  "title": "Calamari",
- "round": 1,
+ "round": 2,
  "designs": "calamari",
  "intro": "All five buildings of The Battle of Calamari. The original game has a bug here: every building was drawn with its own picture, but the game puts the porthole picture on all of them, so four of these five have never been seen as their artists drew them. The new designs use that unseen art. Nothing is in the game until you approve it.",
  "light": {
@@ -134,10 +134,11 @@
     "The big portholes in the same places"
    ],
    "new": [
-    "Big portholes have raised rims and glass; the small ones are painted",
-    "The nose and corners are gently rounded",
-    "This is the one building that already shows its own picture today"
-   ]
+    "The big portholes keep a raised rim; the glass and inner ring are now painted",
+    "The nose is still gently rounded, with fewer steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 430
   },
   {
    "name": "b_cal_02",
@@ -146,10 +147,12 @@
     "Four sloped sides, the crossed fins, the roof and the dark needle"
    ],
    "new": [
-    "Its own art is back: 12 oval windows on each side, now cut into the wall",
+    "Its own art is back: 12 oval windows on each side, now painted instead of cut in",
     "The star-shaped openings on the fins are visible",
     "The roof has a real edge and underside"
-   ]
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 200
   },
   {
    "name": "b_cal_03",
@@ -159,9 +162,11 @@
    ],
    "new": [
     "Its own art is back: blue-white shell plates and a window band around each tier",
-    "The window bands are cut in",
-    "The corners are gently rounded"
-   ]
+    "The window bands are still cut in",
+    "The corners are cut at an angle instead of rounded in steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 210
   },
   {
    "name": "b_cal_04",
@@ -171,10 +176,12 @@
     "Portholes on the roof"
    ],
    "new": [
-    "Its own art is back on the walls: tall rounded windows, now cut in",
-    "The roof bends in a gentle curve instead of two flat sheets",
-    "Roof portholes are round, with raised rims"
-   ]
+    "Its own art is back on the walls: tall rounded windows, now painted instead of cut in",
+    "The roof still bends in a gentle curve",
+    "Roof portholes keep a raised rim, with fewer steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 560
   },
   {
    "name": "b_cal_05",
@@ -184,8 +191,10 @@
    ],
    "new": [
     "Its own art is back: four large round windows on each side",
-    "The windows have thick raised rims, as the art suggests"
-   ]
+    "The windows keep a raised rim; the inner ring and glass are now painted"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 620
   }
  ]
 }

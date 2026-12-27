@@ -228,6 +228,23 @@ class Levels(unittest.TestCase):
                 self.assertEqual([len(view[k]) for k in ("eye", "at", "sun")], [3, 3, 3])
                 self.assertTrue(view["title"] and view["fov"])
 
+    def test_a_design_stays_under_the_triangles_its_level_allows(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("needs numpy")
+        import importlib
+        import pictures
+        for file in sorted((Path(__file__).parent / "levels").glob("*.json")):
+            data = json.loads(file.read_text(encoding="utf-8"))
+            for building in data["buildings"]:
+                if "most" in building:
+                    designs = importlib.import_module(data["designs"])
+                    scene = pictures.Scene()
+                    designs.BUILDINGS[building["name"]](scene, designs.mats(scene))
+                    with self.subTest(building["title"]):
+                        self.assertLessEqual(sum(map(len, scene.t)), building["most"])
+
 
 if __name__ == "__main__":
     unittest.main()

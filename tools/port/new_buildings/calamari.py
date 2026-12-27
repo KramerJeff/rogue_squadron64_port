@@ -1,10 +1,12 @@
-from kile import PI, Face, Kit, at, blended, cached, flat, math, np, side, t
-from chandrila import ledge, pentagon, sheet
+from kile import PI, Kit, at, blended, cached, flat, math, np, side, t
+from chandrila import pentagon, sheet
 
 TEAL = [(10, 30, 34), (22, 62, 64), (40, 92, 90), (14, 44, 50), (84, 128, 126), (6, 14, 18)]
 SPECKS = [(6, 6, 6), (26, 66, 42), (214, 220, 217), (8, 12, 8), (196, 204, 200), (10, 14, 12), (132, 146, 138)]
 HULL = [(45.8, 14.5, 3.5), (13.5, 47, 2.3), (45.5, 47, 4.5)]
 OVALS = [8.5, 24.5, 40.5, 56.5]
+SLITS = [(10, 12, 8), (34, 42, 20), (24, 84, 46), (190, 200, 194), (14, 18, 12), (120, 132, 116)]
+PANES = [(8, 24, 20), (14, 42, 38), (10, 14, 12), (30, 62, 56), (108, 112, 104), (12, 30, 26)]
 COLUMNS = [(0, 10, 20), (20, 29.5, 39), (39, 48.5, 64)]
 
 
@@ -17,6 +19,29 @@ def pill(s, x, y, rx, ry, c):
     r = min(rx, ry)
     a = np.linspace(0, 2 * PI, 40, endpoint=False)
     s.poly([(x + math.copysign(rx - r, math.cos(i)) + r * math.cos(i), y + math.copysign(ry - r, math.sin(i)) + r * math.sin(i)) for i in a], c)
+
+
+def ring(s, x, y, r0, r1, c, up=0.):
+    a = np.linspace(0, 2 * PI, 49)
+    s.poly([(x + r1 * math.cos(i), y + r1 * math.sin(i)) for i in a] + [(x + r0 * math.cos(i), y + up + r0 * math.sin(i)) for i in a[::-1]], c)
+
+
+def window(s, x, y, sill, back, frame, glass, step, colours):
+    (ox, oy), (ix, iy) = frame, glass
+    dark = np.array(sill, float)
+    for k in np.linspace(0, 1, 6):
+        pill(s, x, y + k * .3, ox + (ix - ox) * k, oy + (iy - oy) * k, tuple(dark * (1.15 - .55 * k)))
+    pill(s, x, y + .3, ix, iy, back)
+    r = min(ix, iy)
+    long = max(ix, iy)
+    for q in np.arange(-long + .5, long - .4, step):
+        m = q + step / 2
+        h = math.sqrt(max(r * r - max(abs(m) - (long - r), 0) ** 2, 0)) * .82
+        c = colours[s.r.integers(len(colours))]
+        if ix >= iy:
+            s.rect(x + q, y + .3 - h, x + q + step - .3, y + .3 + h, c)
+        else:
+            s.rect(x - h, y + .3 + q, x + h, y + .3 + q + step - .3, c)
 
 
 def specks(s, x0, y0, x1, y1, w, h, colours):
@@ -59,6 +84,7 @@ def tower(v=1):
     for y in OVALS:
         pill(s, 32.5, y, 24.6, 6.4, (128, 129, 128))
         pill(s, 32.5, y + .35, 23.8, 6., (176, 178, 184))
+        window(s, 32.5, y, (106, 107, 110), (12, 14, 8), (20.5, 4.6), (13, 2.4), 2.4, SLITS)
     return s.out()
 
 
@@ -121,6 +147,7 @@ def walls(v=1):
     for a, x, b in COLUMNS:
         pill(s, x, 31, 6.2, 25.6, (134, 120, 118))
         pill(s, x, 31.3, 5.7, 25, (156, 148, 140))
+        window(s, x, 31.5, (92, 84, 76), (24, 18, 16), (4.6, 20.5), (2.3, 14), 2.2, PANES)
     return s.out()
 
 
@@ -139,25 +166,25 @@ def socket(v=1):
     return s.out()
 
 
-def lights(seed, colours, back, w, h):
+def lights(seed, colours, back, w, h, rim=None, inner=0):
     s = sheet(back, seed, 32, 32, k=10)
     specks(s, 0, 0, 32, 32, w, h, colours)
+    if rim:
+        ring(s, 16, 16, inner - 1.4, inner, .35, 1.2)
+        for k in range(8):
+            g = .72 + .28 * k / 7
+            ring(s, 16, 16, inner + (16 - inner) * k / 8, 24, tuple(np.array(rim, float) * g))
     return s.out()
 
 
 @cached
 def porthole(v=1):
-    return lights(913, TEAL, (6, 14, 18), 3.4, 4.)
+    return lights(913, TEAL, (6, 14, 18), 3.4, 4., (188, 183, 191), 13.)
 
 
 @cached
 def eye_glass(v=1):
-    return lights(914, SPECKS, (6, 4, 5), 2.4, 1.6)
-
-
-@cached
-def slit(v=1):
-    return lights(915, [(10, 12, 8), (34, 42, 20), (24, 84, 46), (190, 200, 194), (14, 18, 12), (120, 132, 116)], (12, 14, 8), 2.6, 8.)
+    return lights(914, SPECKS, (6, 4, 5), 2.4, 1.6, (188, 183, 191), 10.8)
 
 
 @cached
@@ -165,18 +192,13 @@ def ribbon(v=1):
     return lights(916, [(14, 34, 42), (30, 58, 68), (74, 106, 118), (18, 42, 50), (150, 164, 176), (10, 24, 30)], (14, 30, 38), 1.5, 8.)
 
 
-@cached
-def pane(v=1):
-    return lights(919, [(8, 24, 20), (14, 42, 38), (10, 14, 12), (30, 62, 56), (108, 112, 104), (12, 30, 26)], (24, 18, 16), 2.2, 8.)
-
-
 def mats(s):
     m = {}
-    for k, a in dict(hull=hull(), sail=hull(False), eaves=eaves(), tower=tower(), star=star(), scallops=scallops(), crown=crown(), walls=walls(), socket=socket(), porthole=porthole(), eye=eye_glass(), slit=slit(), ribbon=ribbon(), pane=pane()).items():
+    for k, a in dict(hull=hull(), sail=hull(False), eaves=eaves(), tower=tower(), star=star(), scallops=scallops(), crown=crown(), walls=walls(), socket=socket(), porthole=porthole(), eye=eye_glass(), ribbon=ribbon()).items():
         m[k] = s.mat(k, (1, 1, 1), 0, .85, 0, 0, s.texture(a))
     for k, a in dict(hull_low=hull(), scallops_low=scallops()).items():
         m[k] = s.mat(k, (.6, .6, .61), 0, .85, 0, 0, s.texture(a))
-    for k, c in dict(rim=(188, 183, 191), rim_low=(160, 157, 163), lid=(186, 184, 191), pale=(206, 206, 206), edge=(134, 136, 122), sill=(106, 107, 110), warm=(88, 80, 72), dark=(26, 27, 32), top=(202, 194, 201), shade=(96, 96, 106)).items():
+    for k, c in dict(rim=(188, 183, 191), rim_low=(160, 157, 163), lid=(186, 184, 191), pale=(206, 206, 206), edge=(134, 136, 122), dark=(26, 27, 32), top=(202, 194, 201), shade=(96, 96, 106)).items():
         m[k] = s.mat(k, tuple((np.array(c) / 255) ** 2.2), 0, .85)
     return m
 
@@ -192,11 +214,12 @@ def strips(p, loops, mats, ang=50):
         p.tri(np.array(P), np.array(U), mat, ang)
 
 
-def eye(p, f, u, v, ru, rv, rows, rim, glass, n=12):
-    a = np.arange(n) * 2 * PI / n
-    ring = lambda k, d: np.array([f.at(u + ru * k * math.cos(i), v + rv * k * math.sin(i), d)[0] for i in a])
-    spot = lambda k: np.array([(.5 + .5 * k * math.cos(i), .5 + .5 * k * math.sin(i)) for i in a])
-    loops = [(ring(k, d), spot(k)) for k, d in rows]
+def eye(p, f, u, v, ru, rv, rows, rim, glass, n=8):
+    a = (np.arange(n) + .5) * 2 * PI / n
+    around = lambda k, d: np.array([f.at(u + ru * k * math.cos(i), v + rv * k * math.sin(i), d)[0] for i in a])
+    last = rows[-1][0]
+    spot = lambda k: np.array([(.5 + .5 * k / last * math.cos(i), .5 + .5 * k / last * math.sin(i)) for i in a])
+    loops = [(around(k, d), spot(k)) for k, d in rows]
     out = f.at(u, v, 1)[0] - f.at(u, v, 0)[0]
     q = loops[-1][0]
     if np.cross(q[n // 3] - q[0], q[2 * n // 3] - q[0]) @ out < 0:
@@ -205,40 +228,6 @@ def eye(p, f, u, v, ru, rv, rows, rim, glass, n=12):
     q, w = loops[-1]
     fan = [(0, i, i + 1) for i in range(1, n - 1)]
     p.tri(np.array([q[list(i)] for i in fan]), np.array([w[list(i)] for i in fan]), glass, 20)
-
-
-def lozenge(x, y, rx, ry):
-    r = min(rx, ry)
-    a = np.radians((-90, -30, 30, 90, 90, 150, 210, 270))
-    if rx >= ry:
-        return [(x + (rx - r) * (1 if i < 4 else -1) + r * math.cos(b), y + r * math.sin(b)) for i, b in enumerate(a)]
-    a = np.radians((0, 60, 120, 180, 180, 240, 300, 360))
-    return [(x + r * math.cos(b), y + (ry - r) * (1 if i < 4 else -1) + r * math.sin(b)) for i, b in enumerate(a)]
-
-
-def cut(f, cell, outer, inner, depth, reveal, glass):
-    u0, u1, v0, v1 = cell
-    corner = [(u1, v0), (u1, v1), (u0, v1), (u0, v0)] if abs(outer[3][0] - outer[0][0]) < 1e-9 else [(u1, v1), (u0, v1), (u0, v0), (u1, v0)]
-    put = lambda q, *m, **k: f.put(q[::-1], *m, **k)
-    use = [0, 1, 1, 2, 2, 3, 3, 0]
-    n = len(outer)
-    for i in range(n):
-        j = (i + 1) % n
-        c = corner[use[i]]
-        put([(*outer[j], 0), (*outer[i], 0), (*c, 0)])
-        before = corner[use[i - 1]]
-        if before != c:
-            put([(*before, 0), (*c, 0), (*outer[i], 0)])
-        put([(*outer[i], 0), (*outer[j], 0), (*inner[j], -depth), (*inner[i], -depth)], reveal, ang=50)
-    u, v = zip(*inner)
-    P = np.array([f.at(*q, -depth)[0] for q in inner])[::-1]
-    U = np.array([((a - min(u)) / (max(u) - min(u)), (b - min(v)) / (max(v) - min(v)) * .25) for a, b in inner])[::-1]
-    if max(v) - min(v) > max(u) - min(u):
-        U = np.c_[U[:, 1] * 4, U[:, 0] * .25]
-    if (f.a[1] < f.a[0]) != (f.v[1] > f.v[0]):
-        P, U = P[::-1], U[::-1]
-    fan = [(0, i, i + 1) for i in range(1, n - 1)]
-    f.p.tri(np.array([P[list(i)] for i in fan]), np.array([U[list(i)] for i in fan]), glass, 20)
 
 
 class Shell:
@@ -295,12 +284,12 @@ def loft(p, s, rows, around, flat_uv=None, ang=45):
 
 def cal1(s, M):
     p = Kit(s)
-    ring = lambda x, z, nose, y, back, wide: [(x, y, z), (back, y, 0), (x, y, -z), (-wide, y, -z), (-nose, y, 0), (-wide, y, z)]
-    rings = [ring(7, 4.33, 14.01, 0, 5.71, 7), ring(6.07, 3.75, 12.13, 1.88, 5.13, 6.07), ring(6, 2.16, 7, 3.25, 7, 3.5)]
-    whole = Shell(rings, [(.06, 2), (0, 1), (.06, 2), (.2, 4), (.17, 4), (.2, 4)], (0, 3.75, 0))
+    outline = lambda x, z, nose, y, back, wide: [(x, y, z), (back, y, 0), (x, y, -z), (-wide, y, -z), (-nose, y, 0), (-wide, y, z)]
+    rings = [outline(7, 4.33, 14.01, 0, 5.71, 7), outline(6.07, 3.75, 12.13, 1.88, 5.13, 6.07), outline(6, 2.16, 7, 3.25, 7, 3.5)]
+    whole = Shell(rings, [(0, 1), (0, 1), (0, 1), (.2, 3), (.17, 3), (.2, 3)], (0, 3.75, 0))
     v = lambda k: .86 - .84 * k
-    rows = [((a, v(a - i), 0), (b, v(b - i), 0), M["hull" if i else "hull_low"]) for i, a, b in ((0, 0, .88), (0, .88, 1), (1, 1, 1.12), (1, 1.12, 1.88), (1, 1.88, 2))]
-    rows += [((a, None, 0), (b, None, 0), M["hull"]) for a, b in ((2, 2.12), (2.12, 3))]
+    rows = [((a, v(a - i), 0), (b, v(b - i), 0), M["hull" if i else "hull_low"]) for i, a, b in ((0, 0, 1), (1, 1, 2))]
+    rows.append(((2, None, 0), (3, None, 0), M["hull"]))
     loft(p, whole, rows, 2, lambda q: (.96 + q[2] * .44, q[0] * .16))
     for i, (low, high) in enumerate(zip(rings, rings[1:])):
         for j in (2, 3, 4, 5):
@@ -308,7 +297,7 @@ def cal1(s, M):
             f = flat(p, a, b, c, d, M["hull"], (0, 2), v=(.86, .02))
             wide = np.linalg.norm(np.subtract(a, b)) / 2
             for k in (0, 1):
-                eye(p, f, k + t(14.5) + .04, t(17), .46 / wide, .155, [(1.42, -.05), (1.14, .07), (.92, .015)], M["rim" if i else "rim_low"], M["porthole"], 10)
+                eye(p, f, k + t(14.5) + .04, t(17), .46 / wide, .155, [(1.42, -.05), (1.12, .07)], M["rim" if i else "rim_low"], M["porthole"])
 
 
 def cal2(s, M):
@@ -317,9 +306,7 @@ def cal2(s, M):
     B = np.array([(-1.6, 1.47), (1.6, 1.47), (1.6, -1.72), (-1.6, -1.72)])
     for j in range(4):
         f = side(p, A, 0, B, 12.93, j, M["tower"], (0, 1), (.14, .86), v=(1, -2))
-        for k in (-2, -1, 0):
-            for y in OVALS:
-                cut(f, (0, 1, k + t(y - 8.5), k + t(y + 7.5)), lozenge(t(32.5), k + t(y), t(20.5), t(4.6)), lozenge(t(32.5), k + t(y + .3), t(13), t(2.2)), .2, M["sill"], M["slit"])
+        f.bands([(-2, -1, 0), (-1, 0, 0), (0, 1, 0)])
     p.face(at(B, 12.93), M["lid"], [(0, 1), (1, 1), (1, 0), (0, 0)])
     r = 2.6
     outline = [(-r, 12.6), (0, 11.9), (r, 12.6), (r, 14.2), (-r, 14.2)]
@@ -347,20 +334,15 @@ def cal2(s, M):
 
 def cal3(s, M):
     p = Kit(s)
-    ring = lambda x, z, y: [(x, y, 0), (x / 2, y, -z), (-x / 2, y, -z), (-x, y, 0), (-x / 2, y, z), (x / 2, y, z)]
-    whole = Shell([ring(7, 6.5, 0), ring(6.07, 5.62, 1.88), ring(3.5, 3.25, 3.25)], [(.22, 4)] * 6, (0, 3.75, 0))
+    outline = lambda x, z, y: [(x, y, 0), (x / 2, y, -z), (-x / 2, y, -z), (-x, y, 0), (-x / 2, y, z), (x / 2, y, z)]
+    whole = Shell([outline(7, 6.5, 0), outline(6.07, 5.62, 1.88), outline(3.5, 3.25, 3.25)], [(.1, 2)] * 6, (0, 3.75, 0))
     v = lambda k: .99 - .98 * k
     rows = []
     for i in (0, 1):
-        for a, b, d0, d1, m in ((0, .45, 0, 0, "scallops"), (.45, .55, 0, -.17, "ribbon"), (.55, .551, -.17, 0, "lid"), (.55, .88 if i == 0 else 1, 0, 0, "scallops"), (.88, 1, 0, 0, "scallops")):
-            if i and a == .88:
-                continue
-            if i and a == 0:
-                rows.append(((1, .99, 0), (1.12, v(.12), 0), M[m]))
-                a = .12
+        for a, b, d0, d1, m in ((0, .45, 0, 0, "scallops"), (.45, .55, 0, -.17, "ribbon"), (.55, .551, -.17, 0, "lid"), (.55, 1, 0, 0, "scallops")):
             glass = m == "ribbon"
             rows.append(((i + a, .25 if glass else v(a), d0), (i + b, 0 if glass else v(b), d1), M[m + "_low" if m == "scallops" and not i else m]))
-    rows += [((a, None, 0), (b, None, 0), M["crown"]) for a, b in ((2, 2.5), (2.5, 3))]
+    rows += [((a, None, 0), (b, None, 0), M["crown"]) for a, b in ((2, 3),)]
     loft(p, whole, rows, 2, lambda q: (.5 + q[2] / 6.9, .5 + q[0] / 7.4), 40)
 
 
@@ -385,8 +367,7 @@ def cal4(s, M):
         f = flat(p, A[j], A[k], B[k], B[j], M["walls"], (0, 2), v=(1, -1))
         for row in (-1, 0):
             for tile in (0, 1):
-                for a, x, b in COLUMNS:
-                    cut(f, (tile + t(a), tile + t(b), row, row + 1), lozenge(tile + t(x), row + t(31.3), t(4.6), t(20.5)), lozenge(tile + t(x), row + t(32), t(2.1), t(13.5)), .2 if j in (2, 5) else .11, M["warm"], M["pane"])
+                f.put([(tile, row + 1, 0), (tile + 1, row + 1, 0), (tile + 1, row, 0), (tile, row, 0)])
     n = 7
     sag = lambda k: .75 * math.sin(PI * k)
     uv = lambda q: (q[0] * .16, .5 + abs(q[2]) * .24)
@@ -422,7 +403,7 @@ def cal4(s, M):
             class Spot:
                 def at(_, x, y, d):
                     return (c + du * x + dv * y + normal * d,)
-            eye(p, Spot(), 0, 0, r, r * .85, [(1.4, -.16), (1.12, .13), (.92, .04)], M["rim"], M["porthole"], 12 if r > .4 else 8)
+            eye(p, Spot(), 0, 0, r, r * .85, [(1.4, -.16), (1.1, .13)], M["rim"], M["porthole"])
 
 
 def cal5(s, M):
@@ -433,7 +414,7 @@ def cal5(s, M):
         f.bands([(-2.97, 1, 0)])
         for k in range(-3, 1):
             wide = (f.limits(k + .48)[1] - f.limits(k + .48)[0])
-            eye(p, f, .5 - .025 * (.48 - k) / 3.5, k + t(31), t(20), t(21), [(1.06, -.04), (.86, .24), (.6, .04)], M["rim"], M["eye"], 14)
+            eye(p, f, .5 - .025 * (.48 - k) / 3.5, k + t(31), t(20), t(21), [(1.06, -.04), (.88, .22)], M["rim"], M["eye"], 10)
     q = [at(B, 15.4, .05), at(B, 15.45, .05), at(pentagon(.81, .59, -.31, .95, -1.), 16.1)]
     no = np.zeros((5, 2))
     strips(p, [(at(B, 15.4, 0), no)] + [(x, no) for x in q], [M["shade"], M["lid"], M["top"]], 20)
