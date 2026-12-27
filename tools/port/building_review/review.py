@@ -20,15 +20,29 @@ CARD, SMALL = (560, 480), (320, 320)
 work = {}
 
 
-def start(data, assets):
-    work["data"] = data
-    work["level"] = originals.Level(assets, data["code"])
+def designed(data):
     try:
-        work["designs"] = importlib.import_module(data["designs"])
+        own = importlib.import_module(data["designs"])
     except ModuleNotFoundError as missing:
         if missing.name != data["designs"]:
             raise
-        work["designs"] = None
+        return {}
+    others = {name: importlib.import_module(source) for name, source in data.get("borrowed", {}).items()}
+    return {**{name: own for name in own.BUILDINGS}, **others}
+
+
+def start(data, assets):
+    work["data"] = data
+    work["level"] = originals.Level(assets, data["code"])
+    work["designs"] = designed(data)
+
+
+def resize(built, original):
+    today = pictures.Scene()
+    pictures.add_original(today, original)
+    here, there = (high[0] - low[0] for low, high in map(pictures.bounds, (today, built)))
+    for faces in built.t:
+        faces["p"] *= here / there
 
 
 def model(name, new, scene=None):
@@ -39,8 +53,11 @@ def model(name, new, scene=None):
         return scene
     built = pictures.Scene()
     if scene:
-        built.mats, built.tex, built.names = scene.mats, scene.tex, scene.names
-    work["designs"].BUILDINGS[name](built, work["designs"].mats(built))
+        built.mats, built.tex = scene.mats, scene.tex
+    source = work["designs"][name]
+    source.BUILDINGS[name](built, source.mats(built))
+    if name in work["data"].get("borrowed", {}):
+        resize(built, original)
     done = pictures.shaded_like(built, original)
     if scene:
         scene.mats, scene.t = done.mats, done.t
@@ -132,7 +149,8 @@ def main():
         versions = ["today"] if args.step == "originals" else ["today", "new"]
         jobs = [(n, which, side, SMALL, args.rays or 16) for n in names for which in versions for side in pictures.SIDES]
         if len(versions) == 2:
-            work["designs"].mats(pictures.Scene())
+            for source in set(work["designs"].values()):
+                source.mats(pictures.Scene())
             jobs += [(n, which, "angle", CARD, args.rays or 40) for n in names for which in versions]
         stands = [p.name for p in originals.placed(work["level"].data())]
         with multiprocessing.Pool(args.jobs, start, (data, args.assets)) as pool:

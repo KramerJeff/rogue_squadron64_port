@@ -1,0 +1,195 @@
+{
+ "code": "e",
+ "title": "Thyferra",
+ "round": 1,
+ "designs": "thyferra",
+ "borrowed": {
+  "i_bun_hi": "kile"
+ },
+ "intro": "The three stone buildings and the bacta tank of Moff Seerdon's Revenge. The shapes, doors, windows and badges stay where they are. Small details are painted on, and only the big shapes have real depth. The Imperial bunkers in this level already have their new design from Kile II.",
+ "light": {
+  "flip": 0,
+  "sun": [
+   2.2,
+   2.1,
+   1.9
+  ],
+  "around": [
+   [
+    0.8,
+    0.9,
+    1.1
+   ],
+   [
+    0.9,
+    0.9,
+    0.85
+   ],
+   [
+    0.5,
+    0.45,
+    0.35
+   ]
+  ],
+  "fog": [
+   0.004,
+   10,
+   0.6,
+   0.7,
+   0.8
+  ],
+  "horizon": [
+   0.4,
+   0.5,
+   0.6
+  ],
+  "exposure": 0.42,
+  "lift": 3.4
+ },
+ "views": [
+  {
+   "name": "hall",
+   "title": "The halls and the bacta tanks",
+   "eye": [
+    -70.2,
+    -4.2,
+    21.2
+   ],
+   "at": [
+    -75.6,
+    -5.8,
+    28.2
+   ],
+   "fov": 60,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "long",
+   "title": "The long hall from the side",
+   "eye": [
+    -83.5,
+    -4.9,
+    24.4
+   ],
+   "at": [
+    -78.6,
+    -5.9,
+    29.4
+   ],
+   "fov": 56,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "village",
+   "title": "The round houses",
+   "eye": [
+    -43.2,
+    8.4,
+    121.2
+   ],
+   "at": [
+    -48.6,
+    6.6,
+    125
+   ],
+   "fov": 56,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "tank",
+   "title": "A bacta tank up close",
+   "eye": [
+    -65.8,
+    -5.2,
+    26.2
+   ],
+   "at": [
+    -68.6,
+    -5.8,
+    24.4
+   ],
+   "fov": 50,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  }
+ ],
+ "buildings": [
+  {
+   "name": "i_bacta_cvl1",
+   "title": "Round stone house",
+   "kept": [
+    "Six leaning sides with two wider rings on top",
+    "The two small windows on five sides and the dark barred door on the sixth",
+    "The ringed roof with its pale stone edge"
+   ],
+   "new": [
+    "The door is set back into the wall, with a barred gate",
+    "The roof sits lower, inside a real stone edge",
+    "Sharper sandstone, in thin layers like the original"
+   ],
+   "most": 140
+  },
+  {
+   "name": "i_bacta_cvl2",
+   "title": "Stone hall with raised roof",
+   "kept": [
+    "The low hall with cut corners, the step above it and the steep pointed roof",
+    "The windows in the same places",
+    "The deep entrance at the back"
+   ],
+   "new": [
+    "The barred door is set back again inside the entrance",
+    "The hall has a real stone edge around its flat roof",
+    "The dark bands of the pointed roof stand out from the pale panels"
+   ],
+   "most": 160
+  },
+  {
+   "name": "i_bacta_cvl3",
+   "title": "Long stone hall",
+   "kept": [
+    "The long hall between two thick side walls",
+    "The four sloping buttresses",
+    "The double doors at both ends"
+   ],
+   "new": [
+    "The dark bands stand out from the pale panels, as the original painted them",
+    "The doors are set back",
+    "The roof has a real stone edge",
+    "The dark side now shows its panels; today it is plain black"
+   ],
+   "most": 320
+  },
+  {
+   "name": "r_bacta_hi",
+   "title": "Bacta tank",
+   "kept": [
+    "Eight sides in two tiers",
+    "The Rebel badge on the same three sides of each tier",
+    "The four pipes at the back, the hatches and the grilles"
+   ],
+   "new": [
+    "The pipes are truly round",
+    "A raised hatch on seven of the eight sides",
+    "Both roofs have a real rim",
+    "The badge is sharp instead of blurred"
+   ],
+   "most": 340
+  }
+ ]
+}

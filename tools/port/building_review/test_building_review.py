@@ -190,6 +190,57 @@ class Lamps(unittest.TestCase):
         self.assertEqual(lamp, 1)
 
 
+class Borrowed(unittest.TestCase):
+    def setUp(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("needs numpy")
+        import review
+        self.review = review
+
+    def test_a_building_of_another_level_uses_the_design_made_there(self):
+        import kile
+        import thyferra
+        found = self.review.designed({"designs": "thyferra", "borrowed": {"i_bun_hi": "kile"}})
+        self.assertIs(found["r_bacta_hi"], thyferra)
+        self.assertIs(found["i_bun_hi"], kile)
+
+    def test_materials_with_the_same_name_in_two_designs_stay_apart(self):
+        import types
+        import pictures
+
+        def source(shade):
+            def build(scene, m):
+                scene.add([[(0, 0, 0), (1, 0, 0), (0, 1, 0)]], [[(0, 0, 1)] * 3], [[(0, 0)] * 3], m["wall"])
+            return types.SimpleNamespace(BUILDINGS={"b_hut": build}, mats=lambda s: {"wall": s.mat("wall", (shade,) * 3)})
+
+        scene = pictures.Scene()
+        self.review.work.update(level=types.SimpleNamespace(building=lambda name: []), data={})
+        shades = []
+        for shade in (.25, .75):
+            self.review.work["designs"] = {"b_hut": source(shade)}
+            scene.t = []
+            self.review.model("b_hut", True, scene)
+            shades.append(struct.unpack("<7fif", scene.mats[scene.t[0]["m"][0]])[0])
+        self.assertEqual(shades, [.25, .75])
+
+    def test_a_borrowed_design_takes_the_size_the_building_has_here(self):
+        import types
+        import numpy
+        import pictures
+        big = numpy.array([[(-4, 0, 0), (4, 0, 0), (4, 6, 0)]], float)
+        small = originals.Face([(-2, 0, 0), (2, 0, 0), (2, 3, 0)], None, 0, None)
+        build = lambda scene, m: scene.add(big, [[(0, 0, 1)] * 3], [[(0, 0)] * 3], m["wall"])
+        design = types.SimpleNamespace(BUILDINGS={"b_hut": build}, mats=lambda s: {"wall": s.mat("wall")})
+        self.review.work.update(level=types.SimpleNamespace(building=lambda name: [(small, None)]), designs={"b_hut": design}, data={"borrowed": {"b_hut": "far"}})
+        high = pictures.bounds(self.review.model("b_hut", True))[1]
+        numpy.testing.assert_allclose(high, (2, 3, 0))
+
+    def test_a_level_without_designs_yet_has_none(self):
+        self.assertEqual(self.review.designed({"designs": "not_drawn_yet"}), {})
+
+
 class LevelView(unittest.TestCase):
     def setUp(self):
         try:

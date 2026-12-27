@@ -11,6 +11,8 @@ WSL: `~/venvs/rs64_hd/bin/python -B tools/port/building_review/review.py <level>
    and the light and cameras of the level views.
 2. **`originals`** draws every side of each original, with its textures. Read these before designing anything.
 3. **Design the buildings** by hand in `tools/port/new_buildings/<designs>.py`, as a `BUILDINGS` table and `mats`.
+   A building whose new design was made for another level goes in the level file's `borrowed`, as `"i_bun_hi": "kile"`:
+   the level views then show it at the size it has here.
 4. **`sheets`** draws today above new from every side (`check_<building>.png`) and notes where the outline, the brightness
    or the light and dark parts differ. The notes are things to look at, not failures. Look at every sheet by eye too.
 5. **`views`** draws both versions standing in the level.
