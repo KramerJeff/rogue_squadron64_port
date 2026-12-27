@@ -749,6 +749,7 @@ The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Talor
 
 - Thyferra's four designs, for Moff Seerdon's Revenge (`tools/port/new_buildings/thyferra.py`), wait for the owner's approval.
   Round 1 was turned down as too close to the originals; round 2 is about 31,000 triangles in the level.
+  The bacta tank is approved; the three stone buildings lost their window lights in round 3.
 - Chandrila's seven designs (`tools/port/new_buildings/chandrila.py`) are on hold: the owner sees too little gain over the
   plain originals, which stay in the game.
 - The buildings of the other levels, each design approved by the owner first. `b_me2_hi` (level 20 only) has no design yet,

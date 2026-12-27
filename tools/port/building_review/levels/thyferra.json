@@ -1,12 +1,12 @@
 {
  "code": "e",
  "title": "Thyferra",
- "round": 2,
+ "round": 3,
  "designs": "thyferra",
  "borrowed": {
   "i_bun_hi": "kile"
  },
- "intro": "Round 2, after you said the first designs were not different enough. These go much further than the originals: cut stone blocks, timber roofs, lit windows set deep in the walls, big doorways and a round tank. Each building keeps its place, its size and its main outline. The Imperial bunkers in this level already have their new design from Kile II.",
+ "intro": "Round 3: the lights are gone from the three stone buildings. Their windows are now dark, like the originals. Nothing else on them changed. The bacta tank is approved.",
  "light": {
   "flip": 0,
   "sun": [
@@ -140,12 +140,12 @@
    "new": [
     "A stepped timber roof rises out of the top, with a stone cap",
     "Walls of cut stone blocks, with pale stone at the corners",
-    "Lit windows set into the wall, under stone lintels",
+    "Dark windows set into the wall, under stone lintels",
     "A big stone doorway",
     "Wooden beam ends under the overhang"
    ],
    "most": 1200,
-   "asked": "Make it look better: the first design was not different enough."
+   "asked": "Remove the lights."
   },
   {
    "name": "i_bacta_cvl2",
@@ -157,11 +157,11 @@
     "The steep house has a real timber roof that hangs over its walls",
     "It stands on three stone steps instead of one block",
     "A large stone gateway frames the entrance",
-    "Lit windows on every side, between stone pillars",
+    "Dark windows on every side, between stone pillars",
     "A raised stone edge around the roof"
    ],
    "most": 1450,
-   "asked": "Make it look better: the first design was not different enough."
+   "asked": "Remove the lights."
   },
   {
    "name": "i_bacta_cvl3",
@@ -173,11 +173,11 @@
    "new": [
     "Timber beams cross the roof",
     "The buttresses step down in three stages of stone blocks",
-    "Tall lit windows between stone pillars, and a row of small ones under the roof",
+    "Tall dark windows between stone pillars, and a row of small ones under the roof",
     "Beam ends and a stone edge along the walls"
    ],
    "most": 1600,
-   "asked": "Make it look better: the first design was not different enough."
+   "asked": "Remove the lights."
   },
   {
    "name": "r_bacta_hi",
@@ -194,7 +194,7 @@
     "Steel ribs and rims, and larger, sharper badges"
    ],
    "most": 850,
-   "asked": "Make it look better: the first design was not different enough."
+   "approved": true
   }
  ]
 }

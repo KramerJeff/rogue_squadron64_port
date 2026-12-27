@@ -88,14 +88,14 @@ def flags(v=1):
 
 @cached
 def pane(v=1):
-    s = Sheet((214, 150, 74), 1211, 32, 64, 10, var=.05, grain=.03, streak=0.)
-    s.grad(0, 0, 32, 64, .62, 1.12)
-    s.rect(0, 0, 32, 2, (34, 26, 18))
-    s.rect(0, 0, 2.5, 64, (34, 26, 18))
-    s.rect(29.5, 0, 32, 64, (34, 26, 18))
-    s.rect(14.4, 0, 17.6, 64, (40, 30, 20))
+    s = Sheet((9, 9, 10), 1211, 32, 64, 10, var=.05, grain=.03, streak=0.)
+    s.grad(0, 0, 32, 64, .6, 1.25)
+    s.rect(0, 0, 32, 2, (30, 24, 18))
+    s.rect(0, 0, 2.5, 64, (30, 24, 18))
+    s.rect(29.5, 0, 32, 64, (30, 24, 18))
+    s.rect(14.4, 0, 17.6, 64, (34, 27, 20))
     for y in (20, 41):
-        s.rect(0, y, 32, y + 2.6, (40, 30, 20))
+        s.rect(0, y, 32, y + 2.6, (34, 27, 20))
     return s.out()
 
 
@@ -184,7 +184,7 @@ def mats(s):
         m[k] = s.mat(k, (1, 1, 1), 0, .9, 0, 0, s.texture(a))
     for k, a, g in (("jamb", trim(), .5), ("shadow", wall(), .2), ("beam", timber(), .8), ("under", timber(), .25)):
         m[k] = s.mat(k, (g, g, g), 0, .9, 0, 0, s.texture(a))
-    for k, a, g in (("pane", pane(), .26), ("bacta", bacta(), .3)):
+    for k, a, g in (("pane", pane(), 0), ("bacta", bacta(), .3)):
         m[k] = s.mat(k, (1, 1, 1), 0, .6, g, 0, s.texture(a))
     for k, c in dict(steel=(104, 105, 104), rim=(74, 75, 75), pipe=(150, 150, 146), clamp=(82, 80, 76), copper=(150, 88, 50), pipe_top=(78, 78, 76), copper_top=(84, 50, 30), edge=(74, 74, 75), dark=(22, 22, 23)).items():
         m[k] = s.mat(k, tuple((np.array(c) / 255) ** 2.2), 0, .7)
