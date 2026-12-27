@@ -1,12 +1,12 @@
 {
  "code": "e",
  "title": "Thyferra",
- "round": 1,
+ "round": 2,
  "designs": "thyferra",
  "borrowed": {
   "i_bun_hi": "kile"
  },
- "intro": "The three stone buildings and the bacta tank of Moff Seerdon's Revenge. The shapes, doors, windows and badges stay where they are. Small details are painted on, and only the big shapes have real depth. The Imperial bunkers in this level already have their new design from Kile II.",
+ "intro": "Round 2, after you said the first designs were not different enough. These go much further than the originals: cut stone blocks, timber roofs, lit windows set deep in the walls, big doorways and a round tank. Each building keeps its place, its size and its main outline. The Imperial bunkers in this level already have their new design from Kile II.",
  "light": {
   "flip": 0,
   "sun": [
@@ -134,62 +134,67 @@
    "title": "Round stone house",
    "kept": [
     "Six leaning sides with two wider rings on top",
-    "The two small windows on five sides and the dark barred door on the sixth",
-    "The ringed roof with its pale stone edge"
+    "Two windows on five sides and the door on the sixth",
+    "The rings of the roof"
    ],
    "new": [
-    "The door is set back into the wall, with a barred gate",
-    "The roof sits lower, inside a real stone edge",
-    "Sharper sandstone, in thin layers like the original"
+    "A stepped timber roof rises out of the top, with a stone cap",
+    "Walls of cut stone blocks, with pale stone at the corners",
+    "Lit windows set into the wall, under stone lintels",
+    "A big stone doorway",
+    "Wooden beam ends under the overhang"
    ],
-   "most": 140
+   "most": 1200,
+   "asked": "Make it look better: the first design was not different enough."
   },
   {
    "name": "i_bacta_cvl2",
    "title": "Stone hall with raised roof",
    "kept": [
-    "The low hall with cut corners, the step above it and the steep pointed roof",
-    "The windows in the same places",
-    "The deep entrance at the back"
+    "The hall with cut corners, the steep house on top and the deep entrance at the back"
    ],
    "new": [
-    "The barred door is set back again inside the entrance",
-    "The hall has a real stone edge around its flat roof",
-    "The dark bands of the pointed roof stand out from the pale panels"
+    "The steep house has a real timber roof that hangs over its walls",
+    "It stands on three stone steps instead of one block",
+    "A large stone gateway frames the entrance",
+    "Lit windows on every side, between stone pillars",
+    "A raised stone edge around the roof"
    ],
-   "most": 160
+   "most": 1450,
+   "asked": "Make it look better: the first design was not different enough."
   },
   {
    "name": "i_bacta_cvl3",
    "title": "Long stone hall",
    "kept": [
     "The long hall between two thick side walls",
-    "The four sloping buttresses",
-    "The double doors at both ends"
+    "The four buttresses and the double doors at both ends"
    ],
    "new": [
-    "The dark bands stand out from the pale panels, as the original painted them",
-    "The doors are set back",
-    "The roof has a real stone edge",
-    "The dark side now shows its panels; today it is plain black"
+    "Timber beams cross the roof",
+    "The buttresses step down in three stages of stone blocks",
+    "Tall lit windows between stone pillars, and a row of small ones under the roof",
+    "Beam ends and a stone edge along the walls"
    ],
-   "most": 320
+   "most": 1600,
+   "asked": "Make it look better: the first design was not different enough."
   },
   {
    "name": "r_bacta_hi",
    "title": "Bacta tank",
    "kept": [
-    "Eight sides in two tiers",
+    "Two tiers",
     "The Rebel badge on the same three sides of each tier",
-    "The four pipes at the back, the hatches and the grilles"
+    "The pipes at the back"
    ],
    "new": [
-    "The pipes are truly round",
-    "A raised hatch on seven of the eight sides",
-    "Both roofs have a real rim",
-    "The badge is sharp instead of blurred"
+    "Round instead of eight-sided, with a domed top",
+    "Four glowing windows show the blue bacta inside; the original has none",
+    "Large pipes run from the ground over both tiers",
+    "Steel ribs and rims, and larger, sharper badges"
    ],
-   "most": 340
+   "most": 850,
+   "asked": "Make it look better: the first design was not different enough."
   }
  ]
 }
