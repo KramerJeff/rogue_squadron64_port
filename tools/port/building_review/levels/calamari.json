@@ -3,7 +3,7 @@
  "title": "Calamari",
  "round": 2,
  "designs": "calamari",
- "intro": "All five buildings of The Battle of Calamari. The original game has a bug here: every building was drawn with its own picture, but the game puts the porthole picture on all of them, so four of these five have never been seen as their artists drew them. The new designs use that unseen art. Nothing is in the game until you approve it.",
+ "intro": "All five buildings of The Battle of Calamari. The original game has a bug here: every building was drawn with its own picture, but the game puts the porthole picture on all of them, so four of these five have never been seen as their artists drew them. The new designs use that unseen art. All five are approved and in the game.",
  "light": {
   "flip": 0,
   "sun": [
@@ -138,7 +138,8 @@
     "The nose is still gently rounded, with fewer steps"
    ],
    "asked": "Reduce number of triangles.",
-   "most": 430
+   "most": 430,
+   "approved": true
   },
   {
    "name": "b_cal_02",
@@ -152,7 +153,8 @@
     "The roof has a real edge and underside"
    ],
    "asked": "Reduce number of triangles.",
-   "most": 200
+   "most": 200,
+   "approved": true
   },
   {
    "name": "b_cal_03",
@@ -166,7 +168,8 @@
     "The corners are cut at an angle instead of rounded in steps"
    ],
    "asked": "Reduce number of triangles.",
-   "most": 210
+   "most": 210,
+   "approved": true
   },
   {
    "name": "b_cal_04",
@@ -181,7 +184,8 @@
     "Roof portholes keep a raised rim, with fewer steps"
    ],
    "asked": "Reduce number of triangles.",
-   "most": 560
+   "most": 560,
+   "approved": true
   },
   {
    "name": "b_cal_05",
@@ -194,7 +198,8 @@
     "The windows keep a raised rim; the inner ring and glass are now painted"
    ],
    "asked": "Reduce number of triangles.",
-   "most": 620
+   "most": 620,
+   "approved": true
   }
  ]
 }

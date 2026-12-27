@@ -9,13 +9,14 @@
 
 #include "rs64_test.h"
 
-#define NAMES 55
+#define NAMES 60
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
 #define GERRARD 35
 #define KILE 43
 #define BUNKER 54
+#define CALAMARI 55
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 5
 #define DIM 160
@@ -30,7 +31,8 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_km1_hi", "b_km2_hi", "b_km3_hi", "b_km4_hi", "b_km5new_hi", "b_km6_hi",
                                          "b_km7_hi", "b_km9_hi",
                                          "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
-                                         "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi"};
+                                         "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi",
+                                         "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05"};
 
 static struct object_entry objects[NAMES + 1];
 static struct meshdef1_prelude preludes[NAMES + 1];
@@ -256,7 +258,7 @@ TEST(gerrard_buildings_fill_the_space_of_the_originals) {
 }
 
 TEST(kile_buildings_fill_the_space_of_the_originals) {
-    static const float sizes[NAMES - KILE][3] = {{29.53f, 13.05f, 23.93f}, {30.57f, 4.52f, 31.62f}, {10.0f, 10.0f, 10.0f},
+    static const float sizes[CALAMARI - KILE][3] = {{29.53f, 13.05f, 23.93f}, {30.57f, 4.52f, 31.62f}, {10.0f, 10.0f, 10.0f},
                                                  {13.3f, 15.42f, 13.3f}, {25.28f, 2.0f, 4.77f}, {6.0f, 2.4f, 6.0f},
                                                  {6.62f, 27.46f, 8.64f}, {12.2f, 5.4f, 14.5f}, {7.6f, 6.0f, 19.8f},
                                                  {6.0f, 2.0f, 4.3f}, {9.99f, 11.98f, 4.58f}, {16.2f, 4.5f, 10.8f}};
@@ -266,7 +268,7 @@ TEST(kile_buildings_fill_the_space_of_the_originals) {
 
     load();
     turn(1);
-    for (i = KILE; i < NAMES; i++) {
+    for (i = KILE; i < CALAMARI; i++) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
@@ -277,6 +279,96 @@ TEST(kile_buildings_fill_the_space_of_the_originals) {
             checkf(fabsf(size - wanted) < 0.5f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
         }
     }
+}
+
+TEST(calamari_buildings_fill_the_space_of_the_originals) {
+    static const float sizes[NAMES - CALAMARI][3] = {{21.01f, 3.75f, 8.66f}, {6.25f, 18.6f, 6.25f}, {14.01f, 3.75f, 12.99f},
+                                                     {14.64f, 11.4f, 8.66f}, {7.23f, 16.6f, 7.61f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = CALAMARI; i < NAMES; i++) {
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        b = box_of(words[0]);
+        for (k = 0; k < 3; k++) {
+            float size = b.high[k] - b.low[k];
+            float wanted = sizes[i - CALAMARI][k];
+            checkf(fabsf(size - wanted) < 0.75f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+    }
+}
+
+static float brightest(const Rs64ModelShape *s, float low, float high) {
+    int most = 0;
+    u32 i;
+
+    for (i = 0; i < s->vertex_count; i++) {
+        const Rs64ModelVertex *v = &s->vertices[i];
+        float up = -v->y / 256.0f;
+        most = up >= low && up <= high && v->g > most ? v->g : most;
+    }
+    return most;
+}
+
+TEST(the_foot_of_the_shell_dome_is_darker) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[CALAMARI + 2], 0, words));
+    s = rs64_model_lock(words[0]);
+    CHECK(s != NULL);
+    if (s != NULL) {
+        float foot = brightest(s, -0.1f, 0.1f);
+        float top = brightest(s, 3.5f, 4.0f);
+        checkf(foot > 0.0f && foot < top * 0.85f, "the foot is %f, the top %f", foot, top);
+    }
+    rs64_model_unlock();
+}
+
+TEST(the_space_under_the_spire_roof_is_dark) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[CALAMARI + 1], 0, words));
+    s = rs64_model_lock(words[0]);
+    CHECK(s != NULL);
+    if (s != NULL) {
+        float fins = brightest(s, 11.85f, 11.95f);
+        checkf(fins > 20.0f && fins < 110.0f, "the fins are %f", fins);
+    }
+    rs64_model_unlock();
+}
+
+TEST(the_porthole_tower_has_a_dark_side) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    float sum[2] = {0.0f, 0.0f};
+    int count[2] = {0, 0};
+    u32 i;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[CALAMARI + 4], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (i = 0; s != NULL && i < s->vertex_count; i++) {
+        const Rs64ModelVertex *v = &s->vertices[i];
+        if (v->nx < -0.95f || (v->nx > 0.75f && v->nx < 0.85f)) {
+            sum[v->nx > 0.0f] += v->g;
+            count[v->nx > 0.0f]++;
+        }
+    }
+    rs64_model_unlock();
+    CHECK(count[0] > 0 && count[1] > 0);
+    checkf(sum[0] / count[0] < 0.55f * sum[1] / count[1], "dark %f, light %f", sum[0] / count[0], sum[1] / count[1]);
 }
 
 TEST(the_bunker_light_strips_glow) {

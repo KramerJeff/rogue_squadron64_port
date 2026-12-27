@@ -425,16 +425,19 @@ The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each m
 
 NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
 Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret),
-the eight Gerrard V buildings (level 4) and the twelve Kile II buildings (level 7) from new models.
+the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7) and the five Calamari buildings (level 15) from
+new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 99 ETC1 pictures and,
-  for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V and Kile II: one). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py` and `kile.py` (about 3 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 111 ETC1 pictures and,
+  for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II and Calamari: one). `tools/port/new_buildings/export.py` makes the file from
+  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py` and `calamari.py` (about 3 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
   the designs were drawn with both sides lit.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
   file (`FOOTPRINTS` in `kile.py`) is used only where the level keeps its proportions: several levels stretch the Imperial
-  bunker, barracks, silos and fuel tank, and those keep the original. The far vaporator
+  bunker, barracks, silos and fuel tank, and those keep the original. That is
+  about meshes of another shape. A copy that the level itself places at a stretched size, as most of Calamari's are, needs nothing: its matrix
+  stretches the new model too. The far vaporator
   card `b_vap_lo` gets the vaporator.
 - **Moving parts:** a mesh of the object after the first is looked up as `name/1`, `name/2`. The Taloraan turret has three
   (base, dome and gun), so the game still turns the dome and aims the gun.
@@ -446,11 +449,13 @@ the eight Gerrard V buildings (level 4) and the twelve Kile II buildings (level 
   tint. The models cast and take sun shadows.
 - **Night buildings:** Corellia's groups carry `GLOWS`. They take no light, tint or sun shadow from the level: `export.py`
   paints the night light and the lit windows into their pictures and corner colours. They still cast shadows.
-- **Painted models:** Taloraan's, Gerrard V's and Kile II's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
+- **Painted models:** Taloraan's, Gerrard V's, Kile II's and Calamari's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
   because the pictures already have the original's baked colours. `BRIGHTNESS` in `taloraan.py` brings each model to the
   original's brightness, measured in the game. In `gerrard.py` and `kile.py` each building has two values, for the sides turned to +x and +z
   and for the others, because the originals are shaded differently on each (Gerrard V: dark blue on the first, warm on the second). An untextured part with
-  a glow of its own in such a design (the bunker's light strips) becomes a `GLOWS` group, so it stays bright on dark walls.
+  a glow of its own in such a design (the bunker's light strips) becomes a `GLOWS` group, so it stays bright on dark walls. Calamari's
+  originals are shaded by direction, with bright tops and one dark side, so `face_light` in `calamari.py` gives each face its brightness from the
+  way it points, and paints the shadow under the spire's roof.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
 
@@ -653,7 +658,7 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
-| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II and Calamari; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 

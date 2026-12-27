@@ -350,6 +350,7 @@ picture".
 | 187 | Taloraan's new models look right in flight and keep the frame rate at the longest draw distance (New buildings). The level grows from about 14,600 triangles to 93,900, and only still pictures were looked at, on the desktop | Fly level 10 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, models too bright or dark beside the ships, or a turret's gun that does not follow its aim |
 | 188 | Gerrard V's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,500 triangles to 92,000, and only still pictures were looked at, on the desktop | Fly level 4 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or gun turrets that float above or sink into a roof |
 | 189 | Kile II's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from 938 triangles to about 42,000, and only still pictures were looked at, on the desktop. The bunker's light strips stay bright but light nothing around them | Fly level 7 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or light strips that look pasted on |
+| 190 | Calamari's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 2,300 triangles to 25,300, and only still pictures were looked at, on the desktop. The light does not follow how far a copy is stretched | Fly level 15 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 
 ### Tables
 
@@ -427,7 +428,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | SKY at N64 and REAL on levels 0, 1, 2, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
-| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4 | "Look" | 185, 186, 187, 188 |
+| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7 and Calamari in level 15 | "Look" | 185, 186, 187, 188, 189, 190 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

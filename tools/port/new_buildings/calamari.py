@@ -327,7 +327,7 @@ def cal2(s, M):
     diamond = lambda r, y: np.array([(0, y, r), (r, y, 0), (0, y, -r), (-r, y, 0)], float)
     def loops(*rows):
         return [(diamond(a, y), np.array([(k, v) for k in (0, 1, 0, 1)], float)) for a, y, v in rows]
-    strips(p, loops((.4, 14.3, 0), (2.68, 14.16, 0), (2.78, 14.24, 0), (2.75, 14.4, 0)), [M["shade"], M["edge"], M["edge"]], 20)
+    strips(p, loops((.02, 14.32, 0), (2.68, 14.16, 0), (2.78, 14.24, 0), (2.75, 14.4, 0)), [M["shade"], M["edge"], M["edge"]], 20)
     strips(p, loops((2.75, 14.4, .98), (1.75, 15.17, .5), (.56, 16.01, .02)), [M["eaves"]] * 2, 20)
     strips(p, loops((.56, 16.01, 0), (.5, 16.08, 0), (0, 18.6, 0)), [M["dark"]] * 2, 20)
 
@@ -423,3 +423,15 @@ def cal5(s, M):
 
 
 BUILDINGS = dict(b_cal_01=cal1, b_cal_02=cal2, b_cal_03=cal3, b_cal_04=cal4, b_cal_05=cal5)
+HEIGHTS = {"b_cal_01": 960, "b_cal_02": 4762, "b_cal_03": 960, "b_cal_04": 2918, "b_cal_05": 4250}
+DARKEST = .3
+TILT = {"b_cal_01": (0, -.08, 1., 0), "b_cal_02": (.56, 0, .5, -.13), "b_cal_03": (0, 0, .9, 0),
+        "b_cal_04": (.62, -.25, 0, 0), "b_cal_05": (.5, -.35, 0, 0)}
+SHADED = {("b_cal_02", "star"): .28, ("b_cal_02", "lid"): .28, ("b_cal_04", "sail"): .8}
+
+
+def face_light(name, material, normals):
+    if (name, material) in SHADED:
+        return np.full(normals.shape[:-1] + (1,), SHADED[name, material])
+    even, *tilt = TILT[name]
+    return np.clip(even + normals @ np.array(tilt), DARKEST, 1)[..., None]
