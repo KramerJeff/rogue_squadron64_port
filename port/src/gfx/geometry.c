@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "ground.h"
 #include "solid_picture.h"
 #include "static_model.h"
 #include "../sun.h"
@@ -780,14 +781,143 @@ static void put_rgba(u8 out[4], u32 w) {
     out[3] = (u8)w;
 }
 
+static int find_ground(const Rs64GfxFrame *f, const Rs64GfxState *s, float x, float y, float z, Rs64GfxGround *out) {
+    const float *m = f->sun.world;
+    float clip[4];
+    float at[3];
+    int i;
+
+    if (rs64_gfx_ground == NULL || !s->draw.sunlit || !f->sun.on) {
+        return 0;
+    }
+    transform(x, y, z, clip);
+    for (i = 0; i < 3; i++) {
+        at[i] = clip[0] * m[i] + clip[1] * m[4 + i] + clip[2] * m[8 + i] + clip[3] * m[12 + i];
+    }
+    return rs64_gfx_ground(at[0], at[2], f->sun.eye[0], f->sun.eye[2], out);
+}
+
+static float between(const float *values, int stride, float x, float z) {
+    int column = x >= 4.0f ? 3 : (int)x;
+    int row = z >= 4.0f ? 3 : (int)z;
+    const float *a = values + (row * 5 + column) * stride;
+    const float *b = a + 5 * stride;
+
+    x -= (float)column;
+    return lerp(lerp(a[0], a[stride], x), lerp(b[0], b[stride], x), z - (float)row);
+}
+
+static void round_ground(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64GfxGround *g, const float place[3], float size,
+                         float texels, const float moved[25], const float colours[25][4]) {
+    static float heights[(RS64_GROUND_SEGMENTS + 1) * (RS64_GROUND_SEGMENTS + 1)];
+    int count = g->segments + 1;
+    int i;
+    int j;
+    int k;
+
+    rs64_gfx_ground_shape(g->around, g->round, g->segments, g->edge, heights);
+    for (j = 0; j < count; j++) {
+        for (i = 0; i < count; i++) {
+            GridVertex *v = &grid_vertices[j * count + i];
+            float across = (float)i / (float)g->segments;
+            float down = (float)j / (float)g->segments;
+            float h = heights[j * count + i] + between(moved, 1, across * 4.0f, down * 4.0f);
+            transform(place[0] + across * size, place[1] + 16.0f * h, place[2] + down * size, v->clip);
+            v->s = across * texels;
+            v->t = (1.0f - down) * texels;
+            for (k = 0; k < 4; k++) {
+                v->rgba[k] = (u8)(between(&colours[0][k], 4, across * 4.0f, down * 4.0f) + 0.5f);
+            }
+        }
+    }
+    ground_draw(f, s, (u32)count);
+}
+
+static void round_flat(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, const Rs64GfxGround *g, const float place[3]) {
+    float moved[25];
+    float colours[25][4];
+    float corner[4];
+    u8 rgba[4][4];
+    int i;
+    int k;
+
+    for (k = 0; k < 4; k++) {
+        u32 pair = word(cmd, 1 + k / 2);
+        s16 h = (s16)((k & 1) ? (pair & 0xFFFF) : (pair >> 16));
+        corner[k] = h / 16.0f - g->around[1 + (k >> 1) * 4][1 + (k & 1) * 4];
+        put_rgba(rgba[k], word(cmd, 3 + k));
+    }
+    for (i = 0; i < 25; i++) {
+        float x = (float)(i % 5) / 4.0f;
+        float z = (float)(i / 5) / 4.0f;
+        moved[i] = lerp(lerp(corner[0], corner[1], x), lerp(corner[2], corner[3], x), z);
+        for (k = 0; k < 4; k++) {
+            colours[i][k] = lerp(lerp(rgba[0][k], rgba[1][k], x), lerp(rgba[2][k], rgba[3][k], x), z);
+        }
+    }
+    round_ground(f, s, g, place, (s16)(word(cmd, 9) & 0xFFFF), (word(cmd, 7) & 0xFFFF) / 32.0f, moved, colours);
+}
+
+static const u8 *point_colour(const Grid *g, const u8 *colours, u32 x, u32 z) {
+    return &colours[((z >> g->shift) * g->colour_side + (x >> g->shift)) * 4];
+}
+
+static void round_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Grid *grid, const Rs64GfxGround *g, const float place[3],
+                       float size, float texels, const u8 *rgba) {
+    Grid change = *grid;
+    float moved[25];
+    float colours[25][4];
+    s16 off[25];
+    u32 step = 1u << grid->level;
+    int any = 0;
+    u32 i;
+    int k;
+
+    for (i = 0; i < 25; i++) {
+        off[i] = (s16)lroundf((grid_height(grid, i % 5, i / 5) - g->around[1 + i / 5][1 + i % 5]) * 16.0f);
+        any |= off[i];
+        moved[i] = 0.0f;
+    }
+    change.smooth = off;
+    for (i = 0; i < 25; i++) {
+        u32 x = i % 5;
+        u32 z = i / 5;
+        u32 left = x / step * step;
+        u32 top = z / step * step;
+        u32 right = left + step > 4 ? 4 : left + step;
+        u32 bottom = top + step > 4 ? 4 : top + step;
+        float a = (float)(x - left) / (float)step;
+        float b = (float)(z - top) / (float)step;
+        u32 along;
+        const u8 *c[4] = {point_colour(grid, rgba, left, top), point_colour(grid, rgba, right, top),
+                          point_colour(grid, rgba, left, bottom), point_colour(grid, rgba, right, bottom)};
+        for (k = 0; k < 4; k++) {
+            colours[i][k] = lerp(lerp(c[0][k], c[1][k], a), lerp(c[2][k], c[3][k], a), b);
+        }
+        if (!any) {
+            continue;
+        }
+        moved[i] = grid_edge(grid, x, z, &along) >= 0
+                       ? vertex_height(&change, x, z)
+                       : lerp(lerp(vertex_height(&change, left, top), vertex_height(&change, right, top), a),
+                              lerp(vertex_height(&change, left, bottom), vertex_height(&change, right, bottom), a), b);
+    }
+    round_ground(f, s, g, place, size, texels, moved, colours);
+}
+
 static void trigen_flat(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     float x = (s16)(word(cmd, 8) >> 16);
     float y = (s16)(word(cmd, 8) & 0xFFFF);
     float z = (s16)(word(cmd, 9) >> 16);
     float size = (s16)(word(cmd, 9) & 0xFFFF);
     float texels = (word(cmd, 7) & 0xFFFF) / 32.0f;
+    Rs64GfxGround ground;
     int k;
 
+    if (find_ground(f, s, x, y, z, &ground)) {
+        round_flat(f, s, cmd, &ground, (float[3]){x, y, z});
+        return;
+    }
     for (k = 0; k < 4; k++) {
         GridVertex *v = &grid_vertices[k];
         u32 hw = word(cmd, 1 + k / 2);
@@ -812,6 +942,7 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     const u8 *colours;
     s16 smooth[25];
     Grid g;
+    Rs64GfxGround ground;
     u32 count;
     u32 i;
     u32 j;
@@ -851,12 +982,16 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         return;
     }
     count = ((g.side - 1) >> g.level) + 1;
+    if (g.side == 5 && g.level <= 2 && find_ground(f, s, x, y, z, &ground)) {
+        round_grid(f, s, &g, &ground, (float[3]){x, y, z}, step * (count - 1), texels * (count - 1), colours);
+        return;
+    }
     for (j = 0; j < count; j++) {
         for (i = 0; i < count; i++) {
             GridVertex *v = &grid_vertices[j * count + i];
             u32 gx = i << g.level;
             u32 gz = j << g.level;
-            const u8 *c = &colours[((gz >> g.shift) * g.colour_side + (gx >> g.shift)) * 4];
+            const u8 *c = point_colour(&g, colours, gx, gz);
             transform(x + i * step, y + 16.0f * vertex_height(&g, gx, gz), z + j * step, v->clip);
             v->s = i * texels;
             v->t = (count - 1 - j) * texels;

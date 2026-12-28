@@ -6,6 +6,7 @@
 
 #include "rs64_native.h"
 #include "../src/land.h"
+#include "../src/land_look.h"
 
 #include "rs64_test.h"
 
@@ -76,4 +77,51 @@ TEST(the_map_says_which_level_it_is) {
     rs64_land_load(7, map, tiles, 4, 3, 64.0f, 1.0f, 10.0f, -4.0f);
     check(rs64_land_map(&land), "there is a map");
     checkf(land.level == 7, "level %d", land.level);
+}
+
+static Rs64GfxGround part;
+
+static int tile(float x, float z, float eye_x, float eye_z) {
+    return rs64_land_tile(x, z, eye_x, eye_z, &part);
+}
+
+TEST(a_tile_comes_with_the_points_around_it) {
+    static Rs64LandLook round;
+
+    ramp(0, 0, -8);
+    ramp(1, -32, 8);
+    load();
+    round.round = 0.5f;
+    rs64_land_look_override = &round;
+    check(tile(12, -2, 12, -2), "it is found");
+    check(part.round == 0.5f, "with the level's rounding");
+    checkf(near(part.around[1][1], -32) && near(part.around[1][2], -24) && near(part.around[1][0], -24), "%f %f %f",
+           part.around[1][0], part.around[1][1], part.around[1][2]);
+    check(tile(10, -4, 12, -2) && near(part.around[0][0], 0), "the level's edge repeats");
+    check(!tile(11, -2, 12, -2) && !tile(8, -2, 12, -2) && !tile(18, -2, 12, -2), "nothing between tiles or outside");
+    round.round = 0;
+    check(!tile(12, -2, 12, -2), "nothing without rounding");
+    rs64_land_look_override = NULL;
+}
+
+TEST(near_tiles_are_finer_and_neighbours_agree) {
+    static Rs64LandLook round;
+    int here;
+    int edge;
+    int i;
+
+    round.round = 1;
+    rs64_land_look_override = &round;
+    check(tile(10, -4, 11, -3) && part.segments == 16, "the nearest");
+    check(tile(10, -4, 300, -3) && part.segments == 2, "the farthest");
+    for (i = 0; i < 60; i++) {
+        float eye = 11.0f + (float)i * 0.7f;
+        check(tile(10, -4, eye, -3), "one tile");
+        here = part.segments;
+        edge = part.edge[1];
+        check(tile(12, -4, eye, -3), "and the next");
+        check(edge == part.edge[0], "the shared edge is the same");
+        check(edge == (here < part.segments ? here : part.segments), "and is the coarser of the two");
+    }
+    rs64_land_look_override = NULL;
 }

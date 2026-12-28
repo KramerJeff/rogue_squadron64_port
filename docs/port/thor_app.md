@@ -531,14 +531,14 @@ SKY (N64 or REAL) gives Mos Eisley, Barkhesh, Nonnah, Kessel Rescue and Kessel P
 2. Watch the level's opening for a stutter when the camera cuts.
 3. Note AVG in FRAME TIMES at N64 and at REAL in the same place.
 
-TERRAIN (N64 or DETAIL) adds fine bumps and relief light to the ground; REMASTER uses DETAIL.
+TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each level's own touches (sand ripples, rock bands, snow sparkle, lava glow) to the ground; REMASTER uses DETAIL.
 
 ### Owner check (terrain)
 
 1. Fly level 4 (Gerrard V) low over the hills, open LOOK and set TERRAIN to N64 and DETAIL. The ground changes behind the panel at once.
-2. Look at the ground on levels 2, 7 and 17, which are dark, and 11, 14 and 18, where the grain is turned down.
+2. Look at the ground on levels 2, 7 and 17, which are dark, and 11, 14 and 18, where the grain is turned down. Look for buildings, trees and walkers that float above or sink into the rounder hills.
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
-4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place.
+4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
 NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON.
 

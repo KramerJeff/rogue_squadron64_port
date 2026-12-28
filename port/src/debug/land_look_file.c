@@ -17,6 +17,8 @@ static const Setting settings[] = {
     ONE("RELIEF", relief), ONE("STEEP", steep), ONE("HOLLOW", hollow), ONE("BUMPS", bumps), ONE("GRAIN", grain),
     ONE("GRAIN_SIZE", grain_size), ONE("MOTTLE", mottle), ONE("BRIGHTNESS", brightness), ONE("CONTRAST", contrast),
     ONE("SATURATION", saturation), {"\"TINT\":[", offsetof(Rs64LandLook, tint), 3},
+    ONE("BROAD", broad), ONE("ROCK", rock), ONE("RIPPLES", ripples), ONE("SHINE", shine), ONE("SPARKLE", sparkle),
+    ONE("HEAT", heat), ONE("ROUND", round), ONE("CLIFFS", cliffs),
 };
 
 int rs64_land_look_read(const char *text, Rs64LandLook *look) {

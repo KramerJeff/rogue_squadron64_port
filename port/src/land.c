@@ -1,5 +1,7 @@
 #include "land.h"
+#include "land_look.h"
 
+#include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,11 +10,13 @@
 #define TILE_HEIGHTS 5
 #define TILE_NUMBER 0x1FFF
 #define HOLLOW 3
+#define TILE_SIZE 2.0f
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float *heights;
 static int columns, rows;
 static float left, top;
+static float height_scale, height_base;
 static int loaded;
 static u32 generation;
 
@@ -47,6 +51,8 @@ void rs64_land_load(int level, const u16 *map, const void *tiles, int width, int
     rows = down;
     left = x;
     top = z;
+    height_scale = scale;
+    height_base = base;
     loaded = level;
     __atomic_store_n(&generation, generation + 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&lock);
@@ -169,4 +175,41 @@ int rs64_land_map(Rs64LandMap *out) {
     free(smooth);
     free(spare);
     return out->texels != NULL;
+}
+
+static int segments(int column, int row, float eye_x, float eye_z) {
+    float x = (left + ((float)column + 0.5f) * TILE_SIZE - eye_x) / TILE_SIZE;
+    float z = (top + ((float)row + 0.5f) * TILE_SIZE - eye_z) / TILE_SIZE;
+    float away = x * x + z * z;
+
+    return away < 2.5f * 2.5f ? RS64_GROUND_SEGMENTS : away < 7.0f * 7.0f ? 8 : away < 20.0f * 20.0f ? 4 : 2;
+}
+
+int rs64_land_tile(float x, float z, float eye_x, float eye_z, Rs64GfxGround *out) {
+    static const s8 beside[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    int found = 0;
+    int column;
+    int row;
+    int i;
+
+    pthread_mutex_lock(&lock);
+    x = (x - left) / TILE_SIZE;
+    z = (z - top) / TILE_SIZE;
+    column = (int)lroundf(x);
+    row = (int)lroundf(z);
+    out->round = rs64_land_look(loaded)->round;
+    if (heights != NULL && out->round > 0.0f && height_scale != 0.0f && fabsf(x - (float)column) < 0.05f &&
+        fabsf(z - (float)row) < 0.05f && column >= 0 && row >= 0 && column < columns / 4 && row < rows / 4) {
+        found = 1;
+        for (i = 0; i < 49; i++) {
+            int at = kept(row * 4 + i / 7 - 1, rows) * columns + kept(column * 4 + i % 7 - 1, columns);
+            out->around[i / 7][i % 7] = roundf((-heights[at] - height_base) * 256.0f / height_scale);
+        }
+        out->segments = segments(column, row, eye_x, eye_z);
+        for (i = 0; i < 4; i++) {
+            out->edge[i] = smaller(out->segments, segments(column + beside[i][0], row + beside[i][1], eye_x, eye_z));
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return found;
 }

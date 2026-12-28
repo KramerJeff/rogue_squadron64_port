@@ -311,6 +311,7 @@ microcode and RDP at run time (heavy on the Thor, and it blocks widescreen and t
 | `task.c` | Runs one graphics task: interpret, then hand the frame to the presenter; `RS64_GFX_STATS` |
 | `interp.c` | Walks the list, dispatches commands, keeps RSP and RDP state |
 | `geometry.c` | Vertices, matrices, triangles, the grid generator |
+| `ground.c` | The rounder shape of a ground tile |
 | `rect.c` | Rectangles and texture rectangles |
 | `tmem.c` | Texture memory as the N64 has it, with the odd-row word swap; texture loads |
 | `texture.c` | Decodes TMEM into RGBA: RGBA16/32, CI4/CI8 (both palette types), IA4/8/16, I4/I8 |
@@ -649,7 +650,7 @@ command line overrides a setting for that run and is not written back.
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
-| `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
+| `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
