@@ -12,6 +12,7 @@
 #include "perf_log.h"
 #include "perf.h"
 #include "gles/gles.h"
+#include "land.h"
 #include "lifecycle.h"
 #include "overlay.h"
 #include "panel.h"
@@ -667,6 +668,7 @@ static void follow_look(void) {
     rs64_gles_set_glow(glow);
     rs64_sky_set(sky);
     rs64_gles_set_land(land);
+    rs64_gfx_ground = land ? rs64_land_tile : NULL;
     rs64_sun_camera_set(land);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);

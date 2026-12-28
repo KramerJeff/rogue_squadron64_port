@@ -29,5 +29,7 @@ It needs an up-to-date `build/native`, the ROM at the root, and a Python with nu
 - The page starts each level at the look the game had when it was captured. "Game today" shows that look.
 - `params.json` lists the sliders. A new one also needs a `P_<NAME>` in the shader, a field in `Rs64LandLook` and a line in
   `port/src/debug/land_look_file.c`.
+- `ROUND` (rounder hills) and `CLIFFS` (no stretched picture on steep walls) change what is captured, so moving them shows
+  only after capturing the level again. The other sliders are live.
 - Frames are captured with DRAW DISTANCE at MAX, at 1280x720 (`SIZE`).
 - Not in the page: the glow around bright lights, the radar and the lives.
