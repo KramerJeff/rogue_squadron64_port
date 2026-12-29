@@ -293,15 +293,22 @@ public class GameActivity extends SDLActivity {
         }
     }
 
+    private static int thousandths(int value) {
+        return value > 0 ? value / 1000 : -1;
+    }
+
     public int[] battery() {
-        int microamps = getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        BatteryManager manager = getSystemService(BatteryManager.class);
+        int microamps = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
         Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (microamps == Integer.MIN_VALUE || state == null) {
             return null;
         }
         int millivolts = state.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
         int plugged = state.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? 1 : 0;
-        return millivolts > 0 ? new int[] {microamps / 1000, millivolts, plugged} : null;
+        int percent = Math.max(manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), -1);
+        int charge = thousandths(manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
+        return millivolts > 0 ? new int[] {microamps / 1000, millivolts, plugged, percent, charge} : null;
     }
 
     public void vibrate(boolean on) {

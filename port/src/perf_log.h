@@ -4,7 +4,6 @@
 #include "perf_scene.h"
 
 extern void (*rs64_perf_log_scene)(Rs64PerfScene *out);
-extern int (*rs64_perf_log_battery)(int *milliamps, int *millivolts, int *plugged);
 
 void rs64_perf_log_set_dir(const char *dir);
 void rs64_perf_log_default_dir(const char *save_dir);

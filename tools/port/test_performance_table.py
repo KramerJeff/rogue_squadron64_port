@@ -66,6 +66,20 @@ class PerformanceTable(unittest.TestCase):
         text = HEAD + BASE + FLYING + "b 2000 4000 1\n" + frames(0, 600)
         self.assertEqual(self.rows(self.run_tool(text))["Power W"], ["-"])
 
+    def test_device_numbers_have_rows_of_their_own(self):
+        head = HEAD + "device_columns gpu_load gpu_mhz gpu_max_mhz cpu_mhz cpu_max_mhz temp_tenths app_mb used_mb total_mb battery_percent gpu_mb\n"
+        text = (head + BASE + FLYING + "d 20 401 680 1700 2803 734 800 5120 15360 80 296\n"
+                + "d 40 680 680 1700 2803 941 810 5120 15360 80 301\n" + "d - - - - - - - - - - -\n" + frames(0, 600))
+        rows = self.rows(self.run_tool(text))
+        self.assertEqual(rows["Graphics chip load %"], ["30"])
+        self.assertEqual(rows["Hottest processor C"], ["94.1"])
+        self.assertEqual(rows["Most memory MB"], ["810"])
+        self.assertEqual(rows["Most graphics memory MB"], ["301"])
+
+    def test_an_older_log_has_no_device_rows(self):
+        rows = self.rows(self.run_tool(HEAD + BASE + FLYING + frames(0, 600)))
+        self.assertNotIn("Hottest processor C", rows)
+
     def test_missing_values_are_dashes(self):
         text = HEAD + BASE + FLYING + frames(0, 600, gpu="-", core="-")
         rows = self.rows(self.run_tool(text))

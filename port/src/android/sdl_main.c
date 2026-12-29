@@ -66,7 +66,7 @@ int SDL_main(int argc, char **argv) {
     }
     rs64_input_internal_pads = rs64_android_internal_pads;
     rs64_rumble_sink = rumble;
-    rs64_perf_log_battery = rs64_android_battery;
+    rs64_device_battery = rs64_android_battery;
     rs64_android_bottom_start();
     return rs64_app_run_beside(rs64_main, argc, argv, pump);
 }

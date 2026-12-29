@@ -495,17 +495,17 @@ The numbers to look for are in guess 160 of `../ISSUES.md`.
 
 ## Medal page
 
-In flight, RB (Tab on desktop) switches the bottom screen between the flight HUD and the medal page, with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
+In flight, RB (Tab on desktop) goes through the bottom screen's pages (flight HUD, performance page, medal page), with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
 
 The page shows bronze, silver and gold side by side: your time, accuracy, kills, friendlies saved and bonus now, and what each medal needs. A tick means the number is met. A medal with all five met has a frame and says MET. A medal you can no longer win has a red cross over its icon, and a failed mission crosses out all three. On level 16 the page shows the place each medal needs instead. While the page shows, the radar, objectives, shields, lives and weapon are not on either screen.
 
 Demos and the secret level have no medal page, and RB does nothing in cutscenes.
 
-The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB does nothing.
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB skips it.
 
 ### Owner check (medal page)
 
-1. Fly level 0 and press RB: the medal page shows. Press it again: the flight HUD is back.
+1. Fly level 0 and press RB twice: the medal page shows. Press it once more: the flight HUD is back.
 2. Press Start, then RB: the page changes in the pause menu.
 3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
 4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.

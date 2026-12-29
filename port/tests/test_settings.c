@@ -753,6 +753,22 @@ TEST(bottom_logo_defaults_to_on) {
     check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF), "OFF") == 0, "OFF label");
 }
 
+TEST(performance_page_values) {
+    char text[4096];
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "the performance page starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_PERFORMANCE_PAGE), "PERFORMANCE PAGE") == 0, "its name");
+    check(load_text("performance_page=off\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_OFF,
+          "performance_page=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "performance_page=off\n") != NULL, "it is saved by name");
+    check(load_text("medal_page=on\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON,
+          "an older file means ON");
+    rs64_look_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "it is not a look effect");
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_file_values) {
     char text[4096];
     check(load_text("bottom_logo=off\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,

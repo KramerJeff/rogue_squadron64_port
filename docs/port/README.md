@@ -17,7 +17,7 @@ This folder documents the port only. How the original game works (file formats, 
   results and back to the menus (desktop tests cover each). The Thor app runs the same code; what was checked on the
   device is in `thor_app.md`. A full play-through is still planned.
 - Sound, speech, saves, controller input with rebinding, rumble (Thor) and the attract demos work.
-- The Thor's bottom screen shows the radar, objectives, shields, lives and weapon, a medal page, and the game's logo
+- The Thor's bottom screen shows the radar, objectives, shields, lives and weapon, a performance page, a medal page, and the game's logo
   outside flight. On the desktop it is a second window.
 - Options beyond the N64's picture, each with an N64 setting to go back to: full-resolution rendering,
   anti-aliasing, supersampling, widescreen (16:9 and fill), 60 fps in flight, longer draw distance, a sharper texture

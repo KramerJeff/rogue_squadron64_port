@@ -5,5 +5,6 @@
 
 void rs64_medal_live_load(void);
 void rs64_medal_live_read(Rs64Medals *out);
+int rs64_medal_live_demo(void);
 
 #endif
