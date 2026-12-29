@@ -473,12 +473,33 @@ craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the c
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
-  colour of the ship gives the tint, over an even white light (`TINTED` groups).
+  colour of the ship gives the tint, over a white light of the ships' own (`TINTED` groups; `SHIP_AMBIENT` and `SHIP_SUN` in
+  `geometry.c`), with brighter shaded sides than the buildings. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
 - **Distance:** the same model is drawn at every distance.
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
   picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
   the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
 - **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
+
+### Making another new model
+
+What went wrong before, so it does not happen again:
+
+- **Know which light the model gets.** `GLOWS`: none, all light is painted in. `PAINTED`: white light, no tint. `TINTED`: the ships'
+  white light and the level's tint. No flag: the warm light and the tint. The game dims every side that faces away from the sun. The
+  originals mostly have their light painted in, so they stay bright all round.
+- **Set the brightness in the game, never on a preview page or in Blender.** The new ships were first matched on a page with
+  another light. The paint was darkened there and the game's light dimmed it again: they came out 17 to 46% darker than the originals.
+- **How to measure:** take the same `--fixed-step` picture with the old model, the new model and no model. The pixels that differ from
+  the last one are the model. Compare the average brightness of old and new, from all sides (eight views round the model were
+  used for the ships). One side is not enough: the T-16 was right on average and far too dark from the front.
+- **Aim** for about 5 to 15% above the original's average, so the shaded sides do not look dark next to it. Go higher if the shaded side
+  is the one the player sees.
+- **Check dark and bright levels** before calling it done, for instance 3 and 13 (dark) and 16 and 18 (bright), and look at the
+  pictures as well as the numbers.
+- **Change paint with the model's own `BRIGHTNESS`**, not the light in `geometry.c`: that light is shared by every model with the same flag.
+- **Pin it with a test**, like `the_paint_has_the_brightness_measured_in_the_game` in `test_new_ships.c`.
+- **Look at the paint the right way up**, at moving parts, and at the model from close by. Compare every face with the original.
 
 ### Render size
 

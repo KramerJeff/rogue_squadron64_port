@@ -1075,6 +1075,10 @@ A ruling marked "deferred" below was open when written; what is still open today
   two people - cost if wrong: fewer triangles in `PIECES` of `pilot_pose.py`
 - **Paint the right way up (2026-12-29):** `game_pack.py` read every picture from the bottom, so all new ships had their paint flipped from
   top to bottom. `from_the_top` turns it, and `test_game_pack` checks it
+- **Brighter ships (owner, 2026-12-29: "why is the lighting so bad on the new ships?"):** the paint had been darkened to match the originals on a preview
+  page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
+  the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
+  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`

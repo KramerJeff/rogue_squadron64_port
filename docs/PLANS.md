@@ -704,8 +704,7 @@ and markings are copied from photos of one film model per ship. Detail may be cu
 - **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
   builds the model in Blender, `show.py` renders it, `today.py` renders the original and `facts.py` prints its size,
   parts and attach points. `compare_export.py` (Blender) then `compare_page.py` make a page with the original and the new
-  ship side by side in 3D. Its `BRIGHTNESS` numbers darken the paint until the brightest quarter of each ship matches the
-  original (measured under the page's light, not the game's); the owner has not settled them. `test_<ship>.py` runs inside Blender. Output goes to `build/ships/`, which git ignores,
+  ship side by side in 3D. The page's `BRIGHTNESS` numbers only suit the page's own light; the game's are in `game_pack.py`. `test_<ship>.py` runs inside Blender. Output goes to `build/ships/`, which git ignores,
   because the pictures of today show the original game's art.
 - **What every ship keeps:** the original's size, moving parts, laser and engine points. The engine flames and glows
   (`eng_*`, `glw_*`) are not modelled: the game must go on drawing them.

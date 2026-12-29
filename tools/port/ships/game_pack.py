@@ -37,8 +37,8 @@ MODELS = {
     "naboo.body": ("koelsch", ("body",)), "naboo.flap_r": ("koelsch", ("part_1",)), "naboo.flap_l": ("koelsch", ("part_2",)),
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
-BRIGHTNESS = {"xwing": 0.83, "awing": 0.63, "ywing": 0.77, "snowspeeder": 0.86, "falcon": 0.64, "tiefighter": 0.60, "tiebomber": 0.70,
-              "tieinter": 0.57, "koelsch": 0.65, "t16": 0.65, "vwing": 0.84}
+BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.79, "tiefighter": 0.92, "tiebomber": 0.77,
+              "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84}
 LOWER = {"low": "l"}
 TILTS = {
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
