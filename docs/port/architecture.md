@@ -19,7 +19,7 @@ How the native port works, part by part, with the source files for each part. Fo
 - [Assets and byte order](#assets-and-byte-order)
 - [Input and controls](#input-and-controls)
 - [Saves and settings](#saves-and-settings)
-- [The settings panel and frame-time display](#the-settings-panel-and-frame-time-display)
+- [The settings drawer and frame-time display](#the-settings-drawer-and-frame-time-display)
 - [The bottom screen](#the-bottom-screen)
 - [Missions: test hooks, frame rate and draw distance](#missions-test-hooks-frame-rate-and-draw-distance)
 - [Pause, resume and the app lifecycle](#pause-resume-and-the-app-lifecycle)
@@ -77,7 +77,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Asset converters | `port/src/assets/` | Turn big-endian ROM assets into what native game code can read |
 | Input | `port/src/input/`, `port/src/controls.c` | Pads, keyboard, the remap, input scripts |
 | Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, medal page, logo |
-| Settings and panel | `port/src/settings.c`, `port/src/panel.c` | `settings.ini` and the in-game panel |
+| Settings and drawer | `port/src/settings.c`, `port/src/profiles.c`, `port/src/panel.c`, `port/src/drawer.c` | `settings.ini`, the profiles and the in-game settings drawer |
 | Hand-written routines | `port/src/hand_asm.c` and others | C for the game's assembly-only functions |
 | Android glue | `port/src/android/`, `port/android/` | `librs64.so` entry points and the app |
 | Debug | `port/src/debug/` | Debug-only code, never linked into the app |
@@ -601,7 +601,7 @@ every screen including menus, and leaves the game's own control layouts working 
 binding table (covers missions only) and a remap in Java (the desktop would not get it).
 
 - Every N64 button always has exactly one input. Binding an input that is in use swaps the two.
-- Select always opens and closes the settings panel and cannot be bound. Panel navigation is fixed.
+- Select always opens and closes the settings drawer and cannot be bound. The drawer's own buttons are fixed.
 - The N64 D-pad follows the pad's D-pad unless a direction is bound to a button.
 - The left stick is always the N64 stick. Dead zone, response curve (linear or smooth) and invert Y are settings.
 - BOTTOM PAGE is an extra bindable action that switches the bottom screen's page. LOOK TOGGLE is another: it swaps
@@ -624,7 +624,7 @@ to a `.tmp` file that is then renamed, so a kill in mid-save never leaves half a
 lives in memory only.
 
 **Settings** (`port/src/settings.c`). `<save-dir>/settings.ini` holds one `key=value` per line. Unknown keys and bad
-values fall back to defaults. It is written, through a `.tmp` file, when the panel closes after a change. One module
+values fall back to defaults. It is written, through a `.tmp` file, when the drawer closes after a change. One module
 owns the values; other threads read them atomically and poll a generation counter to notice changes. An option on the
 command line overrides a setting for that run and is not written back.
 
@@ -640,9 +640,9 @@ command line overrides a setting for that run and is not written back.
 | `frame_times` | `off`, `on` | |
 | `performance_log` | `off`, `on` | Records each frame in a file; see "Performance log" |
 | `menu_art` | `wide`, `original` | Only matters with an HD pack that has wide backdrops |
-| `texture_filter` | `n64`, `sharp` | |
+| `texture_filter` | `n64`, `sharp` | Shown as Distant textures, N64 or Smooth |
 | `medal_page` | `on`, `off` | |
-| `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
+| `look` | `n64`, `remaster`, `custom` | Set by the profile; it has no row. LOOK TOGGLE swaps it for the run without saving |
 | `look_grading` | `off`, `on` | Colour grading on levels 0 to 18 and 20; read at `custom` |
 | `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
@@ -654,6 +654,20 @@ command line overrides a setting for that run and is not written back.
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 
+**Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
+and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
+these are added:
+
+| Key | Value |
+|---|---|
+| `profile` | `n64`, `remaster`, or the number of the player's own profile, `1` to `6` |
+| `profile_<n>_name` | Up to 13 letters |
+| `profile_<n>_<key>` | The profile's value for each key above |
+
+Changing a setting on a built-in profile first makes a copy. A file with no `profile` line, from an older build, becomes
+the player's own `Profile 1` with the values it had, so nothing changes on screen. If a file was edited by hand, the
+values in use win over the ones stored in the player's current profile.
+
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by
 `controls.c`.
 
@@ -663,21 +677,35 @@ helper that gives a save folder also passes `--no-settings`.
 
 ---
 
-## The settings panel and frame-time display
+## The settings drawer and frame-time display
 
-Source: `port/src/panel.c`, `port/src/font.c`, `port/src/window_text.c`, `port/src/overlay.c`,
-`port/src/frame_stats.c`.
+| File | Job |
+|---|---|
+| `port/src/panel.c` | Input and state: the page, the row, the profile menu, renaming, the preview |
+| `port/src/panel_rows.c` | One entry per setting: its page, label, values and help line |
+| `port/src/profiles.c` | The profiles (see [Saves and settings](#saves-and-settings)) |
+| `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
+| `port/src/ui_font.c` | The drawer's font: resamples `port/data/ui_font.bin` to the sizes in use, in one texture |
+| `port/src/window_text.c`, `overlay.c`, `font.c`, `frame_stats.c` | The frame-time display and the LOOK TOGGLE label |
 
-Select on the pad, or F3 on the keyboard, opens the panel and pauses the game. It has three pages, GRAPHICS, CONTROLS
-and LOOK. While it is open the game sees no input, and input stays swallowed after it closes until everything is
-released, so the closing press never reaches the game. Most changes show when the game resumes, not on the frozen
-frame. How the panel and the game's own pause menu interact is ruled in `decisions.md` ("Settings panel and the pause
-menu").
+The settings drawer covers the left side of the window and pauses the game. Three things open it: Select (F3), the
+ENHANCEMENTS row in the game's Options menu, and the ENHANCEMENTS row in its pause menu. Both rows call
+`rs64_panel_request_open`. With the cheat that fills Options up, the row is in Game settings instead.
+
+Its pages are Picture, Performance, Look, Controls and Second screen, with the profile row above every page. While it
+is open the game sees no input, and input stays swallowed after it closes until everything is released, so the closing
+press never reaches the game. How the drawer and the game's own pause menu interact is ruled in `decisions.md`
+("Settings panel and the pause menu").
+
+**Preview.** After a change the game runs for four frames, or half a second at most, with an empty pad and no sound or
+rumble, and stops again (`rs64_game_request_preview` in `lifecycle.c`). The picture beside the drawer then shows the
+change. If something else had already stopped the game, there is no preview.
 
 The frame-time display (the FRAME TIMES setting) shows frames per second, average and worst frame time and the
 renderer's share, refreshed once a second, and writes the same numbers to the log.
 
-Both are drawn by the port with its own 5x7 font, so they use no game art.
+It uses the port's own 5x7 font. The drawer uses a smooth font made from Ubuntu Sans by `tools/port/make_ui_font.py`; its
+licence is in `port/data/ui_font_licence.txt` and inside the program. Neither uses game art.
 
 **Performance log** (`port/src/perf_log.c`, the PERFORMANCE LOG setting). While it is ON the present thread writes a text
 file, `performance.log`, in the folder of the run log (`files/logs` in the app, `<save-dir>/logs` on the desktop unless

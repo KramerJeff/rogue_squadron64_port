@@ -72,7 +72,7 @@ Registered with `rs64_add_test(<name> [sources under port/src])`. Each compiles 
 tests and runs on data built in the test, never on ROM data. They cover the OS layer (`test_os_*`, `test_vi_*`,
 `test_eeprom_atomic`), the interpreter command by command (`test_gfx_*`), the GL backend by drawing off screen and
 checking pixels (`test_gles_*`), the asset converters (`test_asset_*`), audio (`test_audio_*`, `test_musyx_cpu_mix`),
-input (`test_input_*`), settings, controls and the panel, the presenter and the bottom screen (`test_present*`,
+input (`test_input_*`), settings, profiles, controls and the drawer (`test_overlay_gl` writes a `drawer_*.png` of each page), the presenter and the bottom screen (`test_present*`,
 `test_bottom_*`). `port/tests/rs64_test.h` is the small harness; each program ends with `<name>: ok (<n> checks)`.
 
 Options of `rs64_add_test`: `DEFS`, `LIBS`, `GL` (links the GL backend; exit 77 skips), `SANITIZE <kinds>` (desktop
@@ -145,6 +145,9 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `static_models` | With `RS64_STATIC_MODELS=1` level 0, a destroyed fuel tank in demo 0 and level 3 look as they do without it: at most 0.1% of pixels differ. The game gives one of two pictures at these frames, so it tries up to four pairs |
 | `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
 | `mission_perf_log` | The PERFORMANCE LOG setting: no file when OFF, a readable one when ON |
+| `menus_controller_settings` | Controller settings opens, turns through all four layouts and closes |
+| `menus_options_pages` | Biographies, Elite Rogues, Passcodes, Game settings and Sound settings open and close |
+| `menus_enhancements`, `mission_enhancements` | The ENHANCEMENTS rows of Options and of the pause menu open the settings drawer |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
 | `look_grading` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |

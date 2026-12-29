@@ -11,6 +11,7 @@ static pthread_mutex_t lifecycle_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t request_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t request_changed = PTHREAD_COND_INITIALIZER;
 static int paused;
+enum { WANT_RUN, WANT_PAUSE, WANT_PREVIEW };
 static int wanted;
 static int worker_started;
 int (*rs64_lifecycle_thread_create)(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *),
@@ -30,20 +31,23 @@ void rs64_game_pause(void) {
     pthread_mutex_unlock(&lifecycle_lock);
 }
 
-void rs64_game_resume(void) {
+static void resume(int quiet) {
     pthread_mutex_lock(&lifecycle_lock);
     if (paused) {
         rs64_clock_resume();
-        rs64_rumble_pause(0);
-        rs64_audio_sink_pause(0);
+    }
+    rs64_rumble_pause(quiet);
+    rs64_audio_sink_pause(quiet);
+    if (paused) {
         rs64_vi_pause(0);
         rs64_os_gate_open();
         __atomic_store_n(&paused, 0, __ATOMIC_SEQ_CST);
-    } else {
-        rs64_rumble_pause(0);
-        rs64_audio_sink_pause(0);
     }
     pthread_mutex_unlock(&lifecycle_lock);
+}
+
+void rs64_game_resume(void) {
+    resume(0);
 }
 
 void rs64_game_hush(void) {
@@ -58,9 +62,17 @@ int rs64_game_paused(void) {
 int rs64_game_pause_requested(void) {
     int want;
     pthread_mutex_lock(&request_lock);
-    want = wanted;
+    want = wanted == WANT_PAUSE;
     pthread_mutex_unlock(&request_lock);
     return want;
+}
+
+static void apply(int want) {
+    if (want == WANT_PAUSE) {
+        rs64_game_pause();
+    } else {
+        resume(want == WANT_PREVIEW);
+    }
 }
 
 static void *request_main(void *unused) {
@@ -68,11 +80,7 @@ static void *request_main(void *unused) {
     for (;;) {
         int want = wanted;
         pthread_mutex_unlock(&request_lock);
-        if (want) {
-            rs64_game_pause();
-        } else {
-            rs64_game_resume();
-        }
+        apply(want);
         pthread_mutex_lock(&request_lock);
         while (wanted == want) {
             pthread_cond_wait(&request_changed, &request_lock);
@@ -81,10 +89,10 @@ static void *request_main(void *unused) {
     return NULL;
 }
 
-void rs64_game_request_pause(int pause) {
+static void request(int want) {
     int run_here = 0;
     pthread_mutex_lock(&request_lock);
-    wanted = pause != 0;
+    wanted = want;
     pthread_cond_broadcast(&request_changed);
     if (!worker_started) {
         pthread_t t;
@@ -98,9 +106,15 @@ void rs64_game_request_pause(int pause) {
         }
     }
     pthread_mutex_unlock(&request_lock);
-    if (run_here && pause) {
-        rs64_game_pause();
-    } else if (run_here) {
-        rs64_game_resume();
+    if (run_here) {
+        apply(want);
     }
+}
+
+void rs64_game_request_pause(int pause) {
+    request(pause ? WANT_PAUSE : WANT_RUN);
+}
+
+void rs64_game_request_preview(void) {
+    request(WANT_PREVIEW);
 }

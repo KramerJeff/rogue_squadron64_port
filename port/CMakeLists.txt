@@ -105,6 +105,12 @@ target_compile_options(rs64_buildings PRIVATE ${RS64_HOST_FLAGS})
 target_compile_definitions(rs64_buildings PRIVATE RS64_BUILDINGS_FILE="${RS64_BUILDINGS_FILE}")
 set_source_files_properties(${RS64_ROOT}/port/src/new_buildings_data.c PROPERTIES OBJECT_DEPENDS ${RS64_BUILDINGS_FILE})
 
+set(RS64_UI_FONT_FILE ${RS64_ROOT}/port/data/ui_font.bin)
+add_library(rs64_ui_font OBJECT ${RS64_ROOT}/port/src/ui_font_data.c)
+target_compile_options(rs64_ui_font PRIVATE ${RS64_HOST_FLAGS})
+target_compile_definitions(rs64_ui_font PRIVATE RS64_UI_FONT_FILE="${RS64_UI_FONT_FILE}")
+set_source_files_properties(${RS64_ROOT}/port/src/ui_font_data.c PROPERTIES OBJECT_DEPENDS ${RS64_UI_FONT_FILE})
+
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
 if(WIN32)
@@ -225,6 +231,9 @@ if(NOT ANDROID AND NOT WIN32)
     set_target_properties(test_game_cutscene_debris test_game_cutscene_debris_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_options(test_game_cutscene_debris PRIVATE -pie)
     rs64_add_game_test(test_game_letter_wheel)
+    rs64_add_game_test(test_game_controller_labels)
+    target_compile_options(test_game_controller_labels_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(test_game_controller_labels PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
@@ -303,7 +312,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
-        ${RS64_ROOT}/port/src/bottom/page.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/controls.c
+        ${RS64_ROOT}/port/src/bottom/page.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
     rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
@@ -380,8 +389,8 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
-        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/settings.c
-        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
+        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
+        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     if(with_sdl)
@@ -423,7 +432,7 @@ add_custom_command(OUTPUT ${RS64_STUBS}
     VERBATIM)
 endif()
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_debug rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
@@ -444,7 +453,7 @@ if(ANDROID)
         add_subdirectory(${RS64_SDL2_ANDROID_DIR} sdl2 EXCLUDE_FROM_ALL)
         target_compile_options(SDL2 PRIVATE -O2)
         rs64_add_io(rs64_io_app ON)
-        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
+        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
             $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
             ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c)
         set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)
@@ -603,6 +612,9 @@ if(NOT ANDROID)
     set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
     rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
     rs64_add_menus_test(menus_passcode_letter passcode_letter.txt title_screen+30)
+    rs64_add_menus_test(menus_enhancements options_enhancements.txt enhancements)
+    rs64_add_menus_test(menus_controller_settings controller_settings.txt controller_settings+16)
+    rs64_add_menus_test(menus_options_pages options_pages.txt sound_settings+10)
 endif()
 function(rs64_add_mission_test name script milestone)
     cmake_parse_arguments(ARG "" "TIMEOUT" "ARGS;EXPECT" ${ARGN})
@@ -630,6 +642,8 @@ if(NOT ANDROID)
     rs64_add_mission_test(mission_fly fly_level0.txt "mission_frame#60" ARGS --fixed-step TIMEOUT 1800 EXPECT "milestone: mission_start")
     rs64_add_mission_test(mission_roundtrip pause_quit.txt "bridge#2" EXPECT "mission result 0")
     set_tests_properties(mission_roundtrip PROPERTIES FIXTURES_SETUP mission_roundtrip_save)
+    rs64_add_mission_test(mission_enhancements pause_enhancements.txt enhancements ARGS --mission 0
+        EXPECT "milestone: pause_menu")
     rs64_add_mission_test(mission_game_over game_over.txt "bridge#2" EXPECT "mission result 3")
     rs64_add_mission_test(mission_results complete_level0.txt "mission_start#2+10" ARGS --complete-mission 600 TIMEOUT 1800
         EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen"

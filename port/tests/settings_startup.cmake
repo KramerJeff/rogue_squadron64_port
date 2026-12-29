@@ -3,7 +3,7 @@ rs64_require_rom()
 set(save "${WORK}/settings_startup_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
-file(WRITE "${save}/settings.ini" "frame_times=on\nlook=remaster\nlook_glow=soft\n")
+file(WRITE "${save}/settings.ini" "frame_times=on\nprofile=remaster\n")
 
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120
@@ -17,7 +17,7 @@ if(NOT "${err}" MATCHES "settings: loaded ")
     message(FATAL_ERROR "the settings file was not loaded")
 endif()
 if(NOT "${err}" MATCHES "settings: look REMASTER\n")
-    message(FATAL_ERROR "look=remaster was not loaded")
+    message(FATAL_ERROR "profile=remaster was not loaded")
 endif()
 
 execute_process(

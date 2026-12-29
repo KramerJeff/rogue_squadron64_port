@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "bottom/snapshot.h"
+#include "drawer.h"
 #include "font.h"
 #include "look_toggle.h"
 #include "overlay.h"
@@ -77,22 +78,6 @@ static void frame_times(Rs64Quads *b, int font, const Rs64FrameStats *s, int w, 
     }
 }
 
-static void panel(Rs64Quads *b, int font, int w, int h) {
-    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
-    int count, sel, x, y, pw, ph, scale, l;
-    Rs64GfxDraw *d;
-
-    count = rs64_panel_text(lines, &sel);
-    rs64_panel_place(w, h, &x, &y, &pw, &ph);
-    scale = pw / RS64_PANEL_W;
-    rs64_quads_rect(b, x, y, x + pw, y + ph, SHADOW);
-    d = rs64_quads_draw(b, font);
-    for (l = 0; l < count; l++) {
-        text(b, d, lines[l], RS64_PANEL_COLUMNS, x + RS64_PANEL_MARGIN * scale,
-             y + (RS64_PANEL_MARGIN + l * (RS64_FONT_H + 2)) * scale, scale, l == sel ? YELLOW : WHITE);
-    }
-}
-
 static void look_label(Rs64Quads *b, int font, const char *label, int w, int h) {
     int scale = (w < h ? w : h) / 360;
     int columns = (int)strlen(label);
@@ -110,22 +95,26 @@ void rs64_window_text_build(Rs64GfxFrame *f, const Rs64FrameStats *stats, int w,
     const char *label = rs64_look_toggle_label();
     int open = rs64_panel_open();
     int font;
+    Rs64PanelView view;
 
     rs64_quads_begin(&b, f, w, h, 1.0f);
     if (stats == NULL && label == NULL && !open) {
         return;
     }
-    font = atlas_texture(f);
-    if (font < 0) {
-        return;
-    }
-    if (stats != NULL) {
-        frame_times(&b, font, stats, w, h, tw, th);
-    }
-    if (label != NULL) {
-        look_label(&b, font, label, w, h);
+    if (stats != NULL || (label != NULL && !open)) {
+        font = atlas_texture(f);
+        if (font < 0) {
+            return;
+        }
+        if (stats != NULL) {
+            frame_times(&b, font, stats, w, h, tw, th);
+        }
+        if (label != NULL && !open) {
+            look_label(&b, font, label, w, h);
+        }
     }
     if (open) {
-        panel(&b, font, w, h);
+        rs64_panel_view(&view);
+        rs64_drawer_build(&b, &view, w, h);
     }
 }

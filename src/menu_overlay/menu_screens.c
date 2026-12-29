@@ -222,6 +222,27 @@ struct LetterWheel {
     u8 pad1501[3];
 }; // size 0x1504
 
+struct ControllerLabelFace {
+    s32 flags;
+    s32 layout;
+    s32 material;
+    s16 vert[4];
+    u8 pad14[0x10];
+    struct rgba color[4];
+}; // size 0x34
+
+struct ControllerLabel {
+    char text[0x20];
+    f32 startX, startY;
+    f32 endX, endY;
+    f32 textX, textY;
+    struct meshdef0_inner node;
+    struct meshdef1 mesh;
+    struct facegroup group;
+    struct ControllerLabelFace faces[2];
+    f32 verts[8][3];
+};
+
 struct ScreenWipeQuad {
     s32 flags;
     s32 layout;
@@ -770,7 +791,7 @@ void resetMenuElementInputState(struct MenuView *);
 struct EliteRoguesState *resetEliteRoguesState(void);
 void resetLetterWheel(struct LetterWheel *, f32, f32);
 u16 runEraseAccountConfirm(u8, s32, f32, struct MenuView *, f32, u8);
-void buildControllerButtonLabels(u8 *, u8);
+void buildControllerButtonLabels(struct ControllerLabel *, u8);
 void drawTitleTrademarks(struct MenuView *, f32);
 void createVolumeSlider(struct UiLookupTable *, u8);
 void resetMenuSaveSlots(void);
@@ -780,9 +801,9 @@ void loadControllerModel(struct MenuCameraSetup *);
 s32 stepScreenWipe(struct ScreenWipe *, f32);
 void initMainMenuGraphics(void);
 void startScreenWipe(struct ScreenWipeState *, s32, struct TextureContext *, struct TextureContext *);
-void *allocControllerLabelLines(void);
+struct ControllerLabel *allocControllerLabelLines(void);
 void eliteRoguesMenuHandler(struct EliteRogueData *, struct EliteRoguesState *, u8, f32, f32);
-void drawControllerLabelLines(void **, u8 *, f32);
+void drawControllerLabelLines(void **, struct ControllerLabel *, f32);
 void updateSaveCarouselTurn(struct MenuView *, f32);
 void crossfadeMenuTitle(struct MenuView *, f32);
 void cueMenuScreenAudioA(void);
@@ -796,12 +817,16 @@ void initIdleDemoTimersAndSave(void);
 struct VoiceLineSequence *mallocVoiceLineStruct(u16 *, f32, u8);
 u8 tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
 
-static void rs64MenuMilestones(s32 state, f32 fade) {
+static void rs64MenuMilestones(s32 state, u8 menuId, f32 fade) {
     static const char *shown;
     const char *name = NULL;
     u8 ready = 0;
 
     switch (state) {
+    case 4:
+        name = "controller_settings";
+        ready = fade >= 1.0f;
+        break;
     case 6:
         name = "account_select";
         ready = fade >= 1.0f;
@@ -813,6 +838,19 @@ static void rs64MenuMilestones(s32 state, f32 fade) {
     case 8:
         name = "name_confirm";
         ready = gAccountTransitionTimer >= 1.0f;
+        break;
+    case 0:
+    case 5:
+        ready = fade >= 1.0f;
+        if (menuId == 2) {
+            name = "options";
+        } else if (menuId == 3) {
+            name = "game_settings";
+        } else if (menuId == 6) {
+            name = "sound_settings";
+        } else if (menuId == 8) {
+            name = "biographies";
+        }
         break;
     }
     if (name != NULL && !ready) {
@@ -865,7 +903,7 @@ void runMainMenu(u8 port, u8 flags) {
     f32 titleFade;
     struct ScreenWipeHandle *preview;
     struct MenuView *saved;
-    u8 *ctrl;
+    struct ControllerLabel *ctrl;
     struct EliteRoguesState *elite;
     struct MenuView *view;
     struct ui_element *e;
@@ -1108,6 +1146,11 @@ void runMainMenu(u8 port, u8 flags) {
                         next = view->backMenu;
                         serializeSettingsToSaveAndPersist();
                         goto startTransition;
+                    case 30:
+                        sndFXStart(0x18, 0x6E, 0x40);
+                        rs64_milestone("enhancements");
+                        rs64_panel_request_open();
+                        break;
                     case 6:
                     case 7:
                     case 8:
@@ -1997,6 +2040,9 @@ void runMainMenu(u8 port, u8 flags) {
                 thruster = 1.0f;
             }
         } else {
+            if (thruster > 0.0f && thruster - dt <= 0.025f) {
+                setFontTextAlpha(8, 0, 0);
+            }
             thruster -= dt;
             if (thruster < 0.0f) {
                 thruster = 0.0f;
@@ -2010,7 +2056,7 @@ void runMainMenu(u8 port, u8 flags) {
             drawControllerModel((void **)&gMenuCameraSetup, thruster, gMenuAnimTime, ctrlT);
             drawControllerLabelLines((void **)&gMenuCameraSetup, ctrl, thruster * (1.0f - 2.0f * t));
         }
-        rs64MenuMilestones(state, fade);
+        rs64MenuMilestones(state, view->menuId, fade);
         if (done == 1) {
             break;
         }
@@ -2942,7 +2988,8 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
             gCurrentMenuData.kind[n] = 1;
             gCurrentMenuData.entry[n] = 7;
             n++;
-            gCurrentMenuData.text[n] = "";
+            gCurrentMenuData.text[n] = "ENHANCEMENTS";
+            gCurrentMenuData.kind[n] = 0x1E;
             n++;
             gCurrentMenuData.text[n] = getGameOrFrontText(0xAE);
             gCurrentMenuData.kind[n] = 1;
@@ -2961,10 +3008,6 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
             n++;
             gCurrentMenuData.baseY = 0x1E;
             gCurrentMenuData.pos[8].y = 0xA;
-            gCurrentMenuData.pos[7].y = -0xA;
-            gCurrentMenuData.pos[6].y = -0xA;
-            gCurrentMenuData.pos[5].y = -0xA;
-            gCurrentMenuData.pos[4].y = -0xA;
         }
         break;
     case 3:
@@ -2977,6 +3020,10 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
             gCurrentMenuData.text[n] = getGameOrFrontText(0xB2);
             gCurrentMenuData.kind[n] = 1;
             gCurrentMenuData.entry[n] = 9;
+            n++;
+        } else if (gGameSettings.cheatCodeFlags[0] & 0x180000) {
+            gCurrentMenuData.text[n] = "ENHANCEMENTS";
+            gCurrentMenuData.kind[n] = 0x1E;
             n++;
         } else {
             gCurrentMenuData.text[n] = "";
@@ -3836,116 +3883,97 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
     }
 }
 
-void *allocControllerLabelLines(void) {
+struct ControllerLabel *allocControllerLabelLines(void) {
     f32 side[4];
     f32 dir[4];
     f32 zAxis[4];
     f32 start[4];
     f32 end[4];
-    u8 *labels;
-    u8 *label;
+    struct ControllerLabel *labels;
+    struct ControllerLabel *label;
     struct ControllerLabelLayout *layout;
-    u8 *mtx;
-    u8 *quad;
-    u8 *face;
+    struct ControllerLabelFace *face;
+    f32 (*quad)[3];
+    f32 (*line)[3];
     u32 n;
     s32 i;
-    f32 zero = 0.0f;
-    s32 faceFlags;
 
-    labels = rs_malloc(0x1810, 0);
-    rs_memset(labels, 0, 0x1810);
-    n = 0;
-    do {
+    labels = rs_malloc(sizeof(*labels) * 14, 0);
+    rs_memset(labels, 0, sizeof(*labels) * 14);
+    for (n = 0; n < 14; n++) {
         layout = &controllerLabelLayout[n];
-        mtx = (labels + n * 0x1B8) + 0x54;
-        setMat34Identity((f32 (*)[3])mtx);
-        *(u8 **)((labels + n * 0x1B8) + 0x48) = (labels + n * 0x1B8) + 0x84;
-        quad = (labels + n * 0x1B8) + 0x158;
-        *(u8 **)((labels + n * 0x1B8) + 0xA4) = (labels + n * 0x1B8) + 0xE0;
-        *(u8 **)((labels + n * 0x1B8) + 0xA8) = quad;
-        *(s32 *)((labels + n * 0x1B8) + 0x98) = 8;
-        *(u8 **)((labels + n * 0x1B8) + 0xE8) = (labels + n * 0x1B8) + 0xF0;
-        *(s32 *)((labels + n * 0x1B8) + 0x90) = 0x60009;
-        *(s32 *)((labels + n * 0x1B8) + 0xEC) = 2;
-        *(f32 *)((labels + n * 0x1B8) + 0x30) = layout->textX;
-        label = (labels + n * 0x1B8);
-        *(f32 *)(label + 0x34) = layout->textY - 224.0f + 64.0f;
-        *(f32 *)(label + 0x28) = layout->endX;
-        *(f32 *)(label + 0x2C) = layout->endY;
-        *(f32 *)(label + 0x20) = layout->startX;
-        *(f32 *)(label + 0x24) = layout->startY;
-        start[0] = *(f32 *)(label + 0x20);
-        start[1] = *(f32 *)(label + 0x24);
-        start[2] = 0;
-        end[0] = *(f32 *)(label + 0x30) * 0.015625f + *(f32 *)(label + 0x28);
-        end[1] = *(f32 *)(label + 0x34) * 0.03125f + *(f32 *)(label + 0x2C);
-        end[2] = 0;
-        dir[0] = end[0] - start[0];
-        dir[1] = end[1] - start[1];
-        dir[2] = zero;
-        dir[0] = dir[0] * 0.35664f;
-        dir[1] = dir[1] * 0.14275f;
+        label = &labels[n];
+        label->node.meshdef1_pointer = &label->mesh;
+        label->mesh.flags = 0x60009;
+        label->mesh.vertex_counts[0] = 8;
+        label->mesh.facegroup_pointer = &label->group;
+        label->mesh.vertex_pointers[0] = (struct vertex *)label->verts;
+        label->group.face_offset = (struct face *)label->faces;
+        label->group.face_count = 2;
+        label->textX = layout->textX;
+        label->textY = layout->textY - 224.0f + 64.0f;
+        label->endX = layout->endX;
+        label->endY = layout->endY;
+        label->startX = layout->startX;
+        label->startY = layout->startY;
+        start[0] = label->startX;
+        start[1] = label->startY;
+        end[0] = label->textX * 0.015625f + label->endX;
+        end[1] = label->textY * 0.03125f + label->endY;
+        dir[0] = (end[0] - start[0]) * 0.35664f;
+        dir[1] = (end[1] - start[1]) * 0.14275f;
+        dir[2] = 0.0f;
         normalize_vector(dir);
-        zAxis[0] = zero;
-        zAxis[1] = zero;
+        zAxis[0] = 0.0f;
+        zAxis[1] = 0.0f;
         zAxis[2] = 1.0f;
         vec3Cross(side, dir, zAxis);
-        side[0] = side[0] * 0.005f;
-        side[1] = side[1] * 0.005f;
-        side[2] = side[2] * 0.005f;
-        side[0] = side[0] * 2.803948f;
-        side[1] = side[1] * 7.0052543f;
-        *(f32 *)(label + 0x188) = start[0] - side[0];
-        {
-            u8 *line = label + 0x188;
-
-            *(f32 *)(line + 4) = start[1] - side[1];
-            *(f32 *)(line + 0xC) = start[0] + side[0];
-            *(f32 *)(line + 0x10) = start[1] + side[1];
-            *(f32 *)(line + 0x18) = end[0] - side[0];
-            *(f32 *)(line + 0x1C) = end[1] - side[1];
-            *(f32 *)(line + 0x24) = end[0] + side[0];
-            *(f32 *)(line + 0x28) = end[1] + side[1];
+        side[0] = side[0] * 0.005f * 2.803948f;
+        side[1] = side[1] * 0.005f * 7.0052543f;
+        line = &label->verts[4];
+        line[0][0] = start[0] - side[0];
+        line[0][1] = start[1] - side[1];
+        line[1][0] = start[0] + side[0];
+        line[1][1] = start[1] + side[1];
+        line[2][0] = end[0] - side[0];
+        line[2][1] = end[1] - side[1];
+        line[3][0] = end[0] + side[0];
+        line[3][1] = end[1] + side[1];
+        quad = label->verts;
+        quad[0][0] = start[0] - 0.04f;
+        quad[0][1] = start[1] - 0.08f;
+        quad[1][0] = start[0] + 0.04f;
+        quad[1][1] = start[1] - 0.08f;
+        quad[2][0] = start[0] - 0.04f;
+        quad[2][1] = start[1] + 0.08f;
+        quad[3][0] = start[0] + 0.04f;
+        quad[3][1] = start[1] + 0.08f;
+        buildScaleMat34(label->node.mtx, 0.35664f, 0.14275f, 1.0f);
+        translateMat34(label->node.mtx, 0.0f, 0.083333336f, 2.41421f);
+        for (i = 0; i < 2; i++) {
+            face = &label->faces[i];
+            face->flags = 0x9E & ~0x14;
+            face->layout = 0x0D0C9005;
+            face->material = 0;
+            face->vert[0] = i * 4;
+            face->vert[1] = i * 4 + 1;
+            face->vert[2] = i * 4 + 3;
+            face->vert[3] = i * 4 + 2;
+            face->color[0] = mainMenuGreyColor;
+            face->color[1] = mainMenuGreyColor;
+            face->color[2] = mainMenuGreyColor;
+            face->color[3] = mainMenuGreyColor;
         }
-        *(f32 *)(label + 0x158) = *(f32 *)(label + 0x20) - 0.04f;
-        *(f32 *)(quad + 4) = *(f32 *)(label + 0x24) - 0.08f;
-        *(f32 *)(quad + 0xC) = *(f32 *)(label + 0x20) + 0.04f;
-        *(f32 *)(quad + 0x10) = *(f32 *)(label + 0x24) - 0.08f;
-        *(f32 *)(quad + 0x18) = *(f32 *)(label + 0x20) - 0.04f;
-        *(f32 *)(quad + 0x1C) = *(f32 *)(label + 0x24) + 0.08f;
-        *(f32 *)(quad + 0x24) = *(f32 *)(label + 0x20) + 0.04f;
-        *(f32 *)(quad + 0x28) = *(f32 *)(label + 0x24) + 0.08f;
-        buildScaleMat34((f32 (*)[3])mtx, 0.35664f, 0.14275f, 1.0f);
-        translateMat34((f32 (*)[3])mtx, zero, 0.083333336f, 2.41421f);
-        for (i = 0; (u32)i < 2; i++) {
-            faceFlags = 0x9E;
-            face = &label[i * 0x34 + 0xF0];
-            *(s16 *)(face + 0xE) = i * 4 + 1;
-            *(s16 *)(face + 0x10) = i * 4 + 3;
-            *(s16 *)(face + 0x12) = i * 4 + 2;
-            *(s32 *)(face + 0) = faceFlags;
-            *(s32 *)(face + 4) = 0x0D0C9005;
-            *(f32 *)(face + 8) = 0.0f; // matching artifact: dead store, overwritten on the next line
-            *(s32 *)(face + 8) = 0;
-            *(s16 *)(face + 0xC) = i * 4;
-            *(s32 *)(face + 0) &= ~0x14;
-            *(struct rgba *)(face + 0x30) = mainMenuGreyColor;
-            *(struct rgba *)(face + 0x2C) = *(struct rgba *)(face + 0x30);
-            *(struct rgba *)(face + 0x28) = *(struct rgba *)(face + 0x2C);
-            *(struct rgba *)(face + 0x24) = *(struct rgba *)(face + 0x28);
-        }
-        n++;
-    } while (n < 0xE);
+    }
     return labels;
 }
 
-void buildControllerButtonLabels(u8 *labels, u8 setting) {
+void buildControllerButtonLabels(struct ControllerLabel *labels, u8 setting) {
     s32 usedActions[14];
     u32 i;
     s32 *p;
-    u8 *q;
-    u8 *labelBase;
+    struct ControllerLabel *q;
+    struct ControllerLabel *labelBase;
     u16 *buttons;
     u32 n;
     u16 action;
@@ -3978,8 +4006,8 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
     p = usedActions;
     do {
         *p = 0;
-        *labels = 0;
-        labels += 0x1B8;
+        labels->text[0] = 0;
+        labels++;
         i++;
         p++;
     } while (i < 14);
@@ -4007,7 +4035,7 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
         if (actionBit & *used) {
             continue;
         }
-        text = (char *)(labelBase + labelIdx * 0x1B8);
+        text = labelBase[labelIdx].text;
         len = strlen(text);
         if (len != 0) {
             text[len] = '/';
@@ -4023,10 +4051,10 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
     i = 0;
     do {
         id = i;
-        q = labelBase + i * 0x1B8;
-        labelX = *(f32 *)(q + 0x30);
-        labelY = *(f32 *)(q + 0x34) + 16.0f;
-        setFontText(8, (char *)q, id, (s16)(s32)labelX, (s16)(s32)labelY);
+        q = &labelBase[i];
+        labelX = q->textX;
+        labelY = q->textY + 16.0f;
+        setFontText(8, q->text, id, (s16)(s32)labelX, (s16)(s32)labelY);
         setFontTextColor(8, id, &mainMenuGreyColor);
         setFontTextAlpha(8, id, 0);
         scaleFontTextAboutCenter(8, id, 1.0f);
@@ -4065,56 +4093,39 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
     setTextLayout(2, 0x200, 0);
 }
 
-void drawControllerLabelLines(void **list, u8 *labels, f32 fade) {
+void drawControllerLabelLines(void **list, struct ControllerLabel *labels, f32 fade) {
     u8 lineAlpha;
     u8 boxAlpha;
     u32 i;
-    u8 *label;
-    u8 *face;
-    u8 *link;
-    void *head;
+    u32 k;
+    struct ControllerLabel *label;
+    struct meshdef0_inner *head;
 
-    if (fade > 0.05f) {
-        if (fade < 1.0f) {
-            lineAlpha = (u32)(quadraticEaseInOut(fade) * 0.35f * 255.0f);
-            boxAlpha = (u32)(quadraticEaseInOut(fade) * 0.65f * 255.0f);
-            i = 0;
-            do {
-                label = labels + i * 0x1B8;
-                face = label + 0x124;
-                face[0x33] = lineAlpha;
-                face[0x2F] = lineAlpha;
-                face[0x2B] = lineAlpha;
-                face[0x27] = lineAlpha;
-                face = label + 0xF0;
-                face[0x33] = boxAlpha;
-                face[0x2F] = boxAlpha;
-                face[0x2B] = boxAlpha;
-                face[0x27] = boxAlpha;
-                if ((gFrameCounter + i) & 1) {
-                    *(u32 *)(label + 0x90) |= 0x20;
-                }
-                i++;
-            } while (i < 0xE);
+    if (fade > 0.05f && fade < 1.0f) {
+        lineAlpha = (u32)(quadraticEaseInOut(fade) * 0.35f * 255.0f);
+        boxAlpha = (u32)(quadraticEaseInOut(fade) * 0.65f * 255.0f);
+        for (i = 0; i < 14; i++) {
+            label = &labels[i];
+            for (k = 0; k < 4; k++) {
+                label->faces[1].color[k].a = lineAlpha;
+                label->faces[0].color[k].a = boxAlpha;
+            }
+            if ((gFrameCounter + i) & 1) {
+                label->mesh.flags |= 0x20;
+            }
         }
     }
-    i = 0;
     if (fade > 0.05f) {
-        do {
-            label = labels + i * 0x1B8;
+        for (i = 0; i < 14; i++) {
+            label = &labels[i];
             head = *list;
-            link = label + 0x38;
-            *(void **)(label + 0x38) = head;
-            if (head != 0) {
-                *(u8 **)((u8 *)head + 4) = link;
-                *(s32 *)(link + 4) = 0;
-                *list = link;
-            } else {
-                *(s32 *)(link + 4) = 0;
-                *list = link;
+            label->node.next_meshdef0_pointer = (struct meshdef0 *)head;
+            label->node.prev_meshdef0_pointer = NULL;
+            if (head != NULL) {
+                head->prev_meshdef0_pointer = (struct meshdef0 *)&label->node;
             }
-            i++;
-        } while (i < 0xE);
+            *list = &label->node;
+        }
     }
     setFontTextAlpha(8, 0, (u8)(u32)(fade * 254.0f));
 }

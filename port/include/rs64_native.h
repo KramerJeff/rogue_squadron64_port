@@ -18,6 +18,7 @@ unsigned char *rs64_rdram_base(void);
 unsigned char *rs64_rdram_end(void);
 void *rs64_low_alloc(unsigned int size);
 void rs64_milestone(const char *name);
+void rs64_panel_request_open(void);
 void rs64_frame_sent(void);
 void rs64_frame_note(int frame, const float *pos);
 void rs64_mission_result_note(int result);

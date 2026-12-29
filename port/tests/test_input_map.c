@@ -450,9 +450,10 @@ TEST(look_button_is_swallowed_by_the_panel) {
     map(&in);
     check(rs64_panel_open(), "the panel is open");
     check(!tap_look(RS64_PAD_Y), "Y does nothing with the panel open");
-    if (rs64_panel_page() != RS64_PANEL_PAGE_CONTROLS) {
+    while (rs64_panel_page() != RS64_PANEL_CONTROLS) {
         tap_look(RS64_PAD_RB);
     }
+    tap_look(RS64_PAD_DPAD_DOWN);
     tap_look(RS64_PAD_A);
     check(rs64_panel_capturing(), "the first row waits for a button");
     check(!tap_look(RS64_PAD_Y), "Y is only the new binding");

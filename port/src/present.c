@@ -502,25 +502,19 @@ static void window_events(void) {
 }
 
 static void panel_tick(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open()) {
         return;
     }
-    rs64_input_state(&s);
-    rs64_panel_input(&s);
+    rs64_input_panel();
     window_present(0);
 }
 
 static void idle_frame(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open() && now_ns() < next_idle_ns) {
         return;
     }
     if (rs64_panel_open()) {
-        rs64_input_state(&s);
-        rs64_panel_input(&s);
+        rs64_input_panel();
     }
     if (!window_present(0)) {
         next_idle_ns = now_ns() + DISPLAY_PERIOD_NS;

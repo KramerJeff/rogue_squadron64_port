@@ -37,7 +37,6 @@ Known and not fixed. Line numbers drift; search by function name.
 | Issue | Where | Seen | Found |
 |---|---|---|---|
 | Signal 11 between `hangar_launch` and `mission_start` at 16:9, on a thread Mesa started. Seen in a CTest run of a results-screen test on an unmerged branch; not seen again in 30 runs with and without that branch's change. Cause unknown. | results-screen test at 16:9 | test | 2026-12-22 |
-| The controller settings screen may crash when opened: `allocControllerLabelLines` and `drawControllerLabelLines` build a node, a mesh and faces by hand at N64 offsets (label + 0x38 node, + 0x48 and 0x84 meshdef1, + 0x54 matrix, faces at 0xE0 and 0xF0, stride 0x1B8). Left because it is not on the way to a level. The raw offsets are still in the code (checked 2026-12-23). | `src/menu_overlay/menu_screens.c` | code | `port/boot_fixes.md`, "The demo reaches a stable mission frame (Task 6)"; `port/decisions.md`, 3d Task 4 |
 | If a host mapping's address, cut to 32 bits, falls inside the game arena, `rs64` warns at start. A truncated host pointer there writes game memory instead of faulting, so odd arena corruption on a run that printed the warning may be such a pointer; a rerun gets a new layout. The command-line `rs64` on the Thor printed the warning for two heap mappings (2026-12-19). | `port/src/main.c`, the arena | game | `port/boot_fixes.md`, "Known gaps"; `port/thor_app.md`, "Cutscene speech" |
 
 ### Wrong picture
@@ -349,6 +348,8 @@ picture".
 | 186 | Corellia's painted night light looks right in flight (New buildings). Only still pictures were looked at, on the desktop | Fly over the city in level 3 at REMASTER | Walls or windows look too bright or too dark beside the ground, or windows shimmer far away |
 | 187 | Taloraan's new models look right in flight and keep the frame rate at the longest draw distance (New buildings). The level grows from about 14,600 triangles to 93,900, and only still pictures were looked at, on the desktop | Fly level 10 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, models too bright or dark beside the ships, or a turret's gun that does not follow its aim |
 | 188 | Gerrard V's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,500 triangles to 92,000, and only still pictures were looked at, on the desktop | Fly level 4 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or gun turrets that float above or sink into a roof |
+| 189 | In the settings drawer the smallest text reads well on the Thor, the preview after a change does not disturb a flight, and pausing and resuming that fast makes no sound (Settings drawer and profiles). Seen on the desktop only | The owner's check in `port/thor_app.md`, "Settings drawer and profiles" | text too small; a craft that has moved too far; a click or a stutter at each change |
+| 190 | Remaster keeps the frame rate on every level of the Thor with 4x anti-aliasing, REAL water and the longest draw distance (Settings drawer and profiles). Not measured, by the owner's choice | Frame times while flying at Remaster, above all levels 2, 3, 4 and 15 | a flight below 60 |
 
 ### Tables
 
@@ -419,6 +420,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | SUPERSAMPLING off and on with ANTI-ALIASING at OFF, 2X and 4X: thin struts, the HUD, and frame times | "Supersampling" | 169, 170 |
 | TEXTURE FILTER at N64 and SHARP on levels 0, 12 and 3's opening | "Texture filter" | 160 |
 | The medal page: RB in flight and in the pause menu, the fade to the logo, MEDAL PAGE off and on | "Medal page" | 165 |
+| The settings drawer on the Thor: text size, profiles, the two ENHANCEMENTS rows and the preview | "Settings drawer and profiles" | 189 |
 | The LOOK page's steps. The owner saw the page on 2026-12-22 (build aa5a8022); the steps were not reported one by one. | "Look" | |
 | Colour grading and LOOK TOGGLE (Y) on levels 0 to 18 and 20, in flight, the pause menu and a cutscene | "Look" | 166 |
 | WATER at N64, SMOOTH and REAL, and WATER SHINE, on levels 2, 3, 4 and 15 | "Look" | 171 |

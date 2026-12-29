@@ -32,6 +32,7 @@ RS64_ZERO_STUB(initSpeechSubsystem);
 RS64_ZERO_STUB(initWaterSprayEffectAndSfx);
 RS64_ZERO_STUB(insertFontTextElements);
 RS64_ZERO_STUB(insertLookupEntry);
+RS64_ZERO_STUB(isViModeTypePal);
 RS64_ZERO_STUB(loadBackdropTextureContext);
 RS64_ZERO_STUB(loadFont);
 RS64_ZERO_STUB(loadNamedTextureDescriptor);
@@ -237,4 +238,24 @@ TEST(concert_hall_song_name_is_written_to_a_buffer) {
     check(__builtin_strcmp(view->text[1], concertHallSongs[1].name) == 0, "the middle row shows the song's name");
     __builtin_memset(view->text[1], 'A', 29);
     check(view->text[1][28] == 'A', "the row's text can be written over by the next song");
+}
+
+static int enhancements_row(const struct MenuView *view) {
+    int i;
+    for (i = 0; i < view->count; i++) {
+        if (view->kind[i] == 0x1E && __builtin_strcmp(view->text[i], "ENHANCEMENTS") == 0 && (view->activeRows >> i & 1)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+TEST(options_has_a_row_for_the_drawer) {
+    gGameSettings.cheatCodeFlags[0] = 0;
+    check(enhancements_row(setupMenuData(2, 0, 0)) == 3, "the fourth row of Options");
+    check(enhancements_row(setupMenuData(3, 0, 0)) == -1, "not in Game settings");
+    gGameSettings.cheatCodeFlags[0] = 0x180000;
+    check(enhancements_row(setupMenuData(2, 0, 0)) == -1, "a cheat fills Options up");
+    check(enhancements_row(setupMenuData(3, 0, 0)) >= 0, "so it moves to Game settings");
+    gGameSettings.cheatCodeFlags[0] = 0;
 }
