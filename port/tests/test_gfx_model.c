@@ -420,6 +420,32 @@ TEST(a_painted_model_takes_white_light_and_no_tint) {
     rs64_model_remove(number);
 }
 
+TEST(a_ship_takes_white_light_scaled_by_the_level) {
+    Rs64ModelGroup part = shape.groups[0];
+    Rs64ModelShape ship = shape;
+    u32 number;
+
+    part.level = 0;
+    part.tinted = 1;
+    ship.groups = &part;
+    ship.group_count = 1;
+    number = rs64_model_add(&ship);
+    begin();
+    cmd(&at, RS64_WHOLE_MARK, number);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.model_count == 1);
+    if (frame.model_count == 1) {
+        const Rs64ModelLighting *l = &frame.models[0].lighting;
+        CHECK(l->lit == 2 && l->ambient[0] > 0.5f);
+        CHECK(near(l->ambient[1], l->ambient[0] * 0.4, 0.001) && near(l->ambient[2], l->ambient[0] * 0.2, 0.001));
+        CHECK(near(l->light[0].colour[2], l->light[0].colour[0] * 0.2, 0.001));
+    }
+    rs64_model_remove(number);
+}
+
 TEST(a_whole_model_is_solid_over_a_see_through_card) {
     begin();
     gDPSetRenderMode(at++, G_RM_ZB_XLU_SURF, G_RM_ZB_XLU_SURF2);

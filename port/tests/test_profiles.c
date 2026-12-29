@@ -66,6 +66,7 @@ TEST(remaster_has_the_owners_values) {
     check(rs64_look_value(RS64_SET_LOOK_SKY) == RS64_SKY_REAL, "sky");
     check(rs64_look_value(RS64_SET_LOOK_LAND) == RS64_LAND_DETAIL, "terrain");
     check(rs64_look_value(RS64_SET_LOOK_BUILDINGS) == 1, "buildings");
+    check(rs64_look_value(RS64_SET_LOOK_SHIPS) == 1, "ships");
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "medal page");
     check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "logo");
 }

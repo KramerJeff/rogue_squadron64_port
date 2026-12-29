@@ -1,0 +1,271 @@
+import hashlib
+import json
+import multiprocessing
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+PARTS = ROOT / "build/ships/game"
+OUT = ROOT / "port/data/new_ships.bin"
+sys.path.insert(0, str(ROOT / "tools/port/new_buildings"))
+
+MAGIC = 0x31425352
+TINTED = 0x400
+SIDE = 2048
+LEVELS = 6
+PADDING = 16
+STEP = 32
+SHEET_STEPS = 16384
+CREVICE = 0.75
+CHROME = ((0.0, 0.10), (0.42, 0.16), (0.5, 0.34), (0.56, 0.95), (0.75, 0.80), (1.0, 0.62))
+MODELS = {
+    "xwing.body": ("xwing", ("body",)), "xwing.wing_a": ("xwing", ("wings_a",)), "xwing.wing_b": ("xwing", ("wings_b",)),
+    "awing.body": ("awing", ("body",)), "awing.fin_r": ("awing", ("part_4",)), "awing.fin_l": ("awing", ("part_6",)),
+    "awing.gun_r": ("awing", ("part_7",)), "awing.gun_l": ("awing", ("part_8",)), "awing.whole": ("awing", ("body", "part_4", "part_6")),
+    "ywing.body": ("ywing", ("body",)), "ywing.turret": ("ywing", ("part1",)),
+    "vwing.body": ("vwing", ("body",)), "vwing.flap_r": ("vwing", ("part_1",)), "vwing.flap_l": ("vwing", ("part_2",)),
+    "speeder.body": ("snowspeeder", ("body",)), "speeder.cover_r": ("snowspeeder", ("part_1",)), "speeder.cover_l": ("snowspeeder", ("part_2",)),
+    "speeder.brake_r": ("snowspeeder", ("part_3",)), "speeder.brake_l": ("snowspeeder", ("part_4",)),
+    "speeder.whole": ("snowspeeder", ("body", "part_1", "part_2", "part_3", "part_4")),
+    "falcon.body": ("falcon", ("body",)), "falcon.low": ("falcon", ("part1",)), "falcon.low_gun": ("falcon", ("part2",)),
+    "falcon.high": ("falcon", ("part3",)), "falcon.high_gun": ("falcon", ("part4",)),
+    "falcon.low_all": ("falcon", ("part1", "part2")), "falcon.high_all": ("falcon", ("part3", "part4")),
+    "t16.body": ("t16", ("body",)),
+    "naboo.body": ("koelsch", ("body",)), "naboo.flap_r": ("koelsch", ("part_1",)), "naboo.flap_l": ("koelsch", ("part_2",)),
+    "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
+}
+BRIGHTNESS = {"xwing": 0.83, "awing": 0.63, "ywing": 0.77, "snowspeeder": 0.86, "falcon": 0.64, "tiefighter": 0.60, "tiebomber": 0.70,
+              "tieinter": 0.57, "koelsch": 0.65, "t16": 0.65, "vwing": 0.84}
+TILTS = {
+    "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
+    "speeder.cover_l": ((0.9759, -0.021858, -0.021329, 0.216071), (5.687994, -1.385453, -5.205442), (0, 0, 0)),
+    "naboo.flap_r": ((0.995965, 0.053038, -0.053355, 0.048925), (4.632316, -0.643205, 4.76769), (4.632316, -0.643205, 4.76769)),
+    "naboo.flap_l": ((0.996873, 0.032482, 0.05389, -0.047801), (-4.632316, -0.643205, 4.76769), (-4.632316, -0.643205, 4.76769)),
+}
+VERTEX = np.dtype([("place", "<i2", 3), ("normal", "i1", 4), ("st", "<i2", 2), ("colour", "u1", 4)])
+
+
+def directions(count):
+    height = np.sqrt((np.arange(count) + 0.5) / count)
+    around = np.arange(count) * 2.399963
+    flat = np.sqrt(1 - height ** 2)
+    return np.stack([flat * np.cos(around), flat * np.sin(around), height], -1)
+
+
+def to_srgb(linear):
+    linear = np.clip(np.asarray(linear, float), 0, 1)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.maximum(linear, 1e-9) ** (1 / 2.4) - 0.055)
+
+
+def shelves(sizes, side):
+    places, x, y, tall = {}, 0, 0, 0
+    for name, (width, height) in sorted(sizes.items(), key=lambda s: (-s[1][1], s[0])):
+        if width > side:
+            return None
+        if x + width > side:
+            x, y, tall = 0, y + tall, 0
+        places[name] = (x, y)
+        x, tall = x + width, max(tall, height)
+    return places if y + tall <= side else None
+
+
+def cells(areas, side):
+    scale = 1.0
+    while True:
+        sizes = {n: tuple(-(-int(np.ceil(v * scale) + 2 * PADDING) // STEP) * STEP for v in size) for n, size in areas.items()}
+        places = shelves(sizes, side)
+        if places:
+            return {n: (*places[n], *sizes[n]) for n in areas}, scale
+        scale *= 0.98
+
+
+def shrunk(picture, area, width, height):
+    from PIL import Image
+    tall, wide = picture.shape[:2]
+    left, top = np.floor(np.array(area[:2]) * (wide, tall)).astype(int)
+    right, low = np.ceil(np.array(area[2:]) * (wide, tall)).astype(int)
+    part = picture[np.arange(top, low) % tall][:, np.arange(left, right) % wide]
+    box = (area[0] * wide - left, area[1] * tall - top, area[2] * wide - left, area[3] * tall - top)
+    small = Image.fromarray(part).resize((width - 2 * PADDING, height - 2 * PADDING), Image.BOX if width > part.shape[1] else Image.LANCZOS, box=box)
+    return np.pad(np.asarray(small), ((PADDING, PADDING), (PADDING, PADDING), (0, 0)), "edge")
+
+
+def picture_of(material):
+    return material["pictures"].get("colour")
+
+
+def used_areas(parts, arrays):
+    areas = {}
+    for name, part in parts.items():
+        for number, start, count in part["groups"]:
+            path = picture_of(part["materials"][number])
+            if path:
+                sheet = arrays[name]["sheet"][start * 3:(start + count) * 3]
+                low, high = sheet.min(0), sheet.max(0)
+                old = areas.get(path, (*low, *high))
+                areas[path] = (*np.minimum(old[:2], low), *np.maximum(old[2:], high))
+    return areas
+
+
+def from_the_top(arrays):
+    out = {}
+    for name in arrays:
+        out[name] = arrays[name].copy()
+        if not name.endswith("_open"):
+            out[name]["sheet"][:, 1] = 1 - out[name]["sheet"][:, 1]
+    return out
+
+
+def corners(name, part, rows, seen, atlas, brightness):
+    keep, sheets, colours = [], [], []
+    for number, start, count in part["groups"]:
+        material, here = part["materials"][number], slice(start * 3, (start + count) * 3)
+        if material["clear"] < 1:
+            continue
+        shade = 1 - CREVICE * (1 - seen[here])
+        path = picture_of(material)
+        if path:
+            x, y, width, height, area = atlas[path]
+            along = (rows["sheet"][here] - area[:2]) / np.maximum(np.subtract(area[2:], area[:2]), 1e-6)
+            sheet = (np.array([x, y]) + PADDING + along * (width - 2 * PADDING, height - 2 * PADDING)) / SIDE
+            colour = np.ones((count * 3, 3))
+        else:
+            x, y, width, height, _ = atlas["white"]
+            sheet = np.tile([(x + width / 2) / SIDE, (y + height / 2) / SIDE], (count * 3, 1))
+            colour = np.tile(to_srgb(np.array(material["colour"]) * (1 + material["glow"])), (count * 3, 1))
+        if material["chrome"]:
+            up = rows["way"][here][:, 2] / 254.0 + 0.5
+            colour = colour * np.interp(up, *zip(*CHROME))[:, None]
+        if material["glow"]:
+            shade = np.ones_like(shade)
+        keep.append(np.arange(here.start, here.stop))
+        sheets.append(sheet)
+        colours.append(colour * shade[:, None] * brightness)
+    keep = np.concatenate(keep)
+    return keep, np.concatenate(sheets), np.concatenate(colours)
+
+
+def turn_of(quaternion):
+    w, x, y, z = np.array(quaternion) / np.linalg.norm(quaternion)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+
+def in_game(rows):
+    return rows[:, [0, 2, 1]] * [1, -1, 1]
+
+
+def untilted(name, places, ways):
+    if name not in TILTS:
+        return places, ways
+    quaternion, there, here = TILTS[name]
+    turn = turn_of(quaternion)
+    return (places - there) @ turn + here, ways @ turn
+
+
+def packed(places, ways, sheets, colours, steps):
+    out = np.zeros(len(places), VERTEX)
+    out["place"] = np.rint(places * steps)
+    ways = ways / np.maximum(np.linalg.norm(ways, axis=1), 1e-6)[:, None]
+    out["normal"][:, :3] = np.rint(ways * 127)
+    out["st"] = np.rint(sheets * SHEET_STEPS)
+    out["colour"][:, :3] = np.rint(np.clip(colours, 0, 1) * 255)
+    out["colour"][:, 3] = 255
+    return out
+
+
+def steps_for(places):
+    return next(n for n in (2048, 1024, 512, 256) if np.abs(places).max() * n < 32000)
+
+
+def ship(name):
+    from PIL import Image
+    parts = json.loads((PARTS / f"{name}.json").read_text())
+    arrays = from_the_top(np.load(PARTS / f"{name}.npz"))
+    areas = used_areas(parts, arrays)
+    pictures = {path: np.asarray(Image.open(ROOT / path).convert("RGB")) for path in areas}
+    sizes = {p: ((a[2] - a[0]) * pictures[p].shape[1], (a[3] - a[1]) * pictures[p].shape[0]) for p, a in areas.items()}
+    spots, scale = cells({**sizes, "white": (1, 1)}, SIDE)
+    page = np.full((SIDE, SIDE, 3), 255, np.uint8)
+    for path, area in areas.items():
+        x, y, width, height = spots[path]
+        page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
+    atlas = {path: (*spots[path], areas.get(path)) for path in spots}
+    models = {}
+    for model, (source, wanted) in MODELS.items():
+        if source != name:
+            continue
+        found = []
+        for part in wanted:
+            rows = arrays[part]
+            keep, sheets, colours = corners(part, parts[part], rows, arrays[part + "_open"], atlas, BRIGHTNESS[name])
+            found.append((rows["place"][keep], rows["way"][keep][:, :3].astype(float), sheets, colours))
+        places, ways, sheets, colours = (np.concatenate(v) for v in zip(*found))
+        places, ways = untilted(model, in_game(places), in_game(ways))
+        steps = steps_for(places)
+        vertices, indices = np.unique(packed(places, ways, sheets, colours, steps), return_inverse=True)
+        assert len(vertices) <= 65536, (model, len(vertices))
+        models[model] = (vertices, indices.reshape(-1).astype("<u2"), steps)
+    return page, scale, models
+
+
+def strips(page):
+    from PIL import Image
+    out = []
+    for level in range(LEVELS):
+        size = SIDE >> level
+        small = np.asarray(Image.fromarray(page).resize((size, size), Image.BOX))
+        out.extend(small[y:y + 64] for y in range(0, size, 64))
+    return out
+
+
+def encoded(strip):
+    import etc1
+    return etc1.encode(strip)
+
+
+def written(pages, models):
+    head = 12 + 16 * len(pages) + (44 + 16) * len(models)
+    table, body = struct.pack("<3I", MAGIC, len(pages), len(models)), bytearray()
+
+    def put(data):
+        at = head + len(body)
+        body.extend(data + bytes(-len(data) % 4))
+        return at
+
+    for data in pages:
+        table += struct.pack("<2H3I", SIDE, SIDE, LEVELS, put(data), len(data))
+    for name, (page, vertices, indices, steps) in models.items():
+        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()), 0, steps, 1)
+        table += struct.pack("<4I", 0, len(indices), TINTED, page + 1)
+    assert len(table) == head
+    return table + bytes(body)
+
+
+def main():
+    from PIL import Image
+    names = list(dict.fromkeys(source for source, _ in MODELS.values()))
+    with multiprocessing.Pool(8) as pool:
+        made = pool.map(ship, names, 1)
+        kept = [PARTS / f"{name}_{hashlib.sha1(page.tobytes()).hexdigest()[:16]}.etc1" for name, (page, _, _) in zip(names, made)]
+        fresh = {path: strips(page) for path, (page, _, _) in zip(kept, made) if not path.exists()}
+        data = iter(pool.map(encoded, [s for page in fresh.values() for s in page], 4))
+    for path, page in fresh.items():
+        path.write_bytes(b"".join(next(data) for _ in page))
+    pages = [path.read_bytes() for path in kept]
+    models = {n: (names.index(MODELS[n][0]), *made[names.index(MODELS[n][0])][2][n]) for n in MODELS}
+    for name, (page, scale, _) in zip(names, made):
+        print(name, "paint at", round(scale, 2))
+        Image.fromarray(page).save(PARTS / f"{name}_page.png")
+    for name, (_, vertices, indices, steps) in models.items():
+        print(name, len(indices) // 3, "triangles", len(vertices), "corners", steps)
+    OUT.write_bytes(written(pages, models))
+    print(OUT.stat().st_size, "bytes")
+
+
+if __name__ == "__main__":
+    main()

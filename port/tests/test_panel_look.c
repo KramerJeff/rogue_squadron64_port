@@ -53,15 +53,15 @@ static void go(const char *label) {
     }
 }
 
-TEST(eight_rows_follow_the_profile) {
+TEST(nine_rows_follow_the_profile) {
     static const char *const labels[] = {"Glow", "Colour grading", "Water", "Water shine", "Sun shadows", "Sky",
-                                         "Terrain", "New buildings"};
-    static const char *const n64[] = {"Off", "Off", "N64", "Medium", "Off", "N64", "N64", "Off"};
-    static const char *const remaster[] = {"Soft", "On", "Real", "Medium", "All", "Real", "Detail", "On"};
+                                         "Terrain", "New buildings", "New ships"};
+    static const char *const n64[] = {"Off", "Off", "N64", "Medium", "Off", "N64", "N64", "Off", "Off"};
+    static const char *const remaster[] = {"Soft", "On", "Real", "Medium", "All", "Real", "Detail", "On", "On"};
     int i;
     open_look();
     rs64_panel_view(&view);
-    check(view.count == 8, "eight rows");
+    check(view.count == 9, "nine rows");
     for (i = 0; i < 8; i++) {
         checkf(row(labels[i]) == i && shows(labels[i], n64[i]), "%s at N64", labels[i]);
     }

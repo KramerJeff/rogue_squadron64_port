@@ -159,6 +159,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_buildings_night` | The same for the city in view at the start of level 3 |
 | `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |
 | `look_buildings_dusk` | The same for the city in view at the start of level 4 |
+| `look_ships`, `look_ships_wingmen`, `look_ships_lava` | NEW SHIPS changes the ships in view on levels 0, 12 and 13, and little else |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
 | `golden_*` | Golden images (below) |

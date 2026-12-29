@@ -338,7 +338,7 @@ static void house_frame(int on) {
     last = gPassOrderedDrawStart[1].orderedEnd++;
     gOrderedDrawDl[last].dl = (u32)(uintptr_t)(faces.displayList + 1);
     gOrderedDrawDl[last].mtx = 0;
-    gOrderedDrawDl[last].node = (u32)(uintptr_t)&house_node;
+    gOrderedDrawDl[last].node = (uintptr_t)&house_node;
     memset(entry, 0, sizeof(*entry));
     entry->dl = faces.displayList + 1;
     entry->node = (void *)&house_node;
@@ -346,6 +346,10 @@ static void house_frame(int on) {
     beginFrameDLChunk();
     gRenderPassBuckets[1].meshBuckets[0] = NULL;
     gLevelTerrain.lights[0] = NULL;
+}
+
+TEST(the_draw_list_keeps_whole_addresses) {
+    check(sizeof(gOrderedDrawDl[0].node) == sizeof(void *), "a mesh inside the program needs all of its address");
 }
 
 TEST(new_buildings_wrap_their_faces) {

@@ -264,8 +264,8 @@ maps and shadows.
 - An effect reads `rs64_look_value`, never `rs64_settings_get`: it gives 0 at N64, the table's value at REMASTER and
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
-  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun`, `look_sky`, `look_land` and
-  `look_buildings`.
+  BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun`, `look_sky`, `look_land`,
+  `look_buildings` and `look_ships`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -676,17 +676,46 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## Replacement ship models
 
-**Status: idea only; prototypes exist; no code.**
+**Status: all nine player ships, the TIE fighter and the TIE bomber are modelled
+and in the game behind NEW SHIPS since 2026-12-29: see
+[`port/architecture.md`](port/architecture.md), "New ships".** The
+Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 
-**Reminder for the owner: you said on 2026-12-21 that you want to make changes to these ship models. They are not
-approved as final. Nobody should build model loading for them, or use them in the game, before you have said what
-to change.** Whoever picks this up asks the owner first.
+**The first prototypes of 2026-12-21 are rejected (owner, 2026-12-28: "Don't use the prototypes, they're bad").** Nobody
+reuses their shapes or paint.
 
-- **What they are:** first-draft models of the X-wing, A-wing, Y-wing and snowspeeder, made for mock-ups after the
-  owner found the game's ships too blocky. The owner has not said which changes they want.
-- **Where they are:** not in the repository. On 2026-12-23 they were uncommitted files in the worktree
-  `.claude/worktrees/merge-ayn-thor-port-simplify-e46019/prototypes/ships` (`xwing.glb`, `awing.glb`, `ywing.glb`,
-  `snowspeeder.glb`, a `README.md`, `pictures/` and `source/`). Move or commit them before that worktree is removed.
+**Ships follow the films (owner, 2026-12-28: "use the movies as a reference and don't make up random stuff").** Shapes
+and markings are copied from photos of one film model per ship. Detail may be cut in a later pass.
+
+| Ship | Copied from | Triangles |
+|---|---|---|
+| X-wing | ILM's 1977 [Red Two](https://www.ilm.com/how-to-build-an-x-wing-star-wars-model-50-ilm/); belly from [Blue 12](https://modelermagic.com/blue-12-x-wing-studio-model/) | 23,538 |
+| A-wing | ILM's red-striped [Return of the Jedi model](https://starshipmodeler.com/starwars/md_A-wing_05.jpg) | 23,477 |
+| Y-wing | ILM's 1977 Gold Leader (Heritage Auctions photos) | 23,981 |
+| Snowspeeder | ILM's [orange-striped Empire model](https://modelermagic.com/rebel-snowspeeder-studio-model-redorange-striped/) | 23,676 |
+| TIE fighter | ILM's [original film model](https://www.theforce.net/swtc/Pix/Xbradford/TIE_Fighter_wing.jpg) | 23,536 |
+| TIE bomber | ILM's [Empire Strikes Back model](https://www.theforce.net/swtc/Pix/Xsydney/tieb/P1010072.JPG); its bomb chute sits where the game drops bombs, further forward than on the film model | 21,700 |
+| TIE interceptor (`tieinter`) | ILM's [Return of the Jedi model](https://www.theforce.net/swtc/exhibit/tie.html) | 23,980 |
+| Falcon | ILM's 1977 five-foot model; many seams from plans of a kit that copies it | 39,970 |
+| Naboo starfighter (`koelsch`) | the full-size [Phantom Menace prop](https://www.starshipmodeler.com/starwars/smith_sw3.cfm) | 19,397 |
+| T-16 | the [model Luke holds](https://modelermagic.com/t-16-skyhopper-studio-model/); engine bay and underside from a replica | 23,962 |
+| V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |
+
+- **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
+  builds the model in Blender, `show.py` renders it, `today.py` renders the original and `facts.py` prints its size,
+  parts and attach points. `compare_export.py` (Blender) then `compare_page.py` make a page with the original and the new
+  ship side by side in 3D. Its `BRIGHTNESS` numbers darken the paint until the brightest quarter of each ship matches the
+  original (measured under the page's light, not the game's); the owner has not settled them. `test_<ship>.py` runs inside Blender. Output goes to `build/ships/`, which git ignores,
+  because the pictures of today show the original game's art.
+- **What every ship keeps:** the original's size, moving parts, laser and engine points. The engine flames and glows
+  (`eng_*`, `glw_*`) are not modelled: the game must go on drawing them.
+- **Known gaps:** the moving parts sit right at rest in the game; the owner has not flown them yet. The Naboo starfighter's chrome is painted
+  light and dark by the way it faces, with no true reflection. Nothing gets simpler with distance. The T-16's nose guns stand on small invented mounts, to reach the game's laser points.
+- **Checks:** `show.py` with an output folder named `insides` paints inside-out faces magenta; check it before showing
+  a ship. A few stray pixels are left on most ships, and thin slivers on the Falcon.
+- **Triangles:** the original X-wing has 456. Nothing is timed on the Thor. No limit is known: a made-up mesh of
+  20,000 triangles added about 7 ms of `interpret` by today's path and nothing measurable as a stored model
+  ([`port/perf_baseline.md`](port/perf_baseline.md)). Lighting, moving parts and several ships at once were not in that test.
 - **What is not planned yet:** the remaster plan above has no item for replacing models. It keeps the game's meshes
   and changes only how they are lit and textured. Loading new models would need its own design: where the files
   live (a local pack, like textures), how a model replaces a HOB mesh without changing collision or game logic, and

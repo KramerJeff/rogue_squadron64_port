@@ -452,6 +452,31 @@ the eight Gerrard V buildings (level 4) from new models.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
 
+### New ships
+
+NEW SHIPS on the LOOK page (`look_ships`) draws the eleven ships of `tools/port/ships` in place of the originals: the nine
+craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the craft.
+
+- **The models** are in `port/data/new_ships.bin` (39 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+  buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
+  the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
+  draw.
+- **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
+  To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
+  it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
+  (<https://sketchfab.com/3d-models/star-wars-x-wing-rebel-flight-suit-rigged-efa36772d0984634ac6ed8a0e95f8d14>) by tegnemaskin
+  (<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>). Keep this credit
+  and `pilot/license.txt` wherever the models go.
+- **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
+  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
+  number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
+- **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
+  their node; `TILTS` in `game_pack.py` takes it out of the model.
+- **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
+  colour of the ship gives the tint, over an even white light (`TINTED` groups).
+- **Distance:** the full model is drawn at every distance.
+- **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
+
 ### Render size
 
 One render target at the picture's exact size. 3D and 2D are drawn into it in the game's own order and the window
@@ -652,6 +677,7 @@ command line overrides a setting for that run and is not written back.
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
+| `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 
