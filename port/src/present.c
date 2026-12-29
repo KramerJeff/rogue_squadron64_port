@@ -668,7 +668,7 @@ static void follow_look(void) {
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
-    rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS));
+    rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS) ? 1 + rs64_settings_get(RS64_SET_SHIP_DETAIL) : 0);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 

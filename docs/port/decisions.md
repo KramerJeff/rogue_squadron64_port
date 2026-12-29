@@ -1087,6 +1087,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 | 12 | 32,000 | 539,000 | 9.88 | 9.41 |
 | 15 | 38,000 | 307,000 | 10.70 | 10.72 |
 
+  The Thor raises and lowers its GPU clock with the load, so these times do not compare across a clock change: on level 12 it ran at
+  475 MHz with the ships and 401 without. At 401 the ships would take about 11.1 ms there. Levels 10 and 15 were not checked
+- **SHIP DETAIL, HIGH or LOW (owner, 2026-12-29):** HIGH is the start value. A MEDIUM with half the triangles was tried and dropped: it looks like
+  HIGH, saved 0.4 ms on level 2 and cost 6 MB. LOW costs 3 MB. GPU ms on level 2 at 401 MHz: originals 6.94, HIGH 8.18, LOW 7.31; on
+  level 12 at 401 MHz: 9.88, about 11.1 (worked out), 10.08. LOW was timed before the snowspeeder, Y-wing and TIE bomber got more
+  triangles - cost if wrong: `LEVELS`, `OWN` and `KEEP` in `detail.py`
+
 - **Engine glows stay the original's** - why: the game animates them with the throttle
 
 ## Windows build (2026-12-25)

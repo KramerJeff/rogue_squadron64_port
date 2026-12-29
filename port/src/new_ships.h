@@ -5,7 +5,7 @@
 
 struct object_entry;
 
-void rs64_ships_set(int on);
+void rs64_ships_set(int detail);
 int rs64_ships_on(void);
 void rs64_ships_loaded(const struct object_entry *objects, u32 count);
 void rs64_ships_forget(const void *from, unsigned int size);

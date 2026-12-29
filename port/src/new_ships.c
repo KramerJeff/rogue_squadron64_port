@@ -163,6 +163,18 @@ static u32 tint_of(const struct object_entry *object) {
     return tint;
 }
 
+static u32 model_of(const char *part) {
+    static const char marks[] = "\0l";
+    char name[RS64_BOOK_NAME] = {0};
+    size_t end = strlen(part);
+
+    memcpy(name, part, end);
+    if (end < sizeof(name)) {
+        name[end] = marks[rs64_ships_on() - 1];
+    }
+    return rs64_book_model(&book, rs64_book_find(&book, name), 1.0f);
+}
+
 int rs64_ship_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
@@ -177,7 +189,7 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
             continue;
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->object);
-        out[0] = rs64_book_model(&book, rs64_book_find(&book, l->part->model), 1.0f);
+        out[0] = model_of(l->part->model);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;
