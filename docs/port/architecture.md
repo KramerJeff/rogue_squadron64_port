@@ -817,6 +817,13 @@ switching an N64 off. Saves survive an update install.
 an EGL window surface on it and the present thread draws to both surfaces with SDL's one GL context. Losing either
 surface stops drawing to it. No second display means the N64's HUD on the top screen.
 
+**Fast cores** (`port/src/fast_cores.c`, Android app only). At start the app reads each core's top speed. Cores under
+three quarters of the fastest are slow; on the Thor that is cores 0 to 2. While the player flies, the game's threads, the
+display list thread and the present thread are kept on the others. In menus, cutscenes and the pause menu Android
+chooses, which saves power. The request is repeated once a second, because Android drops it when the app goes away and
+comes back. Equal cores, unreadable speeds or a refusal leave everything as Android has it. The desktop builds never
+start it.
+
 **Run log.** In the app, standard error goes to `files/logs/last_run.log`; the previous run's log is kept beside it
 (`port/src/run_log.c`).
 

@@ -1079,3 +1079,10 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Files (owner ruling):** a new one at each start, the last three kept, each with a size limit. A full file stops instead of rolling over — why: a log left ON would otherwise push out the older recordings by itself
 - **No texture time** — why: that stage starts and stops thousands of times a frame, and timing it would change what is measured
 - **Battery from Android's `BatteryManager`, on its own thread** — why: the call may take milliseconds, and the app is not known to be allowed to read `/sys/class/power_supply`
+
+## Fast cores (owner, 2026-12-25)
+
+- **The Android app keeps its main threads on the fast cores while flying** — why: a recording showed Android moving them to the slow ones, and the frame rate fell from 60 to about 30 — cost if wrong: more power for nothing
+- **Android only (owner ruling):** Windows and Linux choose the cores themselves — why: no recording shows the fault there
+- **Only in flight** — why: menus ran on the slow cores at 2.0 W with no trouble
+- **By speed, not by core number** — why: other devices number their cores differently

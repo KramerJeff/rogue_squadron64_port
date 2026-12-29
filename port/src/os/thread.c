@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "os_internal.h"
+#include "../fast_cores.h"
 #include "../perf.h"
 
 #define MAX_THREADS 64
@@ -485,6 +486,7 @@ static void *thread_main(void *p) {
     alt.ss_size = sizeof(host->alt_stack);
     alt.ss_flags = 0;
     sigaltstack(&alt, NULL);
+    rs64_fast_cores_join();
     pthread_mutex_lock(&big);
     if (host->killed) {
         free_host(host);

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../fast_cores.h"
 #include "os_internal.h"
 #include <PR/mbi.h>
 #include <PR/os_rdp.h>
@@ -47,6 +48,7 @@ static void run_hook(void (*hook)(OSTask *task), OSTask *task) {
 }
 
 static void *gfx_main(void *unused) {
+    rs64_fast_cores_join();
     for (;;) {
         void (*hook)(OSTask *task);
         OSTask task = take_task(&gfx_worker, &hook);
