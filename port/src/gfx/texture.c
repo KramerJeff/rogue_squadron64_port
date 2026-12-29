@@ -340,6 +340,9 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
     logical_dims[0] = tag_w != 0 ? tag_w : (meta.n64_width != 0 ? meta.n64_width : (u16)w);
     logical_dims[1] = tag_h != 0 ? tag_h : (meta.n64_height != 0 ? meta.n64_height : (u16)h);
     part = rs64_gfx_tmem_tag_part(t->tmem, NULL);
+    if (rs64_hd_pack_wide_art_only() && (part == NULL || !f->wide_art || meta.n64_width <= part->width)) {
+        return -1;
+    }
     if (part != NULL) {
         if (meta.n64_width < part->width || meta.n64_height != part->height) {
             return -1;

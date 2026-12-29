@@ -467,7 +467,7 @@ Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bou
 
 ## Menu art
 
-The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`). It works with HD TEXTURES on or off.
 
 ### Owner check (menu art)
 
@@ -477,6 +477,7 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and 
 2. Close the panel with B: the sides should be black and the middle unchanged.
 3. Change menu pages a few times: no lines should show in the wipe.
 4. Set WIDE again: the sides should come back.
+5. Turn HD TEXTURES off, close the app and start it again: the wide art should still show, and ORIGINAL should bring the game's own picture.
 
 ## Texture filter
 

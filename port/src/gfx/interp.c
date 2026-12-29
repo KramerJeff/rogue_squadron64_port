@@ -241,6 +241,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.draw.sunlit = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
+    f->wide_art = (u8)rs64_widescreen_wide_art();
     if (rs64_gfx_list_hook != NULL) {
         list = rs64_gfx_list_hook(list);
     }
