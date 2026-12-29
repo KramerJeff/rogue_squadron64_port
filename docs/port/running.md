@@ -207,10 +207,11 @@ Without `--save-dir` the save and settings live in memory for the run.
 
 ## HD texture packs
 
-A pack is used only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on for the run). It
-is looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
+A pack replaces the game's textures only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on
+for the run). With it off, only the pack's wide menu backdrops show, with WIDESCREEN on and MENU ART at WIDE. A pack is
+looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
 `<save-dir>/texture_packs`. A change to the setting takes effect at the next start. `rs64` prints
-`hd_pack: mounted <n> entries from <path>` or `hd_pack: none found`. The pack format and how to build one are in
+`hd_pack: mounted <n> entries from <path>` or, with HD TEXTURES on, `hd_pack: none found`. The pack format and how to build one are in
 [`hd_pack.md`](hd_pack.md).
 
 ## Useful runs

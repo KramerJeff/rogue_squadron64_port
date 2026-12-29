@@ -52,6 +52,8 @@ if(NOT ANDROID)
         ARGS -DNAME=backdrop_pack_title -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(backdrop_pack_original SCRIPT backdrop_pack.cmake TIMEOUT 1000 SKIP "SKIP: no ROM;SKIP: no EGL display"
         ARGS -DNAME=backdrop_pack_original -DORIGINAL=1 -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(backdrop_pack_hd_off SCRIPT backdrop_pack.cmake TIMEOUT 1000 SKIP "SKIP: no ROM;SKIP: no EGL display"
+        ARGS -DNAME=backdrop_pack_hd_off -DHD_OFF=1 -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(backdrop_pack_wipe SCRIPT backdrop_wipe.cmake TIMEOUT 600 LABEL menus
         SKIP "SKIP: no ROM;SKIP: no EGL display" ARGS -DNAME=backdrop_pack_wipe -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(backdrop_pack_wipe_original SCRIPT backdrop_wipe.cmake TIMEOUT 600 LABEL menus

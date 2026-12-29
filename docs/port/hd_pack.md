@@ -11,6 +11,10 @@ To use one, put the zip in `<save-dir>/texture_packs/` and turn HD TEXTURES on (
 With HD TEXTURES on, these full-screen pictures come from the pack at every WIDESCREEN setting, OFF included. This is
 intended; without a pack, or with HD TEXTURES off, WIDESCREEN OFF still shows the N64 pictures.
 
+With HD TEXTURES off, the wide backdrops still come from the pack when WIDESCREEN is on and MENU ART is WIDE. Nothing else
+in the pack is used: a backdrop that is no wider than the N64's, the bottom screen's logo and all other textures are the
+game's own.
+
 | Name in the pack (`data/backdrop/...`) | Screen | N64 size | Size that fills 16:9 | Size that fills the Thor at FILL (2400x1080) |
 |---|---|---|---|---|
 | `title`, `back1` to `back7` | title, main menu, results | 512x448 | 640x448 | 800x448 |
@@ -48,7 +52,8 @@ Menus and text do not move.
 The settings panel's GRAPHICS page has a row MENU ART (`menu_art=wide|original` in `settings.ini`). WIDE, the default,
 shows the wide art as above. ORIGINAL shows only the middle of each backdrop, the N64 picture's size, with black sides,
 as a pack without wide art does. It needs no restart; the first one or two frames after the panel closes can still show the
-old choice. It changes nothing with WIDESCREEN off, with HD TEXTURES off, without a pack, or for a picture that is not wide.
+old choice. It changes nothing with WIDESCREEN off, without a pack, or for a picture that is not wide.
+With HD TEXTURES off, ORIGINAL shows the game's own picture.
 
 ORIGINAL cuts the middle out of the picture and out of its smaller copies. An ASTC picture can be cut only on its 4-pixel
 blocks, and each smaller copy halves the side. So make each side a multiple of 32 pixels, better 64: at 4x scale that is
