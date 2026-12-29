@@ -167,6 +167,39 @@ TEST(each_part_is_one_draw_with_a_picture) {
     }
 }
 
+static u32 triangles_of(u32 model) {
+    const Rs64ModelShape *s = rs64_model_lock(model);
+    u32 count = s == NULL ? 0 : s->index_count / 3;
+
+    rs64_model_unlock();
+    return count;
+}
+
+TEST(low_detail_has_fewer_triangles_and_the_same_picture) {
+    int i;
+
+    for (i = 0; i < SHIPS; i++) {
+        u32 count[3] = {0};
+        u32 picture[3] = {0};
+        int level;
+
+        load(ships[i].name, ships[i].nodes, (int)strlen(ships[i].parts), 1);
+        for (level = 1; level <= 2; level++) {
+            u32 words[RS64_BUILDING_WORDS] = {0};
+            const Rs64ModelShape *s;
+
+            turn(level);
+            CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+            count[level] = triangles_of(words[0]);
+            s = rs64_model_lock(words[0]);
+            picture[level] = s == NULL ? 0 : s->groups[0].picture;
+            rs64_model_unlock();
+        }
+        checkf(count[2] > count[1] * 0.12f && count[2] < count[1] * 0.36f, "%s low has %u of %u", ships[i].name, count[2], count[1]);
+        checkf(picture[1] != 0 && picture[1] == picture[2], "%s has other pictures", ships[i].name);
+    }
+}
+
 TEST(wingmen_share_the_models_of_the_full_ships) {
     u32 full[RS64_BUILDING_WORDS];
     u32 wingman[RS64_BUILDING_WORDS];

@@ -39,6 +39,7 @@ MODELS = {
 }
 BRIGHTNESS = {"xwing": 0.83, "awing": 0.63, "ywing": 0.77, "snowspeeder": 0.86, "falcon": 0.64, "tiefighter": 0.60, "tiebomber": 0.70,
               "tieinter": 0.57, "koelsch": 0.65, "t16": 0.65, "vwing": 0.84}
+LOWER = {"low": "l"}
 TILTS = {
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
     "speeder.cover_l": ((0.9759, -0.021858, -0.021329, 0.216071), (5.687994, -1.385453, -5.205442), (0, 0, 0)),
@@ -182,19 +183,24 @@ def steps_for(places):
     return next(n for n in (2048, 1024, 512, 256) if np.abs(places).max() * n < 32000)
 
 
-def ship(name):
-    from PIL import Image
-    parts = json.loads((PARTS / f"{name}.json").read_text())
-    arrays = from_the_top(np.load(PARTS / f"{name}.npz"))
-    areas = used_areas(parts, arrays)
-    pictures = {path: np.asarray(Image.open(ROOT / path).convert("RGB")) for path in areas}
-    sizes = {p: ((a[2] - a[0]) * pictures[p].shape[1], (a[3] - a[1]) * pictures[p].shape[0]) for p, a in areas.items()}
-    spots, scale = cells({**sizes, "white": (1, 1)}, SIDE)
-    page = np.full((SIDE, SIDE, 3), 255, np.uint8)
-    for path, area in areas.items():
-        x, y, width, height = spots[path]
-        page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
-    atlas = {path: (*spots[path], areas.get(path)) for path in spots}
+def from_the_page(area, rows):
+    rows["sheet"] = np.clip(rows["sheet"], area[:2], area[2:])
+    return rows
+
+
+def lowered(name, wanted, atlas):
+    parts = json.loads((PARTS / f"{name}_{wanted}.json").read_text())
+    arrays = from_the_top(np.load(PARTS / f"{name}_{wanted}.npz"))
+    for part in parts:
+        for number, start, count in parts[part]["groups"]:
+            path = picture_of(parts[part]["materials"][number])
+            if path:
+                here = slice(start * 3, (start + count) * 3)
+                arrays[part][here] = from_the_page(atlas[path][4], arrays[part][here])
+    return parts, arrays
+
+
+def shaped(name, parts, arrays, atlas):
     models = {}
     for model, (source, wanted) in MODELS.items():
         if source != name:
@@ -210,6 +216,25 @@ def ship(name):
         vertices, indices = np.unique(packed(places, ways, sheets, colours, steps), return_inverse=True)
         assert len(vertices) <= 65536, (model, len(vertices))
         models[model] = (vertices, indices.reshape(-1).astype("<u2"), steps)
+    return models
+
+
+def ship(name):
+    from PIL import Image
+    parts = json.loads((PARTS / f"{name}.json").read_text())
+    arrays = from_the_top(np.load(PARTS / f"{name}.npz"))
+    areas = used_areas(parts, arrays)
+    pictures = {path: np.asarray(Image.open(ROOT / path).convert("RGB")) for path in areas}
+    sizes = {p: ((a[2] - a[0]) * pictures[p].shape[1], (a[3] - a[1]) * pictures[p].shape[0]) for p, a in areas.items()}
+    spots, scale = cells({**sizes, "white": (1, 1)}, SIDE)
+    page = np.full((SIDE, SIDE, 3), 255, np.uint8)
+    for path, area in areas.items():
+        x, y, width, height = spots[path]
+        page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
+    atlas = {path: (*spots[path], areas.get(path)) for path in spots}
+    models = shaped(name, parts, arrays, atlas)
+    for wanted, mark in LOWER.items():
+        models.update({model + mark: made for model, made in shaped(name, *lowered(name, wanted, atlas), atlas).items()})
     return page, scale, models
 
 
@@ -257,7 +282,7 @@ def main():
     for path, page in fresh.items():
         path.write_bytes(b"".join(next(data) for _ in page))
     pages = [path.read_bytes() for path in kept]
-    models = {n: (names.index(MODELS[n][0]), *made[names.index(MODELS[n][0])][2][n]) for n in MODELS}
+    models = {n + mark: (names.index(MODELS[n][0]), *made[names.index(MODELS[n][0])][2][n + mark]) for mark in ("", *LOWER.values()) for n in MODELS}
     for name, (page, scale, _) in zip(names, made):
         print(name, "paint at", round(scale, 2))
         Image.fromarray(page).save(PARTS / f"{name}_page.png")

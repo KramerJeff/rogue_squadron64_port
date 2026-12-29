@@ -567,7 +567,7 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new buildings)
 
@@ -585,6 +585,7 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new mode
 3. Look at the wingmen on level 12 and the TIEs on level 2, near and far.
 4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
 5. In the hangar, look at the pilots through the glass: markings, visor and suit should read like the originals.
+6. Set SHIP DETAIL to LOW and HIGH in flight. The ship changes at once; note AVG at both on level 12.
 
 ### Owner check (water)
 

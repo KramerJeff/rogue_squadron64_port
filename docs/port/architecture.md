@@ -457,7 +457,7 @@ the eight Gerrard V buildings (level 4) from new models.
 NEW SHIPS on the LOOK page (`look_ships`) draws the eleven ships of `tools/port/ships` in place of the originals: the nine
 craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the craft.
 
-- **The models** are in `port/data/new_ships.bin` (39 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (44 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
   draw.
@@ -474,7 +474,10 @@ craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the c
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
   colour of the ship gives the tint, over an even white light (`TINTED` groups).
-- **Distance:** the full model is drawn at every distance.
+- **Distance:** the same model is drawn at every distance.
+- **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
+  picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
+  the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
 - **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
 
 ### Render size
@@ -662,6 +665,7 @@ command line overrides a setting for that run and is not written back.
 | `widescreen` | `off`, `16:9`, `fill` | |
 | `frame_rate` | `30`, `60` | 60 applies in flight only |
 | `draw_distance` | `n64`, `far`, `max` | |
+| `ship_detail` | `high`, `low` | Only matters with NEW SHIPS on |
 | `hd_textures` | `off`, `on` | Takes effect after a restart |
 | `frame_times` | `off`, `on` | |
 | `performance_log` | `off`, `on` | Records each frame in a file; see "Performance log" |

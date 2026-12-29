@@ -22,6 +22,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"widescreen", "WIDESCREEN", 3, {"off", "16:9", "fill"}, {"OFF", "16:9", "FILL"}},
     {"frame_rate", "FRAME RATE", 2, {"30", "60", 0}, {"30", "60", 0}},
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},
+    {"ship_detail", "SHIP DETAIL", 2, {"high", "low", 0}, {"HIGH", "LOW", 0}},
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"performance_log", "PERFORMANCE LOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}},

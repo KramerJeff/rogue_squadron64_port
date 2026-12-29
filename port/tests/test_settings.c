@@ -744,6 +744,19 @@ TEST(new_ships_row) {
     rs64_settings_reset();
 }
 
+TEST(ship_detail_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_SHIP_DETAIL), "SHIP DETAIL") == 0, "the row is SHIP DETAIL");
+    check(rs64_settings_get(RS64_SET_SHIP_DETAIL) == RS64_SHIPS_HIGH, "it starts at HIGH");
+    check(strcmp(rs64_settings_value_label(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW), "LOW") == 0, "LOW label");
+    check(rs64_settings_values(RS64_SET_SHIP_DETAIL) == 2, "HIGH and LOW only");
+    rs64_settings_set(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW);
+    saved_text(text, sizeof text);
+    check(strstr(text, "ship_detail=low\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_defaults_to_on) {
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "the logo starts ON");

@@ -319,9 +319,9 @@ TEST(rows_of_every_page) {
 TEST(performance_page) {
     start();
     open_page(RS64_PANEL_PERFORMANCE);
-    check(shows("Frame rate", "30") && shows("Draw distance", "N64") && shows("Frame times", "Off") &&
-              shows("Performance log", "Off") && view.count == 4,
-          "its four rows");
+    check(shows("Frame rate", "30") && shows("Draw distance", "N64") && shows("Ship detail", "High") && shows("Frame times", "Off") &&
+              shows("Performance log", "Off") && view.count == 5,
+          "its five rows");
 }
 
 TEST(down_and_up_wrap_over_the_profile_row) {
