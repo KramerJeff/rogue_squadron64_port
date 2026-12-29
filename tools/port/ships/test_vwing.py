@@ -62,14 +62,15 @@ class Airspeeder(unittest.TestCase):
         self.assertAlmostEqual(high - low, 4.94, delta=0.1)
 
     def test_is_the_same_on_both_sides(self):
-        right = sum(1 for c in self.ship.corners if c.x > 0.001)
-        left = sum(1 for c in self.ship.corners if c.x < -0.001)
+        craft = [self.ship.corners[v] for v in {v for f in self.ship.faces if not f[1].startswith("pilot_") for v in f[0]}]
+        right = sum(1 for c in craft if c.x > 0.001)
+        left = sum(1 for c in craft if c.x < -0.001)
         self.assertAlmostEqual(right, left, delta=60)
 
     def test_stays_inside_the_triangle_range(self):
         total = sum(shape.triangles() for shape in self.shapes.values())
         self.assertGreater(total, 8000)
-        self.assertLess(total, 24000)
+        self.assertLess(total, 29000)
 
     def test_painted_faces_stay_on_their_sheets(self):
         for shape in self.shapes.values():

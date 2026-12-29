@@ -26,6 +26,13 @@ class Pack(unittest.TestCase):
         out = pack.shrunk(sheet, (0.5, 0.0, 1.5, 1.0), 96, 96)
         self.assertTrue((out[48, 20] < 5).all() and (out[48, 75] > 195).all())
 
+    def test_the_top_of_a_picture_stays_at_the_top(self):
+        rows = np.zeros(2, [("sheet", "f4", 2)])
+        rows["sheet"] = [(0.25, 1.0), (0.25, 0.1)]
+        turned = pack.from_the_top({"body": rows, "body_open": np.ones(2)})
+        np.testing.assert_allclose(turned["body"]["sheet"], [(0.25, 0.0), (0.25, 0.9)], atol=1e-6)
+        np.testing.assert_allclose(rows["sheet"][0], (0.25, 1.0))
+
     def test_up_on_the_ship_is_up_in_the_game(self):
         out = pack.packed(pack.in_game(np.array([[1.0, 2.0, 3.0]])), pack.in_game(np.array([[0.0, 0.0, 1.0]])), np.array([[0.5, 1.0]]), np.ones((1, 3)), 256)
         self.assertEqual(out["place"][0].tolist(), [256, -768, 512])

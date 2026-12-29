@@ -461,6 +461,12 @@ craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the c
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
   draw.
+- **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
+  To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
+  it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
+  (<https://sketchfab.com/3d-models/star-wars-x-wing-rebel-flight-suit-rigged-efa36772d0984634ac6ed8a0e95f8d14>) by tegnemaskin
+  (<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>). Keep this credit
+  and `pilot/license.txt` wherever the models go.
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
   and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.

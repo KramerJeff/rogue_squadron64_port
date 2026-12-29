@@ -7,8 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathutils import Matrix, Vector
 from mathutils.geometry import tessellate_polygon
 
+import crew
 import kit
-from awing import pilot, shrunk, smooth_path, tidy
+from awing import shrunk, smooth_path, tidy
 from kit import Shape, ball, bar, block, disc, lathe, loft, moved, scaled, turned
 
 SHEETS = {
@@ -495,18 +496,9 @@ def harpoon():
     return shape
 
 
-def crew():
-    person = pilot()
-    person.faces = [(face, "steel" if name == "dark" and min(person.corners[v].z for v in face) > 1.9 else name, smooth, uv) for face, name, smooth, uv in person.faces]
-    person.join(ball((0, -0.86, 2.14), (0.235, 0.20, 0.13), "visor", 12, 6))
-    for x in (-0.13, 0.0, 0.13):
-        crest = [[(x - 0.028, -1.12 - 0.02 + math.sin(t) * 0.408 * squeeze(x), 2.24 + math.cos(t) * 0.367 * squeeze(x)), (x + 0.028, -1.12 - 0.02 + math.sin(t) * 0.408 * squeeze(x), 2.24 + math.cos(t) * 0.367 * squeeze(x))] for t in (math.radians(-75 + 25 * i) for i in range(7))]
-        for a, b in zip(crest, crest[1:]):
-            middle = (Vector(a[0]) + Vector(b[1])) / 2 - Vector((0, -1.14, 2.24))
-            person.join(skin([a[0], a[1], b[1], b[0]], "crest", middle))
-    pilot_seat = moved(0, 2.92, -0.10)
-    gunner = moved(0, -1.42, -0.14) @ turned(180, "Z")
-    return Shape().join(person, pilot_seat).join(person, gunner)
+def fliers():
+    person = crew.flier()
+    return crew.seated(person, (0, 1.80, 0.0)).join(crew.seated(person, (0, -0.30, -0.04), 1.0, 180))
 
 
 def squeeze(x):
@@ -545,13 +537,12 @@ def cabin():
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 90) for name in PAINTED}
+    made.update(crew.paints("rebel"))
     made.update(
         edge=kit.plain("edge", (0.40, 0.385, 0.355), 0.6), steel=kit.plain("steel", (0.33, 0.325, 0.31), 0.5, 0.15), gear=kit.plain("gear", (0.10, 0.098, 0.095), 0.6, 0.1), bay=kit.plain("bay", (0.045, 0.044, 0.043), 0.75),
         rib=kit.plain("rib", (0.115, 0.128, 0.145), 0.6), ribs=kit.plain("ribs", (0.035, 0.040, 0.048), 0.75), grille=kit.plain("grille", (0.10, 0.092, 0.085), 0.6), strip=kit.plain("strip", (0.15, 0.155, 0.165), 0.6),
         flap=kit.plain("flap", (0.115, 0.11, 0.105), 0.65), dark=kit.plain("dark", (0.018, 0.018, 0.02), 0.6), frame=kit.plain("frame", (0.20, 0.20, 0.20), 0.6), cabin=kit.plain("cabin", (0.05, 0.052, 0.056), 0.75),
-        panel=kit.plain("panel", (0.13, 0.135, 0.145), 0.6), seat=kit.plain("seat", (0.12, 0.13, 0.15), 0.7), lamp=kit.plain("lamp", (0.75, 0.75, 0.72), 0.4), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.10, coat=1),
-        suit=kit.plain("suit", (0.70, 0.155, 0.018), 0.8), strap=kit.plain("strap", (0.50, 0.49, 0.45), 0.8), helmet=kit.plain("helmet", (0.60, 0.59, 0.55), 0.4), face=kit.plain("face", (0.50, 0.27, 0.18), 0.6),
-        visor=kit.plain("visor", (0.30, 0.13, 0.015), 0.15), crest=kit.plain("crest", (0.13, 0.018, 0.016), 0.5))
+        panel=kit.plain("panel", (0.13, 0.135, 0.145), 0.6), seat=kit.plain("seat", (0.12, 0.13, 0.15), 0.7), lamp=kit.plain("lamp", (0.75, 0.75, 0.72), 0.4), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.10, coat=1))
     return made
 
 
@@ -561,7 +552,7 @@ def shapes():
     for part in (wing, housing, brace, cannon, bay, belly):
         half.join(part())
     body.join(both(half))
-    for part in (nose, canopy, deck, radiator, placard, harpoon, crew, cabin):
+    for part in (nose, canopy, deck, radiator, placard, harpoon, fliers, cabin):
         body.join(part())
     cover, brake = hatch(), flap()
     return {"body": body, "part_1": port(cover), "part_2": cover, "part_3": brake, "part_4": port(brake)}

@@ -6,8 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mathutils import Vector
 
+import crew
 import kit
-from awing import pilot, tidy
+from awing import tidy
 from kit import Shape, ball, bar, disc, lathe, loft, moved, pane, scaled, turned, upright
 
 SHEETS = {
@@ -290,11 +291,7 @@ def cockpit():
     for x in (-0.22, 0.0, 0.22):
         shape.join(block((x - 0.08, 7.68, -0.52), (x + 0.08, 7.71, -0.36), "lamp"))
     shape.join(block((-0.42, 5.62, floor), (0.42, 5.98, 1.05), "seat", 0.08)).join(block((-0.42, 5.98, floor), (0.42, 6.9, -0.28), "seat", 0.05)).join(block((-0.26, 5.72, 1.0), (0.26, 5.94, 1.34), "seat", 0.05))
-    man = pilot()
-    for side in (1, -1):
-        man.join(ball((0.17 * side, -1.12 + 0.06, 2.43), (0.13, 0.22, 0.15), "crest", 10, 6))
-    man.join(ball((0, -1.12 + 0.02, 2.30), (0.045, 0.385, 0.335), "crest", 8, 8, bottom=90))
-    return shape.join(man, moved(0, 6.86 + 1.12 * 0.85, -0.98) @ scaled(0.85, 0.85, 0.85))
+    return shape.join(crew.seated(crew.flier(), (0, 6.86, -0.98), 0.85))
 
 
 def wing():
@@ -454,12 +451,12 @@ def dressed(shape):
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 90) for name in PAINTED}
+    made.update(crew.paints("rebel"))
     made.update(
         dark=kit.plain("dark", (0.014, 0.014, 0.016), 0.65), gear=kit.plain("gear", (0.075, 0.077, 0.080), 0.6, 0.15), steel=kit.plain("steel", (0.23, 0.23, 0.225), 0.62), slat=kit.plain("slat", (0.12, 0.125, 0.13), 0.55, 0.15),
         pale=kit.plain("pale", (0.48, 0.47, 0.45), 0.5), gun=kit.plain("gun", (0.05, 0.052, 0.056), 0.42, 0.5), frame=kit.plain("frame", (0.13, 0.133, 0.14), 0.5), hot=kit.plain("hot", (0.42, 0.030, 0.014), 0.5, glow=0.30),
         cabin=kit.plain("cabin", (0.05, 0.052, 0.056), 0.75), panel=kit.plain("panel", (0.09, 0.095, 0.10), 0.6), seat=kit.plain("seat", (0.035, 0.04, 0.04), 0.7), lamp=kit.plain("lamp", (0.45, 0.47, 0.45), 0.4),
-        glass=kit.plain("glass", (0.05, 0.08, 0.16), 0.04, clear=0.14, coat=1), suit=kit.plain("suit", (0.70, 0.155, 0.018), 0.8), strap=kit.plain("strap", (0.50, 0.49, 0.45), 0.8),
-        helmet=kit.plain("helmet", (0.60, 0.59, 0.55), 0.4), face=kit.plain("face", (0.50, 0.27, 0.18), 0.6), crest=kit.plain("crest", (0.24, 0.045, 0.025), 0.5))
+        glass=kit.plain("glass", (0.05, 0.08, 0.16), 0.04, clear=0.14, coat=1), strap=kit.plain("strap", (0.50, 0.49, 0.45), 0.8))
     return made
 
 

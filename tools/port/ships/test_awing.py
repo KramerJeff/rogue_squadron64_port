@@ -71,7 +71,7 @@ class AWing(unittest.TestCase):
 
     def test_stays_inside_the_triangle_budget(self):
         total = sum(s.triangles() for s in self.shapes.values())
-        self.assertLess(total, 24000)
+        self.assertLess(total, 29000)
         self.assertGreater(total, 8000)
 
     def test_deck_and_belly_have_their_own_paint(self):

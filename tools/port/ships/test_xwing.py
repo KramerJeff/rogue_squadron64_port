@@ -42,7 +42,7 @@ class XWing(unittest.TestCase):
                 self.assertLess(abs(centre[0] - 4.13 * side) + abs(centre[1] - 2.43 * side * turn), 0.05)
 
     def test_stays_under_the_triangle_limit(self):
-        self.assertLess(sum(s.triangles() for s in self.shapes.values()), 24000)
+        self.assertLess(sum(s.triangles() for s in self.shapes.values()), 29000)
 
     def test_closed_wings_do_not_cut_each_other(self):
         self.assertGreaterEqual(reach(xwing.quarter(), 2)[0], 0)

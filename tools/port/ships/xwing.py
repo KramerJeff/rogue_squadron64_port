@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mathutils import Vector
 
+import crew
 import kit
 from kit import Shape, ball, bar, block, disc, lathe, loft, moved, pane, rounded, scaled, turned, upright
 
@@ -119,17 +120,8 @@ def canopy():
 
 def pilot():
     shape = Shape()
-    at = moved(0, -1.75, 0.1)
     shape.join(block((-0.6, -4.2, 0.2), (0.6, -2.75, 2.0), "cabin", 0.08))
-    shape.join(ball((0, -0.45, 0.82), (0.52, 0.34, 0.6), "suit", 10, 6), at)
-    shape.join(block((-0.2, -0.2, 0.62), (0.2, -0.04, 1.06), "vest", 0.04), at)
-    for side in (1, -1):
-        shape.join(bar((0.44 * side, -0.42, 1.08), (0.6 * side, 0.1, 0.72), 0.27, "suit", 7, 0.22, smooth=True), at)
-        shape.join(bar((0.6 * side, 0.1, 0.72), (0.3 * side, 0.85, 0.82), 0.22, "suit", 7, 0.16, smooth=True), at)
-        shape.join(ball((0.28 * side, 0.92, 0.83), (0.11, 0.13, 0.1), "rubber", 7, 5), at)
-        shape.join(ball((0.27 * side, -0.4, 1.7), (0.07, 0.16, 0.17), "helmet", 8, 5), at)
-    shape.join(ball((0, -0.42, 1.74), (0.31, 0.36, 0.34), "helmet", 12, 7), at)
-    shape.join(ball((0, -0.24, 1.70), (0.245, 0.23, 0.16), "visor", 10, 5), at)
+    shape.join(crew.seated(crew.flier(), (0, -2.22, -0.18), 0.92))
     shape.join(loft([[(-0.6, y, 0.2), (0.6, y, 0.2), (0.72 - low, y, 1.42 + low), (0.5 - low, y, 1.56 + low), (-0.5 + low, y, 1.56 + low), (-0.72 + low, y, 1.42 + low)] for y, low in ((2.5, 0.0), (-0.55, 0.12))], "cabin", smooth=False))
     return shape
 
@@ -372,11 +364,11 @@ def quarter():
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 112) for name in PAINTED}
+    made.update(crew.paints("rebel"))
     made.update(
         paint=kit.plain("paint", (0.60, 0.58, 0.52), 0.55), frame=kit.plain("frame", (0.25, 0.28, 0.31), 0.55), steel=kit.plain("steel", (0.36, 0.34, 0.31), 0.55), inner=kit.plain("inner", (0.24, 0.235, 0.22), 0.6),
         strip=kit.plain("strip", (0.40, 0.375, 0.32), 0.6), thruster_plate=kit.plain("thruster_plate", (0.25, 0.24, 0.22), 0.55), dark=kit.plain("dark", (0.035, 0.036, 0.04), 0.6), black=kit.plain("black", (0.006, 0.006, 0.007), 0.9),
-        barrel=kit.plain("barrel", (0.46, 0.45, 0.42), 0.5), cabin=kit.plain("cabin", (0.03, 0.032, 0.035), 0.7), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.16, coat=1),
-        suit=kit.plain("suit", (0.62, 0.17, 0.035), 0.8), vest=kit.plain("vest", (0.55, 0.55, 0.50), 0.8), helmet=kit.plain("helmet", (0.70, 0.69, 0.65), 0.4), visor=kit.plain("visor", (0.35, 0.09, 0.01), 0.08, coat=1),
+        barrel=kit.plain("barrel", (0.46, 0.45, 0.42), 0.5), cabin=kit.plain("cabin", (0.03, 0.032, 0.035), 0.7), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.16, coat=1), helmet=kit.plain("helmet", (0.70, 0.69, 0.65), 0.4),
         rubber=kit.plain("rubber", (0.03, 0.03, 0.03), 0.7), silver=kit.plain("silver", (0.72, 0.73, 0.75), 0.25, 0.85), blue=kit.plain("blue", (0.015, 0.06, 0.42), 0.3, coat=0.5),
         lens=kit.plain("lens", (0.01, 0.01, 0.012), 0.05, coat=1), burn=kit.plain("burn", (0.75, 0.03, 0.012), 0.5, glow=0.7))
     return made

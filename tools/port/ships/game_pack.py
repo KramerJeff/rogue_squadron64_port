@@ -110,6 +110,15 @@ def used_areas(parts, arrays):
     return areas
 
 
+def from_the_top(arrays):
+    out = {}
+    for name in arrays:
+        out[name] = arrays[name].copy()
+        if not name.endswith("_open"):
+            out[name]["sheet"][:, 1] = 1 - out[name]["sheet"][:, 1]
+    return out
+
+
 def corners(name, part, rows, seen, atlas, brightness):
     keep, sheets, colours = [], [], []
     for number, start, count in part["groups"]:
@@ -176,7 +185,7 @@ def steps_for(places):
 def ship(name):
     from PIL import Image
     parts = json.loads((PARTS / f"{name}.json").read_text())
-    arrays = np.load(PARTS / f"{name}.npz")
+    arrays = from_the_top(np.load(PARTS / f"{name}.npz"))
     areas = used_areas(parts, arrays)
     pictures = {path: np.asarray(Image.open(ROOT / path).convert("RGB")) for path in areas}
     sizes = {p: ((a[2] - a[0]) * pictures[p].shape[1], (a[3] - a[1]) * pictures[p].shape[0]) for p, a in areas.items()}

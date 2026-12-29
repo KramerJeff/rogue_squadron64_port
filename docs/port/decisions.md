@@ -1069,6 +1069,12 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## New ships (2026-12-29)
 
 - **NEW SHIPS (owner, 2026-12-29):** one row, OFF or ON. REMASTER uses ON; N64 keeps the originals. A `custom` look starts at OFF
+- **Pilots of the new ships (owner, 2026-12-29):** the owner called the hand-built pilots sloppy and asked for a real human model to
+  dress. They now come from a downloaded flight suit (CC BY 4.0, credit in `architecture.md`): green for the A-wing, red for the T-16,
+  brown leather and cap for Naboo. A ship may have 29,000 triangles in place of 24,000, the snowspeeder and T-16 35,000 for their
+  two people - cost if wrong: fewer triangles in `PIECES` of `pilot_pose.py`
+- **Paint the right way up (2026-12-29):** `game_pack.py` read every picture from the bottom, so all new ships had their paint flipped from
+  top to bottom. `from_the_top` turns it, and `test_game_pack` checks it
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`

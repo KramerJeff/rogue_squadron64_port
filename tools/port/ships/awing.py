@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mathutils import Vector
 
+import crew
 import kit
 from kit import Shape, ball, bar, block, disc, lathe, loft, moved, rounded, scaled, turned
 
@@ -384,21 +385,7 @@ def cockpit():
 
 
 def pilot():
-    shape, place = Shape(), moved(0, -1.12, 0)
-    shape.join(ball((0, 0, 1.18), (0.56, 0.36, 0.62), "suit", 12, 7), place)
-    shape.join(block((-0.2, 0.26, 1.02), (0.2, 0.40, 1.42), "strap", 0.04), place)
-    for side in (1, -1):
-        shape.join(bar((0.16 * side, 0.2, 1.72), (0.2 * side, 0.36, 1.1), 0.08, "strap"), place)
-        shape.join(bar((0.48 * side, 0.02, 1.42), (0.6 * side, 0.62, 1.02), 0.27, "suit", 8, 0.22, smooth=True), place)
-        shape.join(bar((0.6 * side, 0.62, 1.02), (0.3 * side, 1.62, 1.36), 0.22, "suit", 8, 0.16, smooth=True), place)
-        shape.join(ball((0.28 * side, 1.68, 1.38), (0.11, 0.13, 0.1), "dark", 8, 5), place)
-        shape.join(ball((0.33 * side, 0.02, 2.14), (0.08, 0.17, 0.19), "dark", 10, 6), place)
-    shape.join(ball((0, 0.07, 2.12), (0.25, 0.30, 0.31), "face", 12, 8), place)
-    shape.join(ball((0, -0.02, 2.24), (0.345, 0.40, 0.36), "helmet", 16, 8, bottom=98), place)
-    rim = [(0.34 * math.cos(math.tau * i / 16), 0.396 * math.sin(math.tau * i / 16) - 0.02, 2.191) for i in range(16)]
-    shape.join(tidy(Shape().add(rim, [tuple(range(16))], "helmet", False), (0, 0, -1)), place)
-    shape.join(ball((0, -0.10, 2.16), (0.335, 0.33, 0.36), "helmet", 14, 7), place)
-    return shape.join(bar((0.18, 0.28, 1.95), (0.34, 0.1, 1.5), 0.08, "dark", 6, smooth=True), place)
+    return crew.seated(crew.flier(), (0, -1.12, 0))
 
 
 def engine():
@@ -556,12 +543,12 @@ def belly():
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 100) for name in PAINTED}
+    made.update(crew.paints("green"))
     made.update(
         slot=kit.plain("slot", (0.012, 0.012, 0.013), 0.8), red=kit.plain("red", (0.155, 0.022, 0.019), 0.55), cream=kit.plain("cream", (0.50, 0.485, 0.43), 0.55), rim=kit.plain("rim", (0.53, 0.51, 0.45), 0.5),
         frame=kit.plain("frame", (0.035, 0.037, 0.042), 0.4), steel=kit.plain("steel", (0.20, 0.19, 0.175), 0.5, 0.3), plate=kit.plain("plate", (0.55, 0.53, 0.48), 0.35, 0.7), inner=kit.plain("inner", (0.17, 0.165, 0.15), 0.55),
         lit=kit.plain("lit", (0.72, 0.49, 0.14), 0.5, glow=0.35), dark=kit.plain("dark", (0.02, 0.021, 0.024), 0.55), cabin=kit.plain("cabin", (0.03, 0.032, 0.035), 0.7), panel=kit.plain("panel", (0.27, 0.27, 0.25), 0.6),
-        lamp=kit.plain("lamp", (0.8, 0.42, 0.06), 0.4, glow=1.2), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.14, coat=1), gun=kit.plain("gun", (0.045, 0.048, 0.056), 0.42, 0.3), barrel=kit.plain("barrel", (0.56, 0.54, 0.49), 0.5),
-        suit=kit.plain("suit", (0.045, 0.15, 0.045), 0.8), strap=kit.plain("strap", (0.20, 0.20, 0.17), 0.8), helmet=kit.plain("helmet", (0.05, 0.085, 0.06), 0.4), face=kit.plain("face", (0.50, 0.27, 0.18), 0.6))
+        lamp=kit.plain("lamp", (0.8, 0.42, 0.06), 0.4, glow=1.2), glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.14, coat=1), gun=kit.plain("gun", (0.045, 0.048, 0.056), 0.42, 0.3), barrel=kit.plain("barrel", (0.56, 0.54, 0.49), 0.5))
     return made
 
 

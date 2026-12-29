@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+import crew
 import kit
 from kit import Shape, ball, bar, block, disc, lathe, loft, moved, pane, scaled, turned
 
@@ -284,16 +285,8 @@ def canopy():
 
 def pilot():
     shape = Shape()
-    at = moved(0, 15.3, -0.38)
     shape.join(block((-0.55, 13.85, -0.4), (0.55, 14.55, 1.25), "cabin", 0.08))
-    shape.join(ball((0, -0.45, 0.82), (0.52, 0.34, 0.6), "suit", 8, 4), at)
-    shape.join(block((-0.2, -0.2, 0.62), (0.2, -0.04, 1.06), "vest", 0.04), at)
-    for side in (1, -1):
-        shape.join(bar((0.44 * side, -0.42, 1.08), (0.6 * side, 0.1, 0.72), 0.27, "suit", 5, 0.22, smooth=True), at)
-        shape.join(bar((0.6 * side, 0.1, 0.72), (0.3 * side, 0.85, 0.82), 0.22, "suit", 5, 0.16, smooth=True), at)
-        shape.join(ball((0.27 * side, -0.4, 1.62), (0.07, 0.16, 0.17), "helmet", 5, 4), at)
-    shape.join(ball((0, -0.42, 1.64), (0.29, 0.34, 0.32), "helmet", 9, 5), at)
-    shape.join(ball((0, -0.24, 1.60), (0.235, 0.22, 0.15), "visor", 8, 4), at)
+    shape.join(crew.seated(crew.flier(), (0, 14.85, -0.68), 0.88))
     shape.join(block((-0.8, 16.6, -0.4), (0.8, 17.6, 0.42), "cabin", 0.12))
     shape.join(block((-1.0, 11.7, -0.4), (1.0, 13.0, 0.95), "cabin", 0.08)).join(block((-0.9, 9.9, -0.4), (0.9, 11.6, 1.05), "cabin", 0.12))
     return shape
@@ -845,15 +838,16 @@ COLOURS = {
     "frame": ((0.17, 0.235, 0.275), 0.55), "blue": ((0.40, 0.375, 0.31), 0.6), "lip": ((0.42, 0.40, 0.35), 0.6), "gun": ((0.15, 0.15, 0.145), 0.45),
     "barrel": ((0.36, 0.35, 0.32), 0.55), "rust": ((0.33, 0.13, 0.04), 0.7),
     "metal": ((0.22, 0.225, 0.22), 0.45), "blackened": ((0.045, 0.046, 0.05), 0.5),
-    "ember": ((0.17, 0.02, 0.012), 0.35), "dark": ((0.03, 0.03, 0.03), 0.7), "black": ((0.006, 0.006, 0.007), 0.9), "cabin": ((0.03, 0.032, 0.035), 0.7), "suit": ((0.62, 0.17, 0.035), 0.8),
-    "vest": ((0.55, 0.55, 0.50), 0.8), "helmet": ((0.70, 0.69, 0.65), 0.4), "droid": ((0.62, 0.59, 0.51), 0.45),
+    "ember": ((0.17, 0.02, 0.012), 0.35), "dark": ((0.03, 0.03, 0.03), 0.7), "black": ((0.006, 0.006, 0.007), 0.9), "cabin": ((0.03, 0.032, 0.035), 0.7),
+    "droid": ((0.62, 0.59, 0.51), 0.45),
 }
 
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 100) for name in PAINTED}
+    made.update(crew.paints("rebel"))
     made.update({name: kit.plain(name, colour, rough) for name, (colour, rough) in COLOURS.items() if name not in BANDS})
-    made.update(glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.16, coat=1), visor=kit.plain("visor", (0.35, 0.09, 0.01), 0.08, coat=1))
+    made.update(glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.16, coat=1))
     return made
 
 

@@ -66,7 +66,7 @@ class Skyhopper(unittest.TestCase):
     def test_stays_inside_the_triangle_range(self):
         total = self.ship.triangles()
         self.assertGreater(total, 10000)
-        self.assertLess(total, 24000)
+        self.assertLess(total, 35000)
 
     def test_painted_faces_stay_on_their_sheets(self):
         for _, material, _, uv in self.ship.faces:

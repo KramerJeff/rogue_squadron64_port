@@ -85,3 +85,9 @@ Tools and resources this project depends on:
   extracting assets.
 - [**spng**](https://libspng.org/) and the [PNG specification](https://www.w3.org/TR/png-3/): used by the asset
   converters to write PNGs.
+
+## Credits
+
+The pilots of the new ships are based on "Star Wars X-wing Rebel Flight Suit (rigged)"
+(<https://sketchfab.com/3d-models/star-wars-x-wing-rebel-flight-suit-rigged-efa36772d0984634ac6ed8a0e95f8d14>) by tegnemaskin
+(<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>), and changed.

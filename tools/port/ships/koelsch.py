@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mathutils import Vector
 
+import crew
 import kit
 from kit import Shape, ball, bar, block, disc, lathe, loft, moved, scaled, turned, upright
 
@@ -337,17 +338,7 @@ def cabin():
 
 
 def pilot():
-    shape = loft([[(math.cos(t) * a, y + math.sin(t) * b, z) for t in (math.tau * i / 14 for i in range(14))] for z, a, b, y in
-                  ((0.9, 0.30, 0.22, -4.1), (1.4, 0.34, 0.23, -4.12), (1.78, 0.40, 0.22, -4.12), (1.93, 0.30, 0.18, -4.1), (2.02, 0.14, 0.13, -4.08), (2.15, 0.12, 0.12, -4.06))], "suit")
-    shape.join(ball((0, -3.98, 2.33), (0.20, 0.23, 0.25), "face", 14, 10))
-    shape.join(ball((0, -4.05, 2.41), (0.265, 0.29, 0.27), "helmet", 18, 8, bottom=100))
-    shape.join(loft([[(x, y, z) for x, z in ((-0.21, 2.30), (0.21, 2.30), (0.21, 2.41), (-0.21, 2.41))] for y in (-3.95, -3.73)], "lens", smooth=False))
-    for side in (1, -1):
-        shape.join(ball((0.255 * side, -4.03, 2.33), (0.05, 0.09, 0.10), "panel", 10, 6))
-        shape.join(bar((0.36 * side, -4.08, 1.80), (0.43 * side, -3.55, 1.48), 0.20, "suit", 9, smooth=True))
-        shape.join(bar((0.43 * side, -3.55, 1.48), (0.26 * side, -2.95, 1.62), 0.17, "suit", 9, smooth=True))
-        shape.join(ball((0.25 * side, -2.9, 1.64), (0.10, 0.11, 0.09), "strap", 9, 6))
-    return shape
+    return crew.seated(crew.naboo(), (0, -4.06, 0.69), 0.76)
 
 
 def chromed(material, tint=1.2):
@@ -398,11 +389,11 @@ def chromed(material, tint=1.2):
 
 def materials(folder):
     made = {name: chromed(kit.painted(name, folder, 100)) for name in PAINTED}
+    made.update(crew.paints("naboo"))
     made.update(
         yellow=kit.plain("yellow", (0.78, 0.47, 0.012), 0.3), slot=kit.plain("slot", (0.018, 0.018, 0.02), 0.6), black=kit.plain("black", (0.008, 0.008, 0.009), 0.55), dark=kit.plain("dark", (0.02, 0.021, 0.024), 0.55),
         steel=kit.plain("steel", (0.20, 0.20, 0.20), 0.35, 0.6), silver=chromed(kit.plain("silver", (0.62, 0.63, 0.64), 0.25, 1.0)), blue=kit.plain("blue", (0.012, 0.028, 0.13), 0.25), lens=kit.plain("lens", (0.01, 0.01, 0.013), 0.08, coat=1),
-        cabin=kit.plain("cabin", (0.045, 0.045, 0.045), 0.7), panel=kit.plain("panel", (0.42, 0.42, 0.40), 0.55), glass=kit.plain("glass", (0.30, 0.32, 0.33), 0.04, clear=0.30, coat=1),
-        suit=kit.plain("suit", (0.13, 0.055, 0.025), 0.8), strap=kit.plain("strap", (0.05, 0.035, 0.025), 0.8), helmet=kit.plain("helmet", (0.16, 0.030, 0.018), 0.4), face=kit.plain("face", (0.50, 0.27, 0.18), 0.6))
+        cabin=kit.plain("cabin", (0.045, 0.045, 0.045), 0.7), panel=kit.plain("panel", (0.42, 0.42, 0.40), 0.55), glass=kit.plain("glass", (0.30, 0.32, 0.33), 0.04, clear=0.30, coat=1))
     return made
 
 

@@ -584,6 +584,7 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new mode
 2. X-wing: close and open the wings. Snowspeeder: brake and turn. Naboo Starfighter: roll, and look at the flaps.
 3. Look at the wingmen on level 12 and the TIEs on level 2, near and far.
 4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
+5. In the hangar, look at the pilots through the glass: markings, visor and suit should read like the originals.
 
 ### Owner check (water)
 

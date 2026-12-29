@@ -69,7 +69,7 @@ class NabooStarfighter(unittest.TestCase):
     def test_stays_inside_the_triangle_range(self):
         total = sum(s.triangles() for s in self.shapes.values())
         self.assertGreater(total, 10000)
-        self.assertLess(total, 24000)
+        self.assertLess(total, 29000)
 
     def test_both_wings_wear_the_same_paint(self):
         for face, material, _, uv in self.ship.faces:

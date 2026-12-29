@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mathutils import Vector
 
+import crew
 import kit
 from kit import Shape, ball, bar, lathe, loft, moved, scaled, turned, upright
 
@@ -254,19 +255,7 @@ def cabin():
 
 
 def pilot():
-    rows = []
-    for z, a, b in ((-1.2, 0.80, 0.45), (-0.35, 0.92, 0.50), (0.25, 0.98, 0.48), (0.55, 0.80, 0.42), (0.75, 0.42, 0.34), (0.95, 0.28, 0.28)):
-        rows.append([(math.cos(t) * a, math.sin(t) * b, z) for t in (math.tau * i / 14 for i in range(14))])
-    shape = loft(rows, "suit")
-    shape.join(ball((0, 0.04, 1.38), (0.36, 0.42, 0.44), "skin", 12, 8)).join(ball((0, -0.05, 1.50), (0.53, 0.57, 0.52), "suit", 16, 7, bottom=104))
-    shape.join(upright(kit.disc(1.385, 0.50, 12, "dark", False)), moved(0, -0.05, 0))
-    shape.join(loft([[(x, y, z) for x, z in ((-0.33, 1.32), (0.33, 1.32), (0.33, 1.50), (-0.33, 1.50))] for y in (0.20, 0.47)], "dark", smooth=False))
-    shape.join(ball((0, 0.1, 0.80), (0.46, 0.44, 0.17), "dark", 12, 4))
-    for way in (1, -1):
-        shape.join(ball((0.72 * way, 0.1, 0.18), (0.36, 0.42, 0.38), "suit", 10, 6))
-        shape.join(rod((0.76 * way, 0.2, 0.05), (0.62 * way, 1.0, -0.25), 0.26, "suit", 10, 0.20))
-        shape.join(rod((0.12 * way, 0.40, 0.72), (0.42 * way, 0.50, -0.2), 0.07, "dark", 6))
-    return shape
+    return crew.seated(crew.flier(), (0, 0, -1.88), 1.5)
 
 
 def spring_gun(start, neck, tip, r, muzzle, ribs):
@@ -540,13 +529,14 @@ def materials(folder):
     made.update(
         grey=kit.plain("grey", (0.245, 0.25, 0.255), 0.5), inner=kit.plain("inner", (0.17, 0.175, 0.18), 0.6), red=kit.plain("red", (0.46, 0.028, 0.022), 0.45), black=kit.plain("black", (0.012, 0.012, 0.014), 0.5), dark=kit.plain("dark", (0.02, 0.02, 0.023), 0.55),
         steel=kit.plain("steel", (0.36, 0.33, 0.28), 0.3, 0.9), chrome=kit.plain("chrome", (0.80, 0.80, 0.80), 0.14, 0.95), lens=kit.plain("lens", (0.045, 0.018, 0.024), 0.12, coat=1),
-        glass=kit.plain("glass", (0.35, 0.40, 0.43), 0.05, clear=0.07), suit=kit.plain("suit", (0.40, 0.018, 0.014), 0.3), skin=kit.plain("skin", (0.42, 0.22, 0.14), 0.5))
+        glass=kit.plain("glass", (0.35, 0.40, 0.43), 0.05, clear=0.07))
     return made
 
 
 def assemble(folder, opened=None):
+    paint = {**materials(folder), **crew.paints("racer")}
     things = {}
     for name, shape in shapes().items():
-        things[name] = kit.build(name, shape, materials(folder), 38.0)
+        things[name] = kit.build(name, shape, paint, 38.0)
         print(name, "triangles", shape.triangles())
     return things

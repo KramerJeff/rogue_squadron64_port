@@ -106,7 +106,7 @@ class YWing(unittest.TestCase):
     def test_triangle_count(self):
         count = sum(s.triangles() for s in self.shapes.values())
         self.assertGreater(count, 10000)
-        self.assertLess(count, 24000)
+        self.assertLess(count, 29000)
 
 
 if __name__ == "__main__":
