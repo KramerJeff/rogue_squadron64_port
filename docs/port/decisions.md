@@ -667,7 +667,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 
 ## Water
 
-- **Water (owner ruling, 2026-12-23):** the LOOK page has WATER, N64, SMOOTH or REAL, for the seas of levels 2, 3, 4 and 15. The owner saw a video of all three on Corellia and asked for SMOOTH first, then REAL, with rows to try them. REMASTER uses SMOOTH until the owner approves REAL on the Thor. WATER SHINE goes once they have settled on a strength
+- **Water (owner ruling, 2026-12-23):** the LOOK page has WATER, N64, SMOOTH or REAL, for the seas of levels 2, 3, 4 and 15. The owner saw a video of all three on Corellia and asked for SMOOTH first, then REAL, with rows to try them. REMASTER uses SMOOTH until the owner approves REAL on the Thor (REAL since 2026-12-28, "Settings drawer and profiles"). WATER SHINE goes once they have settled on a strength
 - **Water (drawing only):** the game's own whole-number waves are still made and still used for flight and crashes. `port/src/water.c` makes a second set in 1/16 steps from the same formula, and the renderer finds it by the address of the game's heights - why: the N64 picture and the way the game plays cannot change - cost if wrong: a craft touches the drawn water up to one height step early or late, as it already could
 - **Water (seams):** a far, flat tile carries its heights in the display list in 1/16 steps, which is the finest it can hold, so the near tiles use the same steps - why: with finer near tiles, dots of sky showed where near and far tiles meet
 - **Water (hand-over):** the renderer runs on its own thread, so each frame's waves, clock and settings are kept in one of two slots, the same pair the game uses for its heights. The port-only word 0x00575403 names the slot (`f5_microcode.md`); at N64 it is not written
@@ -1083,3 +1083,18 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Files (owner ruling):** a new one at each start, the last three kept, each with a size limit. A full file stops instead of rolling over — why: a log left ON would otherwise push out the older recordings by itself
 - **No texture time** — why: that stage starts and stops thousands of times a frame, and timing it would change what is measured
 - **Battery from Android's `BatteryManager`, on its own thread** — why: the call may take milliseconds, and the app is not known to be allowed to read `/sys/class/power_supply`
+
+## Settings drawer and profiles (owner, 2026-12-28)
+
+- **One menu, two doors (owner ruling):** every setting is in one menu, a drawer over the paused game. Select, the game's Options menu and its pause menu open it — why: two full menus would overlap. This replaces the panel's pages GRAPHICS, CONTROLS and LOOK
+- **Profiles (owner ruling):** the player's choices are kept as profiles and loaded in one step. The PRESET row is gone, and `look` stays as an internal value of a profile
+- **Remaster (owner ruling):** anti-aliasing 4x, no supersampling, WATER at REAL, and the sky, terrain and other effects on. The owner also chose no speed checks for it. This replaces "REMASTER uses SMOOTH" under "Water" — cost if wrong: Remaster is too slow on some level, and the player lowers one setting in a copy
+- **Distant textures (owner ruling):** the new name of TEXTURE FILTER, N64 or Smooth, because SHARP suggested added detail. The key and values in `settings.ini` are unchanged
+- **What a profile leaves out:** buttons, sticks, FRAME TIMES and PERFORMANCE LOG are the same in every profile — why: a remapped button must not vanish on a switch, and a recording must not stop — cost if wrong: one line in `rs64_profile_holds`
+- **HD textures are off in both built-in profiles** — why: they need a restart, so a switch could not show them — cost if wrong: a player with a pack makes a copy with them on
+- **A change is saved to the current profile at once,** and a built-in one is copied first — why: no Save button and no question on switching
+- **An old settings file becomes `Profile 1`** with the values it had. `look=remaster` is written out as effects with SMOOTH water — why: an update must not change the picture
+- **Preview (approved as a trial):** four frames after each change, silent, with an empty pad — why: only the game can draw the sky, terrain, buildings and draw distance. A flight moves on by about 0.1 s for each change — cost if wrong: one call to remove in `panel.c`, and changes show on closing
+- **The preview goes through the pause worker** (`rs64_game_request_preview`) — why: the game thread reads the drawer's input while the preview runs, and a lock shared with a pause in progress could stop both
+- **ENHANCEMENTS takes the empty line of Options.** A cheat fills that menu, so the row is then in Game settings — why: a ninth row would move the game's font slots — cost if wrong: that player finds it one menu further in
+- **Font:** made from Ubuntu Sans, whose licence (the Ubuntu Font Licence) allows it; the licence text ships in the program

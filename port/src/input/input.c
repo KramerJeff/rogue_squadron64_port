@@ -306,10 +306,22 @@ void rs64_input_state(RS64InputState *s) {
 #endif
 }
 
+static pthread_mutex_t read_lock = PTHREAD_MUTEX_INITIALIZER;
+
 void rs64_input_poll(OSContPad *out) {
     RS64InputState s;
+    pthread_mutex_lock(&read_lock);
     rs64_input_state(&s);
     rs64_input_map(&s, out);
+    pthread_mutex_unlock(&read_lock);
+}
+
+void rs64_input_panel(void) {
+    RS64InputState s;
+    pthread_mutex_lock(&read_lock);
+    rs64_input_state(&s);
+    rs64_panel_input(&s);
+    pthread_mutex_unlock(&read_lock);
 }
 
 #ifndef RS64_HAVE_SDL2

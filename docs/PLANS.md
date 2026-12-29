@@ -574,8 +574,7 @@ few textures before making the full set, then have them look at it on the Thor.
 
 - **Player sees:** the seas of levels 2, 3, 4 and 15 move smoothly, reflect the sky and catch the light.
 - **Settings:** two rows on the LOOK page. WATER is N64, SMOOTH or REAL. WATER SHINE is LOW, MEDIUM or HIGH, works at
-  REAL only, and goes once the owner has settled on a strength. Both change during play. REMASTER uses SMOOTH until
-  the owner approves REAL on the Thor.
+  REAL only, and goes once the owner has settled on a strength. Both change during play. REMASTER uses REAL (owner, 2026-12-28).
 - **N64 stays as it is.** Only drawing changes; flight and crashes do not.
 - **Today (measured 2026-12-23):** the wave heights are whole numbers, so the sea has only 5 to 9 heights and moves in
   steps, and its light jumps by up to 31 of 255. The waves repeat every two ground cells. The texture is a flipbook at

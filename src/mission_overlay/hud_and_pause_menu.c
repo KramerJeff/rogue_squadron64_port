@@ -145,7 +145,8 @@ u8 missionObjectiveSpeechIds[84] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
     0xFF, 0xFF, 0xFF, 0xFF,
 };
-struct PauseMenuEntry pauseMenuMissionObjectives[13] = {
+#define PAUSE_ENHANCEMENTS 4
+struct PauseMenuEntry pauseMenuMissionObjectives[14] = {
     { 0x2000, 36, 0 },
     { 0x1000, 2, 0 },
     { 0x2010, 0, 0 },
@@ -158,6 +159,7 @@ struct PauseMenuEntry pauseMenuMissionObjectives[13] = {
     { 0x4021, 34, 3 },
     { 0x4021, 46, 1 },
     { 0x4021, 47, 2 },
+    { 0x4021, 0, PAUSE_ENHANCEMENTS },
     { 0xFFFF, 0, 0 },
 };
 struct PauseMenuEntry pauseMenuGameSettings[11] = {
@@ -1404,7 +1406,10 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
 
             s->inputLatch = 1;
             fl = cur->flags;
-            if (fl & 0x20) {
+            if ((fl & 0x20) && cur->arg == PAUSE_ENHANCEMENTS) {
+                rs64_milestone("enhancements");
+                rs64_panel_request_open();
+            } else if (fl & 0x20) {
                 if (cur->arg != 0) {
                     if (cur->arg != 1) {
                         if (cur->arg == 2) {
@@ -1773,7 +1778,8 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
             }
             elem->count -= 2;
         } else {
-            sprintf(buf, "%sA\nA", getGameOrFrontText(menu->action));
+            sprintf(buf, "%sA\nA", (fl & 0x20) && menu->arg == PAUSE_ENHANCEMENTS ? "ENHANCEMENTS"
+                                                                               : (char *)getGameOrFrontText(menu->action));
             layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->count -= 2;
             if (menu->action == 0x31) {

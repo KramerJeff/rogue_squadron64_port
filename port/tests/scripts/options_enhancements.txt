@@ -1,0 +1,13 @@
+wait title_screen
+idle 60
+press DD
+idle 10
+press A
+idle 200
+press DD
+idle 10
+press DD
+idle 10
+press DD
+idle 10
+press A

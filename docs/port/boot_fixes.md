@@ -1033,3 +1033,13 @@ Found by comparing the clang layout of every struct for MIPS and for 64-bit with
 | `src/main/explosion_effects.c` | `UnkLimbModel` and `UnkLimbObject` find the bounds of `struct object_entry` and the matrix of `struct MeshInstance` | the size and middle of a model came out wrong, which places the effects on a falling AT-AT and World Devastator, the sparks on train cars and the debris field, and the shockwaves of large explosions | `test_game_extent` |
 | `src/main/animation_phase_pools.c` | the frames start after `sizeof(struct AnimTextureDesc)` | the header is 0x18 bytes natively, not 0x14, so its pointer overwrote the first 4 bytes of the first frame (running troops, water spray) | `test_game_texture_anim` |
 | `src/main/npc_slots.c` | `destroyNpcContextArrays` follows `next` of `struct NpcDataBlock` | it followed `prev`, so only the first block of each list was freed at the end of a mission | `test_game_npc_blocks` |
+
+## Controller settings crashed (2026-12-28)
+
+The owner opened it on the Thor and the app died. The sweep of 2026-12-25 compared structs, and this code had none: it
+wrote to numbers. A search of `src/` for pointers read or written at a number found no other place that goes wrong.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c` | `struct ControllerLabel` holds a label's text, scene node, mesh, faces and points; `allocControllerLabelLines`, `buildControllerButtonLabels` and `drawControllerLabelLines` use it by name | they built scene nodes at N64 offsets, so the renderer followed pointers read from the wrong bytes | `test_game_controller_labels`, `menus_controller_settings` |
+| `src/menu_overlay/menu_screens.c` | leaving the screen sets the label text's alpha to 0 | the fade stopped just above 0, which left the names faintly on the Options menu | by eye |
