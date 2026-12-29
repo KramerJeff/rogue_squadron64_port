@@ -1043,3 +1043,4 @@ wrote to numbers. A search of `src/` for pointers read or written at a number fo
 |---|---|---|---|
 | `src/menu_overlay/menu_screens.c` | `struct ControllerLabel` holds a label's text, scene node, mesh, faces and points; `allocControllerLabelLines`, `buildControllerButtonLabels` and `drawControllerLabelLines` use it by name | they built scene nodes at N64 offsets, so the renderer followed pointers read from the wrong bytes | `test_game_controller_labels`, `menus_controller_settings` |
 | `src/menu_overlay/menu_screens.c` | leaving the screen sets the label text's alpha to 0 | the fade stopped just above 0, which left the names faintly on the Options menu | by eye |
+| `src/main/display_list_builder.c` | `struct OrderedDrawRef` keeps a mesh's whole address | a mesh inside the program lost the top half of its address, so level 13 crashed with new ships on | `test_game_wide_words`, `look_ships_lava` |

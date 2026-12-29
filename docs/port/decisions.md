@@ -1066,6 +1066,23 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
 
+## New ships (2026-12-29)
+
+- **NEW SHIPS (owner, 2026-12-29):** one row, OFF or ON. REMASTER uses ON; N64 keeps the originals. A `custom` look starts at OFF
+- **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
+- **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
+- **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`
+- **Cost on the Thor (2026-12-29):** command line, 1920x1080, 4X, the owner's looks, DRAW DISTANCE at MAX, the last 300 of 360 mission frames without input, two runs each way that agree within 0.02 ms. Processor times did not grow
+
+| Level | Triangles a frame, OFF | ON | GPU ms, OFF | ON |
+|---|---|---|---|---|
+| 2 | 4,000 | 520,000 | 6.95 | 8.10 |
+| 10 | 14,400 | 184,000 | 3.21 | 3.60 |
+| 12 | 32,000 | 539,000 | 9.88 | 9.41 |
+| 15 | 38,000 | 307,000 | 10.70 | 10.72 |
+
+- **Engine glows stay the original's** - why: the game animates them with the throttle
+
 ## Windows build (2026-12-25)
 
 - **Built with clang and MinGW-w64 on Linux or WSL**, not Visual Studio — why: the game code needs clang, and the same tools and checkout build every system

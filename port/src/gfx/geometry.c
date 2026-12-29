@@ -636,8 +636,9 @@ int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
     return 1;
 }
 
-static void light_whole(Rs64GfxState *s, int painted) {
+static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     Rs64ModelLighting *l = &s->lighting;
+    int white = group->painted || group->tinted;
     u8 tint[4];
     int i;
     int j;
@@ -648,9 +649,10 @@ static void light_whole(Rs64GfxState *s, int painted) {
     for (i = 0; i < 3; i++) {
         const float *row = &modelview[i][0];
         float size = row_length(row);
+        float level = group->painted ? 1.0f : tint[i] / 255.0f;
 
-        l->ambient[i] = painted ? PAINTED_AMBIENT : whole_ambient[i] * tint[i] / 255.0f;
-        l->light[0].colour[i] = painted ? PAINTED_SUN : whole_sun[i] * tint[i] / 255.0f;
+        l->ambient[i] = (white ? PAINTED_AMBIENT : whole_ambient[i]) * level;
+        l->light[0].colour[i] = (white ? PAINTED_SUN : whole_sun[i]) * level;
         for (j = 0; j < 3 && size > 0.0f; j++) {
             l->light[0].place[i] += row[j] * s->whole.light[j] / size;
         }
@@ -660,7 +662,7 @@ static void light_whole(Rs64GfxState *s, int painted) {
 static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGroup *group) {
     Rs64GfxDraw *d;
 
-    light_whole(s, group->painted);
+    light_whole(s, group);
     s->lighting.lit = group->glows ? 0 : 2;
     d = add_model(f, s, s->whole.model, group);
     rs64_gfx_solid_picture(d);

@@ -576,6 +576,15 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON.
+
+### Owner check (new ships)
+
+1. Fly each craft, open LOOK and set NEW SHIPS to OFF and ON. The ship changes behind the panel at once.
+2. X-wing: close and open the wings. Snowspeeder: brake and turn. Naboo Starfighter: roll, and look at the flaps.
+3. Look at the wingmen on level 12 and the TIEs on level 2, near and far.
+4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
+
 ### Owner check (water)
 
 1. Fly level 3 (Corellia), open LOOK and set WATER to SMOOTH, then REAL. The sea changes behind the panel at once.

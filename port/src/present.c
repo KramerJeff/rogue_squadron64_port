@@ -22,6 +22,7 @@
 #include "settings.h"
 #include "sun.h"
 #include "new_buildings.h"
+#include "new_ships.h"
 #include "water.h"
 #include "widescreen.h"
 #include "window_text.h"
@@ -667,6 +668,7 @@ static void follow_look(void) {
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
+    rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS));
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 
@@ -678,7 +680,7 @@ static void warm_shaders(void) {
     static int warmed_buildings[2];
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
-    if (rs64_look_value(RS64_SET_LOOK_BUILDINGS) && !warmed_buildings[sun]) {
+    if ((rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
         warmed_buildings[sun] = 1;
         rs64_gles_warm_buildings(sun);
     }

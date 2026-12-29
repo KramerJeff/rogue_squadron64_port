@@ -585,6 +585,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_SKY, 0);
     rs64_look_set_ready(RS64_SET_LOOK_LAND, 0);
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -612,6 +613,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_SKY, 1);
     rs64_look_set_ready(RS64_SET_LOOK_LAND, 1);
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 1);
     rs64_settings_reset();
 }
 
@@ -721,6 +723,24 @@ TEST(new_buildings_row) {
     rs64_look_set(RS64_SET_LOOK_BUILDINGS, 1);
     saved_text(text, sizeof text);
     check(strstr(text, "look_buildings=on\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(new_ships_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_SHIPS), "NEW SHIPS") == 0, "the row is NEW SHIPS");
+    check(rs64_settings_values(RS64_SET_LOOK_SHIPS) == 2, "it is off or on");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SHIPS, 1), "ON") == 0, "ON label");
+    check(rs64_look_value(RS64_SET_LOOK_SHIPS) == 0, "N64 keeps the original ships");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_SHIPS) == 1, "REMASTER uses the new ones");
+    rs64_look_set(RS64_SET_LOOK_SHIPS, 0);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_look_value(RS64_SET_LOOK_SHIPS) == 0,
+          "turning it off sets CUSTOM");
+    rs64_look_set(RS64_SET_LOOK_SHIPS, 1);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_ships=on\n") != NULL, "it is saved by name");
     rs64_settings_reset();
 }
 

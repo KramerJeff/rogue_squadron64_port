@@ -16,6 +16,11 @@ static unsigned int forgotten_size;
 static const struct object_entry *registered;
 static u32 registered_count;
 
+void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
+    (void)objects;
+    (void)count;
+}
+
 void rs64_buildings_loaded(const struct object_entry *objects, u32 count) {
     registered = objects;
     registered_count = count;

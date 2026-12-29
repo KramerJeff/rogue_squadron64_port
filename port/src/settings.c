@@ -39,6 +39,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_sky", "SKY", 2, {"n64", "real", 0}, {"N64", "REAL", 0}, RS64_SKY_REAL},
     {"look_land", "TERRAIN", 2, {"n64", "detail", 0}, {"N64", "DETAIL", 0}, RS64_LAND_DETAIL},
     {"look_buildings", "NEW BUILDINGS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 
