@@ -75,7 +75,8 @@ extern struct DisplayListBuffer *gFrameFaceRefChunks[2];
 extern s32 gWaterBlendCountMax;
 
 struct OrderedView {
-    u32 dl, mtx, node;
+    u32 dl, mtx;
+    uintptr_t node;
 };
 extern struct OrderedView gOrderedDrawDl[DRAWS];
 

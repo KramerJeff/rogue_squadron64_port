@@ -13,3 +13,7 @@ int rs64_game_paused(void) {
 int rs64_game_pause_requested(void) {
     return stub_paused;
 }
+
+void rs64_game_request_preview(void) {
+    stub_paused = 0;
+}

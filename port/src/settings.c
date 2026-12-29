@@ -1,5 +1,6 @@
 #include "settings.h"
 #include "controls.h"
+#include "profiles.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -32,12 +33,13 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_hdr", "HDR", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_grading", "COLOUR GRADING", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_fog", "SMOOTH FOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
-    {"look_water", "WATER", 3, {"n64", "smooth", "real"}, {"N64", "SMOOTH", "REAL"}, RS64_WATER_SMOOTH},
+    {"look_water", "WATER", 3, {"n64", "smooth", "real"}, {"N64", "SMOOTH", "REAL"}, RS64_WATER_REAL},
     {"look_shine", "WATER SHINE", 3, {"medium", "high", "low"}, {"MEDIUM", "HIGH", "LOW"}, RS64_SHINE_MEDIUM},
     {"look_sun", "SUN SHADOWS", 3, {"off", "craft", "all"}, {"OFF", "CRAFT", "ALL"}, RS64_SUN_ALL},
     {"look_sky", "SKY", 2, {"n64", "real", 0}, {"N64", "REAL", 0}, RS64_SKY_REAL},
     {"look_land", "TERRAIN", 2, {"n64", "detail", 0}, {"N64", "DETAIL", 0}, RS64_LAND_DETAIL},
     {"look_buildings", "NEW BUILDINGS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 
@@ -104,6 +106,10 @@ void rs64_settings_override(Rs64Setting s, int value) {
     if (before != value) {
         __atomic_fetch_add(&generation, 1, __ATOMIC_RELEASE);
     }
+}
+
+int rs64_settings_stored(Rs64Setting s) {
+    return valid_setting(s) ? __atomic_load_n(&stored[s], __ATOMIC_ACQUIRE) : 0;
 }
 
 int rs64_settings_startup(Rs64Setting s) {
@@ -209,8 +215,13 @@ void rs64_look_toggle(void) {
     rs64_settings_override(RS64_SET_LOOK, preset);
 }
 
+void rs64_look_restore(void) {
+    rs64_settings_override(RS64_SET_LOOK, rs64_settings_stored(RS64_SET_LOOK));
+}
+
 void rs64_settings_reset(void) {
     rs64_controls_reset();
+    rs64_profiles_reset();
     int i;
     for (i = 0; i < RS64_SET_COUNT; i++) {
         store_value((Rs64Setting)i, 0);
@@ -243,6 +254,9 @@ static void parse_line(char *line) {
     }
     trim(key);
     trim(val);
+    if (rs64_profiles_parse(key, val)) {
+        return;
+    }
     for (p = val; *p; p++) {
         *p = (char)tolower((unsigned char)*p);
     }
@@ -273,6 +287,7 @@ int rs64_settings_load(const char *path) {
         parse_line(line);
     }
     fclose(f);
+    rs64_profiles_loaded();
     for (i = 0; i < RS64_SET_COUNT; i++) {
         __atomic_store_n(&startup_values[i], __atomic_load_n(&effective[i], __ATOMIC_RELAXED), __ATOMIC_RELEASE);
     }
@@ -298,6 +313,9 @@ int rs64_settings_save(const char *path) {
         }
     }
     if (!rs64_controls_write(f)) {
+        ok = 0;
+    }
+    if (!rs64_profiles_write(f)) {
         ok = 0;
     }
     if (fclose(f) != 0) {

@@ -3,6 +3,7 @@
 
 #include <PR/mbi.h>
 
+#include "../src/drawer.h"
 #include "../src/font.h"
 #include "../src/gfx/gfx.h"
 #include "../src/look_toggle.h"
@@ -133,59 +134,44 @@ TEST(frame_times_draw_text_on_black) {
           "the first glyph sits at the margin, scaled");
 }
 
-TEST(panel_box_and_rows) {
-    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
-    int x, y, pw, ph, scale, sel, count, l, quads = 0, white = 0, yellow = 0;
+TEST(drawer_fills_the_left_side) {
+    const Rs64GfxDraw *shapes;
     const Rs64GfxDraw *text;
+    int width = rs64_drawer_width(W, H);
+    int inside = 1;
     u32 i;
 
     tap(RS64_PAD_BACK);
-    tap(RS64_PAD_DPAD_DOWN);
-    check(rs64_panel_open(), "the panel is open");
+    check(rs64_panel_open(), "the drawer is open");
     rs64_window_text_build(&frame, NULL, W, H, 1440, 1080);
-    rs64_panel_place(W, H, &x, &y, &pw, &ph);
-    scale = pw / RS64_PANEL_W;
-    count = rs64_panel_text(lines, &sel);
-    check(frame.draw_count == 2, "a box and one draw of text");
-    check(rect_at(&frame.draws[0], x, y, x + pw, y + ph), "the box covers the panel's place");
-    check(colour(&frame.vertices[frame.draws[0].first_vertex]) == 0xC8000000u, "the box is black at alpha 200");
+    check(width == 885, "590 of 720 lines, at 1080 lines");
+    check(frame.draw_count == 2 && frame.texture_count == 1, "shapes, then text from one texture");
+    shapes = &frame.draws[0];
     text = &frame.draws[1];
-    for (l = 0; l < count; l++) {
-        quads += glyph_chars(lines[l], RS64_PANEL_COLUMNS);
+    check(shapes->texture_count == 0 && text->texture_count == 1, "in that order");
+    check(colour(&frame.vertices[shapes->first_vertex]) == 0xF02C2218u, "the back is slate and lets the picture through");
+    check(frame.vertices[shapes->first_vertex + 2].x == (float)width && frame.vertices[shapes->first_vertex + 2].y == H,
+          "from top to bottom");
+    for (i = 0; i < frame.vertex_count; i++) {
+        inside &= frame.vertices[i].x >= 0 && frame.vertices[i].x <= (float)width && frame.vertices[i].y >= 0 &&
+                  frame.vertices[i].y <= H;
     }
-    check(text->vertex_count == (u32)quads * 6, "one quad per lit character");
-    for (i = text->first_vertex; i < text->first_vertex + text->vertex_count; i++) {
-        const Rs64GfxVertex *v = &frame.vertices[i];
-        int line = (int)((v->y - y) / scale - RS64_PANEL_MARGIN) / (RS64_FONT_H + 2);
-        if (colour(v) == 0xFFFFFFFFu && line != sel) {
-            white++;
-        } else if (colour(v) == 0xFF40E0FFu && line == sel) {
-            yellow++;
-        }
-    }
-    check(white + yellow == (int)text->vertex_count && yellow > 0 && white > 0,
-          "the selected row is yellow and the rest white");
-    check(glyphs_match_font(text), "every quad shows its glyph from the font");
-    tap(RS64_PAD_RB);
-    rs64_window_text_build(&frame, NULL, W, H, 1440, 1080);
-    rs64_panel_place(W, H, &x, &y, &pw, &ph);
-    check(rect_at(&frame.draws[0], x, y, x + pw, y + ph), "the controls page box fits its rows");
+    check(inside, "nothing is outside it");
     tap(RS64_PAD_BACK);
-    check(!rs64_panel_open(), "the panel is closed");
 }
 
-TEST(panel_draws_over_frame_times) {
+TEST(drawer_draws_over_frame_times) {
     Rs64FrameStats s = {60, 16.7, 16.7, 5.0};
 
     tap(RS64_PAD_BACK);
     rs64_window_text_build(&frame, &s, W, H, 1440, 1080);
-    check(frame.draw_count == 4, "frame times then the panel");
-    check(frame.draws[0].texture_count == 0 && colour(&frame.vertices[frame.draws[0].first_vertex]) == 0xFF000000u,
-          "the frame times come first");
-    check(frame.draws[2].texture_count == 0 && colour(&frame.vertices[frame.draws[2].first_vertex]) == 0xC8000000u,
-          "the panel comes last");
-    check(frame.texture_count == 1, "both share one font texture");
+    check(frame.draw_count == 4, "frame times then the drawer");
+    check(colour(&frame.vertices[frame.draws[0].first_vertex]) == 0xFF000000u, "the frame times come first");
     tap(RS64_PAD_BACK);
+}
+
+TEST(drawer_fits_small_and_tall_windows) {
+    check(rs64_drawer_width(320, 240) <= 320 && rs64_drawer_width(300, 900) <= 300, "it never runs off the side");
 }
 
 static long long fake_ms = 1000;

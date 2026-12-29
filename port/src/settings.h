@@ -25,6 +25,7 @@ typedef enum {
     RS64_SET_LOOK_SKY,
     RS64_SET_LOOK_LAND,
     RS64_SET_LOOK_BUILDINGS,
+    RS64_SET_LOOK_SHIPS,
     RS64_SET_BOTTOM_LOGO,
     RS64_SET_COUNT
 } Rs64Setting;
@@ -50,6 +51,7 @@ enum { RS64_LOGO_ON, RS64_LOGO_OFF };
 int rs64_settings_get(Rs64Setting s);
 void rs64_settings_set(Rs64Setting s, int value);
 void rs64_settings_override(Rs64Setting s, int value);
+int rs64_settings_stored(Rs64Setting s);
 int rs64_settings_startup(Rs64Setting s);
 int rs64_settings_values(Rs64Setting s);
 const char *rs64_settings_label(Rs64Setting s);
@@ -61,6 +63,7 @@ int rs64_look_value(Rs64Setting effect);
 void rs64_look_set(Rs64Setting effect, int value);
 void rs64_look_step(int dir);
 void rs64_look_toggle(void);
+void rs64_look_restore(void);
 unsigned rs64_settings_generation(void);
 void rs64_settings_reset(void);
 int rs64_settings_load(const char *path);

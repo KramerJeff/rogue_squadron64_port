@@ -202,7 +202,7 @@ adb exec-out run-as rs64.app cat files/logs/performance.log > performance.log
 python3 tools/port/performance_table.py performance.log
 ```
 
-What a file holds is in [`architecture.md`](architecture.md#the-settings-panel-and-frame-time-display).
+What a file holds is in [`architecture.md`](architecture.md#the-settings-drawer-and-frame-time-display).
 
 On the desktop, F3 does what Select does, `RS64_FRAME_STATS=1` starts with the display on, and `--log-dir <dir>`
 keeps the log there instead of on the terminal.
@@ -377,6 +377,33 @@ ignored) shows:
 ### Still to check later
 
 - The desktop second window's picture has only been seen in screenshots, never on screen (guess 134).
+## Settings drawer and profiles
+
+Select opens the settings drawer on the left side of the screen. ENHANCEMENTS in the game's Options menu and in its pause
+menu opens it too. The pages are Picture, Performance, Look, Controls and Second screen (RB and LB).
+
+**Names.** Sections below that were written before the drawer say "panel" for it, GRAPHICS for its Picture and
+Performance pages, and PRESET for the row that profiles replaced. TEXTURE FILTER at SHARP is now Distant textures at
+Smooth.
+
+The top row is the profile. Left and right switch it at once. N64 and Remaster are built in; changing a setting on them
+makes a copy, `Profile 1`, and leaves them as they are. X opens the profile menu: copy, rename, delete. There is room for
+six profiles of your own. Settings from an older build become `Profile 1`.
+
+After each change the game moves on by about a tenth of a second without sound, so the picture beside the drawer shows
+the change.
+
+### Owner check (settings drawer)
+
+1. After updating, open the drawer: the profile should be `Profile 1`, with your settings as they were.
+2. Read the small text at normal playing distance, above all on the Controls page.
+3. In flight, open the drawer and switch between N64 and Remaster a few times. The picture should follow, with no sound
+   and no jump in the flight worth minding.
+4. On Remaster, change Glow. The drawer should say that Remaster stays as it is.
+5. Press X, rename your profile and delete a copy.
+6. Open the drawer from Options and from the pause menu (ENHANCEMENTS), and close it with B.
+7. Close the app and start it again: the profile should be the one you left.
+
 ## Anti-aliasing
 
 The settings panel's ANTI-ALIASING row (OFF, 2X, 4X; `anti_aliasing=off|2x|4x` in `settings.ini`) draws the game
@@ -426,11 +453,11 @@ It draws four times the pixels. At 1920x1080 it takes about 66 MB more memory, o
 
 ## Controls
 
-The settings panel (Select) has three pages: GRAPHICS, CONTROLS and LOOK. RB moves one page right and LB one page left. CONTROLS is the second page.
+Controls is the fourth page of the settings drawer (Select). RB moves one page right and LB one page left. The controls are the same in every profile.
 
-1. Press Select to open the panel, then RB or LB to reach CONTROLS.
+1. Press Select to open the drawer, then RB until Controls is underlined.
 2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), LOOK TOGGLE (swaps between the N64 look and the remaster look), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
-3. To rebind a button, move to its row and press A. The row shows `PRESS...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
+3. To rebind a button, move to its row and press A. The row shows `Press...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
 6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, Y to LOOK TOGGLE, 24%, LINEAR, OFF.
@@ -485,23 +512,23 @@ The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `set
 
 ## Look
 
-The settings panel's third page, LOOK, holds the PRESET row: N64 (the default), REMASTER or CUSTOM (`look=n64|remaster|custom` in `settings.ini`). COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3), Gerrard V (level 4), The Jade Moon (level 5), Imperial Construction Yards (level 6), Kile II (level 7), Kessel (levels 8 and 9), Taloraan (level 10), Fest (level 11), Chandrila (level 12), Sullust (level 13), Thyferra (level 14), Calamari (level 15), Beggar's Canyon (level 16), the Death Star trench (level 17), Hoth (level 18) and the hidden AT-ST level (level 20). WATER (N64, SMOOTH or REAL) changes the seas of levels 2, 3, 4 and 15, and WATER SHINE (LOW, MEDIUM or HIGH) sets how bright the light on the REAL sea is; REMASTER uses SMOOTH. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
+The drawer's Look page holds the remaster effects. The N64 profile has them off and Remaster has them on. COLOUR GRADING is the first remaster effect: it changes the colours of Mos Eisley (level 0), Barkhesh (level 1), Nonnah (level 2), Corellia (level 3), Gerrard V (level 4), The Jade Moon (level 5), Imperial Construction Yards (level 6), Kile II (level 7), Kessel (levels 8 and 9), Taloraan (level 10), Fest (level 11), Chandrila (level 12), Sullust (level 13), Thyferra (level 14), Calamari (level 15), Beggar's Canyon (level 16), the Death Star trench (level 17), Hoth (level 18) and the hidden AT-ST level (level 20). WATER (N64, SMOOTH or REAL) changes the seas of levels 2, 3, 4 and 15, and WATER SHINE (LOW, MEDIUM or HIGH) sets how bright the light on the REAL sea is; REMASTER uses REAL. Each effect adds its own row when it is built (decisions.md, "LOOK page"). CUSTOM joins the choices once an effect is changed. LOOK TOGGLE (Y) swaps between N64 and the preset at any time, without saving.
 
 ### Owner check (LOOK page)
 
 Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the page is there. The steps below were not reported one by one.
 
-1. Open the panel (Select) and press RB until LOOK is in brackets.
-2. Press right on PRESET to show REMASTER, then close the panel with B.
-3. Close the app, start it again and open LOOK: PRESET should still be REMASTER.
+1. Open the drawer (Select) and press RB until Look is underlined.
+2. Press right on the profile row to show Remaster, then close the drawer with B.
+3. Close the app, start it again and open the drawer: the profile should still be Remaster.
 4. In the menus the picture should be the same at N64 and REMASTER.
 
 ### Owner check (colour grading and LOOK TOGGLE)
 
-1. With PRESET at N64, fly level 0 (Mos Eisley) and press Y: the colours change at once and `REMASTER` shows in the top left corner for a second. Press Y again: `N64`, and the old colours.
+1. With the N64 profile, fly level 0 (Mos Eisley) and press Y: the colours change at once and `REMASTER` shows in the top left corner for a second. Press Y again: `N64`, and the old colours.
 2. Check that the HUD keeps its colours. Then press Y in the pause menu and in a cutscene.
 3. Do the same on level 1 (Barkhesh), level 2 (Nonnah: the mist should be less green), level 3 (Corellia, a dark night level: the ground should be easier to see), level 4 (Gerrard V: an orange and rose sunset with violet shadows), level 5 (The Jade Moon: brighter blue ground, amber lamps and a sky as black as before), level 6 (Imperial Construction Yards: the canyon rock is easier to see and grey, under the same orange sunset), level 7 (Kile II: brighter, redder canyon rock under the same blue sky), level 8 (Kessel: the same orange, with cooler shadows and a train that stands out from the ground), level 9 (Prisons of Kessel: the same colours, with canyon rock that is easier to see), level 10 (Battle Above Taloraan: warmer gold clouds, with the platforms still grey), level 11 (Escape from Fest: whiter snow with dark rock, and a shield that stays turquoise), level 12 (Blockade on Chandrila: fresher green hills under the same blue sky), level 13 (Raid on Sullust: brighter orange lava and dark rock you can see), level 14 (Moff Seerdon's Revenge: greener jungle under a neutral cloud), level 15 (Battle of Calamari: a bluer sea and warmer sand), level 16 (Beggar's Canyon: the look of Mos Eisley), level 17 (Death Star Trench Run: brighter blue-grey metal, with green lasers), level 18 (Hoth) and level 20 (the hidden AT-ST level: the look of Chandrila).
-4. Close the app and start it again: PRESET is still what you last chose on the LOOK page, not what Y left.
+4. Close the app and start it again: the profile is still what you last chose in the drawer, not what Y left.
 5. For the cost, note the GPU time in `RS64_PERF=1` (or AVG in FRAME TIMES) at N64 and at REMASTER in the same place.
 
 GLOW (OFF, SOFT or STRONG) lights the picture around engines, laser bolts, flashes and fire on every level; REMASTER uses SOFT.
@@ -531,14 +558,14 @@ SKY (N64 or REAL) gives Mos Eisley, Barkhesh, Nonnah, Kessel Rescue and Kessel P
 2. Watch the level's opening for a stutter when the camera cuts.
 3. Note AVG in FRAME TIMES at N64 and at REAL in the same place.
 
-TERRAIN (N64 or DETAIL) adds fine bumps and relief light to the ground; REMASTER uses DETAIL.
+TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each level's own touches (sand ripples, rock bands, snow sparkle, lava glow) to the ground; REMASTER uses DETAIL.
 
 ### Owner check (terrain)
 
 1. Fly level 4 (Gerrard V) low over the hills, open LOOK and set TERRAIN to N64 and DETAIL. The ground changes behind the panel at once.
-2. Look at the ground on levels 2, 7 and 17, which are dark, and 11, 14 and 18, where the grain is turned down.
+2. Look at the ground on levels 2, 7 and 17, which are dark, and 11, 14 and 18, where the grain is turned down. Look for buildings, trees and walkers that float above or sink into the rounder hills.
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
-4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place.
+4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
 NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON.
 
@@ -548,6 +575,16 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 2. Fly at a building from far away: its shape never changes.
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
+
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON.
+
+### Owner check (new ships)
+
+1. Fly each craft, open LOOK and set NEW SHIPS to OFF and ON. The ship changes behind the panel at once.
+2. X-wing: close and open the wings. Snowspeeder: brake and turn. Naboo Starfighter: roll, and look at the flaps.
+3. Look at the wingmen on level 12 and the TIEs on level 2, near and far.
+4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
+5. In the hangar, look at the pilots through the glass: markings, visor and suit should read like the originals.
 
 ### Owner check (water)
 
@@ -559,9 +596,9 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 
 ### Bottom logo
 
-BOTTOM LOGO on the same page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and PRESET does not change it. A `settings.ini` from an older build has no such line and means ON.
+BOTTOM LOGO on the Second screen page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and it is part of the profile. A `settings.ini` from an older build has no such line and means ON.
 
-To check it: in a menu, open LOOK and change BOTTOM LOGO. The logo should go and come back on the bottom screen while the panel is still open, and PRESET should not change.
+To check it: in a menu, open Second screen and change Bottom logo. The logo should go and come back on the bottom screen while the drawer is still open.
 
 ## Pacing log
 

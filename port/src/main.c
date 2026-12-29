@@ -470,6 +470,7 @@ int rs64_main(int argc, char **argv) {
         open_hd_pack(hd_pack, save_dir);
     }
     rs64_perf_log_scene = rs64_perf_scene_read;
+    rs64_panel_frames = rs64_vi_swap_count;
     rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
     rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
     fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));

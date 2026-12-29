@@ -44,7 +44,7 @@ struct PassDlRange {
 struct OrderedDrawRef {
     u32 dl;
     u32 mtx;
-    u32 node;
+    uintptr_t node;
 };
 
 struct TextDlRef {
@@ -2378,7 +2378,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
         if (record) {
             gOrderedDrawDl[gOrderedDrawCount].dl = (u32)gDisplayListHead;
             gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
-            gOrderedDrawDl[gOrderedDrawCount++].node = (u32)mesh;
+            gOrderedDrawDl[gOrderedDrawCount++].node = (uintptr_t)mesh;
         }
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         gDisplayListHead = openVtxLoad(gDisplayListHead, mesh->flags2);
@@ -2562,7 +2562,7 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3] UNUSED, f32 (*inv)[3] UNUSED, struct
     node->dlB = NULL;
     gOrderedDrawDl[gOrderedDrawCount].dl = (u32)p;
     gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
-    gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
+    gOrderedDrawDl[gOrderedDrawCount++].node = (uintptr_t)node;
     gDisplayListHead = appendRdpStateDl(p, flags, &rs[0], &rs[1]);
     DL_ENSURE();
     gSPSetGeometryMode(gDisplayListHead++, 0x2200);
@@ -3083,7 +3083,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3] UNUSED, struct SceneMe
         node->dlA = gDisplayListHead;
         gOrderedDrawDl[gOrderedDrawCount].dl = (u32)gDisplayListHead;
         gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
-        gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
+        gOrderedDrawDl[gOrderedDrawCount++].node = (uintptr_t)node;
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         DL_ENSURE_ROOM();
         gSPClearGeometryMode(gDisplayListHead++, 0x2200);
@@ -3364,7 +3364,7 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
             if (lod->dlA != NULL) {
                 gOrderedDrawDl[gOrderedDrawCount].dl = (u32)lod->dlA;
                 gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
-                gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
+                gOrderedDrawDl[gOrderedDrawCount++].node = (uintptr_t)node;
             }
             if (lod->dlB != NULL) {
                 b = (s32)(world[3][2] * 256.0f) / 512;

@@ -91,7 +91,7 @@ if(d>0u&&max(k.r,max(k.g,k.b))>0.){vec3 ground=texelFetch(colour,at,0).rgb;
 if(plain<.5){vec3 p=eye+cam*vec3(gl_FragCoord.xy/vec2(size)*2.-1.,1.)/(float(d)/16777215./16.);
 vec3 r=texelFetch(rest,at,0).rgb*255.;float foot=exp2(r.x/12.-16.);vec2 s=(r.yz-128.)/127.;s=sign(s)*s*s*8.;
 vec3 shape=texture(shapes,((p.xz-corner)*4.+.5)/mapSize).xyz;
-ground=land_paint(ground,shape,s,vec3(sunDir),p,foot);}
+ground=land_paint(ground,shape,s,vec3(sunDir),p,foot,normalize((eye-p)*vec3(1.,-1.,1.)));}
 c+=k*ground;}
 o=vec4(grade(clamp(c,0.,1.)),1.);}`;
 const VS=`#version 300 es

@@ -55,6 +55,7 @@ typedef struct RS64InputState {
 void rs64_input_map(const RS64InputState *in, OSContPad *out);
 void rs64_input_state(RS64InputState *s);
 void rs64_input_poll(OSContPad *out);
+void rs64_input_panel(void);
 void rs64_input_start(void);
 void rs64_input_read(OSContPad *out);
 

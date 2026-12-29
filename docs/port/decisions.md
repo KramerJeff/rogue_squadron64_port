@@ -667,7 +667,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 
 ## Water
 
-- **Water (owner ruling, 2026-12-23):** the LOOK page has WATER, N64, SMOOTH or REAL, for the seas of levels 2, 3, 4 and 15. The owner saw a video of all three on Corellia and asked for SMOOTH first, then REAL, with rows to try them. REMASTER uses SMOOTH until the owner approves REAL on the Thor. WATER SHINE goes once they have settled on a strength
+- **Water (owner ruling, 2026-12-23):** the LOOK page has WATER, N64, SMOOTH or REAL, for the seas of levels 2, 3, 4 and 15. The owner saw a video of all three on Corellia and asked for SMOOTH first, then REAL, with rows to try them. REMASTER uses SMOOTH until the owner approves REAL on the Thor (REAL since 2026-12-28, "Settings drawer and profiles"). WATER SHINE goes once they have settled on a strength
 - **Water (drawing only):** the game's own whole-number waves are still made and still used for flight and crashes. `port/src/water.c` makes a second set in 1/16 steps from the same formula, and the renderer finds it by the address of the game's heights - why: the N64 picture and the way the game plays cannot change - cost if wrong: a craft touches the drawn water up to one height step early or late, as it already could
 - **Water (seams):** a far, flat tile carries its heights in the display list in 1/16 steps, which is the finest it can hold, so the near tiles use the same steps - why: with finer near tiles, dots of sky showed where near and far tiles meet
 - **Water (hand-over):** the renderer runs on its own thread, so each frame's waves, clock and settings are kept in one of two slots, the same pair the game uses for its heights. The port-only word 0x00575403 names the slot (`f5_microcode.md`); at N64 it is not written
@@ -724,13 +724,17 @@ A ruling marked "deferred" below was open when written; what is still open today
 
 ## Terrain
 
-- **Terrain (owner ruling, 2026-12-24):** the LOOK page has TERRAIN: N64 or DETAIL. REMASTER uses DETAIL. DETAIL adds fine bumps and relief light to the ground of every level, with the numbers the owner picked in a slider mockup of Gerrard V. The mockup's rounder hills and new fog are left out
+- **Terrain (owner ruling, 2026-12-24):** the LOOK page has TERRAIN: N64 or DETAIL. REMASTER uses DETAIL. DETAIL adds fine bumps and relief light to the ground of every level, with the numbers the owner picked in a slider mockup of Gerrard V. The mockup's rounder hills and new fog are left out (rounder hills came in on 2026-12-25, see "modern looks")
 - **Terrain (numbers):** each level has a look in `port/src/land_look.c`. All start from relief 0.88, steep 1.02, hollow 0.15, bumps 0.7, grain 0.67, grain size 1.21, mottle 0.86 and a neutral colour - cost if wrong: a level that needs its own numbers looks too dark or too rough (guess 183)
-- **Terrain (tuning each level, owner ruling, 2026-12-25):** the owner tunes levels one by one in the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). It adds brightness, contrast, colour strength and tint, which change the ground before the light does. Levels the owner has not tuned keep the look they had. Contrast turns around a brightness of 0.35, so raising it darkens a dark level. Tuned so far: 0 Mos Eisley (2026-12-25, picked by the owner from a proposal: softer, finer grain, clearer dune shapes, slightly warmer). The colour controls and the per-level numbers cost the Thor about 0.2 to 0.3 ms of GPU time a frame (2026-12-25, 1920x1080 with supersampling and DRAW DISTANCE at MAX, levels 1 and 2, two runs each way on level 1 and one on level 2)
+- **Terrain (tuning each level, owner ruling, 2026-12-25):** the owner tunes levels one by one in the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). It adds brightness, contrast, colour strength and tint, which change the ground before the light does. Levels the owner has not tuned keep the look they had. Contrast turns around a brightness of 0.35, so raising it darkens a dark level. Tuned: every level with ground but 2 Nonnah, which the owner wanted left as it was (see "modern looks"). The colour controls and the per-level numbers cost the Thor about 0.2 to 0.3 ms of GPU time a frame (2026-12-25, 1920x1080 with supersampling and DRAW DISTANCE at MAX, levels 1 and 2, two runs each way on level 1 and one on level 2)
 - **Terrain (less grain, owner ruling, 2026-12-24):** the grain is weaker on the dark levels (2, 7, 17: half) and on 11, 14 and 18 (a quarter), where it looked rough. The `dark` and `snow` looks in `port/src/land_look.c` have smaller bumps, grain and mottle; the relief light stays the same. The strengths were picked from pictures at 1, 0.5 and 0.25
 - **Terrain (grain picture):** the grain comes from one 1024x1024 picture that the port makes once (`port/src/land_grain.c`): 120 cells across, each texel the slope and height of two joined layers, with the finer layer faded in the smaller sizes. A pixel reads it once, and once more 4.54 times finer when close, where the shader used to work out up to four 3D noise layers. Ground steeper than about 32 degrees blends in the same picture from the side, so the grain does not stretch down a wall. The owner's numbers and the per-level strengths did not change - why: the four layers were over half of TERRAIN's cost. Thor, 2026-12-24, 1920x1080 with supersampling and DRAW DISTANCE at MAX, old and new swapped every 30 frames of the same flight: level 1 fell from about 9.8 to 8.2 ms of GPU time a frame (1.4 to 1.7 less over five flights), level 2 from about 7.8 to 6.4 (1.2 to 1.6 less). TERRAIN off is about 5.9 and 4.5. Tried and left out: a 3D noise texture (0.35 ms less only), half precision and three picture reads for the slope in place of four (no clear gain). Without the side views it would be 0.3 to 0.4 ms faster, but canyon walls get streaks - cost if wrong: the grain differs in its exact spots from the old one, and it repeats every 9 tiles
 - **Terrain (light):** it uses the level's own sun. When that is below or near the horizon, it is lifted, so the hills still have a light and a dark side; sun shadows stay off there, as before
-- **Terrain (map):** `rs64_land_load` keeps the heights as a level loads, and the first ground draw makes a half-float picture of slopes and hollows from them. Only the light changes: the ground's shape, collisions and object heights do not
+- **Terrain (map):** `rs64_land_load` keeps the heights as a level loads, and the first ground draw makes a half-float picture of slopes and hollows from them. The light does not change the ground's shape; ROUND does, in the picture only
+- **Terrain (modern looks, owner ruling, 2026-12-25):** 18 levels have their own look, true to the N64 but as a 2026 remaster would draw it. The owner approved them from pictures if the Thor could afford them. Nonnah's was thrown out, and Beggar's Canyon has no sand ripples, which looked raked. New numbers: `broad` (large light and dark patches), `rock` (bands on steep rock), `ripples` (wind lines in sand), `shine`, `sparkle` (snow), `heat` (glowing lava), `round` (rounder hills) and `cliffs` (takes the stretched picture off steep walls). `dark` is now only for level 2; `snow` is gone
+- **Terrain (rounder hills, owner ruling, 2026-12-25):** the owner allowed them. `port/src/gfx/ground.c` bends each tile between the game's own height points, with up to 16 parts a side near the camera and 2 far away; neighbours share the coarser edge, so there are no cracks. Collisions and object heights still use the N64 shape. Levels 17 and 20 keep their flat shape: a trench is not a hill, and the AT-ST's foot sank into the ground - cost if wrong: objects sit slightly in or above the ground
+- **Terrain (cliffs):** steep walls take the blurred colour of their own tile and its light and dark detail projected from the side. It needs the smaller sizes of the ground pictures that the sharp texture filter makes; without them walls stay as they were. Off on 11, 15 and 18, where tiles mix rock with snow or water
+- **Terrain (cost of the modern looks):** measured on the Thor on 2026-12-25 with the command line `rs64`, 1920x1080, supersampling, DRAW DISTANCE at MAX, the first 360 mission frames without input, one run each way on every level: 0.4 to 2.7 ms more GPU time a frame, and up to 2.6 ms more to prepare a frame. The dearest are level 8 (12.6 to 15.1 on average), 9 (12.2 to 14.8) and 6 (7.3 to 10.1). Level 17 was already at the 60 fps limit (16.1), so it goes without `shine` and `broad` and costs nothing more. With the owner's settings (4x anti-aliasing, no supersampling, the N64 sky) levels 8, 9 and 17 take 8.1, 5.9 and 5.8
 - **Terrain (water):** sea tiles are marked even when WATER is N64. In them, texels that are more blue than red keep their picture, so the sea stays flat and the beach gets its grain
 - **Terrain (tests):** `test_land` checks the map, `test_land_grain` the grain picture, `test_land_look` each level's numbers, `terrain_tuner_tool` the tuner's scripts, `test_gles_land` the drawn light, `test_sun` and `test_gfx_sun` the camera words without shadows, `test_water` the mark, and `look_land` flies level 0 at each value
 
@@ -1062,6 +1066,29 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
 
+## New ships (2026-12-29)
+
+- **NEW SHIPS (owner, 2026-12-29):** one row, OFF or ON. REMASTER uses ON; N64 keeps the originals. A `custom` look starts at OFF
+- **Pilots of the new ships (owner, 2026-12-29):** the owner called the hand-built pilots sloppy and asked for a real human model to
+  dress. They now come from a downloaded flight suit (CC BY 4.0, credit in `architecture.md`): green for the A-wing, red for the T-16,
+  brown leather and cap for Naboo. A ship may have 29,000 triangles in place of 24,000, the snowspeeder and T-16 35,000 for their
+  two people - cost if wrong: fewer triangles in `PIECES` of `pilot_pose.py`
+- **Paint the right way up (2026-12-29):** `game_pack.py` read every picture from the bottom, so all new ships had their paint flipped from
+  top to bottom. `from_the_top` turns it, and `test_game_pack` checks it
+- **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
+- **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
+- **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`
+- **Cost on the Thor (2026-12-29):** command line, 1920x1080, 4X, the owner's looks, DRAW DISTANCE at MAX, the last 300 of 360 mission frames without input, two runs each way that agree within 0.02 ms. Processor times did not grow
+
+| Level | Triangles a frame, OFF | ON | GPU ms, OFF | ON |
+|---|---|---|---|---|
+| 2 | 4,000 | 520,000 | 6.95 | 8.10 |
+| 10 | 14,400 | 184,000 | 3.21 | 3.60 |
+| 12 | 32,000 | 539,000 | 9.88 | 9.41 |
+| 15 | 38,000 | 307,000 | 10.70 | 10.72 |
+
+- **Engine glows stay the original's** - why: the game animates them with the throttle
+
 ## Windows build (2026-12-25)
 
 - **Built with clang and MinGW-w64 on Linux or WSL**, not Visual Studio — why: the game code needs clang, and the same tools and checkout build every system
@@ -1086,3 +1113,18 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Android only (owner ruling):** Windows and Linux choose the cores themselves — why: no recording shows the fault there
 - **Only in flight** — why: menus ran on the slow cores at 2.0 W with no trouble
 - **By speed, not by core number** — why: other devices number their cores differently
+
+## Settings drawer and profiles (owner, 2026-12-28)
+
+- **One menu, two doors (owner ruling):** every setting is in one menu, a drawer over the paused game. Select, the game's Options menu and its pause menu open it — why: two full menus would overlap. This replaces the panel's pages GRAPHICS, CONTROLS and LOOK
+- **Profiles (owner ruling):** the player's choices are kept as profiles and loaded in one step. The PRESET row is gone, and `look` stays as an internal value of a profile
+- **Remaster (owner ruling):** anti-aliasing 4x, no supersampling, WATER at REAL, and the sky, terrain and other effects on. The owner also chose no speed checks for it. This replaces "REMASTER uses SMOOTH" under "Water" — cost if wrong: Remaster is too slow on some level, and the player lowers one setting in a copy
+- **Distant textures (owner ruling):** the new name of TEXTURE FILTER, N64 or Smooth, because SHARP suggested added detail. The key and values in `settings.ini` are unchanged
+- **What a profile leaves out:** buttons, sticks, FRAME TIMES and PERFORMANCE LOG are the same in every profile — why: a remapped button must not vanish on a switch, and a recording must not stop — cost if wrong: one line in `rs64_profile_holds`
+- **HD textures are off in both built-in profiles** — why: they need a restart, so a switch could not show them — cost if wrong: a player with a pack makes a copy with them on
+- **A change is saved to the current profile at once,** and a built-in one is copied first — why: no Save button and no question on switching
+- **An old settings file becomes `Profile 1`** with the values it had. `look=remaster` is written out as effects with SMOOTH water — why: an update must not change the picture
+- **Preview (approved as a trial):** four frames after each change, silent, with an empty pad — why: only the game can draw the sky, terrain, buildings and draw distance. A flight moves on by about 0.1 s for each change — cost if wrong: one call to remove in `panel.c`, and changes show on closing
+- **The preview goes through the pause worker** (`rs64_game_request_preview`) — why: the game thread reads the drawer's input while the preview runs, and a lock shared with a pause in progress could stop both
+- **ENHANCEMENTS takes the empty line of Options.** A cheat fills that menu, so the row is then in Game settings — why: a ninth row would move the game's font slots — cost if wrong: that player finds it one menu further in
+- **Font:** made from Ubuntu Sans, whose licence (the Ubuntu Font Licence) allows it; the licence text ships in the program

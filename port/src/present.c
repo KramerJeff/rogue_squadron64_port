@@ -13,6 +13,7 @@
 #include "perf_log.h"
 #include "perf.h"
 #include "gles/gles.h"
+#include "land.h"
 #include "lifecycle.h"
 #include "overlay.h"
 #include "panel.h"
@@ -22,6 +23,7 @@
 #include "settings.h"
 #include "sun.h"
 #include "new_buildings.h"
+#include "new_ships.h"
 #include "water.h"
 #include "widescreen.h"
 #include "window_text.h"
@@ -503,25 +505,19 @@ static void window_events(void) {
 }
 
 static void panel_tick(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open()) {
         return;
     }
-    rs64_input_state(&s);
-    rs64_panel_input(&s);
+    rs64_input_panel();
     window_present(0);
 }
 
 static void idle_frame(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open() && now_ns() < next_idle_ns) {
         return;
     }
     if (rs64_panel_open()) {
-        rs64_input_state(&s);
-        rs64_panel_input(&s);
+        rs64_input_panel();
     }
     if (!window_present(0)) {
         next_idle_ns = now_ns() + DISPLAY_PERIOD_NS;
@@ -668,10 +664,12 @@ static void follow_look(void) {
     rs64_gles_set_glow(glow);
     rs64_sky_set(sky);
     rs64_gles_set_land(land);
+    rs64_gfx_ground = land ? rs64_land_tile : NULL;
     rs64_sun_camera_set(land);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
+    rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS));
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 
@@ -683,7 +681,7 @@ static void warm_shaders(void) {
     static int warmed_buildings[2];
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
-    if (rs64_look_value(RS64_SET_LOOK_BUILDINGS) && !warmed_buildings[sun]) {
+    if ((rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
         warmed_buildings[sun] = 1;
         rs64_gles_warm_buildings(sun);
     }
