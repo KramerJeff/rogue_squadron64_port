@@ -1075,6 +1075,10 @@ A ruling marked "deferred" below was open when written; what is still open today
   two people - cost if wrong: fewer triangles in `PIECES` of `pilot_pose.py`
 - **Paint the right way up (2026-12-29):** `game_pack.py` read every picture from the bottom, so all new ships had their paint flipped from
   top to bottom. `from_the_top` turns it, and `test_game_pack` checks it
+- **Brighter ships (owner, 2026-12-29: "why is the lighting so bad on the new ships?"):** the paint had been darkened to match the originals on a preview
+  page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
+  the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
+  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`
@@ -1086,6 +1090,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 | 10 | 14,400 | 184,000 | 3.21 | 3.60 |
 | 12 | 32,000 | 539,000 | 9.88 | 9.41 |
 | 15 | 38,000 | 307,000 | 10.70 | 10.72 |
+
+  The Thor raises and lowers its GPU clock with the load, so these times do not compare across a clock change: on level 12 it ran at
+  475 MHz with the ships and 401 without. At 401 the ships would take about 11.1 ms there. Levels 10 and 15 were not checked
+- **SHIP DETAIL, HIGH or LOW (owner, 2026-12-29):** HIGH is the start value. A MEDIUM with half the triangles was tried and dropped: it looks like
+  HIGH, saved 0.4 ms on level 2 and cost 6 MB. LOW costs 3 MB. GPU ms on level 2 at 401 MHz: originals 6.94, HIGH 8.18, LOW 7.31; on
+  level 12 at 401 MHz: 9.88, about 11.1 (worked out), 10.08. LOW was timed before the snowspeeder, Y-wing and TIE bomber got more
+  triangles - cost if wrong: `LEVELS`, `OWN` and `KEEP` in `detail.py`
 
 - **Engine glows stay the original's** - why: the game animates them with the throttle
 

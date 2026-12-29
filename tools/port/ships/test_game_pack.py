@@ -66,6 +66,17 @@ class Pack(unittest.TestCase):
             self.assertIn(source, pack.BRIGHTNESS)
             self.assertTrue(parts)
 
+    def test_lower_detail_names_fit_and_never_clash(self):
+        names = [name + mark for name in pack.MODELS for mark in ("", *pack.LOWER.values())]
+        self.assertLessEqual(max(map(len, names)), 16)
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_lower_detail_stays_on_its_ships_picture(self):
+        rows = np.zeros(3, [("sheet", "f4", 2)])
+        rows["sheet"] = [(0.1, 0.5), (0.5, 0.5), (0.9, 1.2)]
+        kept = pack.from_the_page((0.2, 0.2, 0.8, 0.8), rows)
+        np.testing.assert_allclose(kept["sheet"], [(0.2, 0.5), (0.5, 0.5), (0.8, 0.8)])
+
     def test_the_file_points_at_its_data(self):
         vertices = np.zeros(3, pack.VERTEX)
         data = pack.written([b"12345678"], {"one": (0, vertices, np.arange(3, dtype="<u2"), 512)})

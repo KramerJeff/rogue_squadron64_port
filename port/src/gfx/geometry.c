@@ -21,6 +21,8 @@ static const float whole_ambient[3] = {0.56f, 0.54f, 0.50f};
 static const float whole_sun[3] = {0.66f, 0.58f, 0.46f};
 #define PAINTED_AMBIENT 0.64f
 #define PAINTED_SUN 0.74f
+#define SHIP_AMBIENT 0.80f
+#define SHIP_SUN 0.34f
 
 typedef struct {
     float x, y, z, w;
@@ -638,7 +640,6 @@ int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
 
 static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     Rs64ModelLighting *l = &s->lighting;
-    int white = group->painted || group->tinted;
     u8 tint[4];
     int i;
     int j;
@@ -651,8 +652,8 @@ static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
         float size = row_length(row);
         float level = group->painted ? 1.0f : tint[i] / 255.0f;
 
-        l->ambient[i] = (white ? PAINTED_AMBIENT : whole_ambient[i]) * level;
-        l->light[0].colour[i] = (white ? PAINTED_SUN : whole_sun[i]) * level;
+        l->ambient[i] = (group->tinted ? SHIP_AMBIENT : group->painted ? PAINTED_AMBIENT : whole_ambient[i]) * level;
+        l->light[0].colour[i] = (group->tinted ? SHIP_SUN : group->painted ? PAINTED_SUN : whole_sun[i]) * level;
         for (j = 0; j < 3 && size > 0.0f; j++) {
             l->light[0].place[i] += row[j] * s->whole.light[j] / size;
         }

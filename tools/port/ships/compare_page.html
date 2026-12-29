@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ship comparison</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>/*TITLE*/</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#22272e;color:#eceff2;font:15px/1.4 system-ui,sans-serif}
@@ -15,16 +15,16 @@ input[type=range]{width:220px;flex:none;accent-color:#f0a35c}output{width:44px;f
 .note{color:#b4bcc5;font-size:13px;white-space:nowrap;margin-left:6px}
 </style></head><body>
 <nav id="ships" aria-label="Ship"></nav>
-<main><canvas id="c" tabindex="0" role="img" aria-label="Original and new ship in 3D. Drag or use the arrow keys to turn both."></canvas>
-<div class="line" id="line"></div><div class="tag" id="ta"><b>Original</b><span></span></div><div class="tag" id="tb"><b>New</b><span></span></div><div id="said" role="status"></div></main>
+<main><canvas id="c" tabindex="0" role="img" aria-label="The ship versions in 3D. Drag or use the arrow keys to turn them together."></canvas>
+<div id="tags"></div><div id="said" role="status"></div></main>
 <div class="bar"><span id="views" style="display:flex;gap:6px"></span><button id="spin" aria-pressed="false">Spin</button>
 </div>
-<div class="bar"><label for="bright">Brightness of the new ship</label><input type="range" id="bright" min="30" max="120" step="1"><output id="level" for="bright"></output>
+<div class="bar"><label for="bright">Brightness of the new ships</label><input type="range" id="bright" min="30" max="120" step="1"><output id="level" for="bright"></output>
 <button id="match">Match original</button><button id="film">Film paint</button><button id="copy">Copy all numbers</button><span class="note" id="told" role="status"></span></div>
-<div class="bar" style="padding-top:0"><span class="note" style="margin:0">Drag to turn, scroll or pinch to zoom, right-drag to move. Same scale and light on both; engine flames left out.</span></div>
+<div class="bar" style="padding-top:0"><span class="note" style="margin:0">Drag to turn, scroll or pinch to zoom, right-drag to move. Same scale and light on all; engine flames left out.</span></div>
 <!--SHIPS-->
 <script>
-const NAMES=/*NAMES*/,MATCH=/*BRIGHTNESS*/;
+const NAMES=/*NAMES*/,MATCH=/*BRIGHTNESS*/,SIDES=/*SIDES*/;
 const $=i=>document.getElementById(i),canvas=$("c"),gl=canvas.getContext("webgl2",{antialias:true,alpha:false});
 const VIEWS={Angle:[-.62,.86,.42],Behind:[.66,-.88,.5],Front:[0,1,0],Back:[0,-1,0],Left:[-1,0,0],Right:[1,0,0],Top:[0,0,1],Below:[0,0,-1]};
 const VERT=`#version 300 es
@@ -84,24 +84,24 @@ async function sheet(src,original){const i=new Image();i.src=src;await i.decode(
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(sharp&&!original)gl.texParameterf(gl.TEXTURE_2D,sharp.TEXTURE_MAX_ANISOTROPY_EXT,8);
  let holes=false;if(original){const c=document.createElement("canvas");c.width=i.width;c.height=i.height;const x=c.getContext("2d");x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;for(let k=3;k<d.length;k+=4)if(d[k]<250){holes=true;break}}
  return{t,holes}}
-async function side(d,original){const[data,...pics]=await Promise.all([unzip(d.data),...d.pictures.map(p=>sheet(p,original))]);
+async function side(d,original,shared){const[data,...own]=await Promise.all([unzip(d.data),...(shared?[]:d.pictures.map(p=>sheet(p,original)))]),pics=shared||own;
  const array=gl.createVertexArray();gl.bindVertexArray(array);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  [[3,gl.FLOAT,false,0],[3,gl.BYTE,true,12],[2,gl.FLOAT,false,16],[4,gl.UNSIGNED_BYTE,true,24]].forEach(([n,t,z,at],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,z,28,at)});
  const shades=new Uint8Array(data);
  const groups=d.groups.map(([m,first,count])=>{const M=d.materials[m],pic=k=>M.pictures[k]===undefined?null:pics[M.pictures[k]];let see=original?!!pic("colour")?.holes:M.clear<1;
   if(original)for(let i=first*3;i<(first+count)*3&&!see;i++)see=shades[i*28+27]<250;
   return{M,first:first*3,count:count*3,see,colour:pic("colour"),height:pic("height"),finish:pic("finish")}}).sort((a,b)=>a.see-b.see);
- return{array,buffer,pics,groups,original,triangles:d.triangles,low:d.low,high:d.high}}
+ return{array,buffer,pics:own,groups,original,triangles:d.triangles,low:d.low,high:d.high}}
 function shadow(s,sun){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);
  gl.disable(gl.SCISSOR_TEST);gl.viewport(0,0,2048,2048);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(deep.p);gl.uniformMatrix4fv(deep.u.sun,false,sun);gl.bindVertexArray(s.array);
  for(const g of s.groups)if(!g.see)gl.drawArrays(gl.TRIANGLES,g.first,g.count);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);s.dark=t}
-async function load(ship){const d=JSON.parse($("ship_"+ship).textContent),[a,b]=await Promise.all([side(d.today,true),side(d.new,false)]);
- const low=a.low.map((x,i)=>Math.min(x,b.low[i])),high=a.high.map((x,i)=>Math.max(x,b.high[i])),middle=low.map((x,i)=>(x+high[i])/2),reach=Math.hypot(...sub(high,low))/2;
+async function load(ship){const d=JSON.parse($("ship_"+ship).textContent),shared=d.pictures?await Promise.all(d.pictures.map(p=>sheet(p,false))):null,sides=await Promise.all(SIDES.map(([key,,original])=>side(d[key],original,shared)));
+ const low=[0,1,2].map(i=>Math.min(...sides.map(s=>s.low[i]))),high=[0,1,2].map(i=>Math.max(...sides.map(s=>s.high[i]))),middle=low.map((x,i)=>(x+high[i])/2),reach=Math.hypot(...sub(high,low))/2;
  const z=[-.3838,.5481,.7431],x=unit(cross([0,0,1],z)),k=1/(reach*1.05),sun=mul(new Float32Array([k,0,0,0,0,k,0,0,0,0,-k,0,0,0,0,1]),look(middle,z,x));
- shadow(a,sun);shadow(b,sun);return{ship,a,b,middle,reach,sun}}
-function free(m){for(const s of[m.a,m.b]){gl.deleteVertexArray(s.array);gl.deleteBuffer(s.buffer);gl.deleteTexture(s.dark);s.pics.forEach(p=>gl.deleteTexture(p.t))}}
+ sides.forEach(s=>shadow(s,sun));return{ship,sides,shared,middle,reach,sun}}
+function free(m){(m.shared||[]).forEach(p=>gl.deleteTexture(p.t));for(const s of m.sides){gl.deleteVertexArray(s.array);gl.deleteBuffer(s.buffer);gl.deleteTexture(s.dark);s.pics.forEach(p=>gl.deleteTexture(p.t))}}
 const levels={...MATCH};try{const k=JSON.parse(localStorage["rs64-ship-brightness"]||"{}");for(const s in levels)if(k[s]>=30&&k[s]<=120)levels[s]=k[s]}catch(e){}
 function bright(v){levels[wanted]=+v;$("bright").value=v;$("level").textContent=v+"%";dirty=true}
 const keep=()=>{try{localStorage["rs64-ship-brightness"]=JSON.stringify(levels)}catch(e){}};
@@ -112,9 +112,9 @@ function show(ship){wanted=ship;bright(levels[ship]);$("told").textContent="";fo
  try{history.replaceState(null,"","#"+ship)}catch(e){}
  queue=queue.then(async()=>{if(wanted!=ship)return;await new Promise(r=>setTimeout(r));const m=await load(ship);if(wanted!=ship)return free(m);
   if(current)free(current);const zoom=current?cam.far/fit(current):1;current=m;cam.at=[...m.middle];cam.far=fit(m)*zoom;$("said").textContent="";
-  $("ta").lastChild.textContent=m.a.triangles.toLocaleString()+" triangles";$("tb").lastChild.textContent=m.b.triangles.toLocaleString()+" triangles";dirty=true}).catch(e=>{$("said").textContent=NAMES[ship]+" could not be shown: "+e.message})}
+  m.sides.forEach((s,i)=>{$("tag"+i).lastChild.textContent=s.triangles.toLocaleString("en-US")+" triangles"+(i&&s.triangles<m.sides[0].triangles?" ("+Math.round(100*s.triangles/m.sides[0].triangles)+"%)":"")});dirty=true}).catch(e=>{$("said").textContent=NAMES[ship]+" could not be shown: "+e.message})}
 const LENS=36/70/2;
-const panes=()=>{const w=canvas.width,h=canvas.height;return w>h?[[0,0,w>>1,h],[w>>1,0,w-(w>>1),h]]:[[0,h-(h>>1),w,h>>1],[0,0,w,h-(h>>1)]]};
+const panes=()=>{const w=canvas.width,h=canvas.height,n=SIDES.length;return SIDES.map((_,i)=>w>h?[Math.floor(w*i/n),0,Math.ceil(w/n),h]:[0,Math.floor(h*(n-1-i)/n),w,Math.ceil(h/n)])};
 const fit=m=>{const[, ,w,h]=panes()[0],s=Math.min(1,w/h);return m.reach/(LENS*Math.min(1,s))+m.reach*.3};
 const way=()=>[Math.cos(cam.pitch)*Math.cos(cam.yaw),Math.cos(cam.pitch)*Math.sin(cam.yaw),Math.sin(cam.pitch)];
 const right=()=>[-Math.sin(cam.yaw),Math.cos(cam.yaw),0];
@@ -122,14 +122,14 @@ function paint(){const W=canvas.width,H=canvas.height;gl.disable(gl.SCISSOR_TEST
  const m=current,z=way(),eye=cam.at.map((x,i)=>x+z[i]*cam.far),seen=look(eye,z,right());const near=Math.max(cam.far-m.reach*2.5,cam.far*.02,.05),far=cam.far+m.reach*3;
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(draw.p);const u=draw.u;gl.uniform1i(u.paint,0);gl.uniform1i(u.height,1);gl.uniform1i(u.finish,2);gl.uniform1i(u.dark,3);
  gl.uniform3fv(u.eye,eye);gl.uniformMatrix4fv(u.sun,false,m.sun);
- panes().forEach(([x,y,w,h],i)=>{const s=i?m.b:m.a;gl.viewport(x,y,w,h);const f=1/LENS,p=new Float32Array([f*h/w,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
+ panes().forEach(([x,y,w,h],i)=>{const s=m.sides[i];gl.viewport(x,y,w,h);const f=1/LENS,p=new Float32Array([f*h/w,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
   gl.uniformMatrix4fv(u.camera,false,mul(p,seen));gl.uniform1i(u.original,s.original);gl.uniform1f(u.bright,levels[m.ship]/100);gl.bindVertexArray(s.array);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,s.dark);
   for(const g of s.groups){const M=g.M;[g.colour,g.height,g.finish].forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t?t.t:null)});
    gl.uniform4i(u.has,!!g.colour,!!g.height,!!g.finish,M.chrome);gl.uniform3fv(u.base,M.colour);gl.uniform4f(u.stuff,M.rough,M.metal,M.clear,0);gl.uniform1f(u.bump,M.bump);gl.uniform1f(u.glow,M.glow);
    if(g.see){gl.enable(gl.BLEND);gl.blendFunc(s.original?gl.SRC_ALPHA:gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(s.original)}else{gl.disable(gl.BLEND);gl.depthMask(true)}
    gl.drawArrays(gl.TRIANGLES,g.first,g.count)}gl.disable(gl.BLEND);gl.depthMask(true)})}
 function size(){const r=Math.min(devicePixelRatio||1,2),old=current?cam.far/fit(current):1;canvas.width=Math.max(2,canvas.clientWidth*r);canvas.height=Math.max(2,canvas.clientHeight*r);if(current)cam.far=fit(current)*old;
- const wide=canvas.width>canvas.height;$("line").style.cssText=wide?"left:50%;top:0;bottom:0;width:1px":"top:50%;left:0;right:0;height:1px";$("ta").style.cssText="top:10px";$("tb").style.cssText=wide?"top:10px;left:calc(50% + 12px)":"top:calc(50% + 10px)";dirty=true}
+ const wide=canvas.width>canvas.height;SIDES.forEach((_,i)=>{const at=100*i/SIDES.length+"%";$("line"+i).style.cssText=wide?`left:${at};top:0;bottom:0;width:1px`:`top:${at};left:0;right:0;height:1px`;$("tag"+i).style.cssText=wide?`top:10px;left:calc(${at} + 12px)`:`top:calc(${at} + 10px)`});dirty=true}
 function face(name,quick){const v=unit(VIEWS[name]),pitch=Math.asin(v[2]),flat=Math.abs(v[2])>.99;let yaw=flat?-Math.PI/2:Math.atan2(v[1],v[0]);
  while(yaw-cam.yaw>Math.PI)yaw-=2*Math.PI;while(yaw-cam.yaw<-Math.PI)yaw+=2*Math.PI;stop();
  const end={yaw,pitch,far:current?fit(current):cam.far,at:current?[...current.middle]:cam.at};
@@ -155,6 +155,8 @@ try{if(!gl)throw Error("this browser has no WebGL 2");draw=program(VERT,FRAG);de
  for(const[k,n]of Object.entries(NAMES)){const b=document.createElement("button");b.textContent=n;b.dataset.ship=k;b.onclick=()=>show(k);$("ships").append(b)}
  for(const n of Object.keys(VIEWS)){const b=document.createElement("button");b.textContent=n;b.onclick=()=>face(n);$("views").append(b)}
  $("spin").onclick=()=>{const on=!spin;stop();spin=on;$("spin").setAttribute("aria-pressed",on)};
+ SIDES.forEach(([,name],i)=>{const l=document.createElement("div"),t=document.createElement("div");l.className="line";l.id="line"+i;t.className="tag";t.id="tag"+i;t.innerHTML="<b></b><span></span>";t.firstChild.textContent=name;$("tags").append(l,t)});
+ if(!SIDES[0][2])$("match").textContent="As in the game";
  new ResizeObserver(size).observe(canvas);size();face("Angle",true);show(NAMES[location.hash.slice(1)]?location.hash.slice(1):Object.keys(NAMES)[0]);requestAnimationFrame(tick)
 }catch(e){$("said").textContent="The ships could not be drawn: "+e.message}
 </script></body></html>

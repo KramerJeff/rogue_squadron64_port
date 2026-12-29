@@ -66,13 +66,13 @@ def pack(ship, folder):
     (folder / f"{ship}.json").write_text(json.dumps(dict(ship=ship, **sides)))
 
 
-def write_page(folder, out):
+def write_page(folder, out, title="Ship comparison", versions=(("today", "Original", True), ("new", "New", False))):
     missing = [ship for ship in SHIPS if not (folder / f"{ship}.json").exists()]
     if missing:
         raise SystemExit(f"not exported yet: {', '.join(missing)}")
     blocks = "\n".join(f'<script type="application/json" id="ship_{ship}">{(folder / f"{ship}.json").read_text()}</script>' for ship in SHIPS)
     page = (Path(__file__).with_name("compare_page.html")).read_text(encoding="utf-8")
-    out.write_text(page.replace("/*NAMES*/", json.dumps(SHIPS)).replace("/*BRIGHTNESS*/", json.dumps(BRIGHTNESS)).replace("<!--SHIPS-->", blocks), encoding="utf-8", newline="\n")
+    out.write_text(page.replace("/*NAMES*/", json.dumps(SHIPS)).replace("/*BRIGHTNESS*/", json.dumps(BRIGHTNESS)).replace("/*TITLE*/", title).replace("/*SIDES*/", json.dumps(versions)).replace("<!--SHIPS-->", blocks), encoding="utf-8", newline="\n")
     return out
 
 

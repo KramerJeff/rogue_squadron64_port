@@ -18,6 +18,8 @@ const Rs64PanelSetting rs64_panel_settings[] = {
      "60 is smoother. 30 saves battery.", 0},
     {RS64_SET_DRAW_DISTANCE, RS64_PANEL_PERFORMANCE, "Draw distance", {"N64", "Far", "Max"},
      "How far away land and buildings appear.", 0},
+    {RS64_SET_SHIP_DETAIL, RS64_PANEL_PERFORMANCE, "Ship detail", {"High", "Low"},
+     "Triangles in the new ships. Needs New ships on.", 0},
     {RS64_SET_FRAME_TIMES, RS64_PANEL_PERFORMANCE, "Frame times", OFF_ON,
      "Shows speed numbers. The same in every profile.", 0},
     {RS64_SET_PERFORMANCE_LOG, RS64_PANEL_PERFORMANCE, "Performance log", OFF_ON,

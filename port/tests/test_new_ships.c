@@ -167,6 +167,71 @@ TEST(each_part_is_one_draw_with_a_picture) {
     }
 }
 
+TEST(the_paint_has_the_brightness_measured_in_the_game) {
+    static const struct {
+        const char *name;
+        float level;
+    } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.88f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.79f},
+                 {"t16", 0.88f}, {"koelsch", 0.90f}, {"tie_fighter", 0.92f}, {"tie_bomber", 0.77f}, {"tie_inter", 0.64f}};
+    int detail;
+    u32 i;
+    int k;
+
+    for (i = 0; i < sizeof(paint) / sizeof(paint[0]); i++) {
+        for (k = 0; strcmp(ships[k].name, paint[i].name) != 0; k++) {
+        }
+        load(ships[k].name, ships[k].nodes, (int)strlen(ships[k].parts), 1);
+        for (detail = 1; detail <= 2; detail++) {
+            u32 words[RS64_BUILDING_WORDS] = {0};
+            const Rs64ModelShape *s;
+            u32 most = 0;
+            u32 v;
+
+            turn(detail);
+            CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+            s = rs64_model_lock(words[0]);
+            for (v = 0; s != NULL && v < s->vertex_count; v++) {
+                most = s->vertices[v].r > most ? s->vertices[v].r : most;
+            }
+            rs64_model_unlock();
+            checkf(fabsf(most / 255.0f - paint[i].level) < 0.02f, "%s is painted at %f", paint[i].name, most / 255.0f);
+        }
+    }
+}
+
+static u32 triangles_of(u32 model) {
+    const Rs64ModelShape *s = rs64_model_lock(model);
+    u32 count = s == NULL ? 0 : s->index_count / 3;
+
+    rs64_model_unlock();
+    return count;
+}
+
+TEST(low_detail_has_fewer_triangles_and_the_same_picture) {
+    int i;
+
+    for (i = 0; i < SHIPS; i++) {
+        u32 count[3] = {0};
+        u32 picture[3] = {0};
+        int level;
+
+        load(ships[i].name, ships[i].nodes, (int)strlen(ships[i].parts), 1);
+        for (level = 1; level <= 2; level++) {
+            u32 words[RS64_BUILDING_WORDS] = {0};
+            const Rs64ModelShape *s;
+
+            turn(level);
+            CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+            count[level] = triangles_of(words[0]);
+            s = rs64_model_lock(words[0]);
+            picture[level] = s == NULL ? 0 : s->groups[0].picture;
+            rs64_model_unlock();
+        }
+        checkf(count[2] > count[1] * 0.12f && count[2] < count[1] * 0.36f, "%s low has %u of %u", ships[i].name, count[2], count[1]);
+        checkf(picture[1] != 0 && picture[1] == picture[2], "%s has other pictures", ships[i].name);
+    }
+}
+
 TEST(wingmen_share_the_models_of_the_full_ships) {
     u32 full[RS64_BUILDING_WORDS];
     u32 wingman[RS64_BUILDING_WORDS];
