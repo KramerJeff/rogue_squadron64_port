@@ -382,7 +382,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/perf_scene.c ${RS64_ROOT}/port/src/screen_area.c
     ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
-    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
+    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/performance_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -395,7 +395,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
-        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
+        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/device_stats.c ${RS64_ROOT}/port/src/performance.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})

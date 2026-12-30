@@ -42,6 +42,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_buildings", "NEW BUILDINGS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
+    {"performance_page", "PERFORMANCE PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
 };
 
 static int stored[RS64_SET_COUNT];

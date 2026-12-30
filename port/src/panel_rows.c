@@ -38,6 +38,8 @@ const Rs64PanelSetting rs64_panel_settings[] = {
     {RS64_SET_LOOK_BUILDINGS, RS64_PANEL_LOOK, "New buildings", OFF_ON,
      "Rebuilt buildings, on the levels that have them.", 0},
     {RS64_SET_LOOK_SHIPS, RS64_PANEL_LOOK, "New ships", OFF_ON, "Rebuilt rebel ships and TIEs.", 0},
+    {RS64_SET_PERFORMANCE_PAGE, RS64_PANEL_SECOND_SCREEN, "Performance page", {"On", "Off", 0},
+     "Live speed, heat and power on the bottom screen.", 0},
     {RS64_SET_MEDAL_PAGE, RS64_PANEL_SECOND_SCREEN, "Medal page", {"On", "Off", 0},
      "Live medal targets on the bottom screen.", 0},
     {RS64_SET_BOTTOM_LOGO, RS64_PANEL_SECOND_SCREEN, "Bottom logo", {"On", "Off", 0},

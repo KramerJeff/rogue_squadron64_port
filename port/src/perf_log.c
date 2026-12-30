@@ -1,10 +1,10 @@
 #include <errno.h>
-#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
 
+#include "device_stats.h"
 #include "perf.h"
 #include "perf_log.h"
 #include "settings.h"
@@ -15,7 +15,6 @@
 #define LINE 2048
 
 void (*rs64_perf_log_scene)(Rs64PerfScene *out);
-int (*rs64_perf_log_battery)(int *milliamps, int *millivolts, int *plugged);
 
 static const char *const activity_names[RS64_ACTIVITIES] = {"other", "flying", "paused", "cutscene", "menu"};
 static const enum Rs64PerfStage stages[] = {
@@ -37,72 +36,13 @@ static unsigned settings_seen;
 static Rs64PerfScene scene_seen;
 static int first;
 
-static struct {
-    pthread_mutex_t lock;
-    pthread_cond_t wake;
-    pthread_t thread;
-    int running;
-    int stop;
-    int wanted;
-    int ready;
-    int milliamps;
-    int millivolts;
-    int plugged;
-} battery = {.lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER};
-
-static void *battery_run(void *unused) {
-    (void)unused;
-    pthread_mutex_lock(&battery.lock);
-    while (!battery.stop) {
-        int milliamps = 0;
-        int millivolts = 0;
-        int plugged = 0;
-        int ok;
-
-        if (!battery.wanted) {
-            pthread_cond_wait(&battery.wake, &battery.lock);
-            continue;
-        }
-        battery.wanted = 0;
-        pthread_mutex_unlock(&battery.lock);
-        ok = rs64_perf_log_battery(&milliamps, &millivolts, &plugged);
-        pthread_mutex_lock(&battery.lock);
-        if (ok) {
-            battery.ready = 1;
-            battery.milliamps = milliamps;
-            battery.millivolts = millivolts;
-            battery.plugged = plugged;
-        }
-    }
-    pthread_mutex_unlock(&battery.lock);
-    return NULL;
-}
-
-static void battery_start(void) {
-    battery.stop = 0;
-    battery.wanted = 0;
-    battery.ready = 0;
-    battery.running = rs64_perf_log_battery != NULL && pthread_create(&battery.thread, NULL, battery_run, NULL) == 0;
-}
-
-static void battery_stop(void) {
-    if (!battery.running) {
-        return;
-    }
-    pthread_mutex_lock(&battery.lock);
-    battery.stop = 1;
-    pthread_cond_signal(&battery.wake);
-    pthread_mutex_unlock(&battery.lock);
-    pthread_join(battery.thread, NULL);
-    battery.running = 0;
-}
+static unsigned device_seen;
 
 static void finish(const char *end) {
     fputs(end, file);
     fclose(file);
     file = NULL;
     rs64_perf_log_stages(0);
-    battery_stop();
 }
 
 static void put(const char *line, size_t n) {
@@ -179,11 +119,14 @@ static void write_head(void) {
     for (i = 0; i < RS64_PERF_COUNTERS; i++) {
         add(line, &at, " %s", rs64_perf_counter_name((enum Rs64PerfCounter)i));
     }
-    add(line, &at, "\n");
+    add(line, &at, "\ndevice_columns gpu_load gpu_mhz gpu_max_mhz cpu_mhz cpu_max_mhz temp_tenths app_mb used_mb total_mb"
+                   " battery_percent gpu_mb\n");
     put(line, at);
 }
 
 static void begin(long long now_ns) {
+    Rs64DeviceStats before;
+
     file = open_new();
     if (file == NULL) {
         fprintf(stderr, "rs64: no performance log in %s: %s\n", folder[0] != '\0' ? folder : "(no folder)",
@@ -195,7 +138,7 @@ static void begin(long long now_ns) {
     tick_ns = now_ns;
     first = 1;
     rs64_perf_log_stages(1);
-    battery_start();
+    device_seen = rs64_device_stats_latest(&before);
     write_head();
 }
 
@@ -237,24 +180,33 @@ static void write_changes(void) {
     first = 0;
 }
 
-static void write_battery(void) {
+static void write_device(long long now_ns) {
+    Rs64DeviceStats s;
+    unsigned sequence = rs64_device_stats_latest(&s);
     char line[LINE];
     size_t at = 0;
+    size_t i;
 
-    if (!battery.running) {
+    rs64_device_stats_ask(now_ns);
+    if (sequence == device_seen) {
         return;
     }
-    pthread_mutex_lock(&battery.lock);
-    if (battery.ready) {
-        add(line, &at, "b %d %d %d\n", battery.milliamps, battery.millivolts, battery.plugged);
+    device_seen = sequence;
+    if (s.has_battery) {
+        add(line, &at, "b %d %d %d\n", s.battery.milliamps, s.battery.millivolts, s.battery.plugged);
     }
-    battery.ready = 0;
-    battery.wanted = 1;
-    pthread_cond_signal(&battery.wake);
-    pthread_mutex_unlock(&battery.lock);
-    if (at > 0) {
-        put(line, at);
+    {
+        const int values[] = {s.gpu_load,    s.gpu_mhz, s.gpu_max_mhz, s.cpu_mhz,  s.cpu_max_mhz,
+                              s.temp_tenths, s.app_mb,  s.used_mb,     s.total_mb, s.has_battery ? s.battery.percent : -1,
+                              s.gpu_mb};
+
+        add(line, &at, "d");
+        for (i = 0; i < COUNT(values); i++) {
+            add(line, &at, values[i] >= 0 ? " %d" : " -", values[i]);
+        }
     }
+    add(line, &at, "\n");
+    put(line, at);
 }
 
 static void write_frame(long long now_ns, long long frame_ns, const struct Rs64PerfFrame *f) {
@@ -323,7 +275,7 @@ void rs64_perf_log_frame(long long now_ns, long long frame_ns) {
     write_frame(now_ns, frame_ns, rs64_perf_last());
     if (file != NULL && now_ns >= tick_ns) {
         tick_ns = now_ns + SECOND_NS;
-        write_battery();
+        write_device(now_ns);
         if (file != NULL) {
             fflush(file);
         }

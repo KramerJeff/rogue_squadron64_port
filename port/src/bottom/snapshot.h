@@ -26,7 +26,8 @@ typedef struct {
     float hud_opacity;
     float exit_fade;
     float logo;
-    float page_mix;
+    int page;
+    float page_dark;
     int page_drops;
     Rs64Medals medals;
     u16 image_ids[RS64_IMAGE_COUNT];

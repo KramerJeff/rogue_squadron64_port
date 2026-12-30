@@ -9,6 +9,8 @@
 #include "../src/bottom/layout.h"
 #include "../src/bottom/logo.h"
 #include "../src/bottom/medal_page.h"
+#include "../src/bottom/page.h"
+#include "../src/bottom/performance_page.h"
 #include "../src/settings.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
@@ -48,6 +50,24 @@ void rs64_medal_page_draw(Rs64Quads *b, const Rs64Medals *m) {
     page_2_draws++;
     page_2_opacity = b->opacity;
     page_2_clock = m->now[0];
+}
+
+static int performance_draws;
+static float performance_opacity;
+
+void rs64_performance_read(Rs64Performance *out) {
+    memset(out, 0, sizeof(*out));
+    out->frames.fps = 59;
+}
+
+void rs64_performance_page_draw(Rs64Quads *b, const Rs64Performance *p) {
+    performance_draws += p->frames.fps == 59;
+    performance_opacity = b->opacity;
+}
+
+static void set_mix(Rs64BottomState *s, float mix) {
+    s->page = mix > 0.5f ? RS64_PAGE_MEDALS : RS64_PAGE_FLIGHT;
+    s->page_dark = 1.0f - fabsf(2.0f * mix - 1.0f);
 }
 
 static u32 image_colour(u16 id) {
@@ -754,7 +774,7 @@ TEST(the_pages_fade_through_black) {
     rs64_bottom_build(&s, &plain);
     s.medals.now[0] = 77;
     for (i = 0; i < 7; i++) {
-        s.page_mix = mixes[i];
+        set_mix(&s, mixes[i]);
         page_2_draws = 0;
         rs64_bottom_build(&s, &f);
         checkf(first[i] > 0.0f ? same_page_1(&plain, &f, first[i]) : f.draw_count == 0, "mix %.2f: page 1 has %.1f of its light",
@@ -774,7 +794,7 @@ TEST(page_2_leaves_flight_as_page_1_does) {
 
     memset(&f, 0, sizeof(f));
     logo_loaded = 1;
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     s.exit_fade = 0.5f;
     page_2_draws = 0;
     rs64_bottom_build(&s, &f);
@@ -785,7 +805,7 @@ TEST(page_2_leaves_flight_as_page_1_does) {
     rs64_bottom_build(&s, &f);
     check(page_2_draws == 0 && only_the_logo(&f), "and ends at the logo alone");
     s = full_state();
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     s.logo = 0.5f;
     s.hud_opacity = 0.5f;
     page_2_draws = 0;
@@ -801,12 +821,37 @@ TEST(the_medal_setting_off_shows_page_1_at_once) {
     memset(&plain, 0, sizeof(plain));
     memset(&f, 0, sizeof(f));
     rs64_bottom_build(&s, &plain);
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     page_2_draws = 0;
     rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
     rs64_bottom_build(&s, &f);
     rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
     check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "OFF, with the panel still open");
+}
+
+TEST(the_performance_page_has_its_own_light) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page = RS64_PAGE_PERFORMANCE;
+    s.page_dark = 0.25f;
+    s.hud_opacity = 0.8f;
+    performance_draws = 0;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 1 && page_2_draws == 0 && f.draw_count == 0, "performance and nothing else");
+    check(fabsf(performance_opacity - 0.6f) < 1e-4f, "at three quarters of the light");
+    s.hud_opacity = 1.0f;
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 2, "the medal setting does not matter to it");
+    rs64_settings_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 2 && same_page_1(&plain, &f, 1.0f), "its own setting shows flight at once");
+    rs64_settings_reset();
 }
 
 TEST(a_picture_from_before_off_and_on_shows_page_1) {
@@ -816,7 +861,7 @@ TEST(a_picture_from_before_off_and_on_shows_page_1) {
     memset(&plain, 0, sizeof(plain));
     memset(&f, 0, sizeof(f));
     rs64_bottom_build(&s, &plain);
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     page_2_draws = 0;
     drops_now = 1;
     rs64_bottom_build(&s, &f);

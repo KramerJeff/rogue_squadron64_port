@@ -1133,3 +1133,18 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The preview goes through the pause worker** (`rs64_game_request_preview`) — why: the game thread reads the drawer's input while the preview runs, and a lock shared with a pause in progress could stop both
 - **ENHANCEMENTS takes the empty line of Options.** A cheat fills that menu, so the row is then in Game settings — why: a ninth row would move the game's font slots — cost if wrong: that player finds it one menu further in
 - **Font:** made from Ubuntu Sans, whose licence (the Ubuntu Font Licence) allows it; the licence text ships in the program
+
+## Performance page (owner, 2026-12-29)
+
+- **Pages (owner ruling):** RB goes flight, performance, medals, then flight. A page that is OFF is skipped. The radar, shields, lives and weapon do not move to the top screen
+- **Setting:** PERFORMANCE PAGE, ON (the default) or OFF, on the Second screen page and kept in profiles like MEDAL PAGE. Flight stays the first page, so the pictures at the defaults do not change
+- **Look (owner ruling):** laid out like the owner's photo of another app's page, without its buttons, menus and swipe handle — why: the bottom screen has no touch input
+- **Where it works:** every mission, also those without medals (levels 19 and 20), where RB goes between flight and performance. Not in demos, cutscenes or menus
+- **One reader (owner ruling):** the performance log's battery thread became `device_stats.c`, which feeds the log and the page. The log gained `device_columns` and `d` lines; its other lines did not change, so older logs still open
+- **On pace** means within 1.25 times the target of FRAME RATE. A bar is orange over 1.5 times and red over 3 times — why: the picture is shown at whole screen refreshes, so a late frame is at least twice the target at 60
+- **1% low** is the average of the slowest hundredth of the frames of the last 30 seconds, as frames per second
+- **A change of FRAME RATE clears the graph** — why: frames that were on pace for 30 would all look late for 60
+- **Temperature** is the hottest processor sensor, red from 90 degrees — why: the limit is a choice of ours, not Android's — cost if wrong: one number in `performance_page.c`
+- **Power is the whole Thor's,** as Android measures it at the battery. Plugged in, the page says Charging and gives no watts and no time left
+- **Numbers older than three seconds are not shown** — why: the reader stops while the page is closed
+- **Graphics memory** is what the graphics driver has given this app, beside the name GPU; without a number the page shows only the name — why: the photo has it, and a check on the Thor (2026-12-29) found it in the driver's folder for the app

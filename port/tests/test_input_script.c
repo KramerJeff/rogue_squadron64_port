@@ -7,6 +7,7 @@
 #include "../src/bottom/page.h"
 #include "../src/input/input.h"
 #include "../src/input/script.h"
+#include "../src/settings.h"
 
 #undef errno
 
@@ -162,8 +163,9 @@ TEST(a_read_while_waiting_does_not_count) {
 }
 
 TEST(page_switches_the_bottom_page_and_takes_no_time) {
+    rs64_settings_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
     int before;
-    rs64_bottom_page_allow(1);
+    rs64_bottom_page_allow(1, 1);
     before = rs64_bottom_page();
     load_ok("idle 2\npage\nidle 2\npage\n");
     expect_polls(2, 0, 0, 0, "idle before the page");

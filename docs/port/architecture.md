@@ -76,7 +76,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Audio | `port/src/audio/` | The MusyX synth, the mixer that replaces the audio microcode, the output sink |
 | Asset converters | `port/src/assets/` | Turn big-endian ROM assets into what native game code can read |
 | Input | `port/src/input/`, `port/src/controls.c` | Pads, keyboard, the remap, input scripts |
-| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, medal page, logo |
+| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, performance page, medal page, logo |
 | Settings and drawer | `port/src/settings.c`, `port/src/profiles.c`, `port/src/panel.c`, `port/src/drawer.c` | `settings.ini`, the profiles and the in-game settings drawer |
 | Hand-written routines | `port/src/hand_asm.c` and others | C for the game's assembly-only functions |
 | Android glue | `port/src/android/`, `port/android/` | `librs64.so` entry points and the app |
@@ -705,6 +705,7 @@ command line overrides a setting for that run and is not written back.
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
+| `performance_page` | `on`, `off` | |
 
 **Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
 and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
@@ -723,8 +724,8 @@ values in use win over the ones stored in the player's current profile.
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by
 `controls.c`.
 
-With no settings file, the picture is what the port drew before the panel existed, except the three settings whose
-default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`). Tests never read a settings file: every test
+With no settings file, the picture is what the port drew before the panel existed, except the four settings whose
+default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`, `performance_page`). Tests never read a settings file: every test
 helper that gives a save folder also passes `--no-settings`.
 
 ---
@@ -739,6 +740,7 @@ helper that gives a save folder also passes `--no-settings`.
 | `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
 | `port/src/ui_font.c` | The drawer's font: resamples `port/data/ui_font.bin` to the sizes in use, in one texture |
 | `port/src/window_text.c`, `overlay.c`, `font.c`, `frame_stats.c` | The frame-time display and the LOOK TOGGLE label |
+| `port/src/device_stats.c` | Load, clocks, heat, memory and battery, for the performance log and the performance page |
 
 The settings drawer covers the left side of the window and pauses the game. Three things open it: Select (F3), the
 ENHANCEMENTS row in the game's Options menu, and the ENHANCEMENTS row in its pause menu. Both rows call
@@ -771,12 +773,26 @@ file, `performance.log`, in the folder of the run log (`files/logs` in the app, 
 | `s` | At the start and on a change | Every setting, with the LOOK effects as they are on screen |
 | `v` | At the start and on a change | The level and `flying`, `paused`, `cutscene`, `menu` or `other` (`perf_scene.c`) |
 | `b` | Once a second | Battery current in mA, voltage in mV, and 1 if plugged in; left out where it cannot be read |
+| `device_columns` | Once | The names of the numbers in a `d` line |
+| `d` | Once a second | The device numbers below; `-` for a missing one |
 | `end` | At the end | `off` or `full`; a file without it ended with the game |
 
 GPU time covers the 3D picture only, not the copy to the window or the bottom screen, and arrives a frame or two late.
-The texture stage is not timed, because it runs thousands of times a frame. A thread of its own asks Android for the
-battery numbers. While the setting is OFF no file is made and the stage timers are off.
+The texture stage is not timed, because it runs thousands of times a frame. While the setting is OFF no file is made and the stage timers are off.
 `tools/port/performance_table.py` turns a file into a table.
+
+**Device numbers** (`port/src/device_stats.c`). A thread of its own reads them once a second, and only while the log
+records or the performance page shows. A number that cannot be read is missing, never 0; most are on the desktop.
+
+| Number | Source |
+|---|---|
+| GPU load and clocks | `/sys/class/kgsl/kgsl-3d0/`: `gpu_busy_percentage`, `gpuclk`, `max_gpuclk` |
+| Graphics memory | `/sys/class/kgsl/kgsl/proc/<pid>/kernel`, what the graphics driver has given this app |
+| CPU clocks | The core with the highest `scaling_cur_freq`, and that core's `cpuinfo_max_freq` |
+| Temperature | The hottest thermal zone whose type starts with `cpu-0-` or `cpu-1-` |
+| Memory | This app from `/proc/thread-self/smaps_rollup`, the device from `/proc/meminfo` |
+| Battery | Android's `BatteryManager`, through `GameActivity.battery` |
+| Time left | The battery's charge divided by the average current of the last 60 readings |
 
 Not planned: sound options, save states, CRT filters, switching HD textures without a restart.
 
@@ -789,7 +805,8 @@ Source: `port/src/bottom/`, `port/src/present.c`, `port/src/android/bottom_surfa
 **Purpose.** The N64 crowds the radar and status into the corners of a 320x240 picture. On the Thor they move to the
 bottom screen, which clears the top for flying and makes the radar readable.
 
-**Content rule.** The bottom screen shows only what the game tracks. No invented readouts and no touch controls.
+**Content rule.** The bottom screen shows only what the game tracks, or what the port and the device measure (the
+performance page). No invented readouts and no touch controls.
 Objectives show their text and a done or open box; shields show by colour; the radar is the game's own map, blips and
 cone.
 
@@ -814,8 +831,11 @@ state. It is rebuilt only when the snapshot changes and never blocks the top scr
 **Pages and states.**
 
 - **Flight HUD**: radar, objectives, shields, lives, weapon.
+- **Performance page** (`performance_page.c`, from the numbers `port/src/performance.c` gathers): frames per second, a
+  30-second graph and how steady it is, then GPU, CPU, heat, power, memory and the time since the start. It is redrawn
+  twice a second. Only frames of flight count: not menus, cutscenes or pauses. The PERFORMANCE PAGE setting turns it off.
 - **Medal page** (`medals.c`, `medal_live.c`, `medal_page.c`, `page.c`): what each medal needs and where the player
-  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) switches pages. The MEDAL PAGE setting
+  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals. The MEDAL PAGE setting
   turns it off.
 - **Logo** (`logo.c`): outside flight, the game's own logo art, read from the ROM at start or from an HD pack. The
   BOTTOM LOGO setting turns it off. The bottom fades between states.
