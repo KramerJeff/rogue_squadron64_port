@@ -1148,3 +1148,10 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Power is the whole Thor's,** as Android measures it at the battery. Plugged in, the page says Charging and gives no watts and no time left
 - **Numbers older than three seconds are not shown** — why: the reader stops while the page is closed
 - **Graphics memory** is what the graphics driver has given this app, beside the name GPU; without a number the page shows only the name — why: the photo has it, and a check on the Thor (2026-12-29) found it in the driver's folder for the app
+
+## Tests that failed on a busy computer (2026-12-30)
+
+- **`boot_pause`** counts retraces instead of comparing the frames drawn in two runs, so it needs one run: no frame may be drawn during the pause, and 10 s of running must give 540 to 660 retraces (a burst after the pause gives about 960) — why: the frames drawn depend on how busy the computer is at that moment (552 against 427 in one failure) — cost if wrong: a game that is up to four times slower after a pause passes, because only a quarter of the earlier frames is asked for
+- **`frame_rate_parity`** compares `--fixed-step` runs at 30 and 60, and a real-time run at 60, with the one at 30 — why: at 30 a mission frame counts as 1/30 s however long it took, so in real time the 1800 frames lasted 65 to 70 s on a busy computer against 61 s at 60 — cost if wrong: no test compares mission time at 30 in real time
+- **`look_grading`** takes the title and the cutscene from `--screen`, which holds the scene still — why: the title moves, so two pictures of it matched only by luck, and the level cutscene starts on black, so a picture taken by the clock could be black on a busy computer. The cutscene is now level 1's — cost if wrong: none known
+- **`look_water_4`** closes the S-foils (`scripts/speed.txt`) and takes its picture at mission frame 720 instead of 1500 — why: the sea is far from the start, and three flights of 50 s took 286 of the allowed 300 s on a busy computer — cost if wrong: none known
