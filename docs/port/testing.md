@@ -203,6 +203,7 @@ not depend on settings.
 | `idle <n>` | Send a neutral pad for `n` controller reads |
 | `press <buttons> [n]` | Hold the buttons for `n` reads (default 3), then release for 3 |
 | `stick <x> <y> <n>` | Hold the stick at x, y (each -128 to 127) for `n` reads |
+| `pad <buttons> <x> <y> <n>` | Hold buttons (`-` for none) and the stick together for `n` reads; `--save-input` writes these |
 | `page` | Press the bottom-page button |
 | `# ...` | Comment |
 

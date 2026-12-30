@@ -315,6 +315,17 @@ static int frames_of(const char *line, int polls_a_frame, int by_read) {
     return frames;
 }
 
+TEST(a_pad_line_holds_buttons_and_stick_together) {
+    load_ok("pad A+R 45 -10 3\npad - -128 127 2\n");
+    expect_polls(3, A_BUTTON | R_TRIG, 45, -10, "both held");
+    expect_polls(2, 0, -128, 127, "stick alone");
+    CHECK(rs64_script_done());
+    load_fails("pad A 1 2\n", "line 1: pad needs");
+    load_fails("pad Q 1 2 3\n", "line 1: unknown button 'Q'");
+    load_fails("pad A 1 2 0\n", "line 1: bad number '0'");
+    load_fails("pad A 200 2 1\n", "line 1: bad number '200'");
+}
+
 TEST(per_read_a_line_covers_as_many_frames_as_with_polls) {
     static const char *const lines[] = { "idle 10", "idle 20", "idle 30", "idle 60", "stick -100 0 40", "stick 60 0 60", "press A 30" };
     int polls_a_frame;

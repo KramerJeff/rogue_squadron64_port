@@ -3,6 +3,7 @@
 
 #include "bottom/snapshot.h"
 #include "gfx/gfx.h"
+#include "gles/gles.h"
 #include "present_bottom.h"
 #include "present_events.h"
 
@@ -26,6 +27,7 @@ int rs64_present_idle_kind(int paced_window, int feeds, int panel_open, int paus
 long long rs64_present_idle_wait_ns(int kind, long long to_next_idle_ns);
 void rs64_present_submit(Rs64GfxFrame *f);
 void rs64_present_show(u32 colour_image);
+extern void (*rs64_present_shown_hook)(Rs64GlesTarget *bottom);
 void rs64_present_screenshot_at_exit(const char *path);
 int rs64_present_exit_after_frames(int frames);
 int rs64_present_frame_sent(void);

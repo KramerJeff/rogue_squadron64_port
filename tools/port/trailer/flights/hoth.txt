@@ -1,0 +1,10 @@
+wait mission_start
+idle 30
+stick 0 -30 40
+press A 60
+stick 45 0 70
+press A 60
+stick -45 0 120
+press A 90
+stick 40 10 80
+press A 200

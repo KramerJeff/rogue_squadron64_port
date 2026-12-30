@@ -1,6 +1,7 @@
 #include "PR/ultratypes.h"
 #include <PR/os_time.h>
 #include <PR/os_vi.h>
+#include <pthread.h>
 #include <time.h>
 
 #include "../src/os/host_clock.h"
@@ -71,6 +72,51 @@ TEST(game_time_follows_the_fast_clock) {
     CHECK(rs64_clock_now_ns() - ns >= 400 * MS);
     CHECK(osGetTime() - t >= (OSTime)(400 * MS * 3 / 64) - 1);
     CHECK(rs64_clock_now_ns() - ns <= (raw_ns() - raw) * 8);
+}
+
+TEST(the_clock_slows_without_a_jump) {
+    long long before = rs64_host_now_ns();
+    long long raw;
+    long long start;
+
+    rs64_host_clock_slow(4);
+    start = rs64_host_now_ns();
+    CHECK(start >= before && start - before < 200 * MS);
+    raw = raw_ns();
+    rs64_host_sleep_until_ns(start + 20 * MS);
+    CHECK(rs64_host_now_ns() - start >= 20 * MS);
+    CHECK(raw_ns() - raw >= 79 * MS);
+    CHECK(rs64_host_clock_speed() == 1);
+    CHECK(rs64_host_clock_set_speed("8"));
+    CHECK(rs64_host_now_ns() >= start + 20 * MS);
+}
+
+static long long let_go_ns;
+
+static void *let_go_later(void *unused) {
+    struct timespec t = {0, 60 * MS};
+
+    (void)unused;
+    nanosleep(&t, NULL);
+    let_go_ns = raw_ns();
+    rs64_host_clock_hold(0);
+    return NULL;
+}
+
+TEST(a_held_clock_stands_still_and_sleepers_wait) {
+    pthread_t thread;
+    long long at;
+    int speed = rs64_host_clock_speed();
+
+    rs64_host_clock_hold(1);
+    at = rs64_host_now_ns();
+    CHECK(pthread_create(&thread, NULL, let_go_later, NULL) == 0);
+    rs64_host_sleep_until_ns(at + 8 * MS);
+    pthread_join(thread, NULL);
+    CHECK(raw_ns() >= let_go_ns);
+    CHECK(rs64_host_now_ns() >= at + 8 * MS);
+    CHECK(rs64_host_now_ns() - at <= (raw_ns() - let_go_ns + 5 * MS) * speed);
+    CHECK(rs64_host_clock_speed() == speed);
 }
 
 static long long retraces_ms(int count) {

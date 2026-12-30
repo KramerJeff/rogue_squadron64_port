@@ -64,6 +64,8 @@ These are compiled out of Android builds.
 | `--screenshot-bottom <file.png>` | Write the 1240x1080 bottom screen at exit. Works with `--headless` too |
 | `--draw-distance <n64\|far\|max>` | Override the DRAW DISTANCE setting for the run |
 | `--screen <name>` | Debug: boot straight to one screen and hold it, firing milestone `screen_shown`. Names: `logo`, `logo_end`, `legal`, `title`, `menu`, `bridge`, `hangar`, `crawl`, `cutscene`, `results`, `credits`, `concert`, `ending` |
+| `--film <file>` | Debug: send every picture to a video program as the film file says, and exit when done. See [`trailers.md`](trailers.md#how-it-works) |
+| `--save-input <file>` | Debug: write what the pad does in a mission as an [input script](testing.md#input-scripts). Turns `--fixed-step` on |
 | `--paint-bars` | Debug: paint the widescreen side bars magenta instead of black |
 
 ### Exit codes

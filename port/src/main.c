@@ -160,8 +160,13 @@ static void *exit_later(void *unused) {
     return NULL;
 }
 
+void (*rs64_milestone_hook)(const char *name);
+
 void rs64_milestone(const char *name) {
     pthread_t t;
+    if (rs64_milestone_hook != NULL) {
+        rs64_milestone_hook(name);
+    }
     printf("milestone: %s\n", name);
     fflush(stdout);
 #ifndef __ANDROID__
