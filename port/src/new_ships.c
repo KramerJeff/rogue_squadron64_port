@@ -9,6 +9,10 @@
 
 #define LOADED 512
 #define DISTANCES 4
+#define CARDS 8
+#define CARD_CORNERS 15
+#define CARD_HEIGHT 0.35f
+#define CARD_WIDTH 0.93f
 #define PICTURE_SCALE (1.0f / 16384.0f)
 
 typedef struct {
@@ -139,7 +143,14 @@ static const ShipPart walkers[] = {
 extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
 
 static Rs64ModelBook book = {rs64_ships_file, PICTURE_SCALE, 0, {{0}}, 0};
+typedef struct {
+    const struct meshdef1 *mesh;
+    s16 width[CARD_CORNERS], height[CARD_CORNERS];
+} LightCard;
+
 static Loaded loaded[LOADED];
+static LightCard cards[CARDS];
+static u32 card_count;
 static u32 loaded_count;
 
 static const ShipPart *part_of(const char *object, u32 nodes, u32 mesh) {
@@ -176,6 +187,43 @@ static const ShipPart *walker_part(const char *object, const struct meshdef1_pre
     return NULL;
 }
 
+static int is_card(const char *object, u32 nodes, u32 mesh) {
+    return mesh == 1 && ((nodes == 5 && strncmp(object, "falcon", RS64_BOOK_NAME) == 0) ||
+                         (nodes == 7 && strncmp(object, "wmfalc", RS64_BOOK_NAME) == 0));
+}
+
+static void keep_card(const struct meshdef1 *mesh) {
+    int i;
+
+    if (card_count == CARDS || mesh->vertex_counts[0] != CARD_CORNERS || mesh->vertex_pointers[0] == NULL) {
+        return;
+    }
+    cards[card_count].mesh = mesh;
+    for (i = 0; i < CARD_CORNERS; i++) {
+        cards[card_count].width[i] = mesh->vertex_pointers[0][i].x;
+        cards[card_count].height[i] = mesh->vertex_pointers[0][i].y;
+    }
+    card_count++;
+}
+
+static void fit_card(const struct meshdef1 *mesh) {
+    struct vertex *corners = mesh->vertex_pointers[0] != NULL || mesh->sourceMesh == NULL ? mesh->vertex_pointers[0]
+                                                                                       : mesh->sourceMesh->vertex_pointers[0];
+    float high = rs64_ships_on() ? CARD_HEIGHT : 1.0f;
+    float wide = rs64_ships_on() ? CARD_WIDTH : 1.0f;
+    u32 i;
+    int k;
+
+    for (i = 0; i < card_count && corners != NULL; i++) {
+        if (cards[i].mesh == mesh || cards[i].mesh == mesh->sourceMesh) {
+            for (k = 0; k < CARD_CORNERS; k++) {
+                corners[k].x = (s16)(cards[i].width[k] * wide);
+                corners[k].y = (s16)(cards[i].height[k] * high);
+            }
+        }
+    }
+}
+
 void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
     u32 i;
     u32 distance;
@@ -196,6 +244,9 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
                     nodes--;
                     continue;
                 }
+                if (distance == 0 && is_card(objects[i].object_name, whole->meshdef0_count, at)) {
+                    keep_card(*mesh);
+                }
                 part = part_of(objects[i].object_name, whole->meshdef0_count, at++);
                 part = part != NULL ? part : walker_part(objects[i].object_name, list, list->meshdef0_count - nodes);
                 if (part != NULL && loaded_count < LOADED) {
@@ -212,6 +263,13 @@ void rs64_ships_forget(const void *from, unsigned int size) {
     while (i < loaded_count) {
         if ((uintptr_t)loaded[i].mesh - (uintptr_t)from < size) {
             loaded[i] = loaded[--loaded_count];
+        } else {
+            i++;
+        }
+    }
+    for (i = 0; i < card_count;) {
+        if ((uintptr_t)cards[i].mesh - (uintptr_t)from < size) {
+            cards[i] = cards[--card_count];
         } else {
             i++;
         }
@@ -260,6 +318,9 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
 
+    if (node != NULL) {
+        fit_card(mesh);
+    }
     if (!rs64_ships_on() || node == NULL) {
         return 0;
     }

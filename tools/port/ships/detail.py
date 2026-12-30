@@ -11,8 +11,8 @@ import numpy as np
 from mathutils import Vector
 
 LEVELS = {"low": (0.2, 0.016)}
-OWN = {"falcon": (0.2, 0.034), "tiebomber": (0.3, 0.03)}
-SIMPLE = {"probedroid": 0.34, "atat": 0.42, "atst": 0.41}
+OWN = {"tiebomber": (0.3, 0.03)}
+SIMPLE = {"falcon": 0.3, "probedroid": 0.34, "atat": 0.42, "atst": 0.41}
 ALWAYS, PART = ("lens",), 0.33
 KEEP = {
     "snowspeeder": [(("edge", "rib"), -1.3, 1.3, 1), (("cannon",), -7.0, 11.1, 0.5), (("edge",), 8.9, 10.7, 0.5)],

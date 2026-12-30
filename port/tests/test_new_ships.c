@@ -165,6 +165,36 @@ TEST(every_part_is_new_hidden_or_left_alone) {
     }
 }
 
+TEST(the_falcons_light_fits_its_new_hull_and_goes_back) {
+    static struct vertex corners[15];
+    struct meshdef1 copy = {0};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+
+    rs64_ships_forget(meshes, sizeof(meshes));
+    load("falcon", 5, 6, 1);
+    for (i = 0; i < 15; i++) {
+        corners[i] = (struct vertex){1000, (s16)(i * 60 - 400), 20, 0};
+    }
+    meshes[0][1].vertex_counts[0] = 15;
+    meshes[0][1].vertex_pointers[0] = corners;
+    rs64_ships_forget(meshes, sizeof(meshes));
+    rs64_ships_loaded(&object, 1);
+    copy.sourceMesh = &meshes[0][1];
+    turn(1);
+    CHECK(!rs64_ship_words(&copy, 0, words));
+    CHECK(!rs64_ship_words(&copy, 0, words));
+    CHECK(corners[0].y == -140);
+    CHECK(corners[14].y == 154);
+    CHECK(corners[14].z == 20);
+    CHECK(corners[14].x == 930);
+    turn(0);
+    CHECK(!rs64_ship_words(&copy, 0, words));
+    CHECK(corners[0].y == -400);
+    CHECK(corners[14].y == 440);
+    CHECK(corners[14].x == 1000);
+}
+
 TEST(the_hulls_fill_the_space_of_the_originals) {
     int i;
     int k;
@@ -196,14 +226,18 @@ TEST(each_part_is_one_draw_with_a_picture) {
         for (k = 0; ships[i].parts[k] != 0; k++) {
             u32 words[RS64_BUILDING_WORDS];
             const Rs64ModelShape *s;
+            u32 shines;
 
             if (ships[i].parts[k] != 'n') {
                 continue;
             }
             CHECK(rs64_ship_words(&meshes[0][k], 0, words));
             s = rs64_model_lock(words[0]);
-            checkf(s != NULL && s->group_count == 1 && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
+            shines = (strcmp(ships[i].name, "falcon") == 0 || strcmp(ships[i].name, "wmfalc") == 0) && k == 0;
+            checkf(s != NULL && s->group_count == 1u + shines && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
                    "%s part %d is not one tinted draw", ships[i].name, k);
+            checkf(s != NULL && (!shines || (s->groups[1].level == 0 && s->groups[1].glows && !s->groups[1].tinted)),
+                   "%s part %d has no light of its own", ships[i].name, k);
             checkf(s != NULL && rs64_model_picture(s->groups[0].picture) != NULL, "%s part %d has no picture", ships[i].name, k);
             rs64_model_unlock();
         }
@@ -214,7 +248,7 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
     static const struct {
         const char *name;
         float level;
-    } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.88f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.79f},
+    } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.88f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.68f},
                  {"t16", 0.88f}, {"koelsch", 0.90f}, {"tie_fighter", 0.92f}, {"tie_bomber", 0.77f}, {"tie_inter", 0.64f}, {"probe_droid", 0.72f}};
     int detail;
     u32 i;
@@ -233,8 +267,10 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
             turn(detail);
             CHECK(rs64_ship_words(&meshes[0][0], 0, words));
             s = rs64_model_lock(words[0]);
-            for (v = 0; s != NULL && v < s->vertex_count; v++) {
-                most = s->vertices[v].r > most ? s->vertices[v].r : most;
+            for (v = 0; s != NULL && v < s->groups[0].index_count; v++) {
+                const Rs64ModelVertex *corner = &s->vertices[s->indices[s->groups[0].first_index + v]];
+
+                most = corner->r > most ? corner->r : most;
             }
             rs64_model_unlock();
             checkf(fabsf(most / 255.0f - paint[i].level) < 0.02f, "%s is painted at %f", paint[i].name, most / 255.0f);

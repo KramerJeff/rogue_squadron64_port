@@ -62,7 +62,7 @@ class Export(unittest.TestCase):
     def test_a_slightly_twisted_panel_has_one_shade(self):
         rows = np.zeros(9, compare_page.ROW)
         rows["place"] = [(0, 0, 0), (9, 0, 0), (9, 9, 1), (0, 0, 0), (9, 9, 1), (0, 9, 0), (9, 0, 0), (9, 0, -9), (9, 9, 1)]
-        seen = game_export.even(rows, np.array([1, 1, 1, 0, 0, 0, 0.2, 0.2, 0.2], np.float32))
+        seen = game_export.game_pack.even(rows, np.array([1, 1, 1, 0, 0, 0, 0.2, 0.2, 0.2], np.float32), game_export.large_faces(rows))
         self.assertAlmostEqual(float(np.ptp(seen[:6])), 0, places=5)
         self.assertAlmostEqual(float(seen[8]), 0.2, places=5)
 

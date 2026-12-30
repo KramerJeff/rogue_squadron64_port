@@ -19,7 +19,6 @@ RAYS = 24
 REACH = 0.12
 SPLITS = 8
 COVER = 0.25
-ALIKE = 0.95
 
 
 def tree_of(things):
@@ -35,32 +34,6 @@ def large_faces(rows):
     corners = rows["place"].reshape(-1, 3, 3)
     reach = float(np.ptp(rows["place"], axis=0).max()) * REACH
     return np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) > reach
-
-
-def even(rows, seen, shown=1.0):
-    corners, large = rows["place"].reshape(-1, 3, 3).astype(float), large_faces(rows)
-    out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    size = np.linalg.norm(out, axis=1)
-    out /= np.maximum(size, 1e-9)[:, None]
-    group, edges = list(range(len(corners))), {}
-
-    def first(face):
-        while group[face] != face:
-            face = group[face]
-        return face
-
-    for face in np.flatnonzero(large):
-        spots = [tuple(spot) for spot in np.rint(corners[face] * 1000).astype(int)]
-        for edge in zip(spots, spots[1:] + spots[:1]):
-            for other in edges.setdefault(tuple(sorted(edge)), []):
-                if out[face] @ out[other] > ALIKE:
-                    group[first(face)] = first(other)
-            edges[tuple(sorted(edge))].append(face)
-    group = np.array([first(face) for face in range(len(corners))])
-    faces, weight = seen.reshape(-1, 3).copy(), size * large * shown
-    mean = np.bincount(group, faces.mean(1) * weight) / np.maximum(np.bincount(group, weight), 1e-9)
-    faces[large] = mean[group[large]][:, None]
-    return faces.reshape(-1)
 
 
 def spread(rows):
@@ -87,7 +60,7 @@ def shades(rows, things):
         mean = np.where(count > 0, (many * bare).sum(1) / np.maximum(count, 1), many.mean(1))
         seen.reshape(-1, 3)[large] = mean[:, None]
         shown[large] = np.maximum(count / many.shape[1], 1e-3)
-    return even(rows, seen, shown)
+    return game_pack.even(rows, seen, large, shown)
 
 
 def openness(rows, things):

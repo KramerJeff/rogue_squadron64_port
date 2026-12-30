@@ -64,10 +64,60 @@ class Pack(unittest.TestCase):
         material = dict(name="m", colour=[0.5] * 3, glow=0, clear=1.0, chrome=False, pictures={})
         part = dict(materials=[material, dict(material, clear=0.1), dict(material, glow=0.5)], groups=[[0, 0, 1], [1, 1, 1], [2, 2, 1]])
         seen = np.array([1, 0, 0, 1, 1, 1, 0, 0, 0], np.float32)
-        keep, _, colours = pack.corners("p", part, rows, seen, {"white": (0, 0, 32, 32, None)}, 1.0)
+        keep, _, colours, _ = pack.corners("p", part, rows, seen, {"white": (0, 0, 32, 32, None)}, 1.0, {})
         self.assertEqual(keep.tolist(), [0, 1, 2, 6, 7, 8])
         self.assertLess(colours[1, 0], colours[0, 0])
         self.assertAlmostEqual(colours[3, 0], colours[4, 0])
+
+    def plate_with_a_block(self):
+        def slab(low, high, z):
+            a, b, c, d = ((low[0], low[1], z), (high[0], low[1], z), (high[0], high[1], z), (low[0], high[1], z))
+            return [a, b, c, a, c, d]
+        rows = np.zeros(12, compare_page.ROW)
+        rows["place"] = slab((0, 0), (10, 10), 0.0) + slab((4, 4), (6, 6), 1.0)
+        rows["way"][:, 2] = 127
+        rows["sheet"] = rows["place"][:, :2] / 10
+        return rows
+
+    def test_a_piece_throws_a_crisp_shadow_on_the_paint_beside_it(self):
+        rows = self.plate_with_a_block()
+        shade = pack.contact(rows, np.arange(12) < 6, 1, (0, 0, 1, 1), 200, 200)
+        self.assertEqual(shade.shape, (200, 200))
+        self.assertLess(shade[100, 78], 0.75)
+        self.assertGreater(shade[100, 50], 0.97)
+        self.assertAlmostEqual(shade[10, 10], 1, places=2)
+        self.assertGreater(shade[100, 100], 0.97)
+
+    def test_the_other_side_has_its_own_shadow(self):
+        rows = self.plate_with_a_block()
+        rows["place"][:, 2] *= -1
+        self.assertLess(pack.contact(rows, np.arange(12) < 6, -1, (0, 0, 1, 1), 100, 100)[50, 39], 0.75)
+        self.assertGreater(pack.contact(rows, np.arange(12) < 6, 1, (0, 0, 1, 1), 100, 100)[50, 35], 0.97)
+
+    def test_laid_paint_and_large_faces_have_no_smudges(self):
+        rows = self.plate_with_a_block()
+        seen = np.tile([1.0, 0.0, 0.5], 4).astype(np.float32)
+        np.testing.assert_allclose(pack.unsmudged(rows, seen, True)[:6], 1)
+        large = pack.unsmudged(rows, seen, False)
+        np.testing.assert_allclose(large[:6], 0.5)
+        np.testing.assert_allclose(large[6:], seen[6:])
+
+    def test_a_shining_paint_keeps_its_own_colour_whatever_the_brightness(self):
+        rows = np.zeros(6, compare_page.ROW)
+        material = dict(name="m", colour=[0.5] * 3, glow=0, clear=1.0, chrome=False, pictures={})
+        part = dict(materials=[dict(material, name="glow", glow=0.35), material], groups=[[0, 0, 1], [1, 1, 1]])
+        seen = np.zeros(6, np.float32)
+        _, _, colours, shines = pack.corners("p", part, rows, seen, {"white": (0, 0, 32, 32, None)}, 0.5, {"glow": (0.9, 0.95, 1.0)})
+        np.testing.assert_allclose(colours[:3], [(0.9, 0.95, 1.0)] * 3)
+        self.assertEqual(shines.tolist(), [True] * 3 + [False] * 3)
+
+    def test_shining_triangles_go_last_in_a_draw_of_their_own(self):
+        indices, lit = pack.shining_last(np.arange(9), np.array([1, 1, 1, 0, 0, 0, 1, 1, 1], bool))
+        self.assertEqual((indices.tolist(), lit), ([3, 4, 5, 0, 1, 2, 6, 7, 8], 3))
+        data = pack.written([b"12345678"], {"one": (0, np.zeros(9, pack.VERTEX), indices.astype("<u2"), 512, lit)})
+        entry = 12 + 16
+        self.assertEqual(struct.unpack_from("<16s7I", data, entry)[7], 2)
+        self.assertEqual(struct.unpack_from("<8I", data, entry + 44), (0, 3, pack.TINTED, 1, 3, 6, pack.GLOWS, 1))
 
     def test_every_model_name_fits_and_names_a_known_ship(self):
         for name, (source, parts) in pack.MODELS.items():
@@ -89,7 +139,7 @@ class Pack(unittest.TestCase):
 
     def test_the_file_points_at_its_data(self):
         vertices = np.zeros(3, pack.VERTEX)
-        data = pack.written([b"12345678"], {"one": (0, vertices, np.arange(3, dtype="<u2"), 512)})
+        data = pack.written([b"12345678"], {"one": (0, vertices, np.arange(3, dtype="<u2"), 512, 3)})
         self.assertEqual(struct.unpack_from("<3I", data), (pack.MAGIC, 1, 1))
         at, size = struct.unpack_from("<2I", data, 12 + 8)
         self.assertEqual(data[at:at + size], b"12345678")

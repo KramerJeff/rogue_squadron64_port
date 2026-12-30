@@ -1089,6 +1089,18 @@ A ruling marked "deferred" below was open when written; what is still open today
   every point that was measured - cost if wrong: `shades` and `COVER` in `game_export.py`
 - **The probe droid's antennas are as tall as the original game's (owner, 2026-12-30),** not short as in the film. Its one long leg stays too -
   why: hits still use the original's shape - cost if wrong: `MASTS` in `probedroid.py`
+- **The Falcon's engine band shines by itself, near white (owner, 2026-12-30):** the slats before it and the roof over it catch the
+  light - why: in the film stills it is the brightest thing on the ship; it was shaded like the hull, behind dark slats - cost if
+  wrong: `SHINES` in `game_pack.py`
+- **The Falcon's shade sits in its paint, and its low model keeps whole plates (owner, 2026-12-30: "melted blob"):** contact shadows
+  are worked out for every dot of the hull paint, and the low model drops small pieces instead of thinning the hull; the paint still
+  shows the dropped pieces - why: the stills show crisp gaps between sharp plates - cost if wrong: `LAID` in `game_pack.py`,
+  `SIMPLE` in `detail.py`; the low Falcon has 11,100 triangles, up from 7,500, not yet timed on the Thor
+- **The original's engine light on the Falcon is squeezed to fit the new rim (2026-12-30)** - why: it stuck out above the hull as white
+  patches - cost if wrong: `CARD_HEIGHT` and `CARD_WIDTH` in `new_ships.c`
+- **The model viewer is a live page from the real game (2026-12-30),** with the colour look on in the settings only because the game
+  then marks the end of the scene, so the HUD can be left out; the picture itself is drawn without it - cost if wrong:
+  `tools/port/model_viewer/game.py`
 - **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
 - **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import multiprocessing
 import struct
 import sys
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "tools/port/new_buildings"))
 
 MAGIC = 0x31425352
 TINTED = 0x400
+GLOWS = 0x100
 SIDE = 2048
 LEVELS = 6
 PADDING = 16
@@ -46,9 +48,12 @@ MODELS = {
     "atst.hock_r": ("atst", ("ankle_r", "heel_r")), "atst.hock_l": ("atst", ("ankle_l", "heel_l")),
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
-BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.79, "tiefighter": 0.92, "tiebomber": 0.77,
+BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.68, "tiefighter": 0.92, "tiebomber": 0.77,
               "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58}
+SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.88, 0.96, 1.0)}}
 LOWER = {"low": "l"}
+LAID = {"falcon": {"top": 1, "under": -1}}
+REACHES, TURNS, CONTACT, LARGE, ALIKE = (0.07, 0.14, 0.24, 0.38, 0.58, 0.85, 1.2), 16, 1.25, 3.0, 0.95
 TILTS = {
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
     "speeder.cover_l": ((0.9759, -0.021858, -0.021329, 0.216071), (5.687994, -1.385453, -5.205442), (0, 0, 0)),
@@ -129,13 +134,13 @@ def from_the_top(arrays):
     return out
 
 
-def corners(name, part, rows, seen, atlas, brightness):
-    keep, sheets, colours = [], [], []
+def corners(name, part, rows, seen, atlas, brightness, shines, laid=None):
+    keep, sheets, colours, lit = [], [], [], []
     for number, start, count in part["groups"]:
         material, here = part["materials"][number], slice(start * 3, (start + count) * 3)
         if material["clear"] < 1:
             continue
-        shade = 1 - CREVICE * (1 - seen[here])
+        shade = 1 - CREVICE * (1 - (seen[here] if laid is None else unsmudged(rows[here], seen[here], material["name"] in laid)))
         path = picture_of(material)
         if path:
             x, y, width, height, area = atlas[path]
@@ -153,9 +158,106 @@ def corners(name, part, rows, seen, atlas, brightness):
             shade = np.ones_like(shade)
         keep.append(np.arange(here.start, here.stop))
         sheets.append(sheet)
-        colours.append(colour * shade[:, None] * brightness)
+        shine = shines.get(material["name"])
+        colours.append(colour * shade[:, None] * brightness if shine is None else np.tile(np.array(shine, float), (count * 3, 1)))
+        lit.append(np.full(count * 3, shine is not None))
     keep = np.concatenate(keep)
-    return keep, np.concatenate(sheets), np.concatenate(colours)
+    return keep, np.concatenate(sheets), np.concatenate(colours), np.concatenate(lit)
+
+
+def heights(corners, spots, wide, high):
+    page = np.full((high, wide), -np.inf)
+    for tall, spot in zip(corners, spots):
+        low, top = np.maximum(np.floor(spot.min(0)).astype(int), 0), np.minimum(np.ceil(spot.max(0)).astype(int) + 1, (wide, high))
+        (ax, ay), (bx, by), (cx, cy) = spot
+        whole = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(whole) < 1e-9 or (low >= top).any():
+            continue
+        x, y = np.arange(low[0], top[0]) + 0.5, (np.arange(low[1], top[1]) + 0.5)[:, None]
+        b = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / whole
+        c = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / whole
+        z = np.where((b >= -1e-6) & (c >= -1e-6) & (b + c <= 1 + 1e-6), tall[0] + b * (tall[1] - tall[0]) + c * (tall[2] - tall[0]), -np.inf)
+        here = page[low[1]:top[1], low[0]:top[0]]
+        np.maximum(here, z, out=here)
+    return page
+
+
+def contact(rows, laid, side, area, wide, high):
+    flat = np.column_stack([rows["place"][laid][:, :2].astype(float), np.ones(laid.sum())])
+    fit = np.linalg.lstsq(flat, rows["sheet"][laid].astype(float), rcond=None)[0]
+    spots = np.column_stack([rows["place"][:, :2].astype(float), np.ones(len(rows))]) @ fit
+    spots = ((spots - area[:2]) / np.subtract(area[2:], area[:2]) * (wide, high)).reshape(-1, 3, 2)
+    tall = side * rows["place"][:, 2].reshape(-1, 3).astype(float)
+    faces = laid.reshape(-1, 3)[:, 0]
+    ground, over = heights(tall[faces], spots[faces], wide, high), heights(tall, spots, wide, high)
+    bare = ~np.isfinite(ground)
+    ground = np.where(bare, 0, np.maximum(ground, over))
+    dense = np.abs(fit[:2]).max(0) / np.subtract(area[2:], area[:2]) * (wide, high)
+    dark = np.zeros((high, wide))
+    for turn in np.arange(TURNS) * math.tau / TURNS:
+        rise = np.zeros((high, wide))
+        for reach in REACHES:
+            dx, dy = (int(round(v)) for v in (math.cos(turn) * reach * dense[0], math.sin(turn) * reach * dense[1]))
+            if dx or dy:
+                far = np.pad(over, ((abs(dy),) * 2, (abs(dx),) * 2), constant_values=-np.inf)[abs(dy) + dy:, abs(dx) + dx:][:high, :wide]
+                np.maximum(rise, (far - ground) / reach, out=rise)
+        dark += rise / np.sqrt(1 + rise * rise)
+    shade = np.clip(1 - CONTACT * dark / TURNS, 0.1, 1)
+    shade[bare] = 1
+    return shade
+
+
+def even(rows, seen, large, shown=1.0):
+    corners = rows["place"].reshape(-1, 3, 3).astype(float)
+    out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    size = np.linalg.norm(out, axis=1)
+    out /= np.maximum(size, 1e-9)[:, None]
+    group, edges = list(range(len(corners))), {}
+
+    def first(face):
+        while group[face] != face:
+            face = group[face]
+        return face
+
+    for face in np.flatnonzero(large):
+        spots = [tuple(spot) for spot in np.rint(corners[face] * 1000).astype(int)]
+        for edge in zip(spots, spots[1:] + spots[:1]):
+            for other in edges.setdefault(tuple(sorted(edge)), []):
+                if out[face] @ out[other] > ALIKE:
+                    group[first(face)] = first(other)
+            edges[tuple(sorted(edge))].append(face)
+    group = np.array([first(face) for face in range(len(corners))])
+    faces, weight = seen.reshape(-1, 3).copy(), size * large * shown
+    mean = np.bincount(group, faces.mean(1) * weight) / np.maximum(np.bincount(group, weight), 1e-9)
+    faces[large] = mean[group[large]][:, None]
+    return faces.reshape(-1)
+
+
+def unsmudged(rows, seen, laid):
+    if laid:
+        return np.where(np.repeat(np.abs(rows["way"][:, 2].reshape(-1, 3)).mean(1) > 38, 3), 1.0, seen)
+    corners = rows["place"].reshape(-1, 3, 3).astype(float)
+    large = np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) > LARGE
+    return even(rows, seen.astype(float), large)
+
+
+def grounded(page, name, parts, arrays, atlas):
+    for part in parts:
+        rows = arrays[part]
+        for number, start, count in parts[part]["groups"]:
+            material = parts[part]["materials"][number]
+            if material["name"] in LAID.get(name, {}):
+                x, y, width, height, area = atlas[picture_of(material)]
+                laid = (np.arange(len(rows)) >= start * 3) & (np.arange(len(rows)) < (start + count) * 3)
+                inner = np.s_[y + PADDING:y + height - PADDING, x + PADDING:x + width - PADDING]
+                shade = contact(rows, laid, LAID[name][material["name"]], area, width - 2 * PADDING, height - 2 * PADDING)
+                page[inner] = np.rint(page[inner] * shade[..., None]).astype(np.uint8)
+
+
+def shining_last(indices, shines):
+    shines = shines.reshape(-1, 3)[:, 0]
+    faces = indices.reshape(-1, 3)
+    return np.concatenate([faces[~shines], faces[shines]]).reshape(-1), int((~shines).sum()) * 3
 
 
 def turn_of(quaternion):
@@ -225,14 +327,15 @@ def shaped(name, parts, arrays, atlas):
         found = []
         for part in wanted:
             rows = arrays[part]
-            keep, sheets, colours = corners(part, parts[part], rows, arrays[part + "_open"], atlas, BRIGHTNESS[name])
-            found.append((*beside(parts, wanted[0], part, rows["place"][keep], rows["way"][keep][:, :3].astype(float)), sheets, colours))
-        places, ways, sheets, colours = (np.concatenate(v) for v in zip(*found))
+            keep, sheets, colours, lit = corners(part, parts[part], rows, arrays[part + "_open"], atlas, BRIGHTNESS[name], SHINES.get(name, {}), LAID.get(name))
+            found.append((*beside(parts, wanted[0], part, rows["place"][keep], rows["way"][keep][:, :3].astype(float)), sheets, colours, lit))
+        places, ways, sheets, colours, lit = (np.concatenate(v) for v in zip(*found))
         places, ways = untilted(model, in_game(places), in_game(ways))
         steps = steps_for(places)
         vertices, indices = np.unique(packed(places, ways, sheets, colours, steps), return_inverse=True)
         assert len(vertices) <= 65536, (model, len(vertices))
-        models[model] = (vertices, indices.reshape(-1).astype("<u2"), steps)
+        indices, plain = shining_last(indices.reshape(-1), lit)
+        models[model] = (vertices, indices.astype("<u2"), steps, plain)
     return models
 
 
@@ -249,6 +352,7 @@ def ship(name):
         x, y, width, height = spots[path]
         page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
     atlas = {path: (*spots[path], areas.get(path)) for path in spots}
+    grounded(page, name, parts, arrays, atlas)
     models = shaped(name, parts, arrays, atlas)
     for wanted, mark in LOWER.items():
         models.update({model + mark: made for model, made in shaped(name, *lowered(name, wanted, atlas), atlas).items()})
@@ -271,7 +375,8 @@ def encoded(strip):
 
 
 def written(pages, models):
-    head = 12 + 16 * len(pages) + (44 + 16) * len(models)
+    groups = {name: [g for g in ((0, plain, TINTED), (plain, len(indices) - plain, GLOWS)) if g[1]] for name, (_, _, indices, _, plain) in models.items()}
+    head = 12 + 16 * len(pages) + 44 * len(models) + 16 * sum(map(len, groups.values()))
     table, body = struct.pack("<3I", MAGIC, len(pages), len(models)), bytearray()
 
     def put(data):
@@ -281,9 +386,10 @@ def written(pages, models):
 
     for data in pages:
         table += struct.pack("<2H3I", SIDE, SIDE, LEVELS, put(data), len(data))
-    for name, (page, vertices, indices, steps) in models.items():
-        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()), 0, steps, 1)
-        table += struct.pack("<4I", 0, len(indices), TINTED, page + 1)
+    for name, (page, vertices, indices, steps, _) in models.items():
+        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()), 0, steps, len(groups[name]))
+        for first, count, light in groups[name]:
+            table += struct.pack("<4I", first, count, light, page + 1)
     assert len(table) == head
     return table + bytes(body)
 
@@ -303,7 +409,7 @@ def main():
     for name, (page, scale, _) in zip(names, made):
         print(name, "paint at", round(scale, 2))
         Image.fromarray(page).save(PARTS / f"{name}_page.png")
-    for name, (_, vertices, indices, steps) in models.items():
+    for name, (_, vertices, indices, steps, _) in models.items():
         print(name, len(indices) // 3, "triangles", len(vertices), "corners", steps)
     OUT.write_bytes(written(pages, models))
     print(OUT.stat().st_size, "bytes")

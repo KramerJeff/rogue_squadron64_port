@@ -460,7 +460,10 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 - **The models** are in `port/data/new_ships.bin` (56 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
-  draw.
+  draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
+  leaves alone. Only the Falcon's engine band has it.
+- **Contact shadows in the paint:** for the sheets in `LAID` in `game_pack.py` (the Falcon's top and underside) the shade between
+  pieces is worked out for every dot of the paint. Shade kept only at the corners of large plates smears into soft smudges.
 - **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
   To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
   it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
@@ -469,6 +472,7 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
   and `pilot/license.txt` wherever the models go.
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
   and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
+  Falcon's light card is made lower and narrower while the new ships are on, to fit the thinner rim (`fit_card`). The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
 - **Walkers:** the AT-AT and AT-ST are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
   goes by the joint's number, because the game draws them at several distances with fewer joints each time. Where a distant copy
@@ -483,8 +487,8 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
   picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
   the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
-  The walkers and the probe droid are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and lose their smallest
-  pieces instead, about a third to two fifths of the triangles, because thinning bent their guns and plates.
+  The walkers, the probe droid and the Falcon are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and
+  lose their smallest pieces instead, about a third to two fifths of the triangles, because thinning bent their guns and plates.
 - **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes and the AT-ST's wreck (`atstdest`).
 
 ### Making another new model
