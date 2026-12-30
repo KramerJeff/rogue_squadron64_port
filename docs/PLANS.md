@@ -664,7 +664,7 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## One light for each level
 
-**Status: partly done. Steps 1 to 3 are built (2026-12-30, `port/decisions.md`, "One light for each level"); steps 4 to 6 are left.**
+**Status: partly done. Steps 1 to 4 are built (2026-12-30, `port/decisions.md`, "One light for each level"); steps 5 and 6 are left.**
 
 One module works out a level's light once a frame, and everything that needs light reads it. Today each part works it out
 for itself from the same level data, so they drift apart and a change has to be made in several places.
@@ -680,7 +680,7 @@ for itself from the same level data, so they drift apart and a change has to be 
 | New buildings (`new_buildings.c`, `gfx/geometry.c`) | Direction, never lifted; `gWorldLightColor` through the tint | A warm light made for Mos Eisley, a white one for painted models, `usual_light` |
 | Sea (`gles/water.c`) | Nothing | A sun and colours for each look |
 
-One fault follows from it: when the sun is low or below the horizon, terrain and buildings are lit from different sides. That is so
+One fault followed from it: when the sun is low or below the horizon, terrain and buildings were lit from different sides. That was so
 on two levels, the Construction Yard (sun below the ground) and Calamari (sun on the horizon).
 
 ### The design

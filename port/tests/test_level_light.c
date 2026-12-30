@@ -102,6 +102,23 @@ TEST(the_light_is_seen_from_the_camera) {
     CHECK(near(l.towards[1], -0.8f));
 }
 
+TEST(models_and_hills_are_lit_from_the_same_side) {
+    int i;
+    int k;
+
+    for (i = 0; i < LEVELS; i++) {
+        u32 words[RS64_LIGHT_WORDS];
+        Rs64LevelLight l;
+
+        rs64_light_words(1, ahead, levels[i].location, white, white, white, words);
+        memcpy(&l, words, sizeof(l));
+        for (k = 0; k < 3; k++) {
+            checkf(near(l.towards[k], levels[i].towards[k]), "%s: direction %d is %f, the hills have %f", levels[i].name, k, l.towards[k],
+                   levels[i].towards[k]);
+        }
+    }
+}
+
 TEST(colours_stay_in_range) {
     static const float base[3] = {117, 96, 74};
     static const float sun[3] = {203, 300, -20};

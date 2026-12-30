@@ -17,7 +17,7 @@ typedef struct {
 
 _Static_assert(sizeof(Rs64LevelLight) == RS64_LIGHT_WORDS * sizeof(u32), "the words hold the whole light");
 
-static const float usual_light[3] = {0.4f, 0.8f, 0.45f};
+static const float usual_way[3] = {-0.4f, -0.8f, -0.45f};
 static const Light own_light[] = {
     [RS64_LIT_PLAIN] = {{0.56f, 0.54f, 0.50f}, {0.66f, 0.58f, 0.46f}},
     [RS64_LIT_PAINTED] = {{0.64f, 0.64f, 0.64f}, {0.74f, 0.74f, 0.74f}},
@@ -57,15 +57,16 @@ static void in_range(float out[3], const float *rgb) {
 void rs64_light_words(int scene, float (*camera)[3], const float *location, const float *base, const float *sun,
                       const float *level, u32 *out) {
     Rs64LevelLight l = {0};
-    float length = length_of(location);
+    float way[3];
     int i;
 
-    if (!(length > 0.0f)) {
-        location = usual_light;
-        length = 1.0f;
+    if (length_of(location) > 0.0f) {
+        rs64_light_towards(location, way);
+    } else {
+        memcpy(way, usual_way, sizeof(way));
     }
     for (i = 0; i < 3; i++) {
-        l.towards[i] = -(camera[i][0] * location[0] + camera[i][1] * location[1] + camera[i][2] * location[2]) / length;
+        l.towards[i] = camera[i][0] * way[0] + camera[i][1] * way[1] + camera[i][2] * way[2];
     }
     if (scene && sun != NULL) {
         in_range(l.base, base);

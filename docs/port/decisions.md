@@ -1219,3 +1219,5 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The direction of the sun for terrain and sky stays in the sun words**, beside the camera it goes with, but `rs64_light_towards` works it out for all - why: the
   shadow maps need the direction and the camera together
 - **Each part keeps its own taste** (`own_light`, and the numbers at the top of the file): how much colour a ship takes is not a fact about the level
+- **New buildings and ships are lit from the same side as the hills:** on the two levels with the sun below or on the horizon they take the lifted sun of the
+  terrain - why: on the Construction Yard the sun is 56 degrees below the ground, so models there were brightest from underneath. Changes levels 6 and 15 only
