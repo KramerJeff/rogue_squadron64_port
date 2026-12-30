@@ -270,3 +270,20 @@ each, load average about 13):
 | 1,000 | 2.81 | 2.92 | 7.09 | 7.21 |
 | 10,000 | 3.78 | 2.98 | 10.18 | 11.11 |
 | 20,000 | 3.82 | 2.68 | 10.62 | 11.58 |
+
+## Faster texture loads (2026-12-30)
+
+Two changes in `tmem.c`: whole 8-byte words are copied at once by every kind of load, and a load clears only the texture
+labels that are set. AYN Thor, level 3, the new graphics on with 4X, old and new taken in turn, 3 runs each, on cores 3
+to 7. The command was `RS64_PERF=1 taskset f8 rs64 --rom rogue_squadron.z64 --save-dir <dir> --mission 3 --fixed-step
+--render-size 2400x1080 --exit-at mission_frame#8 --screenshot <file>`. Ms per frame over the last 360 frames:
+
+| Stage | Before | After |
+|---|---|---|
+| interpret | 10.26, 10.33, 10.36 | 8.01, 8.01, 8.01 |
+| gl_submit | 2.97, 2.66, 2.77 | 2.77, 2.82, 2.61 |
+| gpu | 10.63, 10.61, 10.70 | 10.69, 10.70, 10.69 |
+
+The ship hardly moves in this run, so other scenes will differ. The pictures match as closely as two runs of the old build do.
+A profile of the old build put about a quarter of `interpret` in the smooth terrain (`ground.c`, `round_ground`), which is
+worked out again every frame.
