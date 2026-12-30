@@ -25,6 +25,10 @@ class Falcon(unittest.TestCase):
     def test_keeps_the_two_turrets_and_their_guns_apart(self):
         self.assertEqual(set(self.shapes), {"body", "part1", "part2", "part3", "part4"})
 
+    def test_the_slats_before_the_engine_catch_its_light(self):
+        self.assertEqual({face[1] for face in falcon.vanes().faces}, {"vane"})
+        self.assertIn("vane", {face[1] for face in falcon.stern().faces})
+
     def test_keeps_the_original_size_without_the_glow_card(self):
         body = self.shapes["body"]
         for axis, low, high in ((0, -26.07, 27.72), (1, -28.5, 46.59), (2, -6.72, 9.43)):

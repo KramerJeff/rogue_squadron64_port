@@ -676,7 +676,7 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## Replacement ship models
 
-**Status: all nine player ships, the TIE fighter and the TIE bomber are modelled
+**Status: all nine player ships, the TIE fighter, the TIE bomber, the AT-AT, the AT-ST and the probe droid are modelled
 and in the game behind NEW SHIPS since 2026-12-29: see
 [`port/architecture.md`](port/architecture.md), "New ships".** The
 Buick (`rmobil`) is left out: it is a joke car, not a film ship.
@@ -685,7 +685,10 @@ Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 reuses their shapes or paint.
 
 **Ships follow the films (owner, 2026-12-28: "use the movies as a reference and don't make up random stuff").** Shapes
-and markings are copied from photos of one film model per ship. Detail may be cut in a later pass.
+and markings are copied from photos of one film model per ship. The AT-AT, AT-ST and probe droid take their colours, and shapes the props do not
+settle, from stills on starwars.com ([AT-AT](https://www.starwars.com/star-wars-frames-the-empire-strikes-back),
+[AT-ST](https://www.starwars.com/databank/at-st-walker), [probe droid](https://www.starwars.com/databank/Imperial-Probe-Droid)), because
+props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a later pass.
 
 | Ship | Copied from | Triangles |
 |---|---|---|
@@ -699,6 +702,9 @@ and markings are copied from photos of one film model per ship. Detail may be cu
 | Falcon | ILM's 1977 five-foot model; many seams from plans of a kit that copies it | 39,970 |
 | Naboo starfighter (`koelsch`) | the full-size [Phantom Menace prop](https://www.starshipmodeler.com/starwars/smith_sw3.cfm) | 19,397 |
 | T-16 | the [model Luke holds](https://modelermagic.com/t-16-skyhopper-studio-model/); engine bay and underside from a replica | 23,962 |
+| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,140 |
+| AT-ST | a [studio-scale copy](https://modelermagic.com/studio-scale-at-st-by-code-3) of the Return of the Jedi model | 16,022 |
+| Probe droid | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 19,342 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |
 
 - **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
@@ -709,7 +715,7 @@ and markings are copied from photos of one film model per ship. Detail may be cu
 - **What every ship keeps:** the original's size, moving parts, laser and engine points. The engine flames and glows
   (`eng_*`, `glw_*`) are not modelled: the game must go on drawing them.
 - **Known gaps:** the moving parts sit right at rest in the game; the owner has not flown them yet. The Naboo starfighter's chrome is painted
-  light and dark by the way it faces, with no true reflection. Nothing gets simpler with distance. The T-16's nose guns stand on small invented mounts, to reach the game's laser points.
+  light and dark by the way it faces, with no true reflection. Nothing gets simpler with distance. The AT-ST's wreck is still the original's. The T-16's nose guns stand on small invented mounts, to reach the game's laser points.
 - **Checks:** `show.py` with an output folder named `insides` paints inside-out faces magenta; check it before showing
   a ship. A few stray pixels are left on most ships, and thin slivers on the Falcon.
 - **Triangles:** the original X-wing has 456. Nothing is timed on the Thor. No limit is known: a made-up mesh of

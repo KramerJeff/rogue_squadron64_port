@@ -159,7 +159,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_buildings_night` | The same for the city in view at the start of level 3 |
 | `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |
 | `look_buildings_dusk` | The same for the city in view at the start of level 4 |
-| `look_ships`, `look_ships_wingmen`, `look_ships_lava` | NEW SHIPS changes the ships in view on levels 0, 12 and 13, and little else |
+| `look_ships`, `look_ships_wingmen`, `look_ships_lava`, `look_ships_walkers` | NEW SHIPS changes the ships in view on levels 0, 12, 13 and 20, and little else |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, switching between its three pages and behaviour as a level ends |
 | `golden_*` | Golden images (below) |
@@ -289,6 +289,7 @@ Each `test_<tool>.py` beside a tool is that tool's own test and runs under CTest
 | `gen_milestones.py` | Build step: the list of milestone names, from the source |
 | `gen_data_symbols.py` | Build `data_symbols.tsv` rows from the matching build's ELF |
 | `sky_tuner/` | Make and check a new sky for a level: [`sky_tuner.md`](sky_tuner.md) |
+| `model_viewer/` | Look at the new models in the game and mark changes: [`model_viewer.md`](model_viewer.md) |
 | `undefined_symbols.py` | Regenerate or check [`undefined_symbols.md`](undefined_symbols.md): `python3 tools/port/undefined_symbols.py build/native` |
 | `recomp_funcs.py` | Recompile named functions of the matching build with N64Recomp, for the difftests |
 | `rsp_replay.py` | Build the local replay of the original audio microcode |

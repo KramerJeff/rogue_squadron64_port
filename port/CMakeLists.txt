@@ -142,7 +142,7 @@ target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 
 file(GLOB RS64_DEBUG_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/debug/*.c)
 if(WIN32)
-    list(REMOVE_ITEM RS64_DEBUG_SOURCES ${RS64_ROOT}/port/src/debug/pacing_run.c)
+    list(REMOVE_ITEM RS64_DEBUG_SOURCES ${RS64_ROOT}/port/src/debug/pacing_run.c ${RS64_ROOT}/port/src/debug/model_view.c)
 endif()
 add_library(rs64_debug STATIC ${RS64_DEBUG_SOURCES})
 target_compile_options(rs64_debug PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
@@ -522,6 +522,11 @@ add_test(NAME sky_tuner_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_shader_text.py)
 add_test(NAME sky_tuner_page
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_gather.py)
+add_test(NAME model_viewer_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_model_viewer.py)
+add_test(NAME model_viewer_in_game
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_in_game.py)
+set_tests_properties(model_viewer_in_game PROPERTIES LABELS boot SKIP_RETURN_CODE 77 TIMEOUT 60)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool
@@ -783,6 +788,8 @@ if(NOT ANDROID)
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=12 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_ships_lava SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=13 -DKIND=buildings -DSETTING=look_ships)
+    rs64_add_rom_test(look_ships_walkers SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=20 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_buildings SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=16 -DKIND=buildings)
     rs64_add_rom_test(look_buildings_night SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
@@ -831,7 +838,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs sky_tuner_tool sky_tuner_page compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool performance_table_tool
+    test_recomp_funcs sky_tuner_tool sky_tuner_page model_viewer_tool compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool performance_table_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

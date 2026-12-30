@@ -104,6 +104,40 @@ class Lowered(unittest.TestCase):
         names = [thing.data.materials[p.material_index].name for p in thing.data.polygons]
         self.assertEqual(names.count("rib"), 24)
 
+    def test_a_simple_model_drops_its_smallest_pieces_and_bends_nothing(self):
+        studio.clear()
+        paint = {"hull": kit.plain("hull", (1, 1, 1))}
+        things = []
+        for name in ("left", "right"):
+            shape = kit.block((0, 0, 0), (4, 4, 4), "hull")
+            for size in (0.1, 1, 2):
+                shape.join(kit.block((5, 0, 0), (5 + size, size, size), "hull"), kit.moved(0, size * 5, 0))
+            things.append(kit.build(name, shape, paint))
+        detail.trimmed(things, 60)
+        for thing in things:
+            self.assertEqual(triangles(thing), 24)
+            self.assertEqual({round(v.co.x, 3) for v in thing.data.vertices}, {0, 4, 5, 7})
+
+    def test_a_cheap_piece_outlasts_a_costly_one_of_the_same_size(self):
+        studio.clear()
+        shape = kit.block((0, 0, 0), (9, 9, 9), "hull").join(kit.block((20, 0, 0), (22, 2, 2), "toe"))
+        shape.join(kit.ball((30, 0, 0), (1, 1, 1), "ball", 16, 10))
+        thing = kit.build("foot", shape, {n: kit.plain(n, (1, 1, 1)) for n in ("hull", "toe", "ball")})
+        with unittest.mock.patch.object(detail, "PART", 0):
+            detail.trimmed([thing], 100)
+        self.assertEqual({thing.data.materials[p.material_index].name for p in thing.data.polygons}, {"hull", "toe"})
+
+    def test_every_part_keeps_a_share_and_lenses_always_stay(self):
+        studio.clear()
+        paint = {n: kit.plain(n, (1, 1, 1)) for n in ("hull", "lens", "ball")}
+        hull = kit.block((0, 0, 0), (9, 9, 9), "hull").join(kit.block((20, 0, 0), (20.1, 0.1, 0.1), "lens"))
+        hull.join(kit.block((30, 0, 0), (31, 1, 1), "ball"))
+        gun = kit.ball((30, 0, 0), (1, 1, 1), "ball", 8, 6).join(kit.block((40, 0, 0), (40.1, 0.1, 0.1), "hull"))
+        things = [kit.build("hull", hull, paint), kit.build("gun", gun, paint)]
+        detail.trimmed(things, 20)
+        used = [{thing.data.materials[p.material_index].name for p in thing.data.polygons} for thing in things]
+        self.assertEqual(used, [{"hull", "lens"}, {"ball"}])
+
 
 if __name__ == "__main__":
     unittest.main(argv=["test_detail"], exit=False)

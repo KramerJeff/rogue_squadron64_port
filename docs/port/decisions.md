@@ -1083,6 +1083,35 @@ A ruling marked "deferred" below was open when written; what is still open today
   page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
   the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
   `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
+- **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
+- **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
+  or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.
+  `test_imperial_paint.py` checks it - cost if wrong: `HULL` and `METAL` in the paint files
+- **No black square behind the AT-AT's neck (owner, 2026-12-30):** the front of the hull is plain; the dark patch in the stills is shade - cost if
+  wrong: `ends` in `atat.py` and `end` in `atat_paint.py`
+- **Large walker panels take their shade from the points that show** - why: the AT-ST's front was nearly black, because the plate on it covered
+  every point that was measured - cost if wrong: `shades` and `COVER` in `game_export.py`
+- **The probe droid's antennas are as tall as the original game's (owner, 2026-12-30),** not short as in the film. Its one long leg stays too -
+  why: hits still use the original's shape - cost if wrong: `MASTS` in `probedroid.py`
+- **The Falcon's engine band shines by itself, near white (owner, 2026-12-30):** the slats before it and the roof over it catch the
+  light - why: in the film stills it is the brightest thing on the ship; it was shaded like the hull, behind dark slats - cost if
+  wrong: `SHINES` in `game_pack.py`
+- **The Falcon's shade sits in its paint, and its low model keeps whole plates (owner, 2026-12-30: "melted blob"):** contact shadows
+  are worked out for every dot of the hull paint, and the low model drops small pieces instead of thinning the hull; the paint still
+  shows the dropped pieces - why: the stills show crisp gaps between sharp plates - cost if wrong: `LAID` in `game_pack.py`,
+  `SIMPLE` in `detail.py`; the low Falcon has 11,100 triangles, up from 7,500, not yet timed on the Thor
+- **The Falcon's engine is a white-hot band in a royal blue halo (owner, 2026-12-30: "get it to actually match"):** in flight every
+  film shows a white core; solid blue shows only as the engine lights. The halo's blue, width and square ends follow the Mos Eisley
+  takeoff of the 1997 A New Hope, the bluest film; Empire and Jedi are white with a faint edge, the newer films paler and more cyan - why:
+  the original's card washed the band lavender - cost if wrong: `HALO` and `BAND` in `game_pack.py`; the see-through layers are not yet
+  timed on the Thor
+- **The Falcon's halo holds steady (owner, 2026-12-30)** - why: the flicker comes from the N64 game; the films are remembered as steady
+  in flight but only stills were studied, and a band that wide would jump between sizes. Other ships keep the game's flicker - cost if wrong: one more model size per step in `glows` in `game_pack.py`
+- **The model viewer is a live page from the real game (2026-12-30),** with the colour look on in the settings only because the game
+  then marks the end of the scene, so the HUD can be left out; the picture itself is drawn without it - cost if wrong:
+  `tools/port/model_viewer/game.py`
+- **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
+- **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`

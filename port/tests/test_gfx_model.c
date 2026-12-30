@@ -392,6 +392,34 @@ TEST(a_glowing_model_brings_its_own_light) {
     rs64_model_remove(number);
 }
 
+TEST(a_soft_model_lets_the_scene_show_through) {
+    Rs64ModelGroup part = shape.groups[0];
+    Rs64ModelShape haze = shape;
+    u32 number;
+
+    part.level = 0;
+    part.glows = part.soft = 1;
+    haze.groups = &part;
+    haze.group_count = 1;
+    number = rs64_model_add(&haze);
+    begin();
+    sun();
+    cmd(&at, RS64_CAST_MARK, 1);
+    cmd(&at, RS64_WHOLE_MARK, number);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    checkf(frame.model_count == 1 && frame.cast_count == 0, "%u models, %u casts", frame.model_count, frame.cast_count);
+    if (frame.model_count == 1) {
+        u32 mode = frame.draws[0].othermode_l;
+
+        CHECK((mode & Z_CMP) != 0 && (mode & Z_UPD) == 0 && (mode & FORCE_BL) != 0);
+        CHECK((mode >> 16) == ((GBL_c1(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA) | GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA)) >> 16));
+        CHECK((frame.draws[0].geometry_mode & G_CULL_BACK) != 0 && !frame.models[0].fogged);
+    }
+    rs64_model_remove(number);
+}
+
 TEST(a_painted_model_takes_white_light_and_no_tint) {
     Rs64ModelGroup parts[2];
     Rs64ModelShape painted = shape;

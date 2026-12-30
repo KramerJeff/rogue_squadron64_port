@@ -4,9 +4,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bpy
+from mathutils import Matrix
 
 import hob_reader
+import pose
 import studio
+
+WALKS = {"atat": "atat_walk", "atst_hi": "atst_walk"}
+AXES = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 
 
 def picture_material(name, path, alpha):
@@ -32,7 +37,13 @@ def picture_material(name, path, alpha):
     return material
 
 
-def load(assets, ship):
+def standing(folder, ship, parts, phase):
+    parents = [parent for _, parent in sorted({(p.node, p.parent) for p in parts})]
+    whole = pose.posed(pose.read_animation((folder / WALKS[ship]).read_bytes()), parents, phase)
+    return [AXES @ Matrix(m) @ AXES.inverted() for m in whole]
+
+
+def load(assets, ship, phase=0.0):
     found = next((Path(assets) / "blob/files/data").glob(f"*/{ship}_HOB"))
     folder = found.parent
     pictures = Path(assets) / "png/data" / folder.name / f"{ship}_HMT"
@@ -41,6 +52,7 @@ def load(assets, ship):
     table = hob_reader.read_materials(hob_reader.unlocked(skin) if ship == "koelsch" else skin)
     _, parts, points = hob_reader.read_objects((folder / f"{ship}_HOB").read_bytes())[0]
     made, materials = [], {}
+    whole = standing(folder, ship, parts, phase) if ship in WALKS else None
     for part in parts:
         if not part.corners:
             continue
@@ -63,6 +75,8 @@ def load(assets, ship):
                 shade.data[loop].color = [v / 255 for v in colour]
         thing = bpy.data.objects.new(mesh.name, mesh)
         bpy.context.collection.objects.link(thing)
+        if whole:
+            thing.matrix_world = whole[part.node]
         made.append(thing)
     return made, points
 

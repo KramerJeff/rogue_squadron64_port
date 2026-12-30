@@ -316,7 +316,7 @@ def stern():
     path = arc(28.04, edge, 360 - edge, 3.7)
     low = [(x, y, skin(x, y) - 0.5) for x, y in path]
     back = [(*pulled(26.6)(x, y), z) for x, y, z in low]
-    shape.join(ribbon(low, back, "machine", (0, 0, -90)))
+    shape.join(ribbon(low, back, "vane", (0, 0, -90)))
     shape.join(ribbon(back, [(x, y, 0) for x, y, _ in back], "glow"))
     return shape
 
@@ -343,12 +343,12 @@ def vanes():
     for i in range(count + 1):
         angle = edge + 0.4 + (360 - 2 * edge - 0.8) * i / count
         x, y = polar(27.25, angle)
-        shape.join(lump(0.12, 0.8, 1.05, "machine", 0, 1.05), moved(x, y, 0) @ turned(-angle, "Z"))
+        shape.join(lump(0.12, 0.8, 1.05, "vane", 0, 1.05), moved(x, y, 0) @ turned(-angle, "Z"))
     path = arc(27.65, edge, 360 - edge, 3.7)
     for z in (-0.62, 0.0, 0.62):
         inner = [pulled(27.35)(x, y) for x, y in path]
         high, low = [(x, y, z + 0.07) for x, y in path], [(x, y, z - 0.07) for x, y in path]
-        shape.join(ribbon(high, low, "part")).join(ribbon(high, [(*p, z + 0.07) for p in inner], "part", (0, 0, 90))).join(ribbon(low, [(*p, z - 0.07) for p in inner], "part", (0, 0, -90)))
+        shape.join(ribbon(high, low, "vane")).join(ribbon(high, [(*p, z + 0.07) for p in inner], "vane", (0, 0, 90))).join(ribbon(low, [(*p, z - 0.07) for p in inner], "vane", (0, 0, -90)))
     return shape
 
 
@@ -1616,7 +1616,8 @@ COLOURS = {
 def materials(folder):
     made = {name: kit.painted(name, folder, 50) for name in PAINTED}
     made.update({name: kit.plain(name, colour, rough) for name, (colour, rough) in COLOURS.items()})
-    made.update(glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.14, coat=1), glow=kit.plain("glow", (0.62, 0.72, 0.80), 0.5, glow=0.35))
+    made.update(glass=kit.plain("glass", (0.05, 0.07, 0.09), 0.04, clear=0.14, coat=1), glow=kit.plain("glow", (0.62, 0.72, 0.80), 0.5, glow=0.35),
+                vane=kit.plain("vane", (0.45, 0.56, 0.66), 0.5, glow=0.2))
     return made
 
 
