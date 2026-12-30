@@ -290,3 +290,5 @@ changes. `w0` 0x00575500 to 0x0057550F (sun) are 16 words `setupCameraMatrices` 
 cutscenes: the camera's rotation by rows (0 to 8), its position (9 to 11) and the direction towards the sun (12 to 14),
 all float bits, then 1, or 2 when only the terrain or the sky needs the camera or the sun is too low for shadows (its direction is then lifted, and nothing casts). Other cameras write the last word alone, with 0. The first camera of a list owns the shadow; a
 later one takes shadows only if its lens and position are the same, so the HUD and the cockpit take none.
+Right after a sun block that ends in 1, `w0` 0x00575520 (shadow light) and 0x00575521 (sunlight) carry the level's two
+light colours as RGB bytes with 0xFF at the end. They set how dark a shadow is.

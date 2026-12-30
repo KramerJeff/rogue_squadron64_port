@@ -77,6 +77,15 @@ static Rs64GfxDraw *quad(const float r[4], float z, const u8 rgb[3]) {
 static const float whole[4] = {-1, -1, 1, 1};
 static const float ship[4] = {0.3f, -0.1f, 0.5f, 0.1f};
 
+static void level(float shadow, float beam) {
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        frame.sun.shadow[i] = shadow;
+        frame.sun.beam[i] = beam;
+    }
+}
+
 static void scene(void) {
     Rs64GfxDraw *d;
 
@@ -102,6 +111,7 @@ static void scene(void) {
     frame.sun.ahead[1] = 1;
     frame.sun.towards[0] = 0.6f;
     frame.sun.towards[1] = -0.8f;
+    level(100 / 255.0f, 125 / 255.0f);
     square(cast_vertices, ship, 0.2f, hull);
     casts[0].vertex_count = 6;
     frame.cast_count = 1;
@@ -139,9 +149,63 @@ TEST(a_ship_shades_the_ground_away_from_the_sun) {
     scene();
     render(pixels);
     shade = at(pixels, -0.125f, 0);
-    checkf(shade[0] < 115 && shade[2] > shade[0] + 20, "the shadow is dark and a little blue: %d %d %d", shade[0], shade[1], shade[2]);
+    checkf(abs(shade[0] - 100) < 4 && abs(shade[2] - 100) < 4, "the shadow has the level's own light: %d %d %d", shade[0], shade[1], shade[2]);
     check(same_at(-0.6f, 0) && same_at(0.8f, 0) && same_at(-0.125f, 0.4f), "the ground around it is not shaded");
     check(same_at(0.4f, 0), "the ship does not shade its own top");
+}
+
+static int shaded(float shadow, float beam, const u8 colour[3]) {
+    int i;
+
+    scene();
+    level(shadow / 255, beam / 255);
+    for (i = 6; i < 12; i++) {
+        vertices[i].r = colour[0];
+        vertices[i].g = colour[1];
+        vertices[i].b = colour[2];
+    }
+    render(pixels);
+    return at(pixels, -0.125f, 0)[0];
+}
+
+TEST(each_level_has_its_own_darkness) {
+    static const u8 lit[3] = {200, 200, 200};
+    int bright = shaded(160, 50, lit);
+    int dark = shaded(80, 150, lit);
+
+    checkf(abs(bright - 160) < 4, "a bright level: %d", bright);
+    checkf(abs(dark - 80) < 4, "a dark one: %d", dark);
+}
+
+TEST(an_object_is_shaded_less_than_the_ground) {
+    int red;
+
+    scene();
+    draws[1].terrain = 0;
+    render(pixels);
+    red = at(pixels, -0.125f, 0)[0];
+    checkf(abs(red - 124) < 4, "its own shading is painted in already: %d", red);
+}
+
+TEST(a_shadow_is_never_black) {
+    static const u8 lit[3] = {200, 200, 200};
+    int least = shaded(4, 245, lit);
+
+    checkf(abs(least - 50) < 4, "a quarter of the light stays: %d", least);
+}
+
+TEST(a_lamp_shines_into_a_shadow) {
+    static const u8 by_a_lamp[3] = {240, 240, 240};
+    int near_lamp = shaded(40, 100, by_a_lamp);
+
+    checkf(near_lamp > 140 && near_lamp < 170, "only the sun is taken away: %d", near_lamp);
+}
+
+TEST(ground_the_sun_does_not_light_gets_no_darker) {
+    static const u8 unlit[3] = {60, 60, 60};
+    int left = shaded(60, 150, unlit);
+
+    checkf(abs(left - 60) < 3, "the light it had: %d", left);
 }
 
 TEST(the_edge_is_soft) {
@@ -214,7 +278,7 @@ TEST(it_comes_back_after_the_context_is_lost) {
     rs64_gles_target_init(SIZE, SIZE);
     scene();
     render(pixels);
-    check(rs64_gles_sun_works() && at(pixels, -0.125f, 0)[0] < 115, "the shadow is there again");
+    check(rs64_gles_sun_works() && at(pixels, -0.125f, 0)[0] < 105, "the shadow is there again");
 }
 
 int main(void) {

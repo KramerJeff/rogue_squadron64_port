@@ -3921,6 +3921,15 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = sunWords[i];
         gDisplayListHead++;
     }
+    if (sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) {
+        rs64_sun_shade(gLevelTerrain.shadowColor, gLevelTerrain.lights[0]->rgb_intensity, sunWords);
+        for (i = 0; i < RS64_SHADE_WORDS; i++) {
+            DL_ENSURE_ROOM();
+            gDisplayListHead->words.w0 = RS64_SHADE_MARK + i;
+            gDisplayListHead->words.w1 = sunWords[i];
+            gDisplayListHead++;
+        }
+    }
     if (rs64_building_light(cam->mtx, gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, sunWords)) {
         putBuildingWords(RS64_WHOLE_LIGHT_MARK, sunWords, RS64_BUILDING_LIGHT_WORDS);
         sunWordCount = 1;

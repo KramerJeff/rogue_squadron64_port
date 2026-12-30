@@ -114,6 +114,23 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     return RS64_SUN_WORDS;
 }
 
+static u32 packed(const float *rgb) {
+    u32 word = 0xFF;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        float c = rgb[i] < 0.0f ? 0.0f : rgb[i] > 255.0f ? 255.0f : rgb[i];
+
+        word |= (u32)c << (24 - 8 * i);
+    }
+    return word;
+}
+
+void rs64_sun_shade(const float *shadow, const float *beam, u32 *out) {
+    out[0] = packed(shadow);
+    out[1] = packed(beam);
+}
+
 int rs64_sun_hides_flat(int player, const float *pos) {
     float x = pos[0] - centre[0];
     float y = pos[1] - centre[1];

@@ -11,6 +11,8 @@
 
 #define MAP_SIZE 2048
 #define DEPTH_REACH 30.0f
+#define LEAST_LIGHT 0.25f
+#define OBJECT_SHARE 0.76f
 
 static const float map_reach[RS64_GLES_SUN_MAPS] = {2.5f, RS64_SUN_REACH};
 static const float map_ahead[RS64_GLES_SUN_MAPS] = {1.9f, RS64_SUN_AHEAD};
@@ -23,6 +25,9 @@ const char rs64_gles_sun_block[] =
     "    highp vec4 u_sun_eye;\n"
     "    highp vec4 u_land_place;\n"
     "    highp vec4 u_land_look[5];\n"
+    "    highp vec4 u_shadow;\n"
+    "    highp vec4 u_beam;\n"
+    "    highp vec4 u_dim;\n"
     "};\n";
 
 const char rs64_gles_sun_fragment[] =
@@ -33,10 +38,16 @@ const char rs64_gles_sun_fragment[] =
     "    float a = turn + float(i) * 2.3999632;\n"
     "    return vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / count);\n"
     "}\n"
+    "float sun_up = 0.0;\n"
+    "vec3 sun_gone(vec3 light) {\n"
+    "    vec3 sun = min(max(light - u_shadow.rgb, 0.0), u_beam.rgb * max(sun_up, 0.0) * 1.15);\n"
+    "    return max(1.0 - sun / max(light, 0.004), u_shadow.a);\n"
+    "}\n"
     "float sun_seen(float solid) {\n"
     "    vec3 n = normalize(cross(dFdx(v_world), dFdy(v_world)));\n"
     "    n = dot(n, u_sun_eye.xyz - v_world) < 0.0 ? -n : n;\n"
     "    float up = dot(n, u_towards.xyz);\n"
+    "    sun_up = up;\n"
     "    float facing = solid > 0.5 ? smoothstep(0.02, 0.3, up) : smoothstep(-0.05, 0.2, up);\n"
     "    vec3 p = (u_light[0] * vec4(v_world, 1.0)).xyz * 0.5 + 0.5;\n"
     "    vec2 e = abs(p.xy - 0.5);\n"
@@ -179,11 +190,21 @@ static void light_matrix(float out[16], const Rs64GfxSun *sun, int map) {
 
 void rs64_gles_sun_constants(const Rs64GfxSun *sun, Rs64SunConstants *k) {
     int map;
+    int i;
 
     memset(k, 0, sizeof(*k));
     memcpy(k->world, sun->world, sizeof(k->world));
     memcpy(k->towards, sun->towards, sizeof(sun->towards));
     memcpy(k->eye, sun->eye, sizeof(sun->eye));
+    memcpy(k->shadow, sun->shadow, sizeof(sun->shadow));
+    memcpy(k->beam, sun->beam, sizeof(sun->beam));
+    k->shadow[3] = LEAST_LIGHT;
+    for (i = 0; i < 3; i++) {
+        float lit = sun->shadow[i] - sun->beam[i] * sun->towards[1];
+        float left = lit > 0.0f ? sun->shadow[i] / lit : 1.0f;
+
+        k->dim[i] = 1.0f - (1.0f - fmaxf(left, LEAST_LIGHT)) * OBJECT_SHARE;
+    }
     for (map = 0; map < RS64_GLES_SUN_MAPS; map++) {
         light_matrix(k->light[map], sun, map);
     }

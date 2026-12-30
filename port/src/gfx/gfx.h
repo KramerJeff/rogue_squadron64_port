@@ -132,6 +132,7 @@ typedef struct {
     u8 on;
     float world[16];
     float eye[3], ahead[3], towards[3];
+    float shadow[3], beam[3];
 } Rs64GfxSun;
 
 typedef struct {

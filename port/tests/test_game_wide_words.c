@@ -240,9 +240,11 @@ TEST(the_scene_camera_sends_the_sun) {
     wide_words_in_a_frame(4.0f / 3.0f);
     check(mark_count(RS64_SUN_MARK) == 1 && mark_count(RS64_SUN_MARK + 14) == 1, "sun: the flight camera sends them all");
     check(mark_count(RS64_SUN_MARK + 15) == 2, "sun: the other camera only says off");
+    check(mark_count(RS64_SHADE_MARK) == 1 && mark_count(RS64_SHADE_MARK + 1) == 1, "sun: the level's shadow colours go with it");
     gLevelTerrain.lights[0] = NULL;
     wide_words_in_a_frame(4.0f / 3.0f);
     check(mark_count(RS64_SUN_MARK) == 0 && mark_count(RS64_SUN_MARK + 15) == 2, "sun: a level without a light says off");
+    check(mark_count(RS64_SHADE_MARK) == 0, "sun: and sends no shadow colours");
     sun(RS64_SUN_OFF);
 }
 

@@ -235,9 +235,9 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                        k->land == RS64_LAND_WET ? "mix(land(c.rgb), c.rgb, smoothstep(0.0, 0.05, t0.b - t0.r))" : "land(c.rgb)");
     }
     if (k->sunlit == RS64_SUNLIT_OBJECT) {
-        at += snprintf(out + at, size - at, "    c.rgb *= mix(vec3(0.62, 0.65, 0.74), vec3(1.0), sun_seen(1.0));\n");
+        at += snprintf(out + at, size - at, "    c.rgb *= mix(u_dim.rgb, vec3(1.0), sun_seen(1.0));\n");
     } else if (k->sunlit == RS64_SUNLIT_GROUND) {
-        at += snprintf(out + at, size - at, "    c.rgb *= mix(vec3(0.50, 0.53, 0.64), vec3(1.0), sun_seen(0.0));\n");
+        at += snprintf(out + at, size - at, "    float sun = sun_seen(0.0);\n    c.rgb *= mix(sun_gone(shade.rgb), vec3(1.0), sun);\n");
     }
     if (k->sunlit == RS64_SUNLIT_SKY) {
         at += snprintf(out + at, size - at, "    c = vec4(sky_here(), 1.0);\n");
