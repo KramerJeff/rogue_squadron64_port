@@ -1,5 +1,5 @@
 cmake_policy(SET CMP0054 NEW)
-set(pattern "^--(input|complete-mission|fixed-step|mission|craft|cutscene|cheat)$")
+set(pattern "^--(input|complete-mission|fixed-step|mission|craft|cutscene|cheat|film|save-input)$")
 foreach(kind TOOL APP)
     if("${${kind}}" STREQUAL "")
         continue()

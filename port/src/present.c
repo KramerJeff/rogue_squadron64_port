@@ -876,6 +876,8 @@ static void exit_shot(int (*write)(void *path), const char *path, const char *wh
     fflush(stdout);
 }
 
+void (*rs64_present_shown_hook)(Rs64GlesTarget *bottom);
+
 static void shown(void) {
     int swapped = 0;
 
@@ -891,6 +893,9 @@ static void shown(void) {
     pthread_mutex_lock(&lock);
     presented++;
     pthread_mutex_unlock(&lock);
+    if (rs64_present_shown_hook != NULL) {
+        rs64_present_shown_hook(bottom_drawn ? bottom_target : NULL);
+    }
 }
 
 static void end_run(void) {

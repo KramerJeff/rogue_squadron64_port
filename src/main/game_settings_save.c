@@ -375,6 +375,7 @@ void applyVolumeSettingsToMixer(void) {
     music = gs->musicVolume;
     sfx = gs->soundFxVolume;
     speech = gs->speechVolume;
+    rs64_volumes(&music, &speech);
     gs->unlockAndSettingsFlags[1] &= ~2;
     gs->unlockAndSettingsFlags[1] &= ~4;
     gs->unlockAndSettingsFlags[1] &= ~8;

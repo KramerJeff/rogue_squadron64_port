@@ -34,6 +34,7 @@ rs64_add_run(mission_cmake_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
         -DREPEAT_SCRIPT=${RS64_ROOT}/port/tests/mission_repeat.cmake
         -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
+rs64_add_run(trailer_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/trailer/test_trailer.py)
 rs64_add_run(compare_off_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_off.py)
 rs64_add_run(wide_bars_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE}
@@ -213,12 +214,15 @@ rs64_add_test(test_input_ports ${INPUT} LIBS rs64_os DEPENDS ${INPUT_DEPENDS})
 rs64_add_test(test_input_map ${INPUT} LIBS rs64_os DEPENDS ${INPUT_DEPENDS})
 if(NOT ANDROID)
     rs64_add_test(test_input_script ${INPUT} DEPENDS ${INPUT_DEPENDS})
+    rs64_add_test(test_pad_save ${INPUT} debug/pad_save.c DEPENDS ${INPUT_DEPENDS})
 endif()
 
 rs64_add_test(test_audio_wav audio/wav.c)
 rs64_add_test(test_audio_sink audio/sink.c audio/wav.c LIBS rs64_os)
 rs64_add_test(test_audio_capture audio/swap.c LIBS rs64_debug)
 rs64_add_test(test_mission_event debug/mission_event.c)
+rs64_add_test(test_film_spec debug/film_spec.c)
+rs64_add_test(test_film_camera debug/film_camera.c)
 if(NOT ANDROID)
     rs64_add_test(test_mission_state debug/state_print.c)
     target_link_options(test_mission_state PRIVATE -no-pie)

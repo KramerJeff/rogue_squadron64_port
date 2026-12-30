@@ -34,6 +34,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 |---|---|
 | Build it | [`building.md`](building.md) |
 | Run it, or look up an option | [`running.md`](running.md) |
+| Make a trailer | [`trailers.md`](trailers.md) |
 | Run or write tests | [`testing.md`](testing.md) |
 | Understand how it works | [`architecture.md`](architecture.md) |
 | Build or install the Android app | [`thor_app.md`](thor_app.md) |
@@ -62,6 +63,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`sky_tuner.md`](sky_tuner.md) | How to tune a new sky for a level and put it in the game |
 | [`thor_app.md`](thor_app.md) | The Android app: building and installing it, what the Thor showed, and the owner's device checks |
 | [`terrain_tuner.md`](terrain_tuner.md) | The slider page for tuning each level's ground, and how its settings get into the game |
+| [`trailers.md`](trailers.md) | Making trailers of the game from a text file, and saving your own flying for them |
 | [`thor_display_probe.md`](thor_display_probe.md) | What the probe app showed about the Thor's two displays |
 | [`bottom_screen_mockup.png`](bottom_screen_mockup.png), [`.html`](bottom_screen_mockup.html) | The owner-approved mockup the bottom screen's layout was built from |
 
