@@ -1,0 +1,205 @@
+{
+ "code": "f",
+ "title": "Calamari",
+ "round": 2,
+ "designs": "calamari",
+ "intro": "All five buildings of The Battle of Calamari. The original game has a bug here: every building was drawn with its own picture, but the game puts the porthole picture on all of them, so four of these five have never been seen as their artists drew them. The new designs use that unseen art. All five are approved and in the game.",
+ "light": {
+  "flip": 0,
+  "sun": [
+   2.3,
+   2.15,
+   1.9
+  ],
+  "around": [
+   [
+    1.3,
+    1.4,
+    1.6
+   ],
+   [
+    1.9,
+    1.88,
+    1.8
+   ],
+   [
+    1.3,
+    1.3,
+    1.25
+   ]
+  ],
+  "fog": [
+   0.004,
+   10,
+   0.6,
+   0.98,
+   0.86
+  ],
+  "horizon": [
+   0.36,
+   0.66,
+   0.66
+  ],
+  "exposure": 0.52,
+  "lift": 2.0
+ },
+ "views": [
+  {
+   "name": "over",
+   "title": "The main city from above",
+   "eye": [
+    -95,
+    -2.2,
+    139
+   ],
+   "at": [
+    -79,
+    -7.4,
+    147
+   ],
+   "fov": 55,
+   "sun": [
+    -0.7,
+    0.6,
+    -0.25
+   ]
+  },
+  {
+   "name": "city",
+   "title": "Among the domes and towers",
+   "eye": [
+    -90.5,
+    -6.2,
+    152.5
+   ],
+   "at": [
+    -79,
+    -6.4,
+    149
+   ],
+   "fov": 60,
+   "sun": [
+    -0.7,
+    0.6,
+    -0.25
+   ]
+  },
+  {
+   "name": "shells",
+   "title": "The shell buildings and the hall",
+   "eye": [
+    -65,
+    -4.4,
+    66
+   ],
+   "at": [
+    -52,
+    -7.1,
+    62.5
+   ],
+   "fov": 60,
+   "sun": [
+    -0.7,
+    0.6,
+    -0.25
+   ]
+  },
+  {
+   "name": "island",
+   "title": "The small island",
+   "eye": [
+    -174,
+    -5.4,
+    94
+   ],
+   "at": [
+    -163.5,
+    -7.2,
+    99.5
+   ],
+   "fov": 60,
+   "sun": [
+    -0.7,
+    0.6,
+    -0.25
+   ]
+  }
+ ],
+ "buildings": [
+  {
+   "name": "b_cal_01",
+   "title": "Long shell building",
+   "kept": [
+    "The long pointed hull with two tiers and the notched back",
+    "The big portholes in the same places"
+   ],
+   "new": [
+    "The big portholes keep a raised rim; the glass and inner ring are now painted",
+    "The nose is still gently rounded, with fewer steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 430,
+   "approved": true
+  },
+  {
+   "name": "b_cal_02",
+   "title": "Spire",
+   "kept": [
+    "Four sloped sides, the crossed fins, the roof and the dark needle"
+   ],
+   "new": [
+    "Its own art is back: 12 oval windows on each side, now painted instead of cut in",
+    "The star-shaped openings on the fins are visible",
+    "The roof has a real edge and underside"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 200,
+   "approved": true
+  },
+  {
+   "name": "b_cal_03",
+   "title": "Shell dome",
+   "kept": [
+    "The low six-sided dome in two tiers"
+   ],
+   "new": [
+    "Its own art is back: blue-white shell plates and a window band around each tier",
+    "The window bands are still cut in",
+    "The corners are cut at an angle instead of rounded in steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 210,
+   "approved": true
+  },
+  {
+   "name": "b_cal_04",
+   "title": "Swept-roof hall",
+   "kept": [
+    "The walls, the notched back and the tall pointed end",
+    "Portholes on the roof"
+   ],
+   "new": [
+    "Its own art is back on the walls: tall rounded windows, now painted instead of cut in",
+    "The roof still bends in a gentle curve",
+    "Roof portholes keep a raised rim, with fewer steps"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 560,
+   "approved": true
+  },
+  {
+   "name": "b_cal_05",
+   "title": "Porthole tower",
+   "kept": [
+    "Five sloped sides and the low pointed roof"
+   ],
+   "new": [
+    "Its own art is back: four large round windows on each side",
+    "The windows keep a raised rim; the inner ring and glass are now painted"
+   ],
+   "asked": "Reduce number of triangles.",
+   "most": 620,
+   "approved": true
+  }
+ ]
+}

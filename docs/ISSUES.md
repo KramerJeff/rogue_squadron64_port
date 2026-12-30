@@ -351,6 +351,9 @@ picture".
 | 189 | In the settings drawer the smallest text reads well on the Thor, the preview after a change does not disturb a flight, and pausing and resuming that fast makes no sound (Settings drawer and profiles). Seen on the desktop only | The owner's check in `port/thor_app.md`, "Settings drawer and profiles" | text too small; a craft that has moved too far; a click or a stutter at each change |
 | 190 | Remaster keeps the frame rate on every level of the Thor with 4x anti-aliasing, REAL water and the longest draw distance (Settings drawer and profiles). Not measured, by the owner's choice | Frame times while flying at Remaster, above all levels 2, 3, 4 and 15 | a flight below 60 |
 | 191 | The new ships look right in flight and keep the frame rate at the longest draw distance (New ships). Still pictures were looked at, on the desktop and the Thor, but no TIE from close by, and four levels timed from the command line (`port/decisions.md`, "New ships") | The owner's check in `port/thor_app.md`, "new ships" | Under 60 FPS in a fight, a part that floats or does not turn, a ship too bright or dark, shimmer far away |
+| 192 | Kile II's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from 938 triangles to about 42,000, and only still pictures were looked at, on the desktop. The bunker's light strips stay bright but light nothing around them | Fly level 7 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or light strips that look pasted on |
+| 193 | Calamari's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 2,300 triangles to 25,300, and only still pictures were looked at, on the desktop. The light does not follow how far a copy is stretched | Fly level 15 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
+| 194 | Thyferra's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,900 triangles to 31,000, and only still pictures were looked at, on the desktop | Fly level 14 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 
 ### Tables
 
@@ -429,7 +432,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | SKY at N64 and REAL on levels 0, 1, 2, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
-| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4 | "Look" | 185, 186, 187, 188 |
+| NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15 | "Look" | 185, 186, 187, 188, 192, 193, 194 |
 | NEW SHIPS at OFF and ON, on levels 2, 12 and 15, with frame times | "New ships" | 191 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
@@ -577,6 +580,7 @@ code. The rest are not reached by any caller or by the shipped data.
 | L2 | `find_manifest_entry` and its path building | `src/main/asset_dma_manifest.c` | A path component of 24 or more characters, or a path of 255 or more, overflows the stack buffers. Manifest names are at most 16 characters. |
 | H3 | `rs_strncat` | `src/main/asset_dma_manifest.c` | Ignores its size argument. No callers. |
 | D2 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | Writes past a 1x3 or 3x1 image and divides by zero for heights 4 and 5. No ROM texture has those sizes. |
+| T1 | `loadTextureToMemory` | `src/main/texture_loader.c` | Reuses a loaded texture whose name matches. All six building textures of The Battle of Calamari (`lv_f/opkg_HMT`) are named `f_calamaribuild`, so every building there shows the first one and the other five are never seen. The same happens to one repeated name each in `hangar`, `wrld_dvstr`, `lv_1/opkg`, `atpt_i` and `atpt_i_hi`; whether it shows there is not checked. **Normal path.** |
 
 Also original behaviour, judged not a problem for the shipped game: the old zlib's leaks and window overrun on
 corrupt streams (Z2, Z3; every shipped stream is valid), `slerpQuaternions(q, -q)` leaving `w` uninterpolated (H2),

@@ -25,6 +25,7 @@ typedef struct {
 u32 rs64_book_size(const Rs64ModelBook *book);
 u32 rs64_book_find(const Rs64ModelBook *book, const char *name);
 u32 rs64_book_height(const Rs64ModelBook *book, u32 entry);
+const void *rs64_book_end(const Rs64ModelBook *book);
 u32 rs64_book_model(Rs64ModelBook *book, u32 entry, float scale);
 void rs64_mesh_brightest(const struct meshdef1 *mesh, u8 most[4]);
 

@@ -568,16 +568,16 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15) and the four of Thyferra (level 14) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
-1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
+1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON.
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
 

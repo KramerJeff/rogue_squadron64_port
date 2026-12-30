@@ -1,0 +1,19 @@
+{
+ "code": "c", "title": "Chandrila", "round": 1, "designs": "chandrila",
+ "intro": "All seven buildings of Chandrila. The colours, window layouts and outlines come from the originals. The two round-looking kinds of tower are now properly round, so please check those first. Nothing is in the game until you approve it.",
+ "light": {"flip": 0, "sun": [2.3, 2.15, 1.9], "around": [[1.3, 1.4, 1.6], [1.9, 1.88, 1.8], [1.3, 1.3, 1.25]], "fog": [0.004, 10, 0.6, 0.98, 0.86], "horizon": [0.36, 0.66, 0.66], "exposure": 0.52, "lift": 1.0},
+ "views": [
+  {"name": "over", "title": "The city from above", "eye": [-34, 15, 112], "at": [-56, 0, 139], "fov": 55, "sun": [-0.6, 0.7, -0.45]},
+  {"name": "centre", "title": "In the middle of the city", "eye": [-46.5, 1.0, 133.5], "at": [-55, 3.4, 141.5], "fov": 62, "sun": [-0.6, 0.7, -0.45]},
+  {"name": "towers", "title": "The pointed towers", "eye": [-61, 3, 148], "at": [-72.5, 0.5, 155.5], "fov": 55, "sun": [-0.6, 0.7, -0.45]},
+  {"name": "ring", "title": "The slim towers", "eye": [-107, 3.5, 142], "at": [-87, 0.5, 141], "fov": 62, "sun": [-0.6, 0.7, -0.45]}],
+ "buildings": [
+  {"name": "b_chan_hi_2", "title": "Office block", "kept": ["The tall split window slots in every panel", "The roof block with its row of slots", "The sloped towers at both ends"], "new": ["Window slots are cut into the wall", "Real ledges at the top, middle and bottom", "The end towers have a raised centre strip where the original has a lighter one"]},
+  {"name": "b_chan_hi_3", "title": "Slim tower", "kept": ["Five sides, eight white window bands and the blue slits", "The low pointed roof"], "new": ["The white bands stand out from the wall, with a groove below each", "The slits are sharp, but still painted: cutting out every one would cost about eight times the triangles"]},
+  {"name": "b_chan_hi_5", "title": "Square tower", "kept": ["Five sides, the blue window lines in the same places", "The small blue windows between them"], "new": ["The window lines are cut into the wall", "Soft plating in place of the blocky patches"]},
+  {"name": "b_chan_hi_7", "title": "Mushroom tower", "kept": ["The rows of tiny windows", "The dark glass neck under the wide cap"], "new": ["The shaft and cap are round, not eight-sided", "The cap has a real rim and underside"]},
+  {"name": "b_chan_hi_8", "title": "Domed tower", "kept": ["Every window band and the row of short windows", "The dark glass gap under the dome"], "new": ["The tower and dome are round, not eight-sided", "Window bands are cut in, and the grey band between them stands out"]},
+  {"name": "b_chan_hi_10", "title": "Wide pointed tower", "kept": ["Five sides, 14 window rows and the white corners", "The low pointed roof"], "new": ["Window rows are cut into the wall, with blue glass panes", "The white corners and thin ledges stand out"]},
+  {"name": "b_chan_hi_13", "title": "Pointed tower", "kept": ["Five sides, 14 window rows and the white corners", "The original’s cooler, bluer shading on this one"], "new": ["Window rows are cut into the wall, with blue glass panes", "The white corners and thin ledges stand out"]}
+ ]
+}
