@@ -162,6 +162,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_ships`, `look_ships_wingmen`, `look_ships_lava`, `look_ships_walkers` | NEW SHIPS changes the ships in view on levels 0, 12, 13 and 20, and little else |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
 | `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, switching between its three pages and behaviour as a level ends |
+| `bottom_placement` | The bottom screen with every HUD item at BOTTOM, TOP and BOTH |
 | `golden_*` | Golden images (below) |
 
 ### Windows tests (`port/tests/windows.cmake`)

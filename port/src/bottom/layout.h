@@ -2,13 +2,14 @@
 #define RS64_BOTTOM_LAYOUT_H
 
 enum { RS64_BOTTOM_W = 1240, RS64_BOTTOM_H = 1080 };
+enum { RS64_BOTTOM_WITH_RADAR, RS64_BOTTOM_NO_RADAR };
 
 enum {
     RS64_LAYOUT_RADAR_CX = 440,
     RS64_LAYOUT_RADAR_CY = 540,
-    RS64_LAYOUT_HEADING_TOP = 148,
-    RS64_LAYOUT_HEADING_BASELINE = 180,
-    RS64_LAYOUT_RULE_Y = 202,
+    RS64_LAYOUT_RAISE = 552,
+    RS64_LAYOUT_HEADING_TOP = 8,
+    RS64_LAYOUT_RULE_Y = 62,
     RS64_LAYOUT_RULE_H = 2,
     RS64_LAYOUT_ENTRY_PAD = 14,
     RS64_LAYOUT_CHECKBOX = 28,
@@ -54,6 +55,6 @@ typedef struct {
     int x, y, w, h;
 } Rs64Box;
 
-Rs64Box rs64_bottom_box(int item);
+Rs64Box rs64_bottom_box(int layout, int item);
 
 #endif

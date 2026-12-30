@@ -599,6 +599,14 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the 
 4. Do the same on level 15 (Calamari, daylight), level 4 (Gerrard V, sunset) and in level 2's opening cutscene (Nonnah, haze).
 5. Fly low over open sea with FRAME TIMES on and note AVG at N64 and at REAL.
 
+### Screen for each HUD item
+
+The Second screen page has a row for the Radar, for Shields and lives, and for the Weapon: Bottom (the default), Top or Both (`hud_radar`, `hud_shields` and `hud_weapon` = `bottom|top|both` in `settings.ini`). A change shows at once and is part of the profile. Objectives stay on the bottom. Items on the top look as on the N64, so the lives show there for a few seconds at the start of a mission or a new life and then fade. Moved to the top in mid-flight, they show from the next life on. With the radar on the top only, the bottom shows the objectives large in its place.
+
+To check it: fly level 7, open the drawer and try each row. Then set all three to Top and press RB: the items stay on the top screen while the bottom shows the performance and medal pages.
+
+Result (owner, 2026-12-30): "Looks great".
+
 ### Bottom logo
 
 BOTTOM LOGO on the Second screen page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and it is part of the profile. A `settings.ini` from an older build has no such line and means ON.

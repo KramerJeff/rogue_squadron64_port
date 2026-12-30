@@ -312,7 +312,7 @@ TEST(rows_of_every_page) {
         tap(RS64_PAD_RB, 0);
     }
     check(rs64_panel_page() == RS64_PANEL_PAGES - 1, "RB stops at the last page");
-    check(shows("Performance page", "On") && shows("Medal page", "On") && shows("Bottom logo", "On") && view.count == 3,
+    check(shows("Performance page", "On") && shows("Medal page", "On") && shows("Bottom logo", "On") && view.count == 6,
           "the second screen page");
     open_page(RS64_PANEL_PERFORMANCE);
 }
@@ -329,7 +329,7 @@ TEST(down_and_up_wrap_over_the_profile_row) {
     start();
     open_page(RS64_PANEL_SECOND_SCREEN);
     tap(RS64_PAD_DPAD_UP, 0);
-    check(see()->selected == 2, "up from the profile row is the last row");
+    check(see()->selected == 5, "up from the profile row is the last row");
     tap(0, RS64_KEY_DOWN);
     check(see()->selected == RS64_PANEL_PROFILE_ROW, "down from the last row is the profile row");
     tap(RS64_PAD_DPAD_DOWN, 0);
@@ -537,6 +537,30 @@ TEST(hd_textures_note) {
     check(profile_is("N64") && view.note[0] == '\0', "a profile without them clears it");
     go("Supersampling");
     check(strcmp(see()->note, "Uses a lot more battery") == 0, "the battery note");
+}
+
+TEST(the_second_screen_page_places_the_hud) {
+    static const char *const order[6] = {"Radar", "Shields and lives", "Weapon", "Performance page", "Medal page",
+                                         "Bottom logo"};
+    int i;
+
+    start();
+    open_page(RS64_PANEL_SECOND_SCREEN);
+    see();
+    check(view.count == 6, "six rows");
+    for (i = 0; i < 6; i++) {
+        checkf(strcmp(view.rows[i].label, order[i]) == 0, "row %d is %s", i, order[i]);
+    }
+    for (i = 0; i < 3; i++) {
+        go(order[i]);
+        checkf(shows(order[i], "Bottom"), "%s starts at the bottom", order[i]);
+        tap(RS64_PAD_DPAD_RIGHT, 0);
+        checkf(shows(order[i], "Top"), "%s: then top", order[i]);
+        tap(RS64_PAD_DPAD_RIGHT, 0);
+        checkf(shows(order[i], "Both"), "%s: then both", order[i]);
+        tap(RS64_PAD_DPAD_RIGHT, 0);
+        checkf(shows(order[i], "Bottom"), "%s: and round", order[i]);
+    }
 }
 
 TEST(medal_page_off_puts_the_bottom_back) {

@@ -6,6 +6,7 @@
 #include "main/texture_loader.h"
 
 #include "../src/bottom/placement.h"
+#include "../src/settings.h"
 #include "../src/widescreen.h"
 
 struct MissionState gMissionState;
@@ -20,6 +21,8 @@ u16 gTextureSlotCount;
 u16 gTextureTlutSlotCount;
 struct FrameRenderState gFrameRenderState;
 f32 gMissionElapsedTime;
+u32 gScreenHeight = 240;
+s32 gDisplayFullHeight = 240;
 
 static struct CameraObject camera;
 
@@ -52,6 +55,7 @@ static struct meshdef0_inner *meshes;
 static struct PauseRenderTarget target;
 
 static float swipe;
+static float ring_x;
 
 static unsigned linked_after_draw(void) {
     struct NpcContext self;
@@ -66,6 +70,7 @@ static unsigned linked_after_draw(void) {
     __builtin_memset(&target, 0, sizeof(target));
     hud.radarMesh = &radarMesh;
     hud.fade = swipe;
+    hud.elems[7].xpos = ring_x;
     gHudFadeColor.a = swipe > 0.0f ? 0xFF : 0;
     target.width = 320;
     target.height = 240;
@@ -93,15 +98,14 @@ static unsigned linked_after_draw(void) {
 }
 
 static void set_all(int place) {
-    int item;
-    for (item = 0; item < RS64_HUD_ITEMS; item++) {
-        rs64_placement_set(item, place);
-    }
+    rs64_settings_set(RS64_SET_HUD_RADAR, place);
+    rs64_settings_set(RS64_SET_HUD_SHIELDS, place);
+    rs64_settings_set(RS64_SET_HUD_WEAPON, place);
 }
 
 TEST(radar_and_status_skip_when_on_bottom) {
     unsigned mask;
-    set_all(RS64_PLACE_BOTTOM);
+    set_all(RS64_HUD_AT_BOTTOM);
     rs64_placement_bottom_available(1);
     mask = linked_after_draw();
     check(overlay == NULL, "bottom: radar mesh not in the overlay list");
@@ -111,7 +115,7 @@ TEST(radar_and_status_skip_when_on_bottom) {
 
 TEST(one_screen_links_them_as_on_the_n64) {
     unsigned mask;
-    set_all(RS64_PLACE_BOTTOM);
+    set_all(RS64_HUD_AT_BOTTOM);
     rs64_placement_bottom_available(0);
     mask = linked_after_draw();
     check(overlay == &radarMesh, "one screen: radar mesh in the overlay list");
@@ -120,25 +124,24 @@ TEST(one_screen_links_them_as_on_the_n64) {
 
 TEST(each_item_skips_only_its_own_elements) {
     static const struct {
-        int item;
+        Rs64Setting item;
         unsigned elems;
     } cases[] = {
-        {RS64_HUD_LIVES, 1u << 1},
-        {RS64_HUD_SHIELDS, (1u << 2) | (1u << 3)},
-        {RS64_HUD_WEAPON, (1u << 4) | (1u << 5) | (1u << 6)},
-        {RS64_HUD_RADAR, (1u << 7) | (1u << 8)},
+        {RS64_SET_HUD_SHIELDS, (1u << 1) | (1u << 2) | (1u << 3)},
+        {RS64_SET_HUD_WEAPON, (1u << 4) | (1u << 5) | (1u << 6)},
+        {RS64_SET_HUD_RADAR, (1u << 7) | (1u << 8)},
     };
     unsigned c;
     rs64_placement_bottom_available(1);
     for (c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
         unsigned mask;
-        set_all(RS64_PLACE_TOP);
-        rs64_placement_set(cases[c].item, RS64_PLACE_BOTTOM);
+        set_all(RS64_HUD_AT_TOP);
+        rs64_settings_set(cases[c].item, RS64_HUD_AT_BOTTOM);
         mask = linked_after_draw();
         check(mask == (0x1FEu & ~cases[c].elems), "one item on the bottom skips only its elements");
-        check((overlay == NULL) == (cases[c].item == RS64_HUD_RADAR), "radar mesh follows the radar item only");
+        check((overlay == NULL) == (cases[c].item == RS64_SET_HUD_RADAR), "radar mesh follows the radar item only");
     }
-    set_all(RS64_PLACE_BOTH);
+    set_all(RS64_HUD_AT_BOTH);
     check(linked_after_draw() == 0x1FE && overlay == &radarMesh, "both: every element still on top");
     rs64_placement_bottom_available(0);
 }
@@ -146,7 +149,7 @@ TEST(each_item_skips_only_its_own_elements) {
 static void check_swipe(float aspect, const char *what) {
     unsigned mask;
 
-    set_all(RS64_PLACE_TOP);
+    set_all(RS64_HUD_AT_TOP);
     rs64_widescreen_set_current(aspect);
     swipe = 0.25f;
     mask = linked_after_draw();
@@ -162,4 +165,41 @@ static void check_swipe(float aspect, const char *what) {
 TEST(swipe_is_a_full_width_element) {
     check_swipe(4.0f / 3.0f, "off");
     check_swipe(16.0f / 9.0f, "16:9");
+}
+
+static float radar_x(float aspect, s32 full_height, u32 height) {
+    static Mat4x3 mtx;
+
+    set_all(RS64_HUD_AT_TOP);
+    rs64_widescreen_set_current(aspect);
+    gDisplayFullHeight = full_height;
+    gScreenHeight = height;
+    gSceneViewSlots[0].cam.fov = 60.0f;
+    mtx[3][0] = 0.55f;
+    sRs64RadarMtx = &mtx;
+    ring_x = 76.0f;
+    linked_after_draw();
+    ring_x = 0.0f;
+    sRs64RadarMtx = NULL;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    return mtx[3][0];
+}
+
+TEST(the_wide_radar_map_moves_with_its_ring) {
+    static const struct {
+        s32 full;
+        u32 height;
+    } modes[2] = {{240, 224}, {480, 440}};
+    int m;
+
+    for (m = 0; m < 2; m++) {
+        float aspect = 4.0f / 3.0f * (float)modes[m].full / (float)modes[m].height;
+        float x = radar_x(16.0f / 9.0f, modes[m].full, modes[m].height);
+        s32 dx = rs64_widescreen_shift_for(&hud.elems[7]);
+        float want = 0.55f + (float)dx * 0.9f * aspect * __builtin_tanf(0.5235988f) / 160.0f;
+        checkf(dx > 0, "mode %d: the ring moves", m);
+        checkf(__builtin_fabsf(x - want) < 0.0005f, "mode %d: the map is at %f, not %f", m, want, x);
+        checkf(radar_x(4.0f / 3.0f, modes[m].full, modes[m].height) == 0.55f, "mode %d: 4:3 is the N64's place", m);
+        rs64_widescreen_shift_clear();
+    }
 }
