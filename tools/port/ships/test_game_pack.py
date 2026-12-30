@@ -13,11 +13,9 @@ import game_pack as pack
 class Pack(unittest.TestCase):
     def test_the_engine_glow_is_white_inside_and_fades_out_blue(self):
         for low in (False, True):
-            small, large = (pack.halo(size, low) for size in (0, 2))
-            places, colours, indices = small
+            places, colours, indices = pack.halo(low)
             faces = places[indices.reshape(-1, 3)]
             self.assertLess(len(faces), 4200 if low else 11500)
-            self.assertGreater(np.abs(large[0]).max(0)[2], np.abs(places).max(0)[2])
             through = lambda miss: pack.looked_through(miss)
             self.assertTrue((through(0.3)[:3] > 0.93).all() and through(0.3)[3] > 0.9)
             red, _, blue, solid = through(2.0)

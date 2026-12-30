@@ -173,7 +173,7 @@ static u32 glow_drawn(float drop, struct vertex *corners) {
     return words[0];
 }
 
-TEST(the_falcons_engine_glows_white_inside_and_blue_outside) {
+TEST(the_falcons_engine_glows_steadily_white_inside_and_blue_outside) {
     static struct vertex corners[15];
     u32 words[RS64_BUILDING_WORDS];
     u32 glow[3];
@@ -197,7 +197,7 @@ TEST(the_falcons_engine_glows_white_inside_and_blue_outside) {
         glow[0] = glow_drawn(0.0f, corners);
         glow[1] = glow_drawn(1.5f, corners);
         glow[2] = glow_drawn(3.5f, corners);
-        CHECK(glow[0] != glow[1] && glow[1] != glow[2] && glow[0] != glow[2]);
+        CHECK(glow[0] != 0 && glow[1] == glow[0] && glow[2] == glow[0]);
         s = rs64_model_lock(glow[0]);
         CHECK(s != NULL && s->group_count == 1 && s->groups[0].glows && s->groups[0].soft && !s->groups[0].tinted);
         outer = &s->vertices[s->indices[0]];

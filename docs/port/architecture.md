@@ -480,8 +480,8 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
   and `pilot/license.txt` wherever the models go.
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
   and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's,
-  except the Falcon's: its light card becomes `falcon.glow0` to `glow2`, nested see-through shells made by `halo` in `game_pack.py`
-  (white inside, blue outside, group flag `SOFT`), and the card's flicker picks the size (`glow_size`). The
+  except the Falcon's: its light card becomes `falcon.glow`, nested see-through shells made by `halo` in `game_pack.py`
+  (white inside, blue outside, group flag `SOFT`). It does not flicker with the card. The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
 - **Walkers:** the AT-AT and AT-ST are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
   goes by the joint's number, because the game draws them at several distances with fewer joints each time. Where a distant copy

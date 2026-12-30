@@ -1105,6 +1105,8 @@ A ruling marked "deferred" below was open when written; what is still open today
   takeoff of the 1997 A New Hope, the bluest film; Empire and Jedi are white with a faint edge, the newer films paler and more cyan - why:
   the original's card washed the band lavender - cost if wrong: `HALO` and `BAND` in `game_pack.py`; the see-through layers are not yet
   timed on the Thor
+- **The Falcon's halo holds steady (owner, 2026-12-30)** - why: the flicker comes from the N64 game; the films are remembered as steady
+  in flight but only stills were studied, and a band that wide would jump between sizes. Other ships keep the game's flicker - cost if wrong: one more model size per step in `glows` in `game_pack.py`
 - **The model viewer is a live page from the real game (2026-12-30),** with the colour look on in the settings only because the game
   then marks the end of the scene, so the HUD can be left out; the picture itself is drawn without it - cost if wrong:
   `tools/port/model_viewer/game.py`

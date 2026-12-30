@@ -9,9 +9,6 @@
 
 #define LOADED 512
 #define DISTANCES 4
-#define GLOW_CORNERS 16
-#define FLICKER_SMALL (0.6f * 256.0f)
-#define FLICKER_LARGE (2.4f * 256.0f)
 #define PICTURE_SCALE (1.0f / 16384.0f)
 
 typedef struct {
@@ -26,7 +23,6 @@ typedef struct {
     const struct object_entry *object;
     const ShipPart *part;
     u32 tint;
-    s16 rest[GLOW_CORNERS];
 } Loaded;
 
 static const ShipPart parts[] = {
@@ -68,13 +64,13 @@ static const ShipPart parts[] = {
     {"snowspeeder", 5, 5, 0, "speeder.brake_l"},
     {"wmspdr", 5, 0, 0, "speeder.whole"},
     {"falcon", 5, 0, 0, "falcon.body"},
-    {"falcon", 5, 1, 0, "falcon.glow0"},
+    {"falcon", 5, 1, 0, "falcon.glow"},
     {"falcon", 5, 2, 0, "falcon.low"},
     {"falcon", 5, 3, 0, "falcon.low_gun"},
     {"falcon", 5, 4, 0, "falcon.high"},
     {"falcon", 5, 5, 0, "falcon.high_gun"},
     {"wmfalc", 7, 0, 0, "falcon.body"},
-    {"wmfalc", 7, 1, 0, "falcon.glow0"},
+    {"wmfalc", 7, 1, 0, "falcon.glow"},
     {"wmfalc", 7, 2, 0, "falcon.low_all"},
     {"wmfalc", 7, 3, 0, "falcon.high_all"},
     {"wmfalc", 7, 4, 1, "falcon.body"},
@@ -182,34 +178,6 @@ static const ShipPart *walker_part(const char *object, const struct meshdef1_pre
     return NULL;
 }
 
-static int is_glow(const ShipPart *part) {
-    return strcmp(part->model, "falcon.glow0") == 0;
-}
-
-static u32 glow_corners(const struct meshdef1 *mesh) {
-    return mesh->vertex_pointers[0] == NULL ? 0 : mesh->vertex_counts[0] < GLOW_CORNERS ? mesh->vertex_counts[0] : GLOW_CORNERS;
-}
-
-static void keep_rest(Loaded *l) {
-    u32 i;
-
-    for (i = 0; is_glow(l->part) && i < glow_corners(l->mesh); i++) {
-        l->rest[i] = l->mesh->vertex_pointers[0][i].z;
-    }
-}
-
-static int glow_size(const Loaded *l) {
-    float most = 0.0f;
-    u32 i;
-
-    for (i = 0; i < glow_corners(l->mesh); i++) {
-        float moved = (float)(l->rest[i] - l->mesh->vertex_pointers[0][i].z);
-
-        most = moved > most ? moved : most;
-    }
-    return most < FLICKER_SMALL ? 0 : most < FLICKER_LARGE ? 1 : 2;
-}
-
 void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
     u32 i;
     u32 distance;
@@ -233,8 +201,8 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
                 part = part_of(objects[i].object_name, whole->meshdef0_count, at++);
                 part = part != NULL ? part : walker_part(objects[i].object_name, list, list->meshdef0_count - nodes);
                 if (part != NULL && loaded_count < LOADED) {
-                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0, {0}};
-                    keep_rest(&loaded[loaded_count++]);
+                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0};
+                    loaded_count++;
                 }
             }
         }
@@ -275,13 +243,12 @@ static u32 tint_of(const struct object_entry *object) {
     return tint;
 }
 
-static u32 model_of(const char *part, int size) {
+static u32 model_of(const char *part) {
     static const char marks[] = "\0l";
     char name[RS64_BOOK_NAME] = {0};
     size_t end = strlen(part);
 
     memcpy(name, part, end);
-    name[end - 1] = (char)(name[end - 1] + size);
     if (end < sizeof(name)) {
         name[end] = marks[rs64_ships_on() - 1];
     }
@@ -306,7 +273,7 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
             continue;
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->object);
-        out[0] = model_of(l->part->model, is_glow(l->part) ? glow_size(l) : 0);
+        out[0] = model_of(l->part->model);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;
