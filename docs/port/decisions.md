@@ -1188,3 +1188,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **`frame_rate_parity`** compares `--fixed-step` runs at 30 and 60, and a real-time run at 60, with the one at 30 — why: at 30 a mission frame counts as 1/30 s however long it took, so in real time the 1800 frames lasted 65 to 70 s on a busy computer against 61 s at 60 — cost if wrong: no test compares mission time at 30 in real time
 - **`look_grading`** takes the title and the cutscene from `--screen`, which holds the scene still — why: the title moves, so two pictures of it matched only by luck, and the level cutscene starts on black, so a picture taken by the clock could be black on a busy computer. The cutscene is now level 1's — cost if wrong: none known
 - **`look_water_4`** closes the S-foils (`scripts/speed.txt`) and takes its picture at mission frame 720 instead of 1500 — why: the sea is far from the start, and three flights of 50 s took 286 of the allowed 300 s on a busy computer — cost if wrong: none known
+
+## HUD placement per screen (owner, 2026-12-30)
+
+- **Rows (owner ruling):** Radar, Shields and lives, and Weapon each go to the bottom, the top or both. Bottom is the default. Objectives stay on the bottom only
+- **Lives on the top (owner ruling)** show for a few seconds and fade, as on the N64. Bottom and Both keep them on the bottom all the time
+- **Radar on the top only (owner ruling):** large objectives take its place on the bottom, and the shields, lives and weapon move up beside them. Other items leave their small spot empty
+- **The settings are the only record of the choice.** The placement table was removed — why: the bottom is redrawn as soon as a setting changes, and a table filled a moment later could be out of date
+- **The bottom's layout follows the choice, not whether a bottom screen is there** (`rs64_hud_wants_bottom`) — why: the layout must not jump while the bottom surface is lost and restored
+- **Objectives are drawn at twice the usual size and shrink when they do not all fit** — why: no objective may disappear. In pictures of levels 0 to 18 early in the mission all fit at the full size — cost if wrong: smaller text on one level
+- **The radar map in widescreen** moves by the projection's own aspect, 4/3 x `gDisplayFullHeight` / `gScreenHeight` — why: with 4/3 it sat left of its ring; pictures confirmed it (guess 124)

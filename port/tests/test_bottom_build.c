@@ -23,6 +23,7 @@
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
 
+static int layout_now = RS64_BOTTOM_WITH_RADAR;
 static char glyph_log[4096];
 static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
@@ -227,7 +228,7 @@ static int draws_inside(const Rs64GfxFrame *f, int item) {
     u32 i;
 
     for (i = 0; i < f->draw_count; i++) {
-        if (f->draws[i].vertex_count > 0 && inside(bounds(f, &f->draws[i]), rs64_bottom_box(item))) {
+        if (f->draws[i].vertex_count > 0 && inside(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item))) {
             n++;
         }
     }
@@ -239,7 +240,7 @@ static int draws_touching(const Rs64GfxFrame *f, int item) {
     u32 i;
 
     for (i = 0; i < f->draw_count; i++) {
-        if (f->draws[i].vertex_count > 0 && touches(bounds(f, &f->draws[i]), rs64_bottom_box(item))) {
+        if (f->draws[i].vertex_count > 0 && touches(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item))) {
             n++;
         }
     }
@@ -260,7 +261,7 @@ static int image_draws_in(const Rs64GfxFrame *f, u16 id, int item) {
     for (i = 0; i < f->draw_count; i++) {
         const Rs64GfxTexture *t = texture_of(f, &f->draws[i]);
         if (t != NULL && t->rgba != NULL && t->width == 4 && t->height == 4 && t->rgba[0] == image_colour(id) &&
-            (item < 0 || inside(bounds(f, &f->draws[i]), rs64_bottom_box(item)))) {
+            (item < 0 || inside(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item)))) {
             n++;
         }
     }
@@ -397,6 +398,180 @@ TEST(missing_items_leave_their_box_empty) {
     check(image_draws_in(&f, 39, RS64_HUD_WEAPON) == 2, "ammo over 99 shows 99");
 }
 
+static int text_height(const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
+    const Rs64GfxTexture *t = texture_of(f, d);
+    Bounds b;
+
+    if (t == NULL || t->height != GLYPH_H || d->vertex_count == 0) {
+        return 0;
+    }
+    b = bounds(f, d);
+    return inside(b, rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES)) ? (int)(b.y1 - b.y0 + 0.5f) : 0;
+}
+
+static int only_text_scales(const Rs64GfxFrame *f, int heading, int body) {
+    int headings = 0;
+    int bodies = 0;
+    u32 i;
+
+    for (i = 0; i < f->draw_count; i++) {
+        int h = text_height(f, &f->draws[i]);
+        if (h == 0) {
+            continue;
+        }
+        if (headings == 0) {
+            headings = h == heading * GLYPH_H;
+        } else if (h == body * GLYPH_H) {
+            bodies++;
+        } else {
+            return 0;
+        }
+    }
+    return headings && bodies > 0;
+}
+
+static int same_picture(const Rs64GfxFrame *a, const Rs64GfxFrame *b) {
+    return a->draw_count == b->draw_count && a->vertex_count == b->vertex_count &&
+           memcmp(a->vertices, b->vertices, a->vertex_count * sizeof(*a->vertices)) == 0;
+}
+
+TEST(an_item_on_the_top_only_leaves_the_bottom) {
+    static const struct {
+        Rs64Setting setting;
+        int items[2];
+    } cases[2] = {
+        {RS64_SET_HUD_SHIELDS, {RS64_HUD_SHIELDS, RS64_HUD_LIVES}},
+        {RS64_SET_HUD_WEAPON, {RS64_HUD_WEAPON, RS64_HUD_WEAPON}},
+    };
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    int c, item;
+
+    memset(&f, 0, sizeof(f));
+    for (c = 0; c < 2; c++) {
+        rs64_settings_reset();
+        rs64_settings_set(cases[c].setting, RS64_HUD_AT_TOP);
+        rs64_bottom_build(&s, &f);
+        for (item = 0; item < RS64_HUD_ITEMS; item++) {
+            int gone = item == cases[c].items[0] || item == cases[c].items[1];
+            checkf((draws_touching(&f, item) == 0) == gone, "case %d: item %d %s", c, item, gone ? "is gone" : "stays");
+        }
+    }
+    rs64_settings_reset();
+}
+
+TEST(both_is_the_same_picture_as_the_bottom) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &plain);
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_BOTH);
+    rs64_settings_set(RS64_SET_HUD_SHIELDS, RS64_HUD_AT_BOTH);
+    rs64_settings_set(RS64_SET_HUD_WEAPON, RS64_HUD_AT_BOTH);
+    rs64_bottom_build(&s, &f);
+    check(same_picture(&plain, &f), "both changes nothing on the bottom");
+    rs64_settings_reset();
+}
+
+TEST(the_radar_on_the_top_makes_the_objectives_large) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    int item;
+    u32 i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &f);
+    check(only_text_scales(&f, 1, 2), "with the radar: the usual text");
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    rs64_bottom_build(&s, &f);
+    check(map_draw(&f) == NULL, "no radar map");
+    check(only_text_scales(&f, 2, 4), "the objectives are twice as large");
+    for (item = RS64_HUD_SHIELDS; item < RS64_HUD_ITEMS; item++) {
+        checkf(draws_inside(&f, item) > 0, "item %d draws in its new box", item);
+    }
+    check(image_draws_in(&f, 21, RS64_HUD_SHIELDS) == 2, "the craft moved up");
+    check(image_draws_in(&f, 33, RS64_HUD_LIVES) == 1, "the lives moved up");
+    check(image_draws_in(&f, 22, RS64_HUD_WEAPON) == 1 && image_draws_in(&f, 36, RS64_HUD_WEAPON) == 1,
+          "the weapon and its count moved up");
+    for (i = 0; i < f.draw_count; i++) {
+        Bounds b = bounds(&f, &f.draws[i]);
+        checkf(b.x1 <= 840.5f || b.y1 <= 388.5f, "draw %u is not left at its old place", i);
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(everything_on_the_top_leaves_only_the_objectives) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    u32 i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    rs64_settings_set(RS64_SET_HUD_SHIELDS, RS64_HUD_AT_TOP);
+    rs64_settings_set(RS64_SET_HUD_WEAPON, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    rs64_bottom_build(&s, &f);
+    check(f.draw_count > 0, "the objectives draw");
+    for (i = 0; i < f.draw_count; i++) {
+        checkf(inside(bounds(&f, &f.draws[i]), rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES)), "draw %u is an objective", i);
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(long_objectives_shrink_until_they_all_fit) {
+    static const int lengths[3] = {40, 100, 127};
+    static const int words[3] = {6, 6, 21};
+    static const int scales[3] = {4, 3, 2};
+    Rs64GfxFrame f;
+    int k, i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+        s.objective_count = 4;
+        s.objectives[3].text_id = 0x46;
+        for (i = 0; i < 4; i++) {
+            int n;
+            for (n = 0; n < lengths[k]; n++) {
+                s.objective_text[i][n] = n % words[k] == words[k] - 1 ? ' ' : (char)('A' + i);
+            }
+            s.objective_text[i][lengths[k] - 1] = (char)('W' + i);
+            s.objective_text[i][lengths[k]] = '\0';
+        }
+        glyph_log_len = 0;
+        glyph_log[0] = '\0';
+        rs64_bottom_build(&s, &f);
+        checkf(only_text_scales(&f, 2, scales[k]), "case %d: scale %d", k, scales[k]);
+        for (i = 0; i < 4; i++) {
+            checkf(strchr(glyph_log, 'W' + i) != NULL, "case %d: objective %d is whole", k, i);
+        }
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(a_level_without_a_radar_keeps_the_usual_layout) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    s.has_radar = 0;
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &f);
+    check(only_text_scales(&f, 1, 2) && draws_inside(&f, RS64_HUD_WEAPON) > 0, "nothing grows or moves");
+}
+
 TEST(objectives_show_text_and_box_only) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
@@ -433,7 +608,7 @@ TEST(objectives_show_text_and_box_only) {
         for (k = 0; k < f.draw_count; k++) {
             const Rs64GfxDraw *dr = &f.draws[k];
             const Rs64GfxVertex *v = &f.vertices[dr->first_vertex];
-            if (dr->vertex_count == 0 || !inside(bounds(&f, dr), rs64_bottom_box(RS64_HUD_OBJECTIVES))) {
+            if (dr->vertex_count == 0 || !inside(bounds(&f, dr), rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES))) {
                 continue;
             }
             gold += v->r == 0xE1 && v->g == 0xAF && v->b == 0x00;

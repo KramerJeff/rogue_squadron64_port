@@ -782,6 +782,32 @@ TEST(performance_page_values) {
     rs64_settings_reset();
 }
 
+TEST(hud_placement_values) {
+    static const Rs64Setting rows[3] = {RS64_SET_HUD_RADAR, RS64_SET_HUD_SHIELDS, RS64_SET_HUD_WEAPON};
+    static const char *const keys[3] = {"hud_radar", "hud_shields", "hud_weapon"};
+    static const char *const values[3] = {"bottom", "top", "both"};
+    char line[64];
+    char text[4096];
+    int i, v;
+
+    for (i = 0; i < 3; i++) {
+        rs64_settings_reset();
+        checkf(rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "%s starts at the bottom", keys[i]);
+        checkf(rs64_settings_values(rows[i]) == 3, "%s has three values", keys[i]);
+        for (v = 0; v < 3; v++) {
+            snprintf(line, sizeof line, "%s=%s\n", keys[i], values[v]);
+            checkf(load_text(line) == 1 && rs64_settings_get(rows[i]) == v, "%s=%s loads", keys[i], values[v]);
+            saved_text(text, sizeof text);
+            checkf(strstr(text, line) != NULL, "%s=%s is saved by name", keys[i], values[v]);
+        }
+        snprintf(line, sizeof line, "%s=left\n", keys[i]);
+        checkf(load_text(line) == 1 && rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "an unknown %s means bottom", keys[i]);
+        rs64_look_set(rows[i], RS64_HUD_AT_TOP);
+        checkf(rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "%s is not a look effect", keys[i]);
+    }
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_file_values) {
     char text[4096];
     check(load_text("bottom_logo=off\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,

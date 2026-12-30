@@ -29,6 +29,9 @@ typedef enum {
     RS64_SET_LOOK_SHIPS,
     RS64_SET_BOTTOM_LOGO,
     RS64_SET_PERFORMANCE_PAGE,
+    RS64_SET_HUD_RADAR,
+    RS64_SET_HUD_SHIELDS,
+    RS64_SET_HUD_WEAPON,
     RS64_SET_COUNT
 } Rs64Setting;
 
@@ -51,6 +54,7 @@ enum { RS64_SKY_N64, RS64_SKY_REAL };
 enum { RS64_LAND_N64, RS64_LAND_DETAIL };
 enum { RS64_LOGO_ON, RS64_LOGO_OFF };
 enum { RS64_PERF_PAGE_ON, RS64_PERF_PAGE_OFF };
+enum { RS64_HUD_AT_BOTTOM, RS64_HUD_AT_TOP, RS64_HUD_AT_BOTH };
 
 int rs64_settings_get(Rs64Setting s);
 void rs64_settings_set(Rs64Setting s, int value);

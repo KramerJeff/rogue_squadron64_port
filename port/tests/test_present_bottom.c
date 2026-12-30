@@ -201,6 +201,20 @@ TEST(a_changed_setting_redraws_a_still_bottom) {
           "a_changed_setting_redraws_a_still_bottom: frames after it build nothing");
 }
 
+TEST(moving_an_item_redraws_a_still_bottom) {
+    int before;
+
+    set_state(1, 15);
+    check(show_frame() && show_frame(), "moving_an_item_redraws_a_still_bottom: the bottom is still");
+    before = built();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    check(rs64_hud_on_top(RS64_HUD_RADAR) && !rs64_hud_on_bottom(RS64_HUD_RADAR),
+          "moving_an_item_redraws_a_still_bottom: the radar moves at once");
+    check(wait_built(before + 1) == before + 1, "moving_an_item_redraws_a_still_bottom: the bottom follows");
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_BOTTOM);
+    check(wait_built(before + 2) == before + 2, "moving_an_item_redraws_a_still_bottom: and back");
+}
+
 TEST(the_performance_page_is_drawn_twice_a_second) {
     int before;
     int i;
