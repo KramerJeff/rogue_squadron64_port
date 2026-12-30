@@ -132,6 +132,17 @@ TEST(the_sky_time_reaches_the_picture) {
     check(!frame.sky, "the next picture starts without it");
 }
 
+TEST(the_shadow_colours_reach_the_picture) {
+    Gfx *p;
+    Gfx *list = begin(&p, lens);
+
+    cmd(&p, RS64_SHADE_MARK, 0x336600FF);
+    cmd(&p, RS64_SHADE_MARK + 1, 0xFF0033FF);
+    run(list, p);
+    check(at(frame.sun.shadow, 0.2f, 0.4f, 0), "the light left in a shadow");
+    check(at(frame.sun.beam, 1, 0, 0.2f), "the light of the sun");
+}
+
 TEST(off_keeps_nothing) {
     draw(RS64_SUN_OFF, 1, G_RM_ZB_OPA_SURF);
     check(!frame.sun.on && frame.cast_count == 0, "no sun and no casters");

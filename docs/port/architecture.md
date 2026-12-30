@@ -490,9 +490,10 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
   Blender uses for pictures and for how open to the sky each corner is. Large flat panels get one such value, or they show dark triangles.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
-- **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
-  colour of the ship gives the tint, over a white light of the ships' own (`TINTED` groups; `SHIP_AMBIENT` and `SHIP_SUN` in
-  `geometry.c`), with brighter shaded sides than the buildings. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
+- **Light:** the original ships have their light in their face colours, multiplied once when a level loads. New
+  ships (`TINTED` groups) take the sun and the light all round from the level: `rs64_ship_light` in `new_ships.c` works them out from
+  the level's own colours. In menus the light is white (`RS64_SHIP_AMBIENT`, `RS64_SHIP_SUN`). The ship's brightest colour or the level's
+  dimming, whichever is darker, scales it. Shaded sides are brighter than the buildings'. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
 - **Distance:** the same model is drawn at every distance, apart from the walkers' merged pieces.
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
   picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
@@ -505,8 +506,8 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 
 What went wrong before, so it does not happen again:
 
-- **Know which light the model gets.** `GLOWS`: none, all light is painted in. `PAINTED`: white light, no tint. `TINTED`: the ships'
-  white light and the level's tint. No flag: the warm light and the tint. The game dims every side that faces away from the sun. The
+- **Know which light the model gets.** `GLOWS`: none, all light is painted in. `PAINTED`: white light, no tint. `TINTED`: the level's
+  light, made for ships. No flag: the warm light and the tint. The game dims every side that faces away from the sun. The
   originals mostly have their light painted in, so they stay bright all round.
 - **Set the brightness in the game, never on a preview page or in Blender.** The new ships were first matched on a page with
   another light. The paint was darkened there and the game's light dimmed it again: they came out 17 to 46% darker than the originals.

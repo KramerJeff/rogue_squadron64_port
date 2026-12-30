@@ -692,6 +692,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Sun shadows (what casts):** 3D draws that write depth, from objects the game drew this frame. Hills do not cast, since that added little in the mockup. Bolts, wakes and shock waves are light, so they do not. Hoth's transports (`v_rtr`) do not, because their shadow is painted on the snow. The names are in `never_casts`, `port/src/sun.c` - cost if wrong: an object with two shadows or none
 - **Sun shadows (flat shadows):** a flat shadow is left out only within 14 world units of the middle of the far map and only if its owner casts. Past that, on a level whose sun is below or near the horizon, and on a device that cannot draw the maps, it stays - why: nothing should lose its shadow
 - **Sun shadows (maps):** two 2048x2048 depth maps, 2.5 and 16 world units each way, ahead of the camera, moved in whole texels (`port/src/gles/sun.c`). A pixel takes 8 samples to find the caster and 16 to soften the edge, and stops after the first 8 when nothing is above it - why: the mockup's 48 were not needed
+- **Sun shadows (how dark):** a shadow takes away the level's own sunlight and nothing else, so its darkness and colour follow the level. `setupCameraMatrices` sends the level's shadow light and sun colour (`rs64_sun_shade`). On the ground the light of lamps and explosions stays, and ground that was already dark gets no darker. Objects have painted light, so they take 0.76 of the ground's change on flat land (`OBJECT_SHARE`), the share the old fixed colours had. At least a quarter of the light always stays (`LEAST_LIGHT`), or the Jade Moon and Kessel would have black shadows. The first version used one blue-grey for every level - cost if wrong: two numbers in `port/src/gles/sun.c` (guess 199)
 - **Sun shadows (faces):** triangles turned away from the camera are kept in a list of their own for the maps (`casts` in `Rs64GfxFrame`), since the sun may see them
 - **Sun shadows (list room):** `setupCameraMatrices` starts a new list chunk after the sun's words, because the rest of it writes without checking for room
 - **Sun shadows (cost):** measured on the Thor on 2026-12-24 at 1920x1080 with 4X and every other effect on, in the attract demos: 0.4 ms of GPU time a frame on level 0 and 0.7 ms on level 5. The processor needs 1.2 to 1.5 ms more to send the draws and up to 0.6 ms more to read the list. CRAFT costs the same as ALL on level 0, so there is no speed reason to prefer it. The busiest levels (11, 12) were not timed
@@ -1082,7 +1083,18 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Brighter ships (owner, 2026-12-29: "why is the lighting so bad on the new ships?"):** the paint had been darkened to match the originals on a preview
   page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
   the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
-  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
+  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `port/src/new_ships.h` (`RS64_` names)
+- **Ships take the level's light (owner, 2026-12-30):** new ships had the same white light on every level. Now the sun and the light all round
+  take half of the level's colours (`COLOUR_SHARE`), and a dark level dims them by 30% of what it dims its buildings (`LEVEL_SHARE`, from the
+  game's own `gWorldLightColor`). The deeper a level's shadows, the more the sunlit side stands out (`DEEPER_SUN`); the shaded side gives up
+  just as much, so the average stays what the paint was made for. Green never leads (`MOST_GREEN`): COLOUR GRADING warms bright spots on the
+  Jade Moon, and blue light there turned hulls mint. A ship that the level has dimmed itself (the Construction Yard's walkers) is not dimmed
+  twice. Menus and the hangar keep the white light, and so do the original ships - cost if wrong: these numbers in `port/src/new_ships.c` (guess 198)
+- **Brighter paint for three ships (2026-12-30):** with that light the Y-wing, the Falcon and the TIE interceptor were 6 to 13% darker than the
+  originals on the Jade Moon, so their `BRIGHTNESS` went up by 7 to 11%. Averaged over eight sides, all seven ships measured there
+  are now within 6% of the originals; on Hoth the Y-wing and A-wing are about 10% brighter
+- **Level light on the Thor (owner, 2026-12-30):** "It looks and runs great", after flying the Jade Moon with these shadows and ship light, COLOUR GRADING on and off.
+  The recording shows 59 frames a second at the longest draw distance, and 8.5 ms of graphics chip time. COLOUR GRADING may need adjusting later
 - **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
 - **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
   or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.

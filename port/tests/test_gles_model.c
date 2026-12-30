@@ -128,7 +128,7 @@ static void backdrop(Gfx **p, int slot, float half, float x, float z, const u8 r
 }
 
 static void sun(Gfx **p) {
-    static const float words[RS64_SUN_WORDS - 1] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.54f, 0.36f, -0.76f};
+    static const float words[RS64_SUN_WORDS - 1] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.54f, -0.36f, -0.76f};
     int i;
 
     for (i = 0; i < RS64_SUN_WORDS; i++) {
@@ -138,6 +138,8 @@ static void sun(Gfx **p) {
         }
         cmd(p, RS64_SUN_MARK + (u32)i, word);
     }
+    cmd(p, RS64_SHADE_MARK, 0x808080FF);
+    cmd(p, RS64_SHADE_MARK + 1, 0xFFFFFFFF);
 }
 
 static void draw(const Scene *s, int path) {

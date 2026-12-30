@@ -942,6 +942,8 @@ static s32 putCastMark(s32 before, s32 now) {
     return now;
 }
 
+extern Vec3f gWorldLightColor;
+
 static void putBuildingWords(u32 first, const u32 *words, s32 count) {
     s32 i;
 
@@ -3921,8 +3923,22 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = sunWords[i];
         gDisplayListHead++;
     }
+    if (sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) {
+        rs64_sun_shade(gLevelTerrain.shadowColor, gLevelTerrain.lights[0]->rgb_intensity, sunWords);
+        for (i = 0; i < RS64_SHADE_WORDS; i++) {
+            DL_ENSURE_ROOM();
+            gDisplayListHead->words.w0 = RS64_SHADE_MARK + i;
+            gDisplayListHead->words.w1 = sunWords[i];
+            gDisplayListHead++;
+        }
+    }
     if (rs64_building_light(cam->mtx, gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, sunWords)) {
         putBuildingWords(RS64_WHOLE_LIGHT_MARK, sunWords, RS64_BUILDING_LIGHT_WORDS);
+        sunWordCount = 1;
+    }
+    if (rs64_ship_light(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), gLevelTerrain.shadowColor,
+                        gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->rgb_intensity : NULL, gWorldLightColor, sunWords)) {
+        putBuildingWords(RS64_SHIP_LIGHT_MARK, sunWords, RS64_SHIP_LIGHT_WORDS);
         sunWordCount = 1;
     }
     if (sunWordCount != 0) {
