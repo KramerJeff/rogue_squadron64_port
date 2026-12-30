@@ -22,7 +22,7 @@ class ProbeDroid(unittest.TestCase):
         self.assertEqual(set(self.shapes), {"droid"})
 
     def test_keeps_the_original_size(self):
-        for axis, (low, high) in enumerate(((-6.1, 6.4), (-7.0, 5.4), (-12.3, 14.6))):
+        for axis, (low, high) in enumerate(((-5.6, 5.6), (-6.4, 5.4), (-12.3, 9.2))):
             values = [c[axis] for c in self.droid.corners]
             self.assertAlmostEqual(min(values), low, delta=0.6)
             self.assertAlmostEqual(max(values), high, delta=0.6)
@@ -45,6 +45,9 @@ class ProbeDroid(unittest.TestCase):
 
     def test_ring_is_wider_than_the_head(self):
         self.assertGreater(max(r for r, _ in probedroid.RING), max(r for r, _ in probedroid.HEAD) + 0.8)
+
+    def test_skirt_is_nearly_upright(self):
+        self.assertGreater(probedroid.FOOT[0] / probedroid.TOP[0], 0.9)
 
     def test_stays_inside_the_triangle_range(self):
         self.assertGreater(self.droid.triangles(), 6000)

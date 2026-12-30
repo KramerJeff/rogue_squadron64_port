@@ -685,7 +685,10 @@ Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 reuses their shapes or paint.
 
 **Ships follow the films (owner, 2026-12-28: "use the movies as a reference and don't make up random stuff").** Shapes
-and markings are copied from photos of one film model per ship. Detail may be cut in a later pass.
+and markings are copied from photos of one film model per ship. The AT-AT, AT-ST and probe droid take their colours, and shapes the props do not
+settle, from stills on starwars.com ([AT-AT](https://www.starwars.com/star-wars-frames-the-empire-strikes-back),
+[AT-ST](https://www.starwars.com/databank/at-st-walker), [probe droid](https://www.starwars.com/databank/Imperial-Probe-Droid)), because
+props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a later pass.
 
 | Ship | Copied from | Triangles |
 |---|---|---|
@@ -699,7 +702,7 @@ and markings are copied from photos of one film model per ship. Detail may be cu
 | Falcon | ILM's 1977 five-foot model; many seams from plans of a kit that copies it | 39,970 |
 | Naboo starfighter (`koelsch`) | the full-size [Phantom Menace prop](https://www.starshipmodeler.com/starwars/smith_sw3.cfm) | 19,397 |
 | T-16 | the [model Luke holds](https://modelermagic.com/t-16-skyhopper-studio-model/); engine bay and underside from a replica | 23,962 |
-| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,074 |
+| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,224 |
 | AT-ST | a [studio-scale copy](https://modelermagic.com/studio-scale-at-st-by-code-3) of the Return of the Jedi model | 16,022 |
 | Probe droid | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 19,342 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |

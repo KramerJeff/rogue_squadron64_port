@@ -4,9 +4,9 @@ import numpy as np
 
 from paint import Sheet, box, circle, draw, stain
 
-HULL = (0.50, 0.485, 0.45)
-RUST = (0.24, 0.165, 0.10)
-SOOT = (0.055, 0.053, 0.05)
+HULL = (0.450, 0.468, 0.482)
+RUST = (0.17, 0.15, 0.13)
+SOOT = (0.054, 0.055, 0.057)
 BARE = (0.30, 0.30, 0.30)
 PIT = (0.02, 0.02, 0.021)
 

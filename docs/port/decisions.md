@@ -1080,8 +1080,11 @@ A ruling marked "deferred" below was open when written; what is still open today
   the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
   `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
 - **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
-- **The probe droid keeps the game's shape where the film model differs in size:** two tall antennas and one long leg - why: the glow and
-  the hits belong to the original's shape - cost if wrong: `MASTS` and the legs in `probedroid.py`
+- **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
+  or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.
+  `test_imperial_paint.py` checks it - cost if wrong: `HULL` and `METAL` in the paint files
+- **The probe droid's antennas are short, as in the film;** the game's stand 5 units taller. Its one long leg stays - why: hits still use the
+  original's shape - cost if wrong: `MASTS` in `probedroid.py`
 - **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
 - **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away

@@ -62,6 +62,25 @@ class Walker(unittest.TestCase):
         reach = sorted(math.degrees(math.atan2(c.y, c.x)) % 360 for c in atat.foot().corners if math.hypot(c.x, c.y) > 10)
         self.assertEqual({round(a / 90) % 4 for a in reach}, {0, 1, 2, 3})
 
+    def test_discs_are_no_wider_than_in_the_film(self):
+        self.assertLess(max(math.hypot(c.y, c.z) for c in atat.upper(19.7).corners if c.z > 1.5), 4.7)
+        self.assertLess(max(math.hypot(c.y, c.z) for c in atat.lower(12.6).corners if c.z > 1.0), 4.0)
+
+    def test_nose_is_blunt(self):
+        y, _, low, _, _, _, high = atat.STATIONS[-1]
+        self.assertGreater(high - low, 3.6)
+
+    def test_louvred_plate_fills_the_middle_of_the_hull(self):
+        sides = [c.y for c in atat.skirt().corners]
+        self.assertGreater(max(sides) - min(sides), 18)
+
+    def test_a_dark_recess_sits_above_the_head(self):
+        body = self.shapes["body"]
+        spots = [body.corners[v] for face, material, _, _ in body.faces if material == "recess" for v in face]
+        self.assertTrue(spots)
+        self.assertGreater(max(c.x for c in spots) - min(c.x for c in spots), 8.5)
+        self.assertGreater(min(c.y for c in spots), 25.8)
+
     def test_stays_inside_the_triangle_range(self):
         total = sum(shape.triangles() for shape in self.shapes.values())
         self.assertGreater(total, 12000)

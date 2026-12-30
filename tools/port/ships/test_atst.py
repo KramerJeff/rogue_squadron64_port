@@ -53,6 +53,18 @@ class ScoutWalker(unittest.TestCase):
                 high = [max(c[i] for c in self.whole[part]) + 1.0 for i in range(3)]
                 self.assertTrue(all(low[i] <= spot[i] <= high[i] for i in range(3)), (part, joint))
 
+    def test_legs_are_as_thick_as_in_the_film(self):
+        head = box(self.shapes["head"])[0]
+        wide = head[1] - head[0]
+        for part, share in (("thigh_r", 0.21), ("shin_r", 0.17)):
+            low, high = box(self.shapes[part])[0]
+            self.assertGreater((high - low) / wide, share, part)
+
+    def test_window_shields_hang_down_in_front(self):
+        for name in ("visor_l", "visor_r"):
+            low, high = box(self.shapes[name])[2]
+            self.assertGreater(high - low, 1.8)
+
     def test_soles_are_flat(self):
         for name in FEET:
             self.assertGreaterEqual(sum(abs(c.z + 2.4) < 0.05 for c in self.shapes[name].corners), 16)

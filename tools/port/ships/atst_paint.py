@@ -5,14 +5,14 @@ import numpy as np
 from atat_paint import drips
 from paint import Sheet, box, circle, draw, stain
 
-HULL = (0.40, 0.395, 0.375)
-RUST = (0.20, 0.14, 0.09)
-SOOT = (0.05, 0.049, 0.047)
+HULL = (0.385, 0.396, 0.400)
+RUST = (0.15, 0.135, 0.12)
+SOOT = (0.049, 0.05, 0.051)
 PIT = (0.018, 0.018, 0.019)
 
 
-def worn(s, flow=(0.8, 5.0), grime=0.42, streaks=0.34):
-    s.colour *= (0.93 + 0.14 * s.noise(3.0))[..., None]
+def worn(s, flow=(0.8, 5.0), grime=0.16, streaks=0.08):
+    s.colour *= (0.96 + 0.08 * s.noise(3.0))[..., None]
     s.weather(flow=flow, grime=grime, streaks=streaks)
     return s
 
@@ -27,8 +27,8 @@ def flank():
     s.groove([(-15.6, 12.6), (-6.4, 12.6)], width=0.16, dark=0.35)
     s.rivets(*[(-15.0, z) for z in np.arange(4, 23, 1.6)], *[(12.4, z) for z in np.arange(1.5, 15, 1.3)], radius=0.09)
     s.soot(circle(4.4, 5.0, 7.4), 0.5, 0.8)
-    drips(s, [(x, z) for x, z in ((-12.2, 20.6), (-9.0, 19.4), (-2.0, 19.8), (2.4, 18.6), (-13.8, 11.8), (-7.4, 12.2), (13.2, 8.4))], wide=0.5, long=7.5, amount=0.8)
-    drips(s, [(6.0, -2.6), (10.0, -2.8), (17.4, -0.4)], wide=0.5, long=4, amount=0.8)
+    drips(s, [(x, z) for x, z in ((-12.2, 20.6), (-9.0, 19.4), (-2.0, 19.8), (2.4, 18.6), (-13.8, 11.8), (-7.4, 12.2), (13.2, 8.4))], wide=0.5, long=7.5, amount=0.3)
+    drips(s, [(6.0, -2.6), (10.0, -2.8), (17.4, -0.4)], wide=0.5, long=4, amount=0.3)
     s.soot(box(-18, -11, 23, -6.6), 0.4, 0.8)
     return worn(s)
 
@@ -38,7 +38,7 @@ def face():
     s.outline([(-5.2, 2.0), (5.2, 2.0), (6.1, 10.8), (-6.1, 10.8)], width=0.09, dark=0.6)
     s.groove([(-8.6, 12.4), (8.6, 12.4)], width=0.18, dark=0.6)
     s.rivets(*[(x, 11.4) for x in np.arange(-5.4, 5.5, 1.2)], *[(x, 2.6) for x in np.arange(-4.6, 4.7, 1.3)], radius=0.09)
-    drips(s, [(-4.6, 12.0), (-2.6, 12.0), (3.0, 12.0), (5.0, 12.0), (0.4, 11.6)], wide=0.45, long=8, amount=0.55)
+    drips(s, [(-4.6, 12.0), (-2.6, 12.0), (3.0, 12.0), (5.0, 12.0), (0.4, 11.6)], wide=0.45, long=8, amount=0.25)
     s.soot(box(-7, 0, 7, 1.0), 0.5, 0.5)
     return worn(s)
 
@@ -64,7 +64,7 @@ def back():
     for x in (-5.9, 5.9):
         s.hole(box(x - 2.6, 1.0, x + 2.6, 4.6), PIT, 1.0)
     s.rivets(*[(x, z) for x in (-8.8, -1.2, 1.2, 8.8) for z in np.arange(14, 21.5, 1.4)], radius=0.09)
-    drips(s, [(-7.0, 16.0), (-3.4, 14.0), (3.0, 15.0), (7.6, 14.2)], wide=0.5, long=5, amount=0.8)
+    drips(s, [(-7.0, 16.0), (-3.4, 14.0), (3.0, 15.0), (7.6, 14.2)], wide=0.5, long=5, amount=0.3)
     return worn(s)
 
 
@@ -72,7 +72,7 @@ def skin():
     s = Sheet((-20, 20), (-20, 20), 27, np.array(HULL) * 0.93, seed=409)
     s.patches(70, ((-20, -20), (20, 20)), amount=0.13, smallest=0.7, largest=3.4, step=0.4)
     stain(s, box(-20, -20, 20, 20), RUST, 0.10, 0.3)
-    return worn(s, (1.2, 4), 0.44, 0.32)
+    return worn(s, (1.2, 4), 0.16, 0.08)
 
 
 def ribs():

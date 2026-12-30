@@ -26,6 +26,7 @@ PAINTED = ("flank", "face", "top", "back", "skin", "ribs")
 AROUND = turned(180, "Z")
 
 CLOSE = {
+    "film": ((0.3, 1, -0.22), (0, 4, 48), 74), "film2": ((0.95, 0.75, -0.08), (0, 0, 40), 96),
     "face": ((-0.35, 1, 0.1), (0, 26, 62), 42), "port": ((-1, 0.15, 0.05), (0, -2, 58), 60), "starboard": ((1, 0.2, 0.05), (0, -2, 58), 60), "roof": ((-0.4, 0.5, 1), (0, 10, 78), 46),
     "stern": ((0.3, -1, 0.1), (0, 0, 60), 52), "hips": ((-0.5, 1, 0.0), (0, 14, 46), 50), "under": ((-0.4, 0.7, -0.7), (0, 14, 48), 52), "leg": ((1, 0.15, 0.05), (14, -10, 24), 56), "foot": ((0.7, 0.8, 0.45), (14, -34, 5), 34),
 }
@@ -143,7 +144,7 @@ def front():
         rows = [[(x, d, z) for x, z in window] for d in (0.02, 0.06)]
         shape.join(loft(rows, "pit", smooth=False), on_front(0, 15.0))
         for a, b in zip(window, window[1:] + window[:1]):
-            shape.join(bar((a[0], 0.15, a[1]), (b[0], 0.15, b[1]), 0.42, "skin"), on_front(0, 15.0))
+            shape.join(bar((a[0], 0.15, a[1]), (b[0], 0.15, b[1]), 0.2, "skin"), on_front(0, 15.0))
     shape.join(block((-1.05, -0.1, -1.9), (1.05, 0.65, 2.0), "skin", 0.15), on_front(0, 15.0)).join(block((-0.55, 0.5, -0.9), (0.55, 1.0, 0.7), "skin", 0.1), on_front(0, 15.0))
     for x in (-4.8, 4.8):
         shape.join(block((x - 0.5, -0.1, -0.35), (x + 0.5, 0.8, 0.35), "skin"), on_front(0, 1.6))
@@ -199,10 +200,10 @@ def head():
 
 
 def visor(way):
-    shape = loft([[(1.1 * way, -1.9, z), (6.5 * way, -1.9, z), (6.7 * way, 2.0, z), (1.3 * way, 2.0, z)] for z in (-0.18, 0.28)], "skin", smooth=False)
+    shape = loft([[(1.1 * way, -1.9, z), (6.5 * way, -1.9, z), (6.7 * way, 1.5, z), (1.3 * way, 1.5, z)] for z in (-0.18, 0.28)], "skin", smooth=False)
     for x in (2.2, 5.4):
         shape.join(block((x * way - 0.35, -2.2, -0.35), (x * way + 0.35, -0.8, 0.5), "skin"))
-    return Shape().join(shape, turned(-8, "X"))
+    return Shape().join(shape, moved(0, -1.9, 0) @ turned(-34, "X") @ moved(0, 1.9, 0))
 
 
 def neck():
@@ -309,12 +310,12 @@ def thigh(knee):
     for y in (-6.5, -9.5, -12.5):
         limb.join(block((1.9, y - 0.25, 1.2), (2.95, y + 0.25, 2.7), "skin"))
     limb.join(block((-1.2, -11.6, 2.4), (1.2, -5.0, 3.9), "skin", 0.4)).join(block((-0.8, -15.0, 1.9), (0.8, -12.4, 2.9), "skin", 0.3))
-    shape = Shape().join(limb, between((0, 0, 0), (0, -knee.y, -knee.z)))
+    shape = Shape().join(limb, between((0, 0, 0), (0, -knee.y, -knee.z)) @ scaled(x=1.4))
     wheel = lying([(-1.9, 0.0), (-1.9, 3.1), (-1.6, 3.6), (1.9, 3.6), (2.2, 3.3), (2.2, 2.5), (1.95, 2.35), (1.95, 1.3), (2.35, 1.2), (2.35, 0.0)], 22)
     for i in range(6):
         a = math.radians(60 * i + 20)
         wheel.join(lying([(1.9, 0.33), (2.3, 0.28), (2.3, 0.0)], 6), moved(0, math.cos(a) * 1.85, math.sin(a) * 1.85))
-    return shape.join(wheel, moved(knee.x + 0.4, knee.y, knee.z))
+    return shape.join(wheel, moved(knee.x + 0.4, knee.y, knee.z) @ scaled(x=1.3))
 
 
 def shin(ankle):
@@ -323,7 +324,7 @@ def shin(ankle):
     limb = Shape()
 
     def at(outline, inner, outer, bevel=0.2):
-        limb.join(slab([(y, -z) for y, z in outline], inner, outer, bevel=bevel))
+        limb.join(slab([(y * 1.32, -z) for y, z in outline], inner, outer, bevel=bevel))
 
     limb.join(lying([(-1.5, 0.0), (-1.5, 2.5), (1.5, 2.5), (1.5, 0.0)], 16))
     at([(-2.2, 0.0), (2.0, 0.0), (2.4, 3.6), (2.2, 13.4), (1.5, 14.6), (-1.7, 14.6), (-2.3, 13.0)], -1.55, 1.55)
@@ -331,15 +332,15 @@ def shin(ankle):
     at([(-1.2, 3.6), (1.2, 3.6), (1.2, 12.4), (-1.2, 12.4)], 1.4, 2.0)
     at([(-0.7, 15.6), (0.9, 15.6), (0.9, 23.4), (-0.7, 23.4)], 1.0, 1.7)
     for z in (4.4, 12.4, 20.6):
-        wide = 2.5 if z < 13 else 1.65
+        wide = 3.25 if z < 13 else 2.15
         limb.join(block((-1.75, -wide, -z - 0.45), (1.75, wide, -z + 0.45), "skin"))
     for y, z in ((-2.5, 3.4), (-2.6, 6.2)):
         limb.join(lying([(-0.9, 0.0), (-0.9, 0.85), (0.9, 0.85), (0.9, 0.0)], 10), moved(0, y, -z))
     limb.join(drum([(-1.4, 0.0), (-1.4, 0.55), (0.0, 0.55), (0.0, 0.0)], 8), moved(0, -2.6, -6.2)).join(lying([(1.2, 0.75), (1.9, 0.7), (1.9, 0.0)], 10), moved(0, 0.2, -15.2))
-    limb.join(pipe([(0.4, -2.7, -7.0), (0.6, -3.7, -10.0), (0.6, -4.0, -14.0), (0.5, -3.6, -18.4), (0.2, -2.4, -20.4), (0.2, -1.2, -21.2)], 0.45, 6, "dark"))
+    limb.join(pipe([(0.4, -3.3, -7.0), (0.6, -4.1, -10.0), (0.6, -4.3, -14.0), (0.5, -3.8, -18.4), (0.2, -2.4, -20.4), (0.2, -1.2, -21.2)], 0.45, 6, "dark"))
     limb.join(lying([(-1.75, 0.0), (-1.75, 1.7), (1.75, 1.7), (1.75, 0.0)], 14), moved(0, 0, -long))
     limb.join(lying([(1.7, 0.8), (2.15, 0.7), (2.15, 0.0)], 8), moved(0, 0, -long))
-    return Shape().join(limb, between((0, 0, 0), ankle, (0, 1, 0)) @ turned(90, "X"))
+    return Shape().join(limb, between((0, 0, 0), ankle, (0, 1, 0)) @ turned(90, "X") @ scaled(x=1.55))
 
 
 def ankle(hock):
@@ -354,7 +355,7 @@ def ankle(hock):
     limb.join(pipe([(-0.6, 1.4, 1.9), (-0.6, way.length - 2.6, 1.7)], 0.5, 6))
     for y in (3.0, 9.6):
         limb.join(block((-1.4, y - 0.35, -1.9), (1.4, y + 0.35, 2.1), "skin"))
-    shape.join(limb, between((0, 0, 0), way))
+    shape.join(limb, between((0, 0, 0), way) @ scaled(x=1.35, z=1.3))
     return shape.join(lying([(-1.7, 0.0), (-1.7, 1.45), (1.7, 1.45), (1.7, 0.0)], 14), moved(0, hock.y, hock.z))
 
 

@@ -34,6 +34,7 @@ SKIN = ((-14.0, 14.0), (-14.0, 14.0))
 PAINTED = ("side", "roof", "bow", "stern", "cheek", "brow", "thigh", "shin", "foot", "skin", "neck")
 
 CLOSE = {
+    "film": ((-1, 0.12, -0.16), (0, 8, 40), 100), "film2": ((-0.42, 1, -0.28), (0, 12, 46), 96),
     "face": ((-0.45, 1, 0.12), (0, 48, 60), 26), "headside": ((-1, 0.12, 0.05), (0, 40, 60), 34), "headtop": ((-0.35, 0.55, 1), (0, 42, 62), 30), "chin": ((0.35, 0.8, -0.55), (0, 42, 58), 28),
     "hull": ((-1, 0.05, 0.08), (0, 0, 66), 62), "hulltop": ((0.5, -0.45, 0.8), (0, 0, 74), 66), "tail": ((0.4, -1, 0.05), (0, -27, 60), 40), "belly": ((-0.7, 0.45, -0.5), (0, 0, 54), 52),
     "leg": ((-0.9, 0.55, 0.05), (-8.4, 20, 26), 60), "foot": ((0.75, 0.65, 0.35), (8.2, 12, 7), 32), "rearleg": ((0.95, -0.4, 0.0), (8.3, -14, 24), 62),
@@ -87,9 +88,9 @@ def hull():
 
 
 def handle(long=1.25):
-    shape = block((-0.13, 0.22, -long / 2), (0.13, 0.42, long / 2), "skin")
+    shape = block((-0.13, 0.14, -long / 2), (0.13, 0.28, long / 2), "skin")
     for z in (-long / 2, long / 2 - 0.22):
-        shape.join(block((-0.17, -0.05, z), (0.17, 0.42, z + 0.22), "skin"))
+        shape.join(block((-0.17, -0.05, z), (0.17, 0.28, z + 0.22), "skin"))
     return shape
 
 
@@ -134,20 +135,20 @@ def fittings():
 def skirt():
     def x_at(z):
         return 11.75 - (50.6 - z) * 0.16
-    outline = [(-3.4, 50.9), (11.0, 50.9), (8.9, 46.6), (-1.2, 46.6)]
+    outline = [(-6.6, 50.9), (12.6, 50.9), (9.4, 45.7), (-3.4, 45.7)]
     rings = [[(x_at(z) - deep, y, z) for y, z in outline] for deep in (1.0, 0.0)]
     shape = loft(rings, "hull", smooth=False)
     sided(shape, [("side", lambda n, p: n.x > 0.8), ("skin", lambda n, p: True)])
     lay = lambda y0, z0, y1, z1, out, material: shape.join(block((min(y0, y1), -0.3, z0), (max(y0, y1), out, z1), material), on_face((x_at(48.8), 0, 48.8), (1, 0, 0.16)) @ scaled(x=-1) @ moved(0, 0, -48.8))
     for i in range(3):
-        y = 2.3 + i * 1.6
-        lay(y, 47.3, y + 0.85, 50.3, 0.03, "pit")
-        lay(y - 0.18, 47.2, y, 50.4, 0.16, "skin")
-        lay(y + 0.85, 47.2, y + 1.03, 50.4, 0.16, "skin")
+        y = 0.9 + i * 1.65
+        lay(y, 46.7, y + 1.0, 50.2, 0.03, "pit")
+        lay(y - 0.18, 46.6, y, 50.3, 0.16, "skin")
+        lay(y + 1.0, 46.6, y + 1.18, 50.3, 0.16, "skin")
     for i in range(3):
-        z = 47.6 + i * 1.0
-        lay(-1.9 + (50.4 - z) * 0.5, z, 1.3, z + 0.42, 0.26, "skin")
-        lay(7.1, z, 9.9 - (50.4 - z) * 0.5, z + 0.42, 0.26, "skin")
+        z = 46.9 + i * 1.15
+        lay(-5.0 + (50.4 - z) * 0.6, z, 0.1, z + 0.5, 0.26, "skin")
+        lay(5.9, z, 11.0 - (50.4 - z) * 0.6, z + 0.5, 0.26, "skin")
     return shape
 
 
@@ -175,8 +176,14 @@ def ends():
     shape = Shape()
     collar = drum([(25.2, 4.6), (26.7, 4.6), (27.0, 4.35), (27.0, 3.7), (26.2, 3.5), (26.2, 0.0)], 28)
     shape.join(collar, moved(0, 0, 55.6))
-    for x, z, wide, tall, deep in ((-4.6, 63.2, 1.4, 1.2, 0.35), (0, 63.6, 2.0, 1.0, 0.3), (4.6, 63.2, 1.4, 1.2, 0.35), (-6.0, 56.5, 0.7, 2.4, 0.4), (6.0, 56.5, 0.7, 2.4, 0.4), (0, 65.3, 5.0, 0.3, 0.3)):
+    for x, z, wide, tall, deep in ((-6.0, 56.5, 0.7, 2.0, 0.4), (6.0, 56.5, 0.7, 2.0, 0.4)):
         shape.join(block((x - wide, 25.8, z - tall), (x + wide, 26 + deep, z + tall), "skin"))
+    opening = [(-5.5, 59.2), (5.5, 59.2), (4.8, 64.3), (-4.8, 64.3)]
+    shape.join(loft([[(x, y, z) for x, z in opening] for y in (25.9, 26.04)], "recess", smooth=False))
+    for (x0, z0), (x1, z1) in zip(opening, opening[1:] + opening[:1]):
+        shape.join(bar((x0, 26.15, z0), (x1, 26.15, z1), 0.5, "skin"))
+    for x in (-2.5, 2.5):
+        shape.join(block((x - 1.8, 25.9, 65.2), (x + 1.8, 26.05, 65.85), "recess"))
     outline = [(-3.7, 63.8), (-3.7, 49.0)] + [(-math.cos(math.pi * i / 12) * 3.7, 49.0 - math.sin(math.pi * i / 12) * 3.7) for i in range(1, 12)] + [(3.7, 49.0), (3.7, 63.8)]
     plate = loft([[(x, -27.4, z) for x, z in outline], [(x, -28.7, z) for x, z in outline], [(x * 0.92, -29.0, 54.5 + (z - 54.5) * 0.965) for x, z in outline]], "hull", smooth=False)
     shape.join(sided(plate, [("stern", lambda n, p: n.y < -0.5), ("skin", lambda n, p: True)]))
@@ -191,7 +198,7 @@ def body():
     return Shape().join(hull()).join(skinned(fittings())).join(skinned(under(), (0, -48))).join(skinned(ends(), (0, -55)))
 
 
-STATIONS = [(0.0, 6.3, 49.4, 8.6, 51.5, 5.9, 60.0), (8.2, 6.3, 49.3, 8.6, 51.6, 5.5, 59.5), (13.2, 6.1, 49.5, 8.0, 51.7, 4.8, 57.7), (16.6, 5.3, 49.8, 6.9, 52.0, 4.0, 56.2), (18.6, 4.5, 50.6, 5.7, 52.3, 3.5, 54.5), (19.4, 3.9, 51.6, 4.9, 52.5, 3.3, 53.6)]
+STATIONS = [(0.0, 6.3, 49.4, 8.6, 51.5, 5.9, 60.0), (8.2, 6.3, 49.3, 8.6, 51.6, 5.6, 59.8), (13.0, 6.1, 49.4, 8.2, 51.9, 5.0, 58.9), (16.4, 5.6, 49.5, 7.2, 52.3, 4.4, 57.0), (18.9, 4.9, 49.9, 6.1, 52.6, 3.8, 54.9), (19.6, 4.6, 50.3, 5.6, 52.6, 3.6, 54.3)]
 
 
 def cheek(y, z):
@@ -213,8 +220,8 @@ def on_cheek(y, z, side, lift=0.0):
 def shell():
     rings = [[(-b, y, bz), (b, y, bz), (c, y, cz), (t, y, tz), (-t, y, tz), (-c, y, cz)] for y, b, bz, c, cz, t, tz in STATIONS]
     shape = loft(rings, "hull", smooth=False)
-    rules = [("skin", lambda n, p: n.z < -0.4), ("brow", lambda n, p: n.z > 0.5 or abs(n.y) > 0.75), ("cheek", lambda n, p: True)]
-    top = [(0.7, 5.0, 59.8, 60.6), (8.6, 4.6, 59.3, 60.1), (12.4, 4.0, 57.9, 58.9), (13.9, 3.7, 57.2, 57.4)]
+    rules = [("skin", lambda n, p: n.z < -0.4 or n.y > 0.75), ("brow", lambda n, p: n.z > 0.5 or abs(n.y) > 0.75), ("cheek", lambda n, p: True)]
+    top = [(0.7, 5.0, 59.8, 60.6), (8.6, 4.7, 59.5, 60.3), (12.4, 4.2, 58.8, 59.6), (14.0, 3.9, 58.1, 58.3)]
     cap = loft([[(-w, y, z0), (-w * 0.9, y, z1), (w * 0.9, y, z1), (w, y, z0)] for y, w, z0, z1 in top], "hull", smooth=False)
     return skinned(sided(shape.join(cap), rules), (0, -54))
 
@@ -235,7 +242,7 @@ def head():
     extra = Shape()
     for side in (1, -1):
         extra.join(drum([(-0.3, 3.05), (0.18, 3.0), (0.34, 2.7), (0.36, 0.0)], 26), on_cheek(11.8, 54.1, side))
-        extra.join(side_gun(), scaled(x=side) @ moved(cheek(11.6, 51.9) - 0.75, 11.6, 51.7) @ turned(-90, "Z") @ scaled(x=-1))
+        extra.join(side_gun(), scaled(x=side) @ moved(cheek(12.2, 54.2) - 0.45, 12.2, 54.2) @ turned(-90, "Z") @ scaled(x=-1))
         extra.join(block((-0.8, -0.1, -0.75), (0.8, 0.06, 0.75), "pit"), on_cheek(2.3, 56.6, side))
         for a, b, c, d in ((-1.0, -0.95, 1.0, -0.75), (-1.0, 0.75, 1.0, 0.95), (-1.0, -0.95, -0.8, 0.95), (0.8, -0.95, 1.0, 0.95)):
             extra.join(block((a, -0.1, b), (c, 0.22, d), "skin"), on_cheek(2.3, 56.6, side))
@@ -243,14 +250,15 @@ def head():
         for i in range(4):
             extra.join(block((-0.95 + i * 0.5, -0.2, -0.7), (-0.70 + i * 0.5, 0.25, 0.7), "skin"), on_cheek(1.4, 51.75, side) @ moved(0, 0, -0.35))
         extra.join(block((-1.1, -0.1, -0.42), (1.1, 0.24, 0.42), "skin", 0.08), on_cheek(6.6, 58.2, side))
-    slope = Vector((0, 54.5 - 56.2, -(18.6 - 16.6))).normalized()
-    out = Vector((0, 1.7, 2.0)).normalized()
-    visor = on_face((0, 17.25, 55.65), out)
-    extra.join(block((-3.35, -0.1, -0.42), (3.35, 0.05, 0.42), "pit"), visor)
+    visor = on_face((0, 17.4, 56.16), Vector((0, 2.1, 2.5)).normalized())
+    extra.join(block((-3.35, -0.1, -0.42), (3.35, 0.05, 0.42), "pit"), visor).join(block((-2.6, 0.0, -0.16), (2.6, 0.08, 0.10), "ember"), visor)
     for low, high in ((0.40, 0.85), (-0.72, -0.40)):
         extra.join(block((-3.6, -0.1, low), (3.6, 0.42, high), "skin"), visor)
     for x in (-3.6, 3.35):
         extra.join(block((x, -0.1, -0.72), (x + 0.25, 0.42, 0.85), "skin"), visor)
+    extra.join(block((-2.1, 19.3, 51.0), (2.1, 19.85, 53.7), "skin", 0.12)).join(block((-1.3, 19.7, 50.9), (1.3, 19.95, 51.6), "pit"))
+    for x in (-3.6, 3.6):
+        extra.join(block((x - 0.95, 19.2, 50.7), (x + 0.95, 19.95, 52.5), "skin", 0.15)).join(block((x - 0.6, 19.2, 52.9), (x + 0.6, 19.75, 53.6), "skin", 0.08))
     extra.join(block((-3.2, 8.2, 47.9), (3.2, 14.4, 49.8), "skin", 0)).join(block((-2.2, 9.2, 47.4), (2.2, 13.0, 48.2), "skin"))
     extra.join(loft([[(-1.5, 14.0, 48.6), (1.5, 14.0, 48.6), (1.5, 14.0, 50.6), (-1.5, 14.0, 50.6)], [(-1.0, 18.4, 49.7), (1.0, 18.4, 49.7), (1.0, 18.4, 51.4), (-1.0, 18.4, 51.4)]], "skin", smooth=False))
     for x in (-2.69, 2.69):
@@ -320,11 +328,11 @@ def slab(rows, inner, outer, material):
 
 def upper(long):
     foot = -long
-    shape = slab([(-3.3, 1.2), (-3.5, -4.0), (-3.35, foot * 0.62), (3.35, foot * 0.62), (3.5, -4.0), (3.3, 1.2)], -1.35, 1.35, "thigh")
-    shape.join(slab([(-3.0, foot * 0.55), (-2.8, foot + 1.0), (2.8, foot + 1.0), (3.0, foot * 0.55)], -1.15, 1.08, "thigh"))
+    shape = slab([(-3.4, 1.2), (-3.75, -4.0), (-3.65, foot * 0.62), (3.65, foot * 0.62), (3.75, -4.0), (3.4, 1.2)], -1.35, 1.35, "thigh")
+    shape.join(slab([(-3.3, foot * 0.55), (-3.1, foot + 1.0), (3.1, foot + 1.0), (3.3, foot * 0.55)], -1.15, 1.08, "thigh"))
     rest = Shape()
-    rest.join(wheel(4.9, -1.75, 2.35)).join(block((2.0 - 0.7, -1.3, -4.2), (2.35, 1.3, 4.2), "skin"), turned(-28, "X")).join(bolt(2.35, 0, 0, 0.6))
-    rest.join(wheel(4.3, -1.6, 0.9, 18), moved(0, 0, foot))
+    rest.join(wheel(4.45, -1.75, 2.35)).join(block((2.0 - 0.7, -1.3, -3.8), (2.35, 1.3, 3.8), "skin"), turned(-28, "X")).join(bolt(2.35, 0, 0, 0.6))
+    rest.join(wheel(3.45, -1.6, 0.9, 18), moved(0, 0, foot))
     for y in (-2.2, 0.0, 2.2):
         rest.join(block((1.2, y - 0.55, foot * 0.60), (1.55, y + 0.55, -5.6), "skin"))
     rest.join(block((1.2, -3.1, foot * 0.62), (1.7, 3.1, foot * 0.62 + 0.9), "skin", 0)).join(bolt(1.55, 2.6, -5.9)).join(bolt(1.55, -2.6, -5.9))
@@ -336,10 +344,10 @@ def upper(long):
 
 def lower(long):
     foot = -long
-    shape = slab([(-2.9, 0.5), (-3.2, -3.2), (-3.2, foot + 3.0), (3.2, foot + 3.0), (3.2, -3.2), (2.9, 0.5)], -1.2, 1.2, "shin")
+    shape = slab([(-2.9, 0.5), (-3.35, -3.2), (-3.4, foot + 3.0), (3.4, foot + 3.0), (3.35, -3.2), (2.9, 0.5)], -1.2, 1.2, "shin")
     shape.join(slab([(-3.6, foot + 3.6), (-3.9, foot + 2.2), (-3.2, foot - 0.8), (-1.6, foot - 2.0), (1.6, foot - 2.0), (3.2, foot - 0.8), (3.9, foot + 2.2), (3.6, foot + 3.6)], -1.7, 1.75, "shin"))
     rest = Shape()
-    rest.join(wheel(4.5, -1.9, 2.3)).join(block((1.6, -1.35, -3.1), (2.35, 1.35, 3.1), "skin")).join(bolt(2.35, 0, 0, 0.5)).join(bolt(2.35, 0.7, 2.0, 0.22)).join(bolt(2.35, -0.7, -2.0, 0.22))
+    rest.join(wheel(3.75, -1.9, 2.3)).join(block((1.6, -1.2, -2.6), (2.35, 1.2, 2.6), "skin")).join(bolt(2.35, 0, 0, 0.5)).join(bolt(2.35, 0.7, 2.0, 0.22)).join(bolt(2.35, -0.7, -2.0, 0.22))
     rest.join(bolt(1.2, 0, -5.8, 0.4)).join(block((1.0, -0.7, -8.6), (1.35, 0.7, -5.2), "skin", 0))
     for y in (-2.4, 2.4):
         rest.join(bolt(1.75, y, foot + 2.4, 0.42)).join(bolt(1.75, y, foot + 1.0, 0.42))
@@ -365,16 +373,16 @@ def foot():
         shape.join(skinned(toe(), (i, 2)), moved(0, 0, SOLE) @ turned(90 * i, "Z"))
     rest = Shape().join(kit.ball((0, 0, 0), (1.7, 1.7, 1.7), "skin", 12, 6))
     for way in (1, -1):
-        for x in (-1.25, 0.55):
+        for x in (-1.6, 0.45):
             path = [(5.15 * way, -6.0), (5.35 * way, -4.4), (4.95 * way, -2.6), (4.1 * way, -1.0), (2.9 * way, 0.4)]
             ringed = []
             for k, (y, z) in enumerate(path):
                 a, b = path[max(k - 1, 0)], path[min(k + 1, len(path) - 1)]
                 d = Vector((b[0] - a[0], b[1] - a[1])).normalized()
-                n = Vector((-d.y, d.x)) * (0.72 if k else 0.85)
-                ringed.append([(x, y - n.x, z - n.y), (x + 0.7, y - n.x, z - n.y), (x + 0.7, y + n.x, z + n.y), (x, y + n.x, z + n.y)])
+                n = Vector((-d.y, d.x)) * (0.95 if k else 1.1)
+                ringed.append([(x, y - n.x, z - n.y), (x + 1.15, y - n.x, z - n.y), (x + 1.15, y + n.x, z + n.y), (x, y + n.x, z + n.y)])
             rest.join(loft(ringed, "skin", smooth=False))
-        rest.join(Shape().join(drum([(-1.6, 0.0), (-1.6, 0.85), (1.7, 0.85), (1.7, 0.0)], 10), turned(-90, "Z")), moved(0, 5.15 * way, -5.9))
+        rest.join(Shape().join(drum([(-1.9, 0.0), (-1.9, 1.15), (1.9, 1.15), (1.9, 0.0)], 10), turned(-90, "Z")), moved(0, 5.15 * way, -5.9))
         rest.join(block((-0.9, 3.9 * way - 0.6, -7.2), (0.9, 3.9 * way + 0.6, -5.3), "skin"))
     return shape.join(skinned(rest, (1, 1)))
 
@@ -400,7 +408,7 @@ def shapes():
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 40) for name in PAINTED}
-    made.update(under=kit.plain("under", (0.13, 0.13, 0.125), 0.8), pit=kit.plain("pit", (0.014, 0.014, 0.015), 0.8), dark=kit.plain("dark", (0.10, 0.10, 0.10), 0.6))
+    made.update(under=kit.plain("under", (0.13, 0.13, 0.125), 0.8), pit=kit.plain("pit", (0.014, 0.014, 0.015), 0.8), dark=kit.plain("dark", (0.10, 0.10, 0.10), 0.6), recess=kit.plain("recess", (0.055, 0.056, 0.058), 0.8), ember=kit.plain("ember", (0.42, 0.025, 0.015), 0.6))
     return made
 
 

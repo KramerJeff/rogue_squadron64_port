@@ -4,10 +4,10 @@ import numpy as np
 
 from paint import Sheet, box, circle, draw, stain
 
-METAL = (0.215, 0.186, 0.155)
-DUST = (0.34, 0.285, 0.225)
-ORANGE = (0.62, 0.145, 0.05)
-SOOT = (0.05, 0.045, 0.04)
+METAL = (0.068, 0.076, 0.088)
+DUST = (0.13, 0.145, 0.168)
+ORANGE = (0.115, 0.052, 0.038)
+SOOT = (0.018, 0.019, 0.021)
 BIG = 145
 LONG = 25.0
 
