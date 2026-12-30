@@ -120,3 +120,83 @@ TEST(a_finer_tile_follows_a_coarser_one) {
     }
     check(same(drawn[3 * SIDE(16)], coarse[0] + (coarse[1] - coarse[0]) * 3 / 8), "and it is straight between them");
 }
+
+static u32 seed = 1;
+
+static u32 pick(u32 below) {
+    seed = seed * 1664525u + 1013904223u;
+    return (seed >> 8) % below;
+}
+
+static Rs64GfxGround any_ground(void) {
+    Rs64GfxGround g;
+    int i;
+
+    for (i = 0; i < 49; i++) {
+        g.around[i / 7][i % 7] = (float)pick(256) - 128.0f;
+    }
+    g.round = (float)(1 + pick(4)) / 4.0f;
+    g.segments = 2 << pick(4);
+    for (i = 0; i < 4; i++) {
+        int beside = 2 << pick(4);
+        g.edge[i] = beside < g.segments ? beside : g.segments;
+    }
+    return g;
+}
+
+static int right_shape(const Rs64GfxGround *g) {
+    size_t points = (size_t)(SIDE(g->segments) * SIDE(g->segments));
+
+    rs64_gfx_ground_shape(g->around, g->round, g->segments, g->edge, drawn);
+    return memcmp(rs64_gfx_ground_heights(g), drawn, points * sizeof(drawn[0])) == 0;
+}
+
+TEST(kept_shapes_are_the_same_as_new_ones) {
+    static Rs64GfxGround grounds[6000];
+    int bad = 0;
+    int round;
+    int i;
+
+    for (i = 0; i < 6000; i++) {
+        grounds[i] = any_ground();
+    }
+    for (round = 0; round < 3; round++) {
+        for (i = 0; i < 6000; i++) {
+            bad += !right_shape(&grounds[i]);
+        }
+    }
+    checkf(bad == 0, "%d of 18000 shapes are wrong", bad);
+}
+
+TEST(a_shape_is_worked_out_once) {
+    Rs64GfxGround g = any_ground();
+    u32 before;
+
+    rs64_gfx_ground_heights(&g);
+    before = rs64_gfx_ground_shapes_made();
+    check(right_shape(&g) && right_shape(&g), "the kept shape is right");
+    check(rs64_gfx_ground_shapes_made() == before, "asking again works nothing out");
+}
+
+TEST(any_change_gives_a_new_shape) {
+    Rs64GfxGround g = any_ground();
+    int i;
+
+    g.segments = 16;
+    for (i = 0; i < 4; i++) {
+        g.edge[i] = 16;
+    }
+    rs64_gfx_ground_heights(&g);
+    for (i = 0; i < 49; i++) {
+        g.around[i / 7][i % 7] += 1.0f;
+        checkf(right_shape(&g), "height %d", i);
+    }
+    for (i = 0; i < 4; i++) {
+        g.edge[i] = 4;
+        checkf(right_shape(&g), "edge %d", i);
+    }
+    g.round /= 2.0f;
+    check(right_shape(&g), "rounding");
+    g.segments = 8;
+    check(right_shape(&g), "segments");
+}

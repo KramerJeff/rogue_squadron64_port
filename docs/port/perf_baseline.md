@@ -285,5 +285,13 @@ to 7. The command was `RS64_PERF=1 taskset f8 rs64 --rom rogue_squadron.z64 --sa
 | gpu | 10.63, 10.61, 10.70 | 10.69, 10.70, 10.69 |
 
 The ship hardly moves in this run, so other scenes will differ. The pictures match as closely as two runs of the old build do.
-A profile of the old build put about a quarter of `interpret` in the smooth terrain (`ground.c`, `round_ground`), which is
-worked out again every frame.
+A profile of the old build put about a quarter of `interpret` in the smooth terrain (`ground.c`, `round_ground`).
+
+`ground.c` now also keeps the heights of up to 2,048 terrain tiles (about 3 MB) and works a tile out again only when one of
+its inputs changes. The same command, 3 runs each, with the texture change in both:
+
+| Stage | Before | After |
+|---|---|---|
+| interpret | 8.55, 8.07, 8.63 | 7.53, 7.52, 7.53 |
+
+Two of the "before" runs had a slow spell. Outside it the gain was 0.4 to 0.7 ms.
