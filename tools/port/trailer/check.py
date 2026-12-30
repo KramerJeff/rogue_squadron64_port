@@ -3,6 +3,14 @@ import re
 LOUDNESS = -15
 LOUD_ROOM = 2.0
 PEAK = -1.0
+LIMIT = 0.79
+
+
+def level(log):
+    loud = re.findall(r'I:\s*(-?[\d.]+|-inf) LUFS', log)
+    if not loud or float(loud[-1]) < -69:
+        return 'anull'
+    return f'volume={LOUDNESS - float(loud[-1]):.2f}dB,alimiter=limit={LIMIT}:level=false'
 
 
 def spans(log, start, end):

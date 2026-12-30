@@ -206,6 +206,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.found('black_start:4.5 black_end:5.5'), ['"b" is black from 4.5 s to 5.5 s'])
         self.assertEqual(self.found('lavfi.freezedetect.freeze_start: 1.5\n'), ['"a" is frozen from 1.5 s to 8.0 s'])
 
+    def test_the_loudness_is_set_from_what_was_measured(self):
+        self.assertEqual(check.level('I: -20.5 LUFS'), 'volume=5.50dB,alimiter=limit=0.79:level=false')
+        self.assertEqual(check.level('I: -70.0 LUFS'), 'anull')
+        self.assertEqual(check.level('I: -inf LUFS'), 'anull')
+
     def test_length_and_sound_are_checked(self):
         self.assertIn('not 8.00 s', self.found('', 7.0)[0])
         self.assertEqual(self.found('', sound=''), ['there is no sound'])

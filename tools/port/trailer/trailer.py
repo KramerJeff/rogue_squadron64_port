@@ -131,9 +131,11 @@ def join(name, studio, folder):
     best = ['-c:v', 'h264_nvenc', '-preset', 'p7', '-rc', 'vbr', '-cq', '23', '-b:v', '0', '-maxrate', '28M',
             '-bufsize', '60M'] if 'h264_nvenc' in studio.encoder else ['-c:v', 'libx264', '-preset', 'medium', '-crf', '19']
     full, small = f'{name}.mp4', f'{name}_720p.mp4'
+    heard = record.quiet([ffmpeg, '-nostdin', '-hide_banner', '-nostats', '-i', 'mix.wav', '-af', 'ebur128=framelog=quiet',
+                          '-f', 'null', '-'], cwd=folder).stderr
     for command in (
         ['-f', 'concat', '-i', 'list.txt', '-i', 'mix.wav', '-map', '0:v', '-map', '1:a', *best, '-pix_fmt', 'yuv420p',
-         '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', full],
+         '-af', check.level(heard), '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', full],
         ['-i', full, '-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'medium', '-b:v', '3400k',
          '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', small],
     ):
