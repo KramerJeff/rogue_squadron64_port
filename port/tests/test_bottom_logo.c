@@ -13,6 +13,7 @@
 static int have_asset;
 static int have_pack;
 static int pack_supported;
+static int wide_art_only;
 
 void rs64_gfx_texture_epoch_bump(void) {
 }
@@ -44,6 +45,10 @@ int rs64_hd_pack_meta(u32 id, Rs64HdPackMeta *out) {
 
 int rs64_hd_pack_format_supported(u32 vk_format) {
     return pack_supported && vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
+}
+
+int rs64_hd_pack_wide_art_only(void) {
+    return wide_art_only;
 }
 
 u32 rs64_hd_pack_generation(void) {
@@ -114,6 +119,17 @@ TEST(the_pack_alone_never_falls_back_to_white) {
         check(solid == 0, "its fallback is clear");
     }
     have_pack = 0;
+}
+
+TEST(the_pack_logo_stays_off_with_hd_textures_off) {
+    const Rs64GfxTexture *t;
+
+    make_logo_asset();
+    have_asset = have_pack = pack_supported = wide_art_only = 1;
+    rs64_bottom_logo_load();
+    t = logo_texture();
+    check(t != NULL && t->hd_key[0] == '\0', "the ROM's logo is drawn");
+    have_pack = wide_art_only = 0;
 }
 
 TEST(the_rom_logo_is_drawn_sharp_from_its_own_copy) {

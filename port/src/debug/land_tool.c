@@ -33,7 +33,7 @@ typedef struct {
 } Part;
 
 static const Part parts[] = {
-    {"colour", "o = vec4(c.rgb, 1.0); return;"},
+    {"colour", "o = vec4(land_unsmeared(c.rgb), 1.0); return;"},
     {"depth", PACK("gl_FragCoord.w * 16.0")},
     {"x", PACK("(v_world.x - u_sun_eye.x) / " PLACE_RANGE " + 0.5")},
     {"y", PACK("(v_world.y - u_sun_eye.y) / " PLACE_RANGE " + 0.5")},

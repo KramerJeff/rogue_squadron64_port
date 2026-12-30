@@ -281,9 +281,14 @@ TEST(the_first_logo_shot_has_no_ground) {
 #define WIPE_ASPECT (10.0f / 7.0f)
 
 static int pack_open;
+static int wide_art_only;
 
 int rs64_hd_pack_is_open(void) {
     return pack_open;
+}
+
+int rs64_hd_pack_wide_art_only(void) {
+    return wide_art_only;
 }
 
 static void game_wipe_matrix(float m[4][3]) {
@@ -325,6 +330,11 @@ TEST(the_wipe_lies_on_the_backdrop_tiles) {
     check(memcmp(before, after, sizeof(before)) == 0, "off without a pack: the wipe's matrix does not change");
     pack_open = 1;
     check_wipe_on_tiles("off with a pack");
+    wide_art_only = 1;
+    game_wipe_matrix(after);
+    rs64_fit_screen_wipe(after);
+    check(memcmp(before, after, sizeof(before)) == 0, "off with HD textures off: the wipe's matrix does not change");
+    wide_art_only = 0;
     pack_open = 0;
     rs64_widescreen_set_current(16.0f / 9.0f);
     check_wipe_on_tiles("16:9");

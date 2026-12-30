@@ -13,6 +13,7 @@
 #include "logo.h"
 #include "medal_page.h"
 #include "page.h"
+#include "performance_page.h"
 #include "placement.h"
 
 #define PI 3.14159265f
@@ -397,17 +398,34 @@ static void flight_page(Rs64Quads *b, const Rs64BottomState *s) {
     }
 }
 
+static void performance_page(Rs64Quads *b) {
+    Rs64Performance now;
+
+    rs64_performance_read(&now);
+    rs64_performance_page_draw(b, &now);
+}
+
 static void pages(Rs64Quads *b, const Rs64BottomState *s) {
-    int current = rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON && s->page_drops == rs64_bottom_page_drops();
-    float mix = current ? s->page_mix : 0.0f;
+    static const Rs64Setting settings[RS64_PAGES] = {
+        [RS64_PAGE_PERFORMANCE] = RS64_SET_PERFORMANCE_PAGE,
+        [RS64_PAGE_MEDALS] = RS64_SET_MEDAL_PAGE,
+    };
     float whole = b->opacity;
 
-    if (mix < 0.5f) {
-        b->opacity = whole * (1.0f - 2.0f * mix);
+    if (s->page != RS64_PAGE_FLIGHT && (rs64_settings_get(settings[s->page]) != 0 || s->page_drops != rs64_bottom_page_drops())) {
         flight_page(b, s);
-    } else if (mix > 0.5f) {
-        b->opacity = whole * (2.0f * mix - 1.0f);
+        return;
+    }
+    if (s->page_dark >= 1.0f) {
+        return;
+    }
+    b->opacity = whole * (1.0f - s->page_dark);
+    if (s->page == RS64_PAGE_MEDALS) {
         rs64_medal_page_draw(b, &s->medals);
+    } else if (s->page == RS64_PAGE_PERFORMANCE) {
+        performance_page(b);
+    } else {
+        flight_page(b, s);
     }
 }
 

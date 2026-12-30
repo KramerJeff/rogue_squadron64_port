@@ -254,7 +254,7 @@ static void saved_text(char *text, size_t size) {
 }
 
 TEST(menu_art_is_saved_by_name) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
     saved_text(text, sizeof text);
@@ -273,7 +273,7 @@ TEST(supersampling_defaults_to_off) {
 }
 
 TEST(supersampling_file_values) {
-    char text[2048];
+    char text[4096];
     check(load_text("supersampling=on\n") == 1 && rs64_settings_get(RS64_SET_SUPERSAMPLING) == RS64_SS_ON,
           "supersampling=on loads");
     saved_text(text, sizeof text);
@@ -311,11 +311,11 @@ TEST(texture_filter_file_values) {
 TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
     static const char *const older[] = {
         "resolution=n64\n", "anti_aliasing=4x\n", "widescreen=fill\n", "frame_rate=60\n", "draw_distance=far\n",
-        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "look=remaster\n", "look_glow=soft\n",
+        "hd_textures=on\n", "frame_times=on\n", "menu_art=original\n", "look=custom\n", "look_glow=soft\n",
         "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
     };
     char file[1024] = "";
-    char text[2048];
+    char text[4096];
     size_t i;
 
     for (i = 0; i < sizeof older / sizeof older[0]; i++) {
@@ -333,7 +333,7 @@ TEST(an_older_file_keeps_everything_and_gains_the_filter_at_n64) {
 }
 
 TEST(performance_log_defaults_to_off) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_PERFORMANCE_LOG) == 0, "the log starts OFF");
     check(strcmp(rs64_settings_label(RS64_SET_PERFORMANCE_LOG), "PERFORMANCE LOG") == 0, "the row is PERFORMANCE LOG");
@@ -364,7 +364,7 @@ TEST(medal_page_defaults_to_on) {
 }
 
 TEST(medal_page_file_values) {
-    char text[2048];
+    char text[4096];
     check(load_text("medal_page=off\n") == 1 && rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_OFF,
           "medal_page=off loads");
     saved_text(text, sizeof text);
@@ -377,7 +377,7 @@ TEST(medal_page_file_values) {
 
 static const char *const old_file =
     "resolution=n64\nanti_aliasing=4x\nwidescreen=fill\nframe_rate=60\ndraw_distance=far\nhd_textures=on\n"
-    "frame_times=on\nmenu_art=original\ntexture_filter=sharp\nlook=remaster\nlook_glow=soft\nlook_hdr=off\n"
+    "frame_times=on\nmenu_art=original\ntexture_filter=sharp\nlook=custom\nlook_glow=soft\nlook_hdr=off\n"
     "look_grading=on\nlook_fog=off\n";
 
 static void check_every_line_kept(const char *file, const char *text) {
@@ -396,7 +396,7 @@ TEST(an_older_file_keeps_everything_and_gains_the_page_keys) {
         "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n"
         "stick_dead_zone=1\nstick_response=smooth\ninvert_y=on\n";
     char file[1024];
-    char text[2048];
+    char text[4096];
     snprintf(file, sizeof file, "%s%s", old_file, binds);
     check(load_text(file) == 1, "the older file loads");
     check(rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON, "a file without the key means ON");
@@ -411,7 +411,7 @@ TEST(an_older_file_that_uses_rb_keeps_it) {
     static const char *const binds =
         "bind_a=pad_rb\nbind_b=pad_a\nbind_z=pad_lt\nbind_l=pad_b\nbind_r=pad_rt\nbind_start=pad_start\n"
         "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n";
-    char text[2048];
+    char text[4096];
     check(load_text(binds) == 1, "the older file loads");
     check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes the input the others left over");
     saved_text(text, sizeof text);
@@ -436,7 +436,8 @@ static void store_effects(int value) {
 static int all_effects(int value) {
     int i;
     for (i = 0; i < EFFECTS; i++) {
-        if (rs64_look_value(effects[i]) != value) {
+        int real = effects[i] == RS64_SET_LOOK_WATER && rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_REMASTER;
+        if (rs64_look_value(effects[i]) != (real ? RS64_WATER_REAL : value)) {
             return 0;
         }
     }
@@ -466,7 +467,7 @@ TEST(n64_reads_every_effect_off) {
 TEST(remaster_reads_the_table) {
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
-    check(all_effects(1), "REMASTER turns HDR, colour grading and smooth fog on, the glow SOFT and the water SMOOTH");
+    check(all_effects(1), "REMASTER turns HDR, colour grading and smooth fog on, the glow SOFT and the water REAL");
     check(rs64_settings_get(RS64_SET_LOOK_GLOW) == 0, "the stored values are untouched");
     rs64_settings_reset();
 }
@@ -584,6 +585,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_SKY, 0);
     rs64_look_set_ready(RS64_SET_LOOK_LAND, 0);
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -611,11 +613,12 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_SKY, 1);
     rs64_look_set_ready(RS64_SET_LOOK_LAND, 1);
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 1);
     rs64_settings_reset();
 }
 
 TEST(water_rows) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_WATER), "WATER") == 0, "the row is WATER");
     check(rs64_settings_values(RS64_SET_LOOK_WATER) == 3, "it has three values");
@@ -641,7 +644,7 @@ TEST(water_rows) {
 }
 
 TEST(glow_row) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_GLOW), "GLOW") == 0, "the row is GLOW");
     check(rs64_settings_values(RS64_SET_LOOK_GLOW) == 3, "it has three values");
@@ -657,7 +660,7 @@ TEST(glow_row) {
 }
 
 TEST(sun_shadows_row) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_SUN), "SUN SHADOWS") == 0, "the row is SUN SHADOWS");
     check(rs64_settings_values(RS64_SET_LOOK_SUN) == 3, "it has three values");
@@ -674,7 +677,7 @@ TEST(sun_shadows_row) {
 }
 
 TEST(sky_row) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_SKY), "SKY") == 0, "the row is SKY");
     check(rs64_settings_values(RS64_SET_LOOK_SKY) == 2, "it has two values");
@@ -690,7 +693,7 @@ TEST(sky_row) {
 }
 
 TEST(terrain_row) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_LAND), "TERRAIN") == 0, "the row is TERRAIN");
     check(rs64_settings_values(RS64_SET_LOOK_LAND) == 2, "it has two values");
@@ -706,7 +709,7 @@ TEST(terrain_row) {
 }
 
 TEST(new_buildings_row) {
-    char text[2048];
+    char text[4096];
     rs64_settings_reset();
     check(strcmp(rs64_settings_label(RS64_SET_LOOK_BUILDINGS), "NEW BUILDINGS") == 0, "the row is NEW BUILDINGS");
     check(rs64_settings_values(RS64_SET_LOOK_BUILDINGS) == 2, "it is off or on");
@@ -723,6 +726,37 @@ TEST(new_buildings_row) {
     rs64_settings_reset();
 }
 
+TEST(new_ships_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_SHIPS), "NEW SHIPS") == 0, "the row is NEW SHIPS");
+    check(rs64_settings_values(RS64_SET_LOOK_SHIPS) == 2, "it is off or on");
+    check(strcmp(rs64_settings_value_label(RS64_SET_LOOK_SHIPS, 1), "ON") == 0, "ON label");
+    check(rs64_look_value(RS64_SET_LOOK_SHIPS) == 0, "N64 keeps the original ships");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_SHIPS) == 1, "REMASTER uses the new ones");
+    rs64_look_set(RS64_SET_LOOK_SHIPS, 0);
+    check(rs64_settings_get(RS64_SET_LOOK) == RS64_LOOK_CUSTOM && rs64_look_value(RS64_SET_LOOK_SHIPS) == 0,
+          "turning it off sets CUSTOM");
+    rs64_look_set(RS64_SET_LOOK_SHIPS, 1);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_ships=on\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(ship_detail_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_SHIP_DETAIL), "SHIP DETAIL") == 0, "the row is SHIP DETAIL");
+    check(rs64_settings_get(RS64_SET_SHIP_DETAIL) == RS64_SHIPS_HIGH, "it starts at HIGH");
+    check(strcmp(rs64_settings_value_label(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW), "LOW") == 0, "LOW label");
+    check(rs64_settings_values(RS64_SET_SHIP_DETAIL) == 2, "HIGH and LOW only");
+    rs64_settings_set(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW);
+    saved_text(text, sizeof text);
+    check(strstr(text, "ship_detail=low\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_defaults_to_on) {
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "the logo starts ON");
@@ -732,8 +766,24 @@ TEST(bottom_logo_defaults_to_on) {
     check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF), "OFF") == 0, "OFF label");
 }
 
+TEST(performance_page_values) {
+    char text[4096];
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "the performance page starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_PERFORMANCE_PAGE), "PERFORMANCE PAGE") == 0, "its name");
+    check(load_text("performance_page=off\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_OFF,
+          "performance_page=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "performance_page=off\n") != NULL, "it is saved by name");
+    check(load_text("medal_page=on\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON,
+          "an older file means ON");
+    rs64_look_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "it is not a look effect");
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_file_values) {
-    char text[2048];
+    char text[4096];
     check(load_text("bottom_logo=off\n") == 1 && rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_OFF,
           "bottom_logo=off loads");
     saved_text(text, sizeof text);
@@ -752,7 +802,7 @@ TEST(an_older_file_keeps_everything_and_gains_the_logo_on) {
         "look_glow=soft\n", "look_hdr=off\n", "look_grading=on\n", "look_fog=off\n", "bind_z=pad_x\n", "invert_y=on\n",
     };
     char file[1024] = "";
-    char text[2048];
+    char text[4096];
     size_t i;
 
     for (i = 0; i < sizeof older / sizeof older[0]; i++) {
@@ -792,7 +842,7 @@ TEST(the_bottom_logo_is_not_part_of_the_preset) {
 }
 
 static void check_toggle(int preset, int other) {
-    char text[2048];
+    char text[4096];
     char line[32];
 
     rs64_settings_reset();
@@ -840,7 +890,7 @@ TEST(the_preset_row_steps_from_what_is_shown) {
 
 TEST(an_older_file_that_uses_y_keeps_it) {
     static const char *const binds = "bind_a=pad_y\nbind_b=pad_b\n";
-    char text[2048];
+    char text[4096];
 
     check(load_text("bind_a=pad_x\n") == 1 && rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_Y,
           "a file without the binding means Y");

@@ -9,7 +9,8 @@
 
 static const char whole[] =
     "{\"level\":4,\"RELIEF\":0.5,\"STEEP\":1.5,\"HOLLOW\":0.25,\"BUMPS\":0.75,\"GRAIN\":0.125,\"GRAIN_SIZE\":2,"
-    "\"MOTTLE\":0.375,\"BRIGHTNESS\":1.25,\"CONTRAST\":1.125,\"SATURATION\":0.875,\"TINT\":[1,0.5,0.25]}";
+    "\"MOTTLE\":0.375,\"BRIGHTNESS\":1.25,\"CONTRAST\":1.125,\"SATURATION\":0.875,\"TINT\":[1,0.5,0.25],"
+    "\"BROAD\":0.5,\"ROCK\":0.75,\"RIPPLES\":0.25,\"SHINE\":1.5,\"SPARKLE\":0.125,\"HEAT\":2,\"ROUND\":0.625,\"CLIFFS\":0.875}";
 
 TEST(every_level_starts_from_the_same_relief_and_a_neutral_colour) {
     int level;
@@ -22,15 +23,20 @@ TEST(every_level_starts_from_the_same_relief_and_a_neutral_colour) {
     check(rs64_land_look(99) == rs64_land_look(19), "an unknown level gets the usual look");
 }
 
-TEST(dark_and_snowy_levels_get_less_grain) {
-    static const u8 dark[] = {2, 7, 17};
-    static const u8 snow[] = {11, 14, 18};
-    int i;
+TEST(nonnah_keeps_the_look_it_had) {
+    const Rs64LandLook *l = rs64_land_look(2);
 
-    for (i = 0; i < 3; i++) {
-        checkf(rs64_land_look(dark[i])->grain == 0.335f, "level %d has half", dark[i]);
-        checkf(rs64_land_look(snow[i])->grain == 0.1675f, "level %d has a quarter", snow[i]);
-        checkf(rs64_land_look(snow[i])->relief == 0.88f, "level %d keeps its relief", snow[i]);
+    check(l->relief == 0.88f && l->grain == 0.335f && l->bumps == 0.35f, "the usual relief and half the grain");
+    check(l->round == 0 && l->cliffs == 0 && l->rock == 0 && l->broad == 0, "none of the new effects");
+}
+
+TEST(every_other_level_has_its_own_look) {
+    int level;
+
+    for (level = 0; level <= 20; level++) {
+        if (level != 2 && level != 10 && level != 19) {
+            checkf(rs64_land_look(level) != rs64_land_look(19), "level %d has its own", level);
+        }
     }
 }
 
@@ -42,6 +48,8 @@ TEST(a_whole_settings_text_is_read) {
     check(l.grain == 0.125f && l.grain_size == 2 && l.mottle == 0.375f, "grain");
     check(l.brightness == 1.25f && l.contrast == 1.125f && l.saturation == 0.875f, "colour");
     check(l.tint[0] == 1 && l.tint[1] == 0.5f && l.tint[2] == 0.25f, "tint");
+    check(l.broad == 0.5f && l.rock == 0.75f && l.ripples == 0.25f && l.shine == 1.5f, "effects");
+    check(l.sparkle == 0.125f && l.heat == 2 && l.round == 0.625f && l.cliffs == 0.875f, "more effects and the hills");
 }
 
 TEST(a_missing_or_broken_setting_is_refused) {

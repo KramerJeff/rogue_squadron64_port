@@ -78,13 +78,13 @@ static int jni_failed(JNIEnv *env) {
     return 0;
 }
 
-int rs64_android_battery(int *milliamps, int *millivolts, int *plugged) {
+int rs64_android_battery(Rs64Battery *out) {
     JNIEnv *env = SDL_AndroidGetJNIEnv();
     jobject activity = env != NULL ? (jobject)SDL_AndroidGetActivity() : NULL;
     jintArray values = NULL;
     jmethodID method;
     jclass cls;
-    jint got[3];
+    jint got[5];
     int ok = 0;
 
     if (activity == NULL) {
@@ -95,11 +95,13 @@ int rs64_android_battery(int *milliamps, int *millivolts, int *plugged) {
     if (!jni_failed(env) && method != NULL) {
         values = (jintArray)(*env)->CallObjectMethod(env, activity, method);
     }
-    if (!jni_failed(env) && values != NULL && (*env)->GetArrayLength(env, values) == 3) {
-        (*env)->GetIntArrayRegion(env, values, 0, 3, got);
-        *milliamps = got[0];
-        *millivolts = got[1];
-        *plugged = got[2];
+    if (!jni_failed(env) && values != NULL && (*env)->GetArrayLength(env, values) == 5) {
+        (*env)->GetIntArrayRegion(env, values, 0, 5, got);
+        out->milliamps = got[0];
+        out->millivolts = got[1];
+        out->plugged = got[2];
+        out->percent = got[3];
+        out->charge_mah = got[4];
         ok = 1;
     }
     if (values != NULL) {

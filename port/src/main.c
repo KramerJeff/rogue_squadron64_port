@@ -160,8 +160,13 @@ static void *exit_later(void *unused) {
     return NULL;
 }
 
+void (*rs64_milestone_hook)(const char *name);
+
 void rs64_milestone(const char *name) {
     pthread_t t;
+    if (rs64_milestone_hook != NULL) {
+        rs64_milestone_hook(name);
+    }
     printf("milestone: %s\n", name);
     fflush(stdout);
 #ifndef __ANDROID__
@@ -228,7 +233,9 @@ static void open_hd_pack(const char *cli, const char *save_dir) {
     int ok;
 
     if (!rs64_hd_find(cli, getenv("RS64_HD_PACK"), save_dir, path, sizeof(path))) {
-        fprintf(stderr, "hd_pack: none found\n");
+        if (!rs64_hd_pack_wide_art_only()) {
+            fprintf(stderr, "hd_pack: none found\n");
+        }
         return;
     }
     if (stat(path, &st) != 0) {
@@ -466,10 +473,10 @@ int rs64_main(int argc, char **argv) {
     if (hd_pack != NULL) {
         rs64_settings_override(RS64_SET_HD_TEXTURES, 1);
     }
-    if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
-        open_hd_pack(hd_pack, save_dir);
-    }
+    rs64_hd_pack_set_wide_art_only(!rs64_settings_get(RS64_SET_HD_TEXTURES));
+    open_hd_pack(hd_pack, save_dir);
     rs64_perf_log_scene = rs64_perf_scene_read;
+    rs64_panel_frames = rs64_vi_swap_count;
     rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
     rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
     fprintf(stderr, "settings: look %s\n", rs64_settings_value_label(RS64_SET_LOOK, rs64_settings_get(RS64_SET_LOOK)));

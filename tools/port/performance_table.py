@@ -20,6 +20,7 @@ class Part:
         self.settings = settings
         self.frames = []
         self.watts = []
+        self.device = []
 
     def seconds(self):
         return sum(f["frame_us"] for f in self.frames) / 1e6
@@ -32,6 +33,7 @@ def pairs(text):
 def read(path, activity):
     parts = {}
     columns = []
+    device_columns = []
     settings = {}
     scene = {}
     with open(path, errors="replace") as f:
@@ -41,16 +43,20 @@ def read(path, activity):
             kind, _, rest = text.rstrip("\n").partition(" ")
             if kind == "columns":
                 columns = rest.split()
+            elif kind == "device_columns":
+                device_columns = rest.split()
             elif kind == "s":
                 settings = pairs(rest)
             elif kind == "v":
                 scene = pairs(rest)
-            elif kind in "fb" and activity in ("any", scene.get("activity")):
+            elif kind in ("f", "b", "d") and activity in ("any", scene.get("activity")):
                 key = (scene.get("level"), tuple(sorted(settings.items())))
                 part = parts.setdefault(key, Part(scene.get("level", "-1"), settings))
                 values = rest.split()
                 if kind == "b" and len(values) == 3 and values[2] == "0":
                     part.watts.append(abs(int(values[0])) * int(values[1]) / 1e6)
+                elif kind == "d" and len(values) == len(device_columns) and text.endswith("\n"):
+                    part.device.append({c: int(v) for c, v in zip(device_columns, values) if WHOLE.match(v)})
                 elif kind == "f" and len(values) == len(columns) and text.endswith("\n"):
                     frame = {c: int(v) for c, v in zip(columns, values) if WHOLE.match(v)}
                     if frame["frame_us"] < AWAY_US:
@@ -83,6 +89,14 @@ def mean(ordered, scale, digits):
     return f"{sum(ordered) / len(ordered) / scale:.{digits}f}" if ordered else "-"
 
 
+def device(part, column):
+    return [d[column] for d in part.device if column in d]
+
+
+def most(numbers, scale, digits):
+    return f"{max(numbers) / scale:.{digits}f}" if numbers else "-"
+
+
 def slow_seconds(part):
     slow = 0
     whole = 0
@@ -113,6 +127,11 @@ def table(parts, labels):
     for title, share in (("Graphics chip ms, middle", 0.5), ("Graphics chip ms, slowest 1%", 0.99)):
         rows.append((title, [ms(values(p, "gpu_us"), share) for p in parts]))
     rows.append(("Power W", [mean(p.watts, 1, 1) for p in parts]))
+    if any(p.device for p in parts):
+        rows.append(("Graphics chip load %", [mean(device(p, "gpu_load"), 1, 0) for p in parts]))
+        rows.append(("Hottest processor C", [most(device(p, "temp_tenths"), 10, 1) for p in parts]))
+        rows.append(("Most memory MB", [most(device(p, "app_mb"), 1, 0) for p in parts]))
+        rows.append(("Most graphics memory MB", [most(device(p, "gpu_mb"), 1, 0) for p in parts]))
     for column, title in STAGES:
         rows.append((title, [mean(values(p, column), 1000, 1) for p in parts]))
     for column, title in CORES:

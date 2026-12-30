@@ -158,6 +158,7 @@ static pthread_mutex_t mount_lock = PTHREAD_MUTEX_INITIALIZER;
 static Snapshot *current;
 static PackFile *files;
 static u32 last_gen;
+static int wide_art_only;
 static u32 file_reads;
 static u64 drawn[DRAWN_SLOTS];
 static u32 drawn_count;
@@ -533,6 +534,14 @@ void rs64_hd_pack_close(void) {
 
 int rs64_hd_pack_is_open(void) {
     return snapshot() != NULL;
+}
+
+void rs64_hd_pack_set_wide_art_only(int on) {
+    __atomic_store_n(&wide_art_only, on, __ATOMIC_RELAXED);
+}
+
+int rs64_hd_pack_wide_art_only(void) {
+    return __atomic_load_n(&wide_art_only, __ATOMIC_RELAXED);
 }
 
 u32 rs64_hd_pack_entry_count(void) {

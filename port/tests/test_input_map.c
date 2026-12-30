@@ -350,7 +350,7 @@ static int tap_page(u32 buttons, u32 keys) {
 
 TEST(page_button_switches_the_bottom_page) {
     rs64_controls_reset();
-    rs64_bottom_page_allow(1);
+    rs64_bottom_page_allow(1, 1);
     check(tap_page(RS64_PAD_RB, 0), "RB switches the page once");
     check(tap_page(0, RS64_KEY_TAB), "Tab switches it back");
     check(!tap_page(0, RS64_KEY_TAB | RS64_KEY_ALT), "Alt+Tab leaves the page alone");
@@ -370,7 +370,7 @@ TEST(letting_go_of_alt_first_does_not_switch) {
     RS64InputState in;
     int before;
     rs64_controls_reset();
-    rs64_bottom_page_allow(1);
+    rs64_bottom_page_allow(1, 1);
     memset(&in, 0, sizeof(in));
     map(&in);
     before = rs64_bottom_page();
@@ -387,7 +387,7 @@ TEST(page_button_is_swallowed_by_the_panel) {
     RS64InputState in;
     int before;
     rs64_controls_reset();
-    rs64_bottom_page_allow(1);
+    rs64_bottom_page_allow(1, 1);
     memset(&in, 0, sizeof(in));
     map(&in);
     before = rs64_bottom_page();
@@ -450,9 +450,10 @@ TEST(look_button_is_swallowed_by_the_panel) {
     map(&in);
     check(rs64_panel_open(), "the panel is open");
     check(!tap_look(RS64_PAD_Y), "Y does nothing with the panel open");
-    if (rs64_panel_page() != RS64_PANEL_PAGE_CONTROLS) {
+    while (rs64_panel_page() != RS64_PANEL_CONTROLS) {
         tap_look(RS64_PAD_RB);
     }
+    tap_look(RS64_PAD_DPAD_DOWN);
     tap_look(RS64_PAD_A);
     check(rs64_panel_capturing(), "the first row waits for a button");
     check(!tap_look(RS64_PAD_Y), "Y is only the new binding");

@@ -1,0 +1,233 @@
+# The full trailer. Lengths follow the main theme, so keep a shot's length when you swap what is in it.
+music: main theme
+music start: 17.07
+
+shot: opening
+  level: Gerrard V
+  cutscene: yes
+  skip: 7.8
+  seconds: 7.18
+  compare: reveal
+  old: n64
+  before: 1998
+  title: ROGUE SQUADRON 64 | THE NATIVE PORT
+
+shot: original code
+  demo: 5
+  skip: 4.7
+  seconds: 3
+  caption: THE ORIGINAL GAME CODE | Recovered as C, compiled natively. No emulator.
+
+shot: x-wing
+  level: Chandrila
+  ship: X-wing
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: X-WING
+
+shot: snowspeeder
+  level: Chandrila
+  ship: Snowspeeder
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: SNOWSPEEDER
+
+shot: y-wing
+  level: Chandrila
+  ship: Y-wing
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: Y-WING
+
+shot: a-wing
+  level: Chandrila
+  ship: A-wing
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: A-WING
+
+shot: v-wing
+  level: Chandrila
+  ship: V-wing
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: V-WING
+
+shot: falcon
+  level: Chandrila
+  ship: Millennium Falcon
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: MILLENNIUM FALCON
+  crop: 90
+
+shot: tie fighter
+  level: Taloraan
+  camera: circle around the TIE Fighter, turn -5 to 28, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: TIE FIGHTER
+
+shot: tie interceptor
+  level: Chandrila
+  ship: TIE Interceptor
+  camera: circle, turn -5 to 28, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: TIE INTERCEPTOR
+
+shot: tie bomber
+  level: Chandrila
+  camera: circle around the TIE Bomber, turn -5 to 28, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: TIE BOMBER
+
+shot: skyhopper
+  level: Chandrila
+  ship: T-16 Skyhopper
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: T-16 SKYHOPPER
+
+shot: naboo starfighter
+  level: Chandrila
+  ship: Naboo Starfighter
+  camera: circle, turn 25 to 60, tilt -19 to -16
+  skip: 1.2
+  seconds: 1.55
+  compare: side by side
+  old: ships old
+  labels: 1998 MODEL | NEW MODEL
+  name: NABOO STARFIGHTER
+
+shot: buildings
+  level: Corellia
+  cutscene: yes
+  skip: 13.7
+  seconds: 2.25
+  compare: wipe
+  old: n64, widescreen 16:9
+  labels: NINTENDO 64 LOOK | THE PORT
+  caption: NEW BUILDINGS | Corellia, then and now
+
+shot: skies
+  level: Construction Yards
+  cutscene: yes
+  skip: 6.5
+  seconds: 2
+  compare: wipe
+  old: n64, widescreen 16:9
+  labels: NINTENDO 64 LOOK | THE PORT
+  caption: NEW SKIES, LIGHT AND SHADOW
+
+shot: water
+  level: Calamari
+  ship: V-wing
+  camera: fly past
+  skip: 1.8
+  seconds: 2.5
+  compare: wipe
+  old: n64, widescreen 16:9
+  labels: NINTENDO 64 LOOK | THE PORT
+  caption: NEW WATER
+
+shot: water low
+  level: Calamari
+  ship: V-wing
+  camera: follow, turn 205 to 150, tilt -9 to -14, distance 2.3
+  skip: 1.6
+  seconds: 1.8
+  caption: same
+
+shot: hoth
+  level: Hoth
+  ship: Snowspeeder
+  flight: hoth
+  skip: 1.2
+  seconds: 2.8
+  caption: WIDESCREEN. 60 FPS. | Full resolution, longer draw distance, HD textures
+
+shot: two screens
+  level: Gerrard V
+  ship: X-wing
+  flight: gerrard
+  skip: 1.6
+  seconds: 3.7
+  bottom screen: yes
+  caption: TWO SCREENS | On the AYN Thor. Radar, objectives, shields and weapons get a screen of their own.
+
+shot: nonnah
+  level: Nonnah
+  ship: Naboo Starfighter
+  camera: follow, distance 1.4
+  skip: 1.4
+  seconds: 2.31
+
+shot: beggars canyon
+  level: Beggar's Canyon
+  ship: T-16 Skyhopper
+  camera: follow, tilt -9 to -4, distance 1.27
+  skip: 1.4
+  seconds: 2.4
+
+shot: barkhesh
+  level: Barkhesh
+  ship: A-wing
+  camera: follow, tilt -12 to -5, distance 1.45
+  skip: 1.4
+  seconds: 2.19
+
+shot: sullust
+  level: Sullust
+  ship: Millennium Falcon
+  camera: follow, turn 215 to 140, tilt -14 to -8
+  skip: 1.4
+  seconds: 2.6
+
+shot: end
+  level: Construction Yards
+  cutscene: yes
+  skip: 1.2
+  seconds: 6.6
+  sound: no
+  card: ROGUE SQUADRON 64 | THE NATIVE PORT | ANDROID (AYN THOR)   -   LINUX   -   WINDOWS
+  note: Bring your own ROM. A fan project with no connection to Lucasfilm, Factor 5 or Nintendo.
+  note: Pilot figures changed from "Star Wars X-wing Rebel Flight Suit (rigged)" by tegnemaskin on Sketchfab, CC BY 4.0.

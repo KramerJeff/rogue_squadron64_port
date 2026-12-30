@@ -83,6 +83,10 @@ int rs64_widescreen_original_art(void) {
     return display_is_wide() && __atomic_load_n(&original_art, __ATOMIC_RELAXED);
 }
 
+int rs64_widescreen_wide_art(void) {
+    return display_is_wide() && !__atomic_load_n(&original_art, __ATOMIC_RELAXED);
+}
+
 static float visible_scale(void) {
     float lines;
     float scale;

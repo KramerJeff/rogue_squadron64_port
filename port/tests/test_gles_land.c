@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -171,7 +172,7 @@ TEST(level_ground_gets_grain_and_keeps_its_brightness) {
     checkf(mean(pixels, -1, 1) > 118 && mean(pixels, -1, 1) < 138, "its brightness stays: %f", mean(pixels, -1, 1));
 }
 
-TEST(a_snowy_level_has_less_grain_and_the_same_relief) {
+TEST(a_dark_level_has_less_grain_and_the_same_relief) {
     int full;
     float slope;
 
@@ -179,11 +180,11 @@ TEST(a_snowy_level_has_less_grain_and_the_same_relief) {
     scene();
     render(pixels, 1);
     full = varied(pixels);
-    level = 18;
+    level = 2;
     ground(0);
     scene();
     render(pixels, 1);
-    checkf(varied(pixels) > 2 && varied(pixels) * 2 < full, "grain %d, was %d", varied(pixels), full);
+    checkf(varied(pixels) > 2 && varied(pixels) * 4 < full * 3, "grain %d, was %d", varied(pixels), full);
     ground(12);
     scene();
     render(pixels, 1);
@@ -266,6 +267,7 @@ static Rs64LandLook plain_look(void) {
     Rs64LandLook l = *rs64_land_look(19);
 
     l.relief = l.hollow = l.bumps = l.grain = l.mottle = 0;
+    l.broad = l.rock = l.ripples = l.shine = l.sparkle = l.heat = l.cliffs = 0;
     l.brightness = l.contrast = l.saturation = 1;
     l.tint[0] = l.tint[1] = l.tint[2] = 1;
     return l;
@@ -325,6 +327,107 @@ TEST(contrast_spreads_light_and_dark_ground) {
     paint(0xFF404040);
     render_look(&l);
     checkf(light > 140 && middle(0) < 28, "light %d (was 128), dark %d (was 32)", light, middle(0));
+    paint(0xFFFFFFFF);
+}
+
+static int effect(size_t field, u32 colour) {
+    Rs64LandLook l = plain_look();
+
+    paint(colour);
+    render_look(&l);
+    memcpy(plain, pixels, sizeof(plain));
+    *(float *)((char *)&l + field) = 1;
+    render_look(&l);
+    paint(0xFFFFFFFF);
+    return memcmp(plain, pixels, sizeof(plain)) != 0;
+}
+
+TEST(each_effect_shows_on_level_ground_only_where_it_belongs) {
+    check(effect(offsetof(Rs64LandLook, broad), 0xFFFFFFFF), "broad patches");
+    check(effect(offsetof(Rs64LandLook, ripples), 0xFFFFFFFF), "ripples");
+    check(effect(offsetof(Rs64LandLook, shine), 0xFFFFFFFF), "shine");
+    check(!effect(offsetof(Rs64LandLook, rock), 0xFFFFFFFF), "no rock layers on level ground");
+    check(!effect(offsetof(Rs64LandLook, cliffs), 0xFFFFFFFF), "no cliff picture on level ground");
+    check(!effect(offsetof(Rs64LandLook, heat), 0xFFFFFFFF), "grey ground is not hot");
+    check(!effect(offsetof(Rs64LandLook, heat), 0xFF804020), "nor is blue");
+    check(effect(offsetof(Rs64LandLook, heat), 0xFF1010FF), "red lava is");
+}
+
+TEST(hot_lava_turns_from_red_towards_yellow) {
+    Rs64LandLook l = plain_look();
+    int green;
+
+    paint(0xFF1010FF);
+    render_look(&l);
+    green = middle(1);
+    l.heat = 1;
+    render_look(&l);
+    checkf(middle(1) > green + 15 && middle(0) >= 126, "red %d, green %d (was %d)", middle(0), middle(1), green);
+    paint(0xFFFFFFFF);
+}
+
+TEST(cliffs_get_rock_layers_across_them) {
+    Rs64LandLook l = plain_look();
+
+    ground(60);
+    rs64_land_look_override = &l;
+    scene();
+    frame.sun.world[0] = 0;
+    frame.sun.world[2] = 2;
+    frame.sun.world[5] = 2;
+    frame.sun.world[6] = 0;
+    frame.sun.world[12] = 4.25f;
+    render(plain, 1);
+    l.rock = 1;
+    render(pixels, 1);
+    rs64_land_look_override = NULL;
+    check(memcmp(plain, pixels, sizeof(plain)) != 0, "the cliff changes");
+}
+
+static int turns_up_the_wall(void) {
+    int turns = 0;
+    int way = 0;
+    int y;
+
+    for (y = 34; y < SIZE - 32; y++) {
+        int d = pixels[(y * SIZE + SIZE / 2) * 4] - pixels[((y - 1) * SIZE + SIZE / 2) * 4];
+        if (d != 0) {
+            turns += way * d < 0;
+            way = d < 0 ? -1 : 1;
+        }
+    }
+    return turns;
+}
+
+TEST(a_cliffs_picture_is_not_smeared_down_it) {
+    Rs64LandLook l = plain_look();
+    int smeared;
+    int i;
+
+    ground(60);
+    for (i = 0; i < 64 * 64; i++) {
+        texels[i] = i / 64 % 4 < 2 ? 0xFF404040 : 0xFFC0C0C0;
+    }
+    textures[0].key++;
+    rs64_land_look_override = &l;
+    scene();
+    for (i = 6; i < 12; i++) {
+        vertices[i].t = vertices[i].t > 0 ? 34 * 32 : 26 * 32;
+    }
+    frame.sun.world[0] = 0;
+    frame.sun.world[2] = 2;
+    frame.sun.world[4] = 0.25f;
+    frame.sun.world[5] = 2;
+    frame.sun.world[6] = 0;
+    frame.sun.world[12] = 4.5f;
+    render(pixels, 1);
+    smeared = turns_up_the_wall();
+    l.cliffs = 1;
+    rs64_gles_set_sharp_textures(1);
+    render(pixels, 1);
+    rs64_gles_set_sharp_textures(0);
+    rs64_land_look_override = NULL;
+    checkf(turns_up_the_wall() > smeared + 3, "%d bands up the cliff, was %d", turns_up_the_wall(), smeared);
     paint(0xFFFFFFFF);
 }
 

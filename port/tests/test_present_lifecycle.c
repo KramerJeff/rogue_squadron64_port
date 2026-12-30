@@ -167,6 +167,9 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
     return 0;
 }
 
+void rs64_game_request_preview(void) {
+}
+
 void rs64_game_request_pause(int pause) {
 }
 

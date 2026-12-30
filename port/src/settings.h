@@ -8,6 +8,7 @@ typedef enum {
     RS64_SET_WIDESCREEN,
     RS64_SET_FRAME_RATE,
     RS64_SET_DRAW_DISTANCE,
+    RS64_SET_SHIP_DETAIL,
     RS64_SET_HD_TEXTURES,
     RS64_SET_FRAME_TIMES,
     RS64_SET_PERFORMANCE_LOG,
@@ -25,7 +26,9 @@ typedef enum {
     RS64_SET_LOOK_SKY,
     RS64_SET_LOOK_LAND,
     RS64_SET_LOOK_BUILDINGS,
+    RS64_SET_LOOK_SHIPS,
     RS64_SET_BOTTOM_LOGO,
+    RS64_SET_PERFORMANCE_PAGE,
     RS64_SET_COUNT
 } Rs64Setting;
 
@@ -35,6 +38,7 @@ enum { RS64_SS_OFF, RS64_SS_ON };
 enum { RS64_WIDE_OFF, RS64_WIDE_16_9, RS64_WIDE_FILL };
 enum { RS64_FPS_30, RS64_FPS_60 };
 enum { RS64_DIST_N64, RS64_DIST_FAR, RS64_DIST_MAX };
+enum { RS64_SHIPS_HIGH, RS64_SHIPS_LOW };
 enum { RS64_ART_WIDE, RS64_ART_ORIGINAL };
 enum { RS64_FILTER_N64, RS64_FILTER_SHARP };
 enum { RS64_MEDALS_ON, RS64_MEDALS_OFF };
@@ -46,10 +50,12 @@ enum { RS64_SUN_OFF, RS64_SUN_CRAFT, RS64_SUN_ALL };
 enum { RS64_SKY_N64, RS64_SKY_REAL };
 enum { RS64_LAND_N64, RS64_LAND_DETAIL };
 enum { RS64_LOGO_ON, RS64_LOGO_OFF };
+enum { RS64_PERF_PAGE_ON, RS64_PERF_PAGE_OFF };
 
 int rs64_settings_get(Rs64Setting s);
 void rs64_settings_set(Rs64Setting s, int value);
 void rs64_settings_override(Rs64Setting s, int value);
+int rs64_settings_stored(Rs64Setting s);
 int rs64_settings_startup(Rs64Setting s);
 int rs64_settings_values(Rs64Setting s);
 const char *rs64_settings_label(Rs64Setting s);
@@ -61,6 +67,7 @@ int rs64_look_value(Rs64Setting effect);
 void rs64_look_set(Rs64Setting effect, int value);
 void rs64_look_step(int dir);
 void rs64_look_toggle(void);
+void rs64_look_restore(void);
 unsigned rs64_settings_generation(void);
 void rs64_settings_reset(void);
 int rs64_settings_load(const char *path);

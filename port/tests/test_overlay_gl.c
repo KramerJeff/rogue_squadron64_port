@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/drawer.h"
 #include "../src/font.h"
 #include "../src/gles/gles.h"
 #include "../src/overlay.h"
@@ -122,35 +123,6 @@ static void tap(u32 buttons) {
     rs64_panel_input(&in);
 }
 
-static void check_panel(const char *what) {
-    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
-    int x, y, pw, ph, scale, sel, count, px, py;
-    int mismatches = 0;
-
-    check(rs64_panel_open(), "the panel is open");
-    draw(NULL);
-    read_screen();
-    rs64_panel_place(W, H, &x, &y, &pw, &ph);
-    scale = pw / RS64_PANEL_W;
-    count = rs64_panel_text(lines, &sel);
-    for (py = 0; py < ph; py++) {
-        for (px = 0; px < pw; px++) {
-            int cx = px / scale - RS64_PANEL_MARGIN;
-            int cy = py / scale - RS64_PANEL_MARGIN;
-            int line = cy >= 0 ? cy / (RS64_FONT_H + 2) : -1;
-            int lit = cx >= 0 && line >= 0 && line < count &&
-                      lit_in(lines[line], RS64_PANEL_COLUMNS, cx, cy % (RS64_FONT_H + 2));
-            const unsigned char *p = at(x + px, y + py);
-            int ok = !lit ? abs(p[0] - 11) <= 1 && abs(p[1] - 22) <= 1 && abs(p[2] - 33) <= 1
-                     : line == sel ? is(p, 255, 224, 64)
-                                   : is(p, 255, 255, 255);
-            mismatches += !ok;
-        }
-    }
-    printf("%s at %d,%d %dx%d, %d mismatched pixels\n", what, x, y, pw, ph, mismatches);
-    checkf(mismatches == 0, "%s shows its rows over a darkened picture, pixel for pixel", what);
-}
-
 static void write_screen(const char *path) {
     u8 *flipped = malloc((size_t)W * H * 4);
     int y;
@@ -161,54 +133,73 @@ static void write_screen(const char *path) {
     free(flipped);
 }
 
-TEST(settings_panel_blends_over_the_picture) {
+static void shot(const char *path) {
+    draw(NULL);
+    read_screen();
+    check(glGetError() == GL_NO_ERROR, "no GL error");
+    write_screen(path);
+}
+
+static int near(const unsigned char *p, int r, int g, int b) {
+    return abs(p[0] - r) <= 2 && abs(p[1] - g) <= 2 && abs(p[2] - b) <= 2;
+}
+
+static int lit_pixels(int x0, int y0, int x1, int y1) {
+    int n = 0;
+    int x, y;
+    for (y = y0; y < y1; y++) {
+        for (x = x0; x < x1; x++) {
+            n += at(x, y)[0] > 200;
+        }
+    }
+    return n;
+}
+
+TEST(drawer_covers_the_left_and_leaves_the_game) {
+    int w = rs64_drawer_width(W, H);
+    int x, y;
+    int outside = 0;
+
+    rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);
+    rs64_panel_set_hidden(RS64_SET_LOOK_FOG, 1);
     tap(RS64_PAD_BACK);
-    rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 1);
-    rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_FILL);
-    rs64_settings_set(RS64_SET_HD_TEXTURES, 1);
-    rs64_settings_set(RS64_SET_MENU_ART, RS64_ART_ORIGINAL);
-    rs64_settings_set(RS64_SET_TEXTURE_FILTER, RS64_FILTER_SHARP);
-    tap(RS64_PAD_DPAD_UP);
-    check(rs64_panel_selected() == RS64_SET_MEDAL_PAGE, "MEDAL PAGE is the last row of GRAPHICS");
-    check_panel("GRAPHICS page");
-    write_screen("panel_graphics.png");
+    tap(RS64_PAD_DPAD_RIGHT);
+    shot("drawer_picture.png");
+    check(near(at(2, 2), 240, 180, 28), "the selected profile row is amber");
+    check(near(at(w - 3, H / 2), 26, 38, 51), "the back is slate over the picture");
+    check(lit_pixels(30, 210, w - 30, 260) > 100, "the first row has text");
+    for (y = 0; y < H; y++) {
+        for (x = w; x < W; x++) {
+            outside += !is(at(x, y), 51, 102, 153);
+        }
+    }
+    check(outside == 0, "the game shows to the right of it");
     tap(RS64_PAD_DPAD_DOWN);
-    rs64_settings_reset();
-    rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 0);
-    check_panel("settings panel");
+    draw(NULL);
+    read_screen();
+    check(near(at(2, 2), 36, 51, 64), "the profile row goes dark");
+    check(near(at(20, 210), 240, 180, 28), "and the first row turns amber");
     tap(RS64_PAD_BACK);
 }
 
-TEST(controls_page_pixel_for_pixel) {
+TEST(every_page_and_step_is_drawn) {
+    static const char *const files[] = {"drawer_picture.png", "drawer_performance.png", "drawer_look.png",
+                                        "drawer_controls.png", "drawer_second_screen.png"};
+    int i;
     tap(RS64_PAD_BACK);
-    tap(RS64_PAD_RB);
-    check(rs64_panel_page() == RS64_PANEL_PAGE_CONTROLS, "the page is CONTROLS");
-    check_panel("CONTROLS page");
-    write_screen("panel_controls.png");
-    tap(RS64_PAD_LB);
-    tap(RS64_PAD_BACK);
-}
-
-TEST(look_page_pixel_for_pixel) {
-    char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1];
-    int s;
-    for (s = RS64_SET_LOOK + 1; s < RS64_SET_BOTTOM_LOGO; s++) {
-        rs64_panel_set_hidden((Rs64Setting)s, 1);
+    for (i = 1; i < RS64_PANEL_PAGES; i++) {
+        tap(RS64_PAD_RB);
+        tap(RS64_PAD_DPAD_DOWN);
+        shot(files[i]);
     }
+    tap(RS64_PAD_DPAD_RIGHT);
+    shot("drawer_copied.png");
+    tap(RS64_PAD_X);
+    shot("drawer_menu.png");
+    tap(RS64_PAD_DPAD_DOWN);
+    tap(RS64_PAD_A);
+    shot("drawer_rename.png");
     tap(RS64_PAD_BACK);
-    tap(RS64_PAD_RB);
-    tap(RS64_PAD_RB);
-    rs64_panel_lines(lines);
-    check(strcmp(lines[2], "  NO REMASTER EFFECTS YET") == 0, "the page is LOOK, with its note");
-    check(strcmp(lines[3], "  BOTTOM LOGO               ON") == 0, "and the logo's row under it");
-    check_panel("LOOK page");
-    write_screen("panel_look.png");
-    tap(RS64_PAD_LB);
-    tap(RS64_PAD_LB);
-    tap(RS64_PAD_BACK);
-    for (s = RS64_SET_LOOK + 1; s < RS64_SET_BOTTOM_LOGO; s++) {
-        rs64_panel_set_hidden((Rs64Setting)s, 0);
-    }
 }
 
 TEST(overlay_and_panel_cost_few_draws_and_no_uploads) {

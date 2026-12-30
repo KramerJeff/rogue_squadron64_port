@@ -6,6 +6,7 @@
 #include <PR/mbi.h>
 
 #include "../src/gfx/gfx.h"
+#include "../src/gfx/ground.h"
 #include "../src/sun.h"
 
 #define RS64_TEST_OWN_MAIN
@@ -207,6 +208,93 @@ TEST(another_camera_takes_no_shadows) {
     check(!frame.draws[2].sunlit, "the HUD takes none");
     check(frame.draws[3].sunlit, "the same camera again does");
     check(frame.cast_vertex_count == 3, "and only it casts");
+}
+
+static s8 hills[25];
+static float ground_round;
+
+static int hill(float x, float z, float eye_x, float eye_z, Rs64GfxGround *g) {
+    int i;
+    for (i = 0; i < 49; i++) {
+        int column = i % 7 < 1 ? 0 : i % 7 > 5 ? 4 : i % 7 - 1;
+        int row = i / 7 < 1 ? 0 : i / 7 > 5 ? 4 : i / 7 - 1;
+        g->around[i / 7][i % 7] = hills[row * 5 + column];
+    }
+    g->round = ground_round;
+    g->segments = g->edge[0] = g->edge[1] = g->edge[2] = g->edge[3] = 16;
+    return ground_round > 0;
+}
+
+static void ground_tile(int flat, int level) {
+    static const u32 flat_colour = 0x804020FF;
+    Gfx *p;
+    Gfx *list = begin(&p, lens);
+    s8 *heights = (s8 *)arena(6);
+    u8 *paint = arena(7);
+    u32 *g;
+    int i;
+
+    for (i = 0; i < 25; i++) {
+        heights[i] = hills[i] = (s8)(flat ? i % 5 : i % 5 == 2 ? -8 : 0);
+        if (i % 5 % (1 << level) == 0 && i / 5 % (1 << level) == 0) {
+            memcpy(paint + i * 4, "\x80\x40\x20\xff", 4);
+        }
+    }
+    sun(&p, RS64_SUN_ALL, 1);
+    matrix(&p, 2, object, G_MTX_LOAD);
+    gSPClearGeometryMode(p++, 0xFFFFFFFF);
+    g = (u32 *)p;
+    memset(g, 0, 40);
+    if (flat) {
+        g[0] = 0x05050200;
+        g[1] = g[2] = 4 << 4;
+        g[3] = g[4] = g[5] = g[6] = flat_colour;
+        g[9] = 512;
+    } else {
+        g[0] = 0x05050000 | level;
+        g[1] = level * 0x01010101;
+        g[2] = addr32(heights);
+        g[3] = addr32(paint);
+        g[4] = 25 << 16 | 100;
+        g[9] = 128 << level;
+    }
+    g[7] = 31 << 5 >> (flat ? 0 : 2 - level);
+    p += 5;
+    run(list, p);
+}
+
+TEST(ground_is_drawn_rounder_when_asked) {
+    Rs64GfxVertex corner;
+    float first[3];
+    float p[3];
+    u32 i;
+    int curved = 0;
+
+    rs64_gfx_ground = hill;
+    ground_round = 0;
+    ground_tile(0, 0);
+    check(frame.vertex_count == 96, "off, it is the usual tile");
+    corner = frame.vertices[0];
+    ground_round = 1;
+    ground_tile(0, 0);
+    checkf(frame.vertex_count == 16 * 16 * 6, "%u corners", (unsigned)frame.vertex_count);
+    check(memcmp(&corner, &frame.vertices[0], sizeof(corner)) == 0, "the first corner is the same");
+    world_of(&frame.vertices[0], first);
+    for (i = 0; i < frame.vertex_count; i++) {
+        world_of(&frame.vertices[i], p);
+        curved += fabsf((p[1] - first[1]) * 16 + 6.75f) < 0.02f;
+        checkf(frame.vertices[i].r == 0x80 && frame.vertices[i].g == 0x40, "its colour stays: %d %d", frame.vertices[i].r,
+               frame.vertices[i].g);
+    }
+    check(curved > 0, "a quarter of the way down the hill is higher than a straight side");
+    ground_tile(0, 1);
+    for (i = 0; i < frame.vertex_count; i++) {
+        check(frame.vertices[i].r == 0x80, "a middle tile has colours only at every other point");
+    }
+    ground_tile(1, 0);
+    checkf(frame.vertex_count == 16 * 16 * 6, "a far tile too: %u corners", (unsigned)frame.vertex_count);
+    checkf(frame.vertices[0].r == 0x80 && fabsf(frame.vertices[1].s - 31.0f / 16) < 0.01f, "with its picture: %f", frame.vertices[1].s);
+    rs64_gfx_ground = NULL;
 }
 
 int main(void) {

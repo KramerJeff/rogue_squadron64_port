@@ -1,3 +1,4 @@
 wait mission_start
 idle 20
 page
+page

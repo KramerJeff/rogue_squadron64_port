@@ -175,6 +175,7 @@ static void close_pack(void) {
     rs64_gfx_frame_reset(&frame);
     rs64_gfx_clear_texture_tags();
     rs64_hd_pack_close();
+    rs64_hd_pack_set_wide_art_only(0);
     rs64_gfx_texture_tags_enable(0);
     rs64_widescreen_set_original_art(0);
     rs64_widescreen_set_current(4.0f / 3.0f);
@@ -403,6 +404,53 @@ TEST(original_art_that_cannot_be_cut_still_has_no_sides) {
     draw_tile("title", 0, 0, 0, 1.0f);
     check_cut("side of one block", 4, 1024, PICTURE_W);
     close_pack();
+}
+
+static int pack_picture_without_hd(const char *key, u16 n64_w, u16 n64_h, float aspect, int original) {
+    int shown;
+
+    open_pack(key, n64_w, n64_h);
+    rs64_hd_pack_set_wide_art_only(1);
+    rs64_widescreen_set_current(aspect);
+    rs64_widescreen_set_original_art(original);
+    draw_tile("title", 0, 0, 0, 1.0f);
+    shown = is_pack_picture();
+    close_pack();
+    return shown;
+}
+
+TEST(wide_art_shows_with_hd_textures_off) {
+    const float wide = 16.0f / 9.0f;
+
+    check(pack_picture_without_hd("data/backdrop/title", 800, PICTURE_H, wide, 0), "wide art on a wide display shows");
+    check(!pack_picture_without_hd("data/backdrop/title", 800, PICTURE_H, wide, 1), "ORIGINAL keeps the game's picture");
+    check(!pack_picture_without_hd("data/backdrop/title", 800, PICTURE_H, 4.0f / 3.0f, 0),
+          "WIDESCREEN off keeps the game's picture");
+    check(!pack_picture_without_hd("data/backdrop/title", PICTURE_W, PICTURE_H, wide, 0),
+          "a sharper picture that is no wider stays off");
+}
+
+TEST(other_pack_textures_stay_off_with_hd_textures_off) {
+    int only;
+
+    for (only = 0; only < 2; only++) {
+        Gfx *list = (Gfx *)arena(1);
+        Gfx *p;
+
+        open_pack("data/level/tex/0001", TILE_W, TILE_H);
+        rs64_hd_pack_set_wide_art_only(only);
+        rs64_widescreen_set_current(16.0f / 9.0f);
+        p = load_tile(list + 1, "title", 0);
+        rs64_gfx_clear_texture_tags();
+        rs64_gfx_set_pending_asset_key("data/level/tex/0001");
+        rs64_gfx_commit_pending_asset_tag(addr32(arena(0)), TILE_W, TILE_H);
+        gDPTextureRectangle(p, 0, 0, TILE_W << 2, TILE_H << 2, G_TX_RENDERTILE, 0, 0, 1024, 1024);
+        p += 2;
+        gSPEndDisplayList(p++);
+        run(list);
+        check(is_pack_picture() == !only, only ? "off: the game's texture" : "on: the pack's texture");
+        close_pack();
+    }
 }
 
 TEST(original_art_in_the_wipe_matches_a_picture_with_no_wide_art) {

@@ -495,6 +495,30 @@ static void case_the_panel_goes_straight_back_to_flight(void) {
     exit(0);
 }
 
+static void case_a_preview_runs_without_sound(void) {
+    rs64_lifecycle_thread_create = no_thread;
+    rs64_rumble_sink = motor_sink;
+    rs64_rumble_set(1);
+    rs64_game_request_pause(1);
+    rs64_game_request_preview();
+    if (rs64_game_paused() || rs64_game_pause_requested()) {
+        fail("the preview did not start the game");
+    }
+    if (!rs64_audio_sink_paused() || motor_seen != 0) {
+        fail("the preview can be heard or felt");
+    }
+    rs64_game_request_pause(1);
+    if (!rs64_game_paused()) {
+        fail("the game did not stop after the preview");
+    }
+    rs64_game_request_preview();
+    rs64_game_request_pause(0);
+    if (rs64_game_paused() || rs64_audio_sink_paused() || motor_seen != 1) {
+        fail("going on from a preview left the sound or the motor off");
+    }
+    exit(0);
+}
+
 struct test_case {
     const char *name;
     void (*entry)(void);
@@ -516,6 +540,7 @@ static const struct test_case cases[] = {
     {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
     {"rumble_stops_while_paused", case_rumble_stops_while_paused, 0},
     {"hush_does_not_wait_for_the_game", case_hush_does_not_wait_for_the_game, 1},
+    {"a_preview_runs_without_sound", case_a_preview_runs_without_sound, 0},
     {"the_panel_goes_straight_back_to_flight", case_the_panel_goes_straight_back_to_flight, 0},
 };
 

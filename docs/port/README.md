@@ -17,7 +17,7 @@ This folder documents the port only. How the original game works (file formats, 
   results and back to the menus (desktop tests cover each). The Thor app runs the same code; what was checked on the
   device is in `thor_app.md`. A full play-through is still planned.
 - Sound, speech, saves, controller input with rebinding, rumble (Thor) and the attract demos work.
-- The Thor's bottom screen shows the radar, objectives, shields, lives and weapon, a medal page, and the game's logo
+- The Thor's bottom screen shows the radar, objectives, shields, lives and weapon, a performance page, a medal page, and the game's logo
   outside flight. On the desktop it is a second window.
 - Options beyond the N64's picture, each with an N64 setting to go back to: full-resolution rendering,
   anti-aliasing, supersampling, widescreen (16:9 and fill), 60 fps in flight, longer draw distance, a sharper texture
@@ -34,6 +34,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 |---|---|
 | Build it | [`building.md`](building.md) |
 | Run it, or look up an option | [`running.md`](running.md) |
+| Make a trailer | [`trailers.md`](trailers.md) |
 | Run or write tests | [`testing.md`](testing.md) |
 | Understand how it works | [`architecture.md`](architecture.md) |
 | Build or install the Android app | [`thor_app.md`](thor_app.md) |
@@ -63,6 +64,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`thor_app.md`](thor_app.md) | The Android app: building and installing it, what the Thor showed, and the owner's device checks |
 | [`terrain_tuner.md`](terrain_tuner.md) | The slider page for tuning each level's ground, and how its settings get into the game |
 | [`building_review.md`](building_review.md) | How to compare a level's new buildings with the originals and make its approval page |
+| [`trailers.md`](trailers.md) | Making trailers of the game from a text file, and saving your own flying for them |
 | [`thor_display_probe.md`](thor_display_probe.md) | What the probe app showed about the Thor's two displays |
 | [`bottom_screen_mockup.png`](bottom_screen_mockup.png), [`.html`](bottom_screen_mockup.html) | The owner-approved mockup the bottom screen's layout was built from |
 

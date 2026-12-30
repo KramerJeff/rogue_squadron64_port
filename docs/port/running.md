@@ -64,6 +64,8 @@ These are compiled out of Android builds.
 | `--screenshot-bottom <file.png>` | Write the 1240x1080 bottom screen at exit. Works with `--headless` too |
 | `--draw-distance <n64\|far\|max>` | Override the DRAW DISTANCE setting for the run |
 | `--screen <name>` | Debug: boot straight to one screen and hold it, firing milestone `screen_shown`. Names: `logo`, `logo_end`, `legal`, `title`, `menu`, `bridge`, `hangar`, `crawl`, `cutscene`, `results`, `credits`, `concert`, `ending` |
+| `--film <file>` | Debug: send every picture to a video program as the film file says, and exit when done. See [`trailers.md`](trailers.md#how-it-works) |
+| `--save-input <file>` | Debug: write what the pad does in a mission as an [input script](testing.md#input-scripts). Turns `--fixed-step` on |
 | `--paint-bars` | Debug: paint the widescreen side bars magenta instead of black |
 
 ### Exit codes
@@ -89,6 +91,7 @@ input scripts use the names.
 | `first_frame` | The first frame is drawn |
 | `save_loaded` | The save data has been read |
 | `title_screen` | The title has faded in |
+| `options`, `game_settings`, `sound_settings`, `controller_settings`, `biographies`, `elite_rogues` | That page under Options has faded in |
 | `account_select`, `name_entry`, `name_confirm` | The save-slot screens are ready for input |
 | `bridge`, `bridge_craft` | The bridge (level select) is ready; the craft prompt is ready |
 | `hangar`, `hangar_launch` | The hangar is ready; a craft was chosen and the hangar closes |
@@ -162,7 +165,7 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 
 **Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, LB is L, the right stick is the four
 C buttons, Start is Start, the D-pad is the N64 D-pad. RB switches the bottom screen's page. Select opens the settings
-panel. Y swaps between the N64 look and the remaster look. X is unbound.
+drawer. Y swaps between the N64 look and the remaster look. X is unbound.
 
 **Keyboard.**
 
@@ -175,12 +178,23 @@ panel. Y swaps between the N64 look and the remaster look. X is unbound.
 | S | R |
 | I, J, K, L | C up, left, down, right |
 | Enter | Start |
-| F3 | Settings panel |
+| F3 | Settings drawer |
 | Tab | Switch the bottom screen's page |
 
-**Settings panel.** Select or F3 opens it and pauses the game; Select, F3 or B closes it. LB and RB change page
-(GRAPHICS, CONTROLS, LOOK); up and down move; left, right or A change a value. Rebinding, the dead zone, the
-response curve and invert Y are on the CONTROLS page; the steps are in [`thor_app.md`](thor_app.md) ("Controls").
+**Settings drawer.** Select or F3 opens it and pauses the game, and so does ENHANCEMENTS in the game's Options and pause
+menus. In the drawer:
+
+| Pad | Keyboard | Does |
+|---|---|---|
+| Up, down | Arrow keys | Move |
+| Left, right, A | Arrow keys, X | Change the value, or the profile on the top row |
+| LB, RB | A, S | Change page |
+| X | Enter | Profile menu: copy, rename, delete |
+| B | C | Back, then close |
+| Select | F3 | Close |
+
+Rebinding, the dead zone, the response curve and invert Y are on the Controls page; the steps are in
+[`thor_app.md`](thor_app.md) ("Controls").
 The settings and their `settings.ini` keys are listed in [`architecture.md`](architecture.md#saves-and-settings).
 
 ## Saves and settings files
@@ -188,17 +202,18 @@ The settings and their `settings.ini` keys are listed in [`architecture.md`](arc
 With `--save-dir <dir>`:
 
 - `<dir>/eeprom.bin` is the game's save (512 bytes), written safely on each save.
-- `<dir>/settings.ini` holds the panel's settings and the controls, written when the panel closes after a change.
+- `<dir>/settings.ini` holds the settings, the profiles and the controls, written when the drawer closes after a change.
 - `<dir>/texture_packs/` is where an HD pack is looked for.
 
 Without `--save-dir` the save and settings live in memory for the run.
 
 ## HD texture packs
 
-A pack is used only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on for the run). It
-is looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
+A pack replaces the game's textures only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on
+for the run). With it off, only the pack's wide menu backdrops show, with WIDESCREEN on and MENU ART at WIDE. A pack is
+looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
 `<save-dir>/texture_packs`. A change to the setting takes effect at the next start. `rs64` prints
-`hd_pack: mounted <n> entries from <path>` or `hd_pack: none found`. The pack format and how to build one are in
+`hd_pack: mounted <n> entries from <path>` or, with HD TEXTURES on, `hd_pack: none found`. The pack format and how to build one are in
 [`hd_pack.md`](hd_pack.md).
 
 ## Useful runs

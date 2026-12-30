@@ -19,7 +19,7 @@ How the native port works, part by part, with the source files for each part. Fo
 - [Assets and byte order](#assets-and-byte-order)
 - [Input and controls](#input-and-controls)
 - [Saves and settings](#saves-and-settings)
-- [The settings panel and frame-time display](#the-settings-panel-and-frame-time-display)
+- [The settings drawer and frame-time display](#the-settings-drawer-and-frame-time-display)
 - [The bottom screen](#the-bottom-screen)
 - [Missions: test hooks, frame rate and draw distance](#missions-test-hooks-frame-rate-and-draw-distance)
 - [Pause, resume and the app lifecycle](#pause-resume-and-the-app-lifecycle)
@@ -76,8 +76,8 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Audio | `port/src/audio/` | The MusyX synth, the mixer that replaces the audio microcode, the output sink |
 | Asset converters | `port/src/assets/` | Turn big-endian ROM assets into what native game code can read |
 | Input | `port/src/input/`, `port/src/controls.c` | Pads, keyboard, the remap, input scripts |
-| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, medal page, logo |
-| Settings and panel | `port/src/settings.c`, `port/src/panel.c` | `settings.ini` and the in-game panel |
+| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, performance page, medal page, logo |
+| Settings and drawer | `port/src/settings.c`, `port/src/profiles.c`, `port/src/panel.c`, `port/src/drawer.c` | `settings.ini`, the profiles and the in-game settings drawer |
 | Hand-written routines | `port/src/hand_asm.c` and others | C for the game's assembly-only functions |
 | Android glue | `port/src/android/`, `port/android/` | `librs64.so` entry points and the app |
 | Debug | `port/src/debug/` | Debug-only code, never linked into the app |
@@ -311,6 +311,7 @@ microcode and RDP at run time (heavy on the Thor, and it blocks widescreen and t
 | `task.c` | Runs one graphics task: interpret, then hand the frame to the presenter; `RS64_GFX_STATS` |
 | `interp.c` | Walks the list, dispatches commands, keeps RSP and RDP state |
 | `geometry.c` | Vertices, matrices, triangles, the grid generator |
+| `ground.c` | The rounder shape of a ground tile |
 | `rect.c` | Rectangles and texture rectangles |
 | `tmem.c` | Texture memory as the N64 has it, with the odd-row word swap; texture loads |
 | `texture.c` | Decodes TMEM into RGBA: RGBA16/32, CI4/CI8 (both palette types), IA4/8/16, I4/I8 |
@@ -434,7 +435,7 @@ the four Thyferra buildings (level 14) from new models.
   the designs were drawn with both sides lit.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
-  file (`FOOTPRINTS` in `kile.py`) is used only where the level keeps its proportions: several levels stretch the Imperial
+  file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
   bunker, barracks, silos and fuel tank, and those keep the original. That is
   about meshes of another shape. A copy that the level itself places at a stretched size, as most of Calamari's are, needs nothing: its matrix
   stretches the new model too. The far vaporator
@@ -458,6 +459,55 @@ the four Thyferra buildings (level 14) from new models.
   way it points, and paints the shadow under the spire's roof. `thyferra.py` has the same.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
+
+### New ships
+
+NEW SHIPS on the LOOK page (`look_ships`) draws the eleven ships of `tools/port/ships` in place of the originals: the nine
+craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the craft.
+
+- **The models** are in `port/data/new_ships.bin` (44 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+  buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
+  the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
+  draw.
+- **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
+  To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
+  it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
+  (<https://sketchfab.com/3d-models/star-wars-x-wing-rebel-flight-suit-rigged-efa36772d0984634ac6ed8a0e95f8d14>) by tegnemaskin
+  (<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>). Keep this credit
+  and `pilot/license.txt` wherever the models go.
+- **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
+  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
+  number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
+- **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
+  their node; `TILTS` in `game_pack.py` takes it out of the model.
+- **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
+  colour of the ship gives the tint, over a white light of the ships' own (`TINTED` groups; `SHIP_AMBIENT` and `SHIP_SUN` in
+  `geometry.c`), with brighter shaded sides than the buildings. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
+- **Distance:** the same model is drawn at every distance.
+- **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
+  picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
+  the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
+- **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
+
+### Making another new model
+
+What went wrong before, so it does not happen again:
+
+- **Know which light the model gets.** `GLOWS`: none, all light is painted in. `PAINTED`: white light, no tint. `TINTED`: the ships'
+  white light and the level's tint. No flag: the warm light and the tint. The game dims every side that faces away from the sun. The
+  originals mostly have their light painted in, so they stay bright all round.
+- **Set the brightness in the game, never on a preview page or in Blender.** The new ships were first matched on a page with
+  another light. The paint was darkened there and the game's light dimmed it again: they came out 17 to 46% darker than the originals.
+- **How to measure:** take the same `--fixed-step` picture with the old model, the new model and no model. The pixels that differ from
+  the last one are the model. Compare the average brightness of old and new, from all sides (eight views round the model were
+  used for the ships). One side is not enough: the T-16 was right on average and far too dark from the front.
+- **Aim** for about 5 to 15% above the original's average, so the shaded sides do not look dark next to it. Go higher if the shaded side
+  is the one the player sees.
+- **Check dark and bright levels** before calling it done, for instance 3 and 13 (dark) and 16 and 18 (bright), and look at the
+  pictures as well as the numbers.
+- **Change paint with the model's own `BRIGHTNESS`**, not the light in `geometry.c`: that light is shared by every model with the same flag.
+- **Pin it with a test**, like `the_paint_has_the_brightness_measured_in_the_game` in `test_new_ships.c`.
+- **Look at the paint the right way up**, at moving parts, and at the model from close by. Compare every face with the original.
 
 ### Render size
 
@@ -609,7 +659,7 @@ every screen including menus, and leaves the game's own control layouts working 
 binding table (covers missions only) and a remap in Java (the desktop would not get it).
 
 - Every N64 button always has exactly one input. Binding an input that is in use swaps the two.
-- Select always opens and closes the settings panel and cannot be bound. Panel navigation is fixed.
+- Select always opens and closes the settings drawer and cannot be bound. The drawer's own buttons are fixed.
 - The N64 D-pad follows the pad's D-pad unless a direction is bound to a button.
 - The left stick is always the N64 stick. Dead zone, response curve (linear or smooth) and invert Y are settings.
 - BOTTOM PAGE is an extra bindable action that switches the bottom screen's page. LOOK TOGGLE is another: it swaps
@@ -632,7 +682,7 @@ to a `.tmp` file that is then renamed, so a kill in mid-save never leaves half a
 lives in memory only.
 
 **Settings** (`port/src/settings.c`). `<save-dir>/settings.ini` holds one `key=value` per line. Unknown keys and bad
-values fall back to defaults. It is written, through a `.tmp` file, when the panel closes after a change. One module
+values fall back to defaults. It is written, through a `.tmp` file, when the drawer closes after a change. One module
 owns the values; other threads read them atomically and poll a generation counter to notice changes. An option on the
 command line overrides a setting for that run and is not written back.
 
@@ -644,48 +694,80 @@ command line overrides a setting for that run and is not written back.
 | `widescreen` | `off`, `16:9`, `fill` | |
 | `frame_rate` | `30`, `60` | 60 applies in flight only |
 | `draw_distance` | `n64`, `far`, `max` | |
+| `ship_detail` | `high`, `low` | Only matters with NEW SHIPS on |
 | `hd_textures` | `off`, `on` | Takes effect after a restart |
 | `frame_times` | `off`, `on` | |
 | `performance_log` | `off`, `on` | Records each frame in a file; see "Performance log" |
 | `menu_art` | `wide`, `original` | Only matters with an HD pack that has wide backdrops |
-| `texture_filter` | `n64`, `sharp` | |
+| `texture_filter` | `n64`, `sharp` | Shown as Distant textures, N64 or Smooth |
 | `medal_page` | `on`, `off` | |
-| `look` | `n64`, `remaster`, `custom` | LOOK TOGGLE swaps it for the run without saving |
+| `look` | `n64`, `remaster`, `custom` | Set by the profile; it has no row. LOOK TOGGLE swaps it for the run without saving |
 | `look_grading` | `off`, `on` | Colour grading on levels 0 to 18 and 20; read at `custom` |
 | `look_water` | `n64`, `smooth`, `real` | The sea on levels 2, 3, 4 and 15; read at `custom` |
 | `look_shine` | `medium`, `high`, `low` | How bright the light on the REAL sea is; read at `custom` |
 | `look_glow` | `off`, `soft`, `strong` | Light around engines, bolts, flashes and fire; read at `custom` |
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
-| `look_land` | `n64`, `detail` | Fine bumps and relief light on the ground; read at `custom` |
+| `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
+| `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
+| `performance_page` | `on`, `off` | |
+
+**Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
+and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
+these are added:
+
+| Key | Value |
+|---|---|
+| `profile` | `n64`, `remaster`, or the number of the player's own profile, `1` to `6` |
+| `profile_<n>_name` | Up to 13 letters |
+| `profile_<n>_<key>` | The profile's value for each key above |
+
+Changing a setting on a built-in profile first makes a copy. A file with no `profile` line, from an older build, becomes
+the player's own `Profile 1` with the values it had, so nothing changes on screen. If a file was edited by hand, the
+values in use win over the ones stored in the player's current profile.
 
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by
 `controls.c`.
 
-With no settings file, the picture is what the port drew before the panel existed, except the three settings whose
-default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`). Tests never read a settings file: every test
+With no settings file, the picture is what the port drew before the panel existed, except the four settings whose
+default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`, `performance_page`). Tests never read a settings file: every test
 helper that gives a save folder also passes `--no-settings`.
 
 ---
 
-## The settings panel and frame-time display
+## The settings drawer and frame-time display
 
-Source: `port/src/panel.c`, `port/src/font.c`, `port/src/window_text.c`, `port/src/overlay.c`,
-`port/src/frame_stats.c`.
+| File | Job |
+|---|---|
+| `port/src/panel.c` | Input and state: the page, the row, the profile menu, renaming, the preview |
+| `port/src/panel_rows.c` | One entry per setting: its page, label, values and help line |
+| `port/src/profiles.c` | The profiles (see [Saves and settings](#saves-and-settings)) |
+| `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
+| `port/src/ui_font.c` | The drawer's font: resamples `port/data/ui_font.bin` to the sizes in use, in one texture |
+| `port/src/window_text.c`, `overlay.c`, `font.c`, `frame_stats.c` | The frame-time display and the LOOK TOGGLE label |
+| `port/src/device_stats.c` | Load, clocks, heat, memory and battery, for the performance log and the performance page |
 
-Select on the pad, or F3 on the keyboard, opens the panel and pauses the game. It has three pages, GRAPHICS, CONTROLS
-and LOOK. While it is open the game sees no input, and input stays swallowed after it closes until everything is
-released, so the closing press never reaches the game. Most changes show when the game resumes, not on the frozen
-frame. How the panel and the game's own pause menu interact is ruled in `decisions.md` ("Settings panel and the pause
-menu").
+The settings drawer covers the left side of the window and pauses the game. Three things open it: Select (F3), the
+ENHANCEMENTS row in the game's Options menu, and the ENHANCEMENTS row in its pause menu. Both rows call
+`rs64_panel_request_open`. With the cheat that fills Options up, the row is in Game settings instead.
+
+Its pages are Picture, Performance, Look, Controls and Second screen, with the profile row above every page. While it
+is open the game sees no input, and input stays swallowed after it closes until everything is released, so the closing
+press never reaches the game. How the drawer and the game's own pause menu interact is ruled in `decisions.md`
+("Settings panel and the pause menu").
+
+**Preview.** After a change the game runs for four frames, or half a second at most, with an empty pad and no sound or
+rumble, and stops again (`rs64_game_request_preview` in `lifecycle.c`). The picture beside the drawer then shows the
+change. If something else had already stopped the game, there is no preview.
 
 The frame-time display (the FRAME TIMES setting) shows frames per second, average and worst frame time and the
 renderer's share, refreshed once a second, and writes the same numbers to the log.
 
-Both are drawn by the port with its own 5x7 font, so they use no game art.
+It uses the port's own 5x7 font. The drawer uses a smooth font made from Ubuntu Sans by `tools/port/make_ui_font.py`; its
+licence is in `port/data/ui_font_licence.txt` and inside the program. Neither uses game art.
 
 **Performance log** (`port/src/perf_log.c`, the PERFORMANCE LOG setting). While it is ON the present thread writes a text
 file, `performance.log`, in the folder of the run log (`files/logs` in the app, `<save-dir>/logs` on the desktop unless
@@ -699,12 +781,26 @@ file, `performance.log`, in the folder of the run log (`files/logs` in the app, 
 | `s` | At the start and on a change | Every setting, with the LOOK effects as they are on screen |
 | `v` | At the start and on a change | The level and `flying`, `paused`, `cutscene`, `menu` or `other` (`perf_scene.c`) |
 | `b` | Once a second | Battery current in mA, voltage in mV, and 1 if plugged in; left out where it cannot be read |
+| `device_columns` | Once | The names of the numbers in a `d` line |
+| `d` | Once a second | The device numbers below; `-` for a missing one |
 | `end` | At the end | `off` or `full`; a file without it ended with the game |
 
 GPU time covers the 3D picture only, not the copy to the window or the bottom screen, and arrives a frame or two late.
-The texture stage is not timed, because it runs thousands of times a frame. A thread of its own asks Android for the
-battery numbers. While the setting is OFF no file is made and the stage timers are off.
+The texture stage is not timed, because it runs thousands of times a frame. While the setting is OFF no file is made and the stage timers are off.
 `tools/port/performance_table.py` turns a file into a table.
+
+**Device numbers** (`port/src/device_stats.c`). A thread of its own reads them once a second, and only while the log
+records or the performance page shows. A number that cannot be read is missing, never 0; most are on the desktop.
+
+| Number | Source |
+|---|---|
+| GPU load and clocks | `/sys/class/kgsl/kgsl-3d0/`: `gpu_busy_percentage`, `gpuclk`, `max_gpuclk` |
+| Graphics memory | `/sys/class/kgsl/kgsl/proc/<pid>/kernel`, what the graphics driver has given this app |
+| CPU clocks | The core with the highest `scaling_cur_freq`, and that core's `cpuinfo_max_freq` |
+| Temperature | The hottest thermal zone whose type starts with `cpu-0-` or `cpu-1-` |
+| Memory | This app from `/proc/thread-self/smaps_rollup`, the device from `/proc/meminfo` |
+| Battery | Android's `BatteryManager`, through `GameActivity.battery` |
+| Time left | The battery's charge divided by the average current of the last 60 readings |
 
 Not planned: sound options, save states, CRT filters, switching HD textures without a restart.
 
@@ -717,7 +813,8 @@ Source: `port/src/bottom/`, `port/src/present.c`, `port/src/android/bottom_surfa
 **Purpose.** The N64 crowds the radar and status into the corners of a 320x240 picture. On the Thor they move to the
 bottom screen, which clears the top for flying and makes the radar readable.
 
-**Content rule.** The bottom screen shows only what the game tracks. No invented readouts and no touch controls.
+**Content rule.** The bottom screen shows only what the game tracks, or what the port and the device measure (the
+performance page). No invented readouts and no touch controls.
 Objectives show their text and a done or open box; shields show by colour; the radar is the game's own map, blips and
 cone.
 
@@ -742,8 +839,11 @@ state. It is rebuilt only when the snapshot changes and never blocks the top scr
 **Pages and states.**
 
 - **Flight HUD**: radar, objectives, shields, lives, weapon.
+- **Performance page** (`performance_page.c`, from the numbers `port/src/performance.c` gathers): frames per second, a
+  30-second graph and how steady it is, then GPU, CPU, heat, power, memory and the time since the start. It is redrawn
+  twice a second. Only frames of flight count: not menus, cutscenes or pauses. The PERFORMANCE PAGE setting turns it off.
 - **Medal page** (`medals.c`, `medal_live.c`, `medal_page.c`, `page.c`): what each medal needs and where the player
-  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) switches pages. The MEDAL PAGE setting
+  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals. The MEDAL PAGE setting
   turns it off.
 - **Logo** (`logo.c`): outside flight, the game's own logo art, read from the ROM at start or from an HD pack. The
   BOTTOM LOGO setting turns it off. The bottom fades between states.

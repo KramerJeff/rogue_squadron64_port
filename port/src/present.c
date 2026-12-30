@@ -7,11 +7,14 @@
 
 #include "app_pause.h"
 #include "bottom/layout.h"
+#include "bottom/page.h"
 #include "bottom/placement.h"
 #include "frame_stats.h"
 #include "perf_log.h"
 #include "perf.h"
+#include "performance.h"
 #include "gles/gles.h"
+#include "land.h"
 #include "lifecycle.h"
 #include "overlay.h"
 #include "panel.h"
@@ -21,6 +24,7 @@
 #include "settings.h"
 #include "sun.h"
 #include "new_buildings.h"
+#include "new_ships.h"
 #include "water.h"
 #include "widescreen.h"
 #include "window_text.h"
@@ -43,6 +47,7 @@
 #define BLOCKING_RUN 3
 #define PROBE_NS 500000000LL
 #define SLEEP_BOUND_NS 100000000LL
+#define PERFORMANCE_PAGE_NS 500000000LL
 
 enum { ITEM_DRAW, ITEM_SHOW, ITEM_RUN };
 
@@ -83,6 +88,7 @@ static int surface_lost;
 static int surface_released;
 static long long last_show_ns;
 static long long render_ns;
+static int paused_since_show;
 static Rs64FrameStats stats;
 static int have_stats;
 static int context_up;
@@ -101,6 +107,7 @@ static u32 bottom_sequence;
 static unsigned int bottom_generation;
 static unsigned int bottom_settings;
 static int bottom_drawn;
+static long long bottom_drawn_ns;
 static int bottom_blit;
 static const Rs64BottomSurfaceOps *bottom_ops;
 static void *bottom_pending;
@@ -502,25 +509,19 @@ static void window_events(void) {
 }
 
 static void panel_tick(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open()) {
         return;
     }
-    rs64_input_state(&s);
-    rs64_panel_input(&s);
+    rs64_input_panel();
     window_present(0);
 }
 
 static void idle_frame(void) {
-    RS64InputState s;
-
     if (!rs64_panel_open() && now_ns() < next_idle_ns) {
         return;
     }
     if (rs64_panel_open()) {
-        rs64_input_state(&s);
-        rs64_panel_input(&s);
+        rs64_input_panel();
     }
     if (!window_present(0)) {
         next_idle_ns = now_ns() + DISPLAY_PERIOD_NS;
@@ -667,10 +668,12 @@ static void follow_look(void) {
     rs64_gles_set_glow(glow);
     rs64_sky_set(sky);
     rs64_gles_set_land(land);
+    rs64_gfx_ground = land ? rs64_land_tile : NULL;
     rs64_sun_camera_set(land);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
+    rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS) ? 1 + rs64_settings_get(RS64_SET_SHIP_DETAIL) : 0);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
 }
 
@@ -682,7 +685,7 @@ static void warm_shaders(void) {
     static int warmed_buildings[2];
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
-    if (rs64_look_value(RS64_SET_LOOK_BUILDINGS) && !warmed_buildings[sun]) {
+    if ((rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
         warmed_buildings[sun] = 1;
         rs64_gles_warm_buildings(sun);
     }
@@ -761,6 +764,11 @@ static int write_screenshot(void *path) {
     return write_png(path, NULL, w, h);
 }
 
+static int performance_page_due(void) {
+    return bottom_state.in_mission && bottom_state.page == RS64_PAGE_PERFORMANCE &&
+           now_ns() - bottom_drawn_ns >= PERFORMANCE_PAGE_NS;
+}
+
 static int bottom_refresh(void) {
     unsigned int settings = rs64_settings_generation();
     Rs64BottomLatest latest;
@@ -782,7 +790,7 @@ static int bottom_refresh(void) {
     }
     latest(&bottom_state);
     if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_settings == settings &&
-        bottom_generation == rs64_gles_generation()) {
+        bottom_generation == rs64_gles_generation() && !performance_page_due()) {
         return 0;
     }
     rs64_perf_count(RS64_PERF_BOTTOM_REBUILDS, 1);
@@ -792,6 +800,7 @@ static int bottom_refresh(void) {
     bottom_settings = settings;
     bottom_generation = rs64_gles_generation();
     bottom_drawn = 1;
+    bottom_drawn_ns = now_ns();
     bottom_blit = 1;
     return 0;
 }
@@ -840,13 +849,27 @@ static int write_bottom_screenshot(void *path) {
     return bottom_refresh() != 0 ? -1 : write_png(path, bottom_target, RS64_BOTTOM_W, RS64_BOTTOM_H);
 }
 
+static int flying(void) {
+    Rs64PerfScene scene;
+
+    if (rs64_perf_log_scene == NULL) {
+        return 1;
+    }
+    rs64_perf_log_scene(&scene);
+    return scene.activity == RS64_ACTIVITY_FLYING;
+}
+
 static void count_frame(void) {
     long long now = now_ns();
 
     if (last_show_ns != 0) {
         rs64_frame_stats_add(now - last_show_ns, render_ns);
         rs64_perf_log_frame(now, now - last_show_ns);
+        if (!paused_since_show && flying()) {
+            rs64_frame_stats_flight(now - last_show_ns, rs64_performance_target_ns());
+        }
     }
+    paused_since_show = 0;
     last_show_ns = now;
     render_ns = 0;
     if (!rs64_frame_stats_take(now, &stats)) {
@@ -878,6 +901,8 @@ static void exit_shot(int (*write)(void *path), const char *path, const char *wh
     fflush(stdout);
 }
 
+void (*rs64_present_shown_hook)(Rs64GlesTarget *bottom);
+
 static void shown(void) {
     int swapped = 0;
 
@@ -893,6 +918,9 @@ static void shown(void) {
     pthread_mutex_lock(&lock);
     presented++;
     pthread_mutex_unlock(&lock);
+    if (rs64_present_shown_hook != NULL) {
+        rs64_present_shown_hook(bottom_drawn ? bottom_target : NULL);
+    }
 }
 
 static void end_run(void) {
@@ -1016,6 +1044,9 @@ static void *present_main(void *unused) {
     if (mode == RS64_PRESENT_HEADLESS) {
         return NULL;
     }
+#ifdef RS64_HAVE_SDL2
+    rs64_performance_gpu_name((const char *)glGetString(GL_RENDERER));
+#endif
     if (ops != NULL && ops->ready != NULL) {
         ops->ready();
     }
@@ -1025,6 +1056,8 @@ static void *present_main(void *unused) {
         int idle = RS64_IDLE_POLL;
 #ifdef RS64_HAVE_SDL2
         int pausing = rs64_game_pause_requested() || rs64_game_paused();
+
+        paused_since_show |= pausing;
 #endif
 
         follow_bottom_surface();

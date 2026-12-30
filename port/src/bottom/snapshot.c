@@ -10,7 +10,7 @@
 
 #define FADES_PER_SECOND 2.0f
 #define PAGE_SECONDS 0.3f
-#define PAGE_UNSET -1.0f
+#define PAGE_UNSET -1
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static Rs64BottomState current;
@@ -19,7 +19,8 @@ static float pause_seen;
 static int hud_hidden;
 static float hud_shown;
 static float logo_shown = 1.0f;
-static float page_shown = PAGE_UNSET;
+static int page_shown = PAGE_UNSET;
+static float page_dark;
 static float page_step;
 static int drops_seen;
 
@@ -69,38 +70,66 @@ void rs64_bottom_tick(float seconds) {
     page_step += seconds;
 }
 
+static void page_fade(int want) {
+    float step = page_step * 2.0f / PAGE_SECONDS;
+
+    if (page_shown != want) {
+        page_dark += step;
+        if (page_dark < 1.0f) {
+            return;
+        }
+        step = page_dark - 1.0f;
+        page_dark = 1.0f;
+        page_shown = want;
+    }
+    page_dark = step < page_dark ? page_dark - step : 0.0f;
+}
+
 static void page_follow(Rs64BottomState *next) {
     Rs64Medals medals;
-    float target;
-    int possible;
+    int possible = next->in_mission && !rs64_medal_live_demo();
     int drops = rs64_bottom_page_drops();
+    int has_medals;
+    int want;
 
     rs64_medal_live_read(&medals);
-    possible = next->in_mission && medals.rule != RS64_MEDALS_NONE;
+    has_medals = possible && medals.rule != RS64_MEDALS_NONE;
     rs64_bottom_page_allow(possible && rs64_placement_has_bottom() && !next->cutscene && !hud_hidden &&
-                           next->exit_fade == 0.0f);
-    target = possible && rs64_bottom_page() == RS64_PAGE_MEDALS ? 1.0f : 0.0f;
-    if (drops != drops_seen && page_shown != PAGE_UNSET) {
-        page_shown = 0.0f;
+                               next->exit_fade == 0.0f,
+                           has_medals);
+    want = possible ? rs64_bottom_page() : RS64_PAGE_FLIGHT;
+    if (want == RS64_PAGE_MEDALS && !has_medals) {
+        want = RS64_PAGE_FLIGHT;
+    }
+    if (page_shown == PAGE_UNSET || !possible) {
+        page_shown = want;
+        page_dark = 0.0f;
+    } else {
+        if (drops != drops_seen) {
+            page_shown = RS64_PAGE_FLIGHT;
+            page_dark = 0.0f;
+        }
+        page_fade(want);
     }
     drops_seen = drops;
-    page_shown = page_shown == PAGE_UNSET || !possible ? target : toward(page_shown, target, page_step / PAGE_SECONDS);
     page_step = 0.0f;
-    next->page_mix = page_shown;
+    next->page = page_shown;
+    next->page_dark = page_dark;
     next->page_drops = drops;
-    if (page_shown > 0.0f) {
+    if (page_shown == RS64_PAGE_MEDALS || want == RS64_PAGE_MEDALS) {
         next->medals = medals;
     }
 }
 
 static int fades_differ(const Rs64BottomState *a, const Rs64BottomState *b) {
     return a->exit_fade != b->exit_fade || a->hud_opacity != b->hud_opacity || a->logo != b->logo ||
-           a->page_mix != b->page_mix || a->page_drops != b->page_drops ||
+           a->page != b->page || a->page_dark != b->page_dark || a->page_drops != b->page_drops ||
            memcmp(&a->medals, &b->medals, sizeof(a->medals)) != 0;
 }
 
 static int looks_different(const Rs64BottomState *a, const Rs64BottomState *b) {
-    if (a->in_mission && b->in_mission && a->page_mix >= 1.0f && b->page_mix >= 1.0f) {
+    if (a->in_mission && b->in_mission && a->page != RS64_PAGE_FLIGHT && a->page == b->page && a->page_dark == 0.0f &&
+        b->page_dark == 0.0f) {
         return a->art_version != b->art_version || fades_differ(a, b);
     }
     return memcmp(a, b, offsetof(Rs64BottomState, sequence)) != 0;
@@ -125,7 +154,8 @@ void rs64_bottom_capture(void *hud, void *radar) {
             current.exit_fade = next.exit_fade;
             current.hud_opacity = next.hud_opacity;
             current.logo = next.logo;
-            current.page_mix = next.page_mix;
+            current.page = next.page;
+            current.page_dark = next.page_dark;
             current.page_drops = next.page_drops;
             current.medals = next.medals;
             current.sequence++;
@@ -138,7 +168,7 @@ void rs64_bottom_capture(void *hud, void *radar) {
 }
 
 void rs64_bottom_mission_ended(void) {
-    rs64_bottom_page_allow(0);
+    rs64_bottom_page_allow(0, 0);
     rs64_bottom_art_reset();
     fades_restart();
     pthread_mutex_lock(&lock);

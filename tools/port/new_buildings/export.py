@@ -375,11 +375,13 @@ def main():
     for (page, levels), data in zip(pages, packed_pages):
         table += struct.pack("<2H3I", page.shape[1], page.shape[0], levels, put(data), len(data))
     for name, (vertices, indices, groups, steps) in built.items():
-        table += struct.pack("<16s9I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()),
-                             heights[name], *kile.FOOTPRINTS.get(name, (0, 0)), steps, len(groups))
+        table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()),
+                             heights[name], steps, len(groups))
         for group in groups:
             table += struct.pack("<4I", *group)
         print(name, [sum(g[1] for g in groups if g[2] & 0xFF == level) // 3 for level in range(1 + max(g[2] & 0xFF for g in groups))], steps, len(vertices), len(groups))
+    for name in built:
+        table += struct.pack("<2I", *kile.FOOTPRINTS.get(name, (0, 0)))
     assert len(table) == head
     with open(OUT, "wb") as out:
         out.write(table + body)

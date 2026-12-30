@@ -16,6 +16,9 @@ static int last_request;
 static int hushes;
 static int hushed_before_request;
 
+void rs64_game_request_preview(void) {
+}
+
 void rs64_game_request_pause(int pause) {
     requests++;
     last_request = pause;
@@ -34,8 +37,7 @@ int rs64_game_pause_requested(void) {
     return 0;
 }
 
-void rs64_input_state(RS64InputState *s) {
-    memset(s, 0, sizeof(*s));
+void rs64_input_panel(void) {
 }
 
 static void expect(int event, int pause, const char *what) {
