@@ -11,6 +11,7 @@
 #include "../bottom/layout.h"
 #include "../frame_rate.h"
 #include "../gles/gles.h"
+#include "../look_toggle.h"
 #include "../mission_hooks.h"
 #include "../os/host_clock.h"
 #include "../os/os_internal.h"
@@ -142,6 +143,7 @@ static void read_pictures(Rs64GlesTarget *bottom_target) {
 
 static void film_picture(Rs64GlesTarget *bottom_target) {
     long at;
+    int i;
 
     if (screen.pipe == NULL) {
         if (!due(EARLY_FRAMES, EARLY_SECONDS)) {
@@ -166,6 +168,12 @@ static void film_picture(Rs64GlesTarget *bottom_target) {
     fprintf(film_log, "%ld %d %d %lu\n", at, rs64_film_frame(), __atomic_load_n(&steps, __ATOMIC_ACQUIRE),
             rs64_audio_sink_written());
     shots++;
+    for (i = 0; i < spec.switch_count; i++) {
+        if (spec.switches[i] == shots) {
+            rs64_look_toggle_input(1, 0);
+            rs64_look_toggle_input(0, 0);
+        }
+    }
 }
 
 static void shown(Rs64GlesTarget *bottom_target) {
@@ -256,8 +264,8 @@ static int start_film(const char *path) {
     rs64_milestone_hook = milestone;
     rs64_present_shown_hook = shown;
     rs64_hide(RS64_HIDE_DEMO_TEXT | (spec.quiet ? RS64_HIDE_MUSIC : 0));
-    if (spec.moves) {
-        rs64_film_scene_install(&spec.camera, spec.from);
+    if (spec.moves || spec.names) {
+        rs64_film_scene_install(&spec.camera, spec.from, spec.names);
     }
     return 2;
 }

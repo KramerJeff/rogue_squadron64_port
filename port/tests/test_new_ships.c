@@ -15,6 +15,9 @@
 #define SHIPS 17
 #define FACE_WORDS 24
 
+extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
+extern const u8 rs64_buildings_file[] __attribute__((visibility("hidden")));
+
 typedef struct {
     const char *name;
     int nodes;
@@ -302,4 +305,16 @@ TEST(off_gives_nothing_and_a_freed_file_is_forgotten) {
     CHECK(rs64_building_words(&meshes[0][0], 0, words) && rs64_building_light(camera, NULL, words));
     rs64_buildings_forget(meshes, sizeof(meshes));
     CHECK(!rs64_building_words(&meshes[0][0], 0, words) && !rs64_building_light(camera, NULL, words));
+}
+
+TEST(ships_and_buildings_have_room_for_all_their_pictures) {
+    u32 ship_pictures;
+    u32 building_pictures;
+
+    memcpy(&ship_pictures, rs64_ships_file + 4, sizeof(ship_pictures));
+    memcpy(&building_pictures, rs64_buildings_file + 4, sizeof(building_pictures));
+    checkf(ship_pictures > 0 && building_pictures > 0, "%u and %u pictures", ship_pictures, building_pictures);
+    checkf(ship_pictures + building_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
+           ship_pictures + building_pictures, RS64_MODEL_PICTURES);
+    CHECK(RS64_MODEL_PICTURES <= 255);
 }

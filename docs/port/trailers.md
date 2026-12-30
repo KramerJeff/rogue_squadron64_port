@@ -1,7 +1,8 @@
 # Making trailers
 
 `tools/port/trailer/` records the game, cuts the shots together with captions and music, and checks the result. A
-trailer is one text file, so the same trailer can be made again after every patch.
+trailer is one text file, so the same trailer can be made again after every patch. What to put in it, and how to film it
+well, is in [`trailer_design.md`](trailer_design.md): read it before you plan a new one.
 
 It needs the Windows build (`build/windows`, set up as in [`building.md`](building.md)), the ROM at the root, `ffmpeg`
 on Windows, and in WSL a Python with numpy and Pillow (`PYTHON`, by default `~/venvs/rs64_hd/bin/python`). From the top
@@ -38,7 +39,8 @@ computers (4 recordings run together by default).
 
 ## The shot list
 
-The lists are in `tools/port/trailer/trailers/`: `main` is the full trailer and `patch` a short "what's new" to copy.
+The lists are in `tools/port/trailer/trailers/`: `launch` is the fast trailer with the moving cameras, `main` shows every
+ship old and new, and `patch` is a short "what's new" to copy.
 Every line is `name: value`. `shot:` starts a shot; move a shot by moving its lines, and remove it by deleting them.
 A line that starts with `#` is a note.
 
@@ -61,14 +63,41 @@ What to film:
 | `flight: hoth` | Replay a flight from `flights/`; without one the ship flies straight on |
 | `skip: 1.4` | Seconds of the level to leave out first |
 | `seconds: 4` | How long the shot is |
-| `camera: circle` | `game` (the game's own, with its display), `circle`, `follow` or `fly past` |
+| `camera: circle` | `game` (the game's own, with its display) or one of the moves below |
+| `switch: 1, 2.5` | Press LOOK TOGGLE at these seconds of the shot. `labels: 1998 LOOK \| REMASTERED` names the look that is on |
 | `new: glow strong` | Settings to change for this shot |
 | `bottom screen: yes` | Show both screens in a picture of the Thor |
 | `sound: no` | Leave out the shot's own sound |
 
-A camera move can be changed: `camera: circle, turn 25 to 60, tilt -19 to -16, distance 1.5, lift 0.1`. `turn` is in
-degrees around the ship (0 is in front of it, 180 behind), `tilt` above or below it, and `distance` in ship sizes.
-`circle around the TIE Bomber` (or `TIE Fighter`) films the nearest one instead of the player.
+| Camera move | What it does |
+|---|---|
+| `circle`, `follow` | Goes round the ship, or trails it from the side |
+| `chase` | Flies loosely behind: the ship drifts off centre and the picture leans into turns |
+| `beside` | Keeps level with the ship |
+| `ride` | Fixed to the ship, looking ahead past the wing |
+| `fly past` | Stands still and turns to watch the ship leave |
+| `close pass` | Stands still and does not turn. The ship crosses the picture |
+
+A move can be changed: `camera: chase, turn 170 to 190, distance 2 to 3, roll -10 to 10`. Every change except `lift`,
+`bank`, `loose` and `ahead` can go from one value to another.
+
+| Change | Meaning |
+|---|---|
+| `turn` | Degrees round the ship: 0 is in front of it, 180 behind |
+| `tilt` | Degrees: below zero looks down on the ship, above zero looks up at it |
+| `distance` | In ship sizes |
+| `lift` | Moves the camera and its aim. Below zero is up |
+| `roll` | Leans the picture, in degrees |
+| `across`, `above` | Puts the ship off centre. 0 is the middle |
+| `bank` | How much the picture leans with the ship, 0 to 1 |
+| `loose` | How slowly the camera follows a turn. 0 is at once |
+| `ahead` | Ship sizes in front of the ship: where `close pass` stands, or how far on the others look. A bigger number makes the ship arrive later |
+| `from` | `from the TIE Fighter` starts on that craft and turns to the ship |
+
+`circle around the TIE Bomber` films another craft: a TIE Bomber, TIE Fighter, TIE Interceptor, AT-AT, AT-ST, shuttle,
+X-wing, Y-wing, A-wing or snowspeeder. It takes the nearest one, and `TIE Fighter 2` the next. It must be in the level
+at that moment. The game's demos are real flying, so a camera on a `demo` often looks better than a ship that flies
+straight on.
 
 Old against new:
 
@@ -90,13 +119,15 @@ Words on the picture:
 |---|---|
 | `caption: NEW SKIES \| Over every planet` | A heading and a smaller line. `same` keeps the last shot's caption up |
 | `title: ROGUE SQUADRON 64 \| WHAT'S NEW` | A large title |
-| `before: 1998` | A word over the old side of a `reveal` |
+| `before: 1998` | A word at the foot of a shot, or over the old side of a `reveal` |
+| `place: HOTH` | A small place name in the corner |
+| `flash: white` | Start the shot with a flash. `fire` is orange, for a cut out of an explosion |
 | `card: HEADING \| SUB \| LINE` | An end card over a blurred shot, with `note:` lines at the foot |
 
 ## Your own flying
 
-`fly` opens the level in one window, with the N64's display on it. Fly it, then close the window: the flight is kept in `flights/<name>.txt` as an
-[input script](testing.md#input-scripts). Add `flight: <name>` to a shot, with the same level and ship, and `skip` to
+`fly` opens the level in one window, with the N64's display on it. Fly it, then close the window: the flight is kept in
+`flights/<name>.txt` as an [input script](testing.md#input-scripts). Add `flight: <name>` to a shot, with the same level and ship, and `skip` to
 start at the part you want. The replay is recorded in full quality from any camera.
 
 A patch that changes how the game plays can make an old flight go somewhere else. Look at the stills, and fly it again
@@ -117,8 +148,9 @@ The game side is debug code that only the desktop program has (`port/src/debug/f
 
 A film file has `video` and `bottom` (commands that take raw RGBA pictures; `{size}` becomes the picture size), `log`,
 `frames`, `start mission <frame>` or `start milestone <name> <seconds>`, `fast` and `slow` (the clock before and during
-the recording), `camera`, `each` (one picture for each game frame) and `quiet` (no music or speech). CTests `film` and
-`save_input` run both in the real game.
+the recording), `camera` and `framing` (the camera move), `switch <picture>` (press LOOK TOGGLE), `names` (print the
+craft near the player and how far away they are), `each` (one picture for each game frame) and `quiet` (no music or
+speech). CTests `film` and `save_input` run both in the real game.
 
 The clock of the game stands still while a picture goes to the video program, so a busy computer costs time and not
 frames. The shots, both sides of a comparison and the sound are recorded in separate runs. Missions run with

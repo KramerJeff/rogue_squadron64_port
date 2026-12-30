@@ -1,4 +1,4 @@
-from shots import FPS
+from shots import FLASHES, FPS
 
 SCREEN = '1920x1080'
 FADE = 0.35
@@ -72,9 +72,16 @@ def fade_out(at, length=0.3):
 
 
 def filled(graph, source, narrow):
-    edge = ',drawbox=x=iw-1:w=1:h=ih:color=black:t=fill' if narrow else ''
+    if not narrow:
+        return graph.step('setpts=PTS-STARTPTS,scale=1920:1080:flags=neighbor,setsar=1,format=yuv420p', source)
+    edge = ',drawbox=x=iw-1:w=1:h=ih:color=black:t=fill'
     return graph.step(f'setpts=PTS-STARTPTS{edge},scale=1920:1080:force_original_aspect_ratio=decrease:flags=neighbor,'
                       f'pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p', source)
+
+
+def spans(switches, seconds, shown):
+    ends = [0, *switches, seconds]
+    return '+'.join(f'between(t,{a:.4f},{b:.4f})' for a, b in list(zip(ends, ends[1:]))[shown::2])
 
 
 def plain(graph, source):
@@ -128,7 +135,16 @@ def segment(shot, frames, takes, art, goes_on, first, encoder, out):
         if 'before' in art:
             last = graph.over(last, art['before'], [fade_in(0.5, 0.4), fade_out(seconds * 0.375 - 0.4)])
     else:
-        last = plain(graph, graph.video(takes['new']))
+        last = graph.video(takes['new'])
+        last = filled(graph, last, 'widescreen' not in shot.new.settings) if shot.new.base == 'n64' else plain(graph, last)
+        if shot.switches and 'label_old' in art:
+            for kind, shown in (('label_new', 0), ('label_old', 1)):
+                last = graph.step(f"overlay=enable='{spans(shot.switches, seconds, shown)}'", last,
+                                  graph.step('format=rgba', graph.picture(art[kind])))
+        if 'before' in art:
+            last = graph.over(last, art['before'], [fade_in(0.5, 0.4), fade_out(seconds - 0.4)])
+    if 'place' in art:
+        last = graph.over(last, art['place'], [fade_in(0.2, 0.4), fade_out(seconds - 0.4)])
     if 'title' in art:
         at = seconds * 0.375 + 0.9 if shot.compare else 0.4
         for path in (art['shade'], art['title']):
@@ -136,6 +152,8 @@ def segment(shot, frames, takes, art, goes_on, first, encoder, out):
     if 'caption' in art:
         for path in (art['shade'], art['caption']):
             last = graph.over(last, path, caption_fades(shot, seconds, goes_on))
+    if shot.flash:
+        last = graph.step(f'fade=in:st=0:d=0.5:color={FLASHES[shot.flash]}', last)
     if first:
         last = graph.step('fade=in:st=0:d=0.5', last)
     return graph.command(last, frames, encoder, out)

@@ -48,7 +48,8 @@ class ShotLists(unittest.TestCase):
         self.assertEqual((a.level, a.craft, a.camera.distance, a.camera.turn), (18, 4, 0.84, (-5, 91)))
         self.assertEqual(a.old.settings, {'look_sky': 'n64', 'look_buildings': 'off'})
         self.assertEqual(a.caption, ('NEW SKIES', 'Over every planet'))
-        self.assertTrue(b.caption_goes_on and b.camera.fixed)
+        self.assertTrue(b.caption_goes_on)
+        self.assertEqual(b.camera.kind, '!')
         self.assertEqual(b.camera.turn, (160, 170))
         self.assertEqual((c.demo, c.notes), (5, ['one', 'two']))
 
@@ -59,6 +60,28 @@ class ShotLists(unittest.TestCase):
     def test_another_craft_can_be_filmed(self):
         c = shots.parse('shot: a\nlevel: Chandrila\nseconds: 2\ncamera: circle around the TIE Bomber').shots[0].camera
         self.assertEqual((c.target, c.distance), ('tie_bomber', 0.72))
+
+    def test_the_loose_cameras(self):
+        def cam(text):
+            return shots.parse(f'shot: a\nlevel: Hoth\nseconds: 2\ncamera: {text}').shots[0].camera
+
+        chase = cam('chase, distance 1 to 2, across 0.2 to -0.2, roll -20')
+        self.assertEqual((chase.kind, chase.distance, chase.end_distance), ('', 0.58, 1.16))
+        self.assertEqual((chase.across, chase.roll), ((0.2, -0.2), (-20, -20)))
+        self.assertGreater(chase.loose, 0)
+        self.assertEqual((cam('close pass').kind, cam('ride').kind, cam('fly past').kind), ('=', '^', '!'))
+        two = cam('chase, from the TIE Fighter 2')
+        self.assertEqual((two.target, two.first), ('player', 'tie_fighter:2'))
+        self.assertEqual(cam('circle around the TIE Bomber 3').target, 'tie_bomber:3')
+
+    def test_a_demo_can_have_a_camera_but_no_flight(self):
+        self.assertEqual(shots.parse('shot: a\ndemo: 5\nseconds: 2\ncamera: chase').shots[0].camera.target, 'player')
+        with self.assertRaises(shots.Mistake):
+            shots.parse('shot: a\ndemo: 5\nseconds: 2\nflight: hoth')
+
+    def test_flash_place_and_switch(self):
+        s = shots.parse('shot: a\nlevel: Hoth\nseconds: 3\nflash: white\nplace: HOTH\nswitch: 1, 2').shots[0]
+        self.assertEqual((s.flash, s.place, s.switches), ('white', 'HOTH', (1, 2)))
 
     def test_mistakes_name_the_line_and_the_choices(self):
         for text, words in (
@@ -74,6 +97,9 @@ class ShotLists(unittest.TestCase):
             ('shot: a\nlevel: Hoth\nseconds: 2\ncutscene: yes\ncamera: circle', 'is a cutscene'),
             ('shot: a\nlevel: Hoth\nseconds: 2\nshot: a', 'two shots called "a"'),
             ('shot: a\nlevel: Hoth\nseconds: 2\ncaption: same', 'no caption to go on with'),
+            ('shot: a\nlevel: Hoth\nseconds: 2\nflash: blue', 'line 4: there is no flash "blue"'),
+            ('shot: a\nlevel: Hoth\nseconds: 2\nswitch: 2.5', 'has a switch after its end'),
+            ('shot: a\nlevel: Hoth\nseconds: 2\ncompare: wipe\nold: n64\nswitch: 1', 'cannot compare and switch'),
             ('sound: 3\nshot: a', 'line 1: a trailer has no "sound"'),
             ('just words', 'line 1: write it as'),
         ):
@@ -136,6 +162,14 @@ class Takes(unittest.TestCase):
         self.assertEqual(text, 'video V\nlog take.log\nframes 120\nfast 16\nslow 6\nstart mission 1\n'
                                'camera player 0.638 215 147 -10 -5 120 0\nquiet\nbottom B\neach\n')
 
+    def test_loose_cameras_and_switches_reach_the_game(self):
+        t = takes.for_shot(self.shot('level: Hoth\ncamera: ride, roll 5, from the TIE Fighter\nswitch: 1.5'), 120)['new']
+        self.assertEqual(t.film[1].split()[:2], ['camera', '^player'])
+        self.assertEqual(t.film[2].split()[0], 'framing')
+        self.assertEqual(len(t.film[2].split()), 12)
+        self.assertEqual(t.film[2].split()[-1], 'tie_fighter')
+        self.assertEqual(t.film[3], 'switch 90')
+
     def test_the_naboo_ship_brings_its_cheats(self):
         self.assertIn('HALIFAX?', takes.for_shot(self.shot('level: Hoth\nship: Naboo Starfighter'), 9)['new'].args)
 
@@ -165,7 +199,8 @@ class Edits(unittest.TestCase):
         for text, art in (('', ()), ('caption: A | B', ['caption']), ('bottom screen: yes', ['device', 'beside']),
                           ('compare: wipe\nold: n64', ['label_old', 'label_new']),
                           ('compare: reveal\nold: n64', ['before', 'title']),
-                          ('compare: side by side\nold: ships old', ['sides']), ('card: A | B', ['card'])):
+                          ('compare: side by side\nold: ships old', ['sides']), ('card: A | B', ['card']),
+                          ('flash: white\nplace: HOTH', ['place']), ('before: 1998', ['before']), ('new: n64', ())):
             with self.subTest(text):
                 command = self.build(text, art)
                 graph = self.graph(command)
@@ -182,6 +217,23 @@ class Edits(unittest.TestCase):
         fades = self.graph(self.build('caption: A', ['caption'], goes_on=True))
         self.assertIn('fade=in', fades)
         self.assertNotIn('fade=out', fades)
+
+    def test_a_flash_lights_the_start(self):
+        self.assertIn('fade=in:st=0:d=0.5:color=white', self.graph(self.build('flash: white')))
+        self.assertIn('color=0xFFB040', self.graph(self.build('flash: fire')))
+
+    def test_a_switch_shows_which_look_is_on(self):
+        graph = self.graph(self.build('switch: 0.5, 1.2\nlabels: OLD | NEW', ['label_old', 'label_new']))
+        self.assertIn("enable='between(t,0.5000,1.2000)'", graph)
+        self.assertIn("enable='between(t,0.0000,0.5000)+between(t,1.2000,2.0000)'", graph)
+
+    def test_a_wide_old_picture_has_no_black_edge(self):
+        graph = self.graph(self.build('compare: wipe\nold: n64, widescreen 16:9'))
+        self.assertIn('scale=1920:1080:flags=neighbor', graph)
+        self.assertNotIn('pad=', graph)
+
+    def test_an_n64_shot_fills_the_height(self):
+        self.assertIn('pad=1920:1080', self.graph(self.build('new: n64')))
 
     def test_a_wipe_ends_inside_the_shot(self):
         for seconds in (1.0, 1.5, 2.0, 4.5, 9.0):
