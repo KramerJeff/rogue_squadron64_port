@@ -14,15 +14,16 @@ Written 2026-12-23 from the plans and specs that this file replaces. Dates are t
 3. [Polish roadmap: what is left](#polish-roadmap-what-is-left)
 4. [Wider art for the title, menu and results backdrops](#wider-art-for-the-title-menu-and-results-backdrops)
 5. [Remaster look](#remaster-look)
-6. [Replacement ship models](#replacement-ship-models)
-7. [Drawing models on the GPU](#drawing-models-on-the-gpu)
-8. [Enhancement ideas](#enhancement-ideas)
-9. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
-10. [Windows and macOS builds](#windows-and-macos-builds)
-11. [Thor app and release](#thor-app-and-release)
-12. [Game code: names and format converters](#game-code-names-and-format-converters)
-13. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
-14. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
+6. [One light for each level](#one-light-for-each-level)
+7. [Replacement ship models](#replacement-ship-models)
+8. [Drawing models on the GPU](#drawing-models-on-the-gpu)
+9. [Enhancement ideas](#enhancement-ideas)
+10. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
+11. [Windows and macOS builds](#windows-and-macos-builds)
+12. [Thor app and release](#thor-app-and-release)
+13. [Game code: names and format converters](#game-code-names-and-format-converters)
+14. [Owner checks and captures still owed](#owner-checks-and-captures-still-owed)
+15. [Work that belongs to the decomp](#work-that-belongs-to-the-decomp)
 
 Status words used below: **approved** (the owner said yes), **for review** (written, waiting for the owner),
 **idea only** (nobody has approved it), **partly done** (some of it is built; the section says what is left),
@@ -673,6 +674,67 @@ same on all three; only the texture memory cap changes with RAM.
 | Max (16 GB) | Nothing model-specific | Memory and storage have room to spare | No cap needed; the Max is the reference for remaster goldens and owner checks |
 | UFS 3.1 units | First sight of a new texture | Loading a large pack texture from slower storage on demand can hitch a frame | Load each level's pack textures during the level load, not during flight |
 | UFS 3.1 units | Level load time | A larger pack reads more data at each load | Measure on a UFS 3.1 unit; keep per-level texture lists so only what the level needs is read |
+
+## One light for each level
+
+**Status: approved as the next step (owner, 2026-12-30), once the owner has judged the new shadows and the ship light in flight.**
+
+One module works out a level's light once a frame, and everything that needs light reads it. Today each part works it out
+for itself from the same level data, so they drift apart and a change has to be made in several places.
+
+### Where the light is worked out today
+
+| Part | Takes from the level | Its own numbers |
+|---|---|---|
+| Original ground (`grid_cell_mesh.c`) | Base light, sun, lamps, explosions | None: this is the reference |
+| Sun shadows (`sun.c`, `gles/sun.c`) | Direction, base light, sun colour | `LOWEST_SUN`, `LEAST_LIGHT`, `OBJECT_SHARE` |
+| Terrain and sky (`gles/land.c`, `gles/sky.c`) | Direction, lifted when the sun is low (`lifted_light`) | A look for each level; the sky has a sun colour of its own |
+| New ships (`new_ships.c`) | Base light, sun colour, `gWorldLightColor` | `COLOUR_SHARE`, `LEVEL_SHARE`, `DEEPER_SUN`, `MOST_GREEN` |
+| New buildings (`new_buildings.c`, `gfx/geometry.c`) | Direction, never lifted; `gWorldLightColor` through the tint | A warm light made for Mos Eisley, a white one for painted models, `usual_light` |
+| Sea (`gles/water.c`) | Nothing | A sun and colours for each look |
+
+Two faults follow from it: when the sun is low or below the horizon, terrain and buildings are lit from different sides, and
+the buildings without painted light have Mos Eisley's warm sun on every level.
+
+### The design
+
+- **`port/src/level_light.c`** holds one struct: the real direction of the sun, the direction to draw with (lifted when low), whether it casts
+  shadows, the base light, the sun colour, the level's dimming, and the light on flat ground.
+- **Game code** calls it once in `setupCameraMatrices`. One block of marker words replaces the shade, building light and ship light
+  words. The sun's camera words stay, since shadows need them.
+- **Each part keeps its own taste, not its own light.** How much colour a ship takes stays a number of the ships, in one table in the module.
+- **The renderer** reads the struct from the frame, and the shaders get it as one block.
+- **No new setting, and no change at N64:** the words are written only while a part that needs them is on.
+
+### Steps
+
+Each step is its own commit, and the game works after each.
+
+1. **Pin today's picture.** Save pictures of all 19 levels at REMASTER with `--fixed-step`, and unit tests with the light of five levels that differ most: Mos
+   Eisley, Jade Moon, Construction Yard (sun from below), Sullust and Calamari (sun on the horizon).
+2. **Add the module, with tests first,** and move the shadows and the ships to it. Every picture must stay the same.
+3. **Move terrain and sky to it.** Every picture must stay the same.
+4. **Move the direction of the buildings to it.** This changes levels with a low sun on purpose; show before and after.
+5. **Give buildings the level's colours, one level at a time.** Start with Mos Eisley, whose warm light must not change much. Painted and glowing
+   buildings keep their light, because it is in their pictures. The owner approves each level.
+6. **Sea, only if wanted.** Take its sun direction and colour from the level. Its looks were approved by eye, so this may not be worth it.
+
+### Cost and risk
+
+- **Thor:** next to nothing, since the same sums are done once. Time it anyway, at the longest draw distance.
+- **Size:** steps 1 to 4 are M. Step 5 is S for each level.
+- **Main risk:** approved looks change without anyone noticing. Steps 2 and 3 guard against it by allowing no difference; steps 4 and 5 need the
+  owner's eye.
+- **Do not repaint models here.** If a building is too bright or dark afterwards, change its own `BRIGHTNESS`, measured in the game.
+
+### Later, not part of this
+
+Each is a decision of its own, and easier once the light is in one place:
+
+- **Hills cast shadows** (owner, 2026-12-30: not yet, first see how the new light works). Most useful in Kile II and Beggar's Canyon. Needs timing on
+  the Thor.
+- **Explosions and lamps light ships and buildings.** Today they light only the ground.
+- **Taking the light out of the paint** is left out on purpose: every painted model would have to be made again, and the N64 look would suffer.
 
 ## Replacement ship models
 
