@@ -27,7 +27,7 @@ LEGS = [
     (300, [(2.5, -0.05), (3.5, -3.6), (2.7, -7.1), (4.7, -10.7), (6.0, -11.1)], 1.15, 1),
     (0, [(2.75, 0.25), (4.35, -2.85), (4.1, -5.5), (5.1, -6.35)], 0.9, -1), (60, [(2.65, 0.25), (4.05, -2.75), (3.1, -5.5), (3.85, -6.5)], 0.85, 1),
 ]
-MASTS = [((0.60, 0.95), 8.8), ((1.30, 0.05), 9.2)]
+MASTS = [((0.60, 0.95), 14.05), ((1.30, 0.05), 14.55)]
 SHEETS = {"cap": ((0, 1), (-3.0, 3.0), (-3.0, 3.0))}
 PAINTED = ("head", "cap", "ring", "skirt", "skin", "lens")
 
@@ -175,7 +175,7 @@ def top():
     for (x, y), high in MASTS:
         base = kit.upright(turned_part([(7.10, 0.30), (7.38, 0.28), (7.42, 0.20), (7.60, 0.18), (7.64, 0.10)], 12))
         shape.join(wrapped(Shape().join(scale_up(base)), shift=(0, -7)), moved(x, y, 0))
-        shape.join(bar((x, y, 7.5), (x, y, high), 0.10, "dark", 5, 0.07, smooth=True))
+        shape.join(bar((x, y, 7.5), (x, y, high), 0.17, "dark", 5, 0.11, smooth=True))
     for x, y, wide, long in ((0.2, -1.5, 0.34, 0.22), (1.3, -1.2, 0.22, 0.22), (-0.2, 2.35, 0.30, 0.2), (0.9, -0.55, 0.3, 0.5)):
         shape.join(wrapped(block((x - wide / 2, y - long / 2, 7.12), (x + wide / 2, y + long / 2, 7.40 - math.hypot(x, y) * 0.045), "skin", 0.03)))
     return shape

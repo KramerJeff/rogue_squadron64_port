@@ -65,14 +65,14 @@ def roof():
     return worn(s, (3, 3), 0.34, 0.2)
 
 
-def end(low, seed):
+def end(low, seed, holes=True):
     def made():
         s = Sheet((-8, 8), low, 30, np.array(HULL) * 0.92, seed=seed)
         s.outline(box(-5.8, 52.6, 5.8, 65.8), width=0.1, dark=0.7)
         s.groove([(-5.8, 60.8), (5.8, 60.8)], [(-3.9, 52.6), (-3.9, 65.8)], [(3.9, 52.6), (3.9, 65.8)], width=0.08, dark=0.6)
-        for x, y in ((-3.4, 63.8), (1.6, 63.8), (-3.4, 61.4), (1.8, 61.3)):
+        for x, y in ((-3.4, 63.8), (1.6, 63.8), (-3.4, 61.4), (1.8, 61.3)) if holes else ():
             s.grille((x, y), (1.8, 1.0), 4)
-        for x in (-4.9, 4.9):
+        for x in (-4.9, 4.9) if holes else ():
             s.hole(box(x - 0.5, 61.4, x + 0.5, 62.6), PIT, 1.0)
         s.patches(14, ((-5.6, 52.8), (5.6, 65.4)), amount=0.18, smallest=0.6, largest=2.0, step=0.3)
         ring = lambda r: [(math.cos(math.tau * i / 40) * r, 49 + math.sin(math.tau * i / 40) * r) for i in range(41)]
@@ -162,7 +162,7 @@ def neck():
 
 
 SHEETS = {
-    "side": side, "roof": roof, "bow": end((50, 67.5), 311), "stern": end((44, 67.5), 313), "cheek": cheek, "brow": brow,
+    "side": side, "roof": roof, "bow": end((50, 67.5), 311, False), "stern": end((44, 67.5), 313), "cheek": cheek, "brow": brow,
     "thigh": limb((-25.2, 5.4), 337, (-5.4, -12.2, -18.6)), "shin": limb((-16.0, 5.4), 347, (-5.0, -9.4)), "foot": foot, "skin": skin, "neck": neck,
 }
 

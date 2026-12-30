@@ -50,6 +50,15 @@ class Export(unittest.TestCase):
         self.assertGreater(seen[top].min(), 0.8)
         self.assertAlmostEqual(float(np.ptp(seen[top])), 0, places=5)
 
+    def test_a_large_face_is_not_dark_because_a_plate_covers_its_middle(self):
+        studio.clear()
+        shape = kit.block((-10, -10, -1), (10, 10, 0), "hull", 0).join(kit.block((-8, -8, -0.1), (8, 8, 0.5), "hull", 0))
+        things = {"wall": kit.build("wall", shape, {"hull": kit.plain("hull", (1, 1, 1))})}
+        _, arrays = game_export.gathered_parts(things, True)
+        rows, seen = arrays["wall"], arrays["wall_open"]
+        wall = (rows["way"][:, 2] > 100) & (np.abs(rows["place"][:, 2]) < 0.01)
+        self.assertGreater(seen[wall].min(), 0.7)
+
     def test_a_slightly_twisted_panel_has_one_shade(self):
         rows = np.zeros(9, compare_page.ROW)
         rows["place"] = [(0, 0, 0), (9, 0, 0), (9, 9, 1), (0, 0, 0), (9, 9, 1), (0, 9, 0), (9, 0, 0), (9, 0, -9), (9, 9, 1)]

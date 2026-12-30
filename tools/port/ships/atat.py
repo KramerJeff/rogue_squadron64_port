@@ -178,12 +178,6 @@ def ends():
     shape.join(collar, moved(0, 0, 55.6))
     for x, z, wide, tall, deep in ((-6.0, 56.5, 0.7, 2.0, 0.4), (6.0, 56.5, 0.7, 2.0, 0.4)):
         shape.join(block((x - wide, 25.8, z - tall), (x + wide, 26 + deep, z + tall), "skin"))
-    opening = [(-5.5, 59.2), (5.5, 59.2), (4.8, 64.3), (-4.8, 64.3)]
-    shape.join(loft([[(x, y, z) for x, z in opening] for y in (25.9, 26.04)], "recess", smooth=False))
-    for (x0, z0), (x1, z1) in zip(opening, opening[1:] + opening[:1]):
-        shape.join(bar((x0, 26.15, z0), (x1, 26.15, z1), 0.5, "skin"))
-    for x in (-2.5, 2.5):
-        shape.join(block((x - 1.8, 25.9, 65.2), (x + 1.8, 26.05, 65.85), "recess"))
     outline = [(-3.7, 63.8), (-3.7, 49.0)] + [(-math.cos(math.pi * i / 12) * 3.7, 49.0 - math.sin(math.pi * i / 12) * 3.7) for i in range(1, 12)] + [(3.7, 49.0), (3.7, 63.8)]
     plate = loft([[(x, -27.4, z) for x, z in outline], [(x, -28.7, z) for x, z in outline], [(x * 0.92, -29.0, 54.5 + (z - 54.5) * 0.965) for x, z in outline]], "hull", smooth=False)
     shape.join(sided(plate, [("stern", lambda n, p: n.y < -0.5), ("skin", lambda n, p: True)]))
@@ -408,7 +402,7 @@ def shapes():
 
 def materials(folder):
     made = {name: kit.painted(name, folder, 40) for name in PAINTED}
-    made.update(under=kit.plain("under", (0.13, 0.13, 0.125), 0.8), pit=kit.plain("pit", (0.014, 0.014, 0.015), 0.8), dark=kit.plain("dark", (0.10, 0.10, 0.10), 0.6), recess=kit.plain("recess", (0.055, 0.056, 0.058), 0.8), ember=kit.plain("ember", (0.42, 0.025, 0.015), 0.6))
+    made.update(under=kit.plain("under", (0.13, 0.13, 0.125), 0.8), pit=kit.plain("pit", (0.014, 0.014, 0.015), 0.8), dark=kit.plain("dark", (0.10, 0.10, 0.10), 0.6), ember=kit.plain("ember", (0.42, 0.025, 0.015), 0.6))
     return made
 
 

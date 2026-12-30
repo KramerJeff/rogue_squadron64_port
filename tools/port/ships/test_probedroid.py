@@ -22,7 +22,7 @@ class ProbeDroid(unittest.TestCase):
         self.assertEqual(set(self.shapes), {"droid"})
 
     def test_keeps_the_original_size(self):
-        for axis, (low, high) in enumerate(((-5.6, 5.6), (-6.4, 5.4), (-12.3, 9.2))):
+        for axis, (low, high) in enumerate(((-5.6, 5.6), (-6.4, 5.4), (-12.3, 14.6))):
             values = [c[axis] for c in self.droid.corners]
             self.assertAlmostEqual(min(values), low, delta=0.6)
             self.assertAlmostEqual(max(values), high, delta=0.6)

@@ -702,7 +702,7 @@ props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a
 | Falcon | ILM's 1977 five-foot model; many seams from plans of a kit that copies it | 39,970 |
 | Naboo starfighter (`koelsch`) | the full-size [Phantom Menace prop](https://www.starshipmodeler.com/starwars/smith_sw3.cfm) | 19,397 |
 | T-16 | the [model Luke holds](https://modelermagic.com/t-16-skyhopper-studio-model/); engine bay and underside from a replica | 23,962 |
-| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,224 |
+| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,140 |
 | AT-ST | a [studio-scale copy](https://modelermagic.com/studio-scale-at-st-by-code-3) of the Return of the Jedi model | 16,022 |
 | Probe droid | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 19,342 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |

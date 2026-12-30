@@ -17,7 +17,8 @@ import studio
 
 RAYS = 24
 REACH = 0.12
-INWARD = 0.3
+SPLITS = 8
+COVER = 0.25
 ALIKE = 0.95
 
 
@@ -36,7 +37,7 @@ def large_faces(rows):
     return np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) > reach
 
 
-def even(rows, seen):
+def even(rows, seen, shown=1.0):
     corners, large = rows["place"].reshape(-1, 3, 3).astype(float), large_faces(rows)
     out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     size = np.linalg.norm(out, axis=1)
@@ -56,18 +57,37 @@ def even(rows, seen):
                     group[first(face)] = first(other)
             edges[tuple(sorted(edge))].append(face)
     group = np.array([first(face) for face in range(len(corners))])
-    faces, weight = seen.reshape(-1, 3).copy(), size * large
+    faces, weight = seen.reshape(-1, 3).copy(), size * large * shown
     mean = np.bincount(group, faces.mean(1) * weight) / np.maximum(np.bincount(group, weight), 1e-9)
     faces[large] = mean[group[large]][:, None]
     return faces.reshape(-1)
 
 
-def inside_large(rows):
-    out = rows.copy()
-    corners, large = rows["place"].reshape(-1, 3, 3), large_faces(rows)
-    moved = corners + (corners.mean(1, keepdims=True) - corners) * INWARD * large[:, None, None]
-    out["place"] = moved.reshape(-1, 3)
+def spread(rows):
+    spots = np.array([(i + s, j + s) for s in (1 / 3, 2 / 3) for i in range(SPLITS) for j in range(SPLITS) if i + j + 2 * s < SPLITS]) / SPLITS
+    weights = np.column_stack([1 - spots.sum(1), spots])
+    out = np.repeat(rows[::3], len(weights))
+    out["place"] = np.einsum("sc,fcx->fsx", weights, rows["place"].reshape(-1, 3, 3)).reshape(-1, 3)
     return out
+
+
+def clear(rows, things):
+    tree, reach = tree_of(things), float(np.ptp(rows["place"], axis=0).max()) * REACH * COVER
+    ways = [Vector(way).normalized() for way in rows["way"][:, :3].astype(float)]
+    return np.array([tree.ray_cast(Vector(spot) + way * 0.02, way, reach)[3] is None for spot, way in zip(rows["place"].astype(float), ways)])
+
+
+def shades(rows, things):
+    seen, large = openness(rows, things), large_faces(rows)
+    shown = np.ones(len(large))
+    if large.any():
+        spots = spread(rows[np.repeat(large, 3)])
+        many, bare = (made(spots, things).reshape(large.sum(), -1) for made in (openness, clear))
+        count = bare.sum(1)
+        mean = np.where(count > 0, (many * bare).sum(1) / np.maximum(count, 1), many.mean(1))
+        seen.reshape(-1, 3)[large] = mean[:, None]
+        shown[large] = np.maximum(count / many.shape[1], 1e-3)
+    return even(rows, seen, shown)
 
 
 def openness(rows, things):
@@ -114,7 +134,7 @@ def gathered_parts(things, walks):
         arrays[name] = rows
         if walks:
             here = posed(rows, pose)
-            arrays[name + "_open"] = even(here, openness(inside_large(here), things.values()))
+            arrays[name + "_open"] = shades(here, things.values())
         else:
             arrays[name + "_open"] = openness(rows, things.values())
     return parts, arrays

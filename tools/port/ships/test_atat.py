@@ -74,12 +74,12 @@ class Walker(unittest.TestCase):
         sides = [c.y for c in atat.skirt().corners]
         self.assertGreater(max(sides) - min(sides), 18)
 
-    def test_a_dark_recess_sits_above_the_head(self):
+    def test_the_hull_above_the_neck_is_plain(self):
         body = self.shapes["body"]
-        spots = [body.corners[v] for face, material, _, _ in body.faces if material == "recess" for v in face]
-        self.assertTrue(spots)
-        self.assertGreater(max(c.x for c in spots) - min(c.x for c in spots), 8.5)
-        self.assertGreater(min(c.y for c in spots), 25.8)
+        for face, material, _, _ in body.faces:
+            spots = [body.corners[v] for v in face]
+            if min(c.y for c in spots) > 25.5 and min(c.z for c in spots) > 58:
+                self.assertIn(material, atat.PAINTED)
 
     def test_stays_inside_the_triangle_range(self):
         total = sum(shape.triangles() for shape in self.shapes.values())

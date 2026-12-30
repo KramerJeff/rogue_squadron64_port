@@ -36,7 +36,7 @@ static const Ship ships[SHIPS] = {
     {"tie_fighter", 1, "n", {-8.5f, -11.2f, -9.0f}, {8.5f, 11.2f, 9.0f}},
     {"tie_bomber", 1, "n", {-13.0f, -9.0f, -10.8f}, {13.0f, 9.0f, 10.8f}},
     {"tie_inter", 1, "n", {-8.3f, -8.1f, -5.2f}, {8.3f, 8.1f, 15.9f}},
-    {"probe_droid", 1, "n", {-6.1f, -9.4f, -7.0f}, {6.4f, 12.3f, 5.4f}},
+    {"probe_droid", 1, "n", {-6.1f, -14.6f, -7.0f}, {6.4f, 12.3f, 5.4f}},
     {"wmxwng", 7, "nn..n..", {-2.6f, -2.9f, -16.6f}, {2.6f, 2.9f, 18.9f}},
     {"wmawng", 12, "n.hh..nn", {-6.8f, -4.0f, -11.5f}, {6.8f, 4.2f, 11.5f}},
     {"wmywng", 3, "nn.", {-11.7f, -2.4f, -23.1f}, {11.7f, 2.9f, 22.9f}},
@@ -243,7 +243,7 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
 }
 
 TEST(walkers_have_the_brightness_measured_in_the_game) {
-    static const float paint[WALKERS] = {0.77f, 0.62f};
+    static const float paint[WALKERS] = {0.72f, 0.58f};
     int i;
     int detail;
 

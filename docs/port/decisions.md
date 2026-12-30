@@ -1083,8 +1083,12 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
   or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.
   `test_imperial_paint.py` checks it - cost if wrong: `HULL` and `METAL` in the paint files
-- **The probe droid's antennas are short, as in the film;** the game's stand 5 units taller. Its one long leg stays - why: hits still use the
-  original's shape - cost if wrong: `MASTS` in `probedroid.py`
+- **No black square behind the AT-AT's neck (owner, 2026-12-30):** the front of the hull is plain; the dark patch in the stills is shade - cost if
+  wrong: `ends` in `atat.py` and `end` in `atat_paint.py`
+- **Large walker panels take their shade from the points that show** - why: the AT-ST's front was nearly black, because the plate on it covered
+  every point that was measured - cost if wrong: `shades` and `COVER` in `game_export.py`
+- **The probe droid's antennas are as tall as the original game's (owner, 2026-12-30),** not short as in the film. Its one long leg stays too -
+  why: hits still use the original's shape - cost if wrong: `MASTS` in `probedroid.py`
 - **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
 - **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away

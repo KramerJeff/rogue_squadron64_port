@@ -20,6 +20,13 @@ class FilmColours(unittest.TestCase):
             self.assertLess(abs(red / blue - 1.0), 0.05, made)
             self.assertLess(abs(green / blue - 1.0), 0.05, made)
 
+    def test_no_black_squares_above_the_neck(self):
+        sheet = atat_paint.SHEETS["bow"]()
+        step = 15
+        light = sheet.colour.mean(2)
+        blocks = [light[y:y + step, x:x + step].mean() for y in range(0, light.shape[0] - step + 1, 5) for x in range(0, light.shape[1] - step + 1, 5)]
+        self.assertGreater(min(blocks), 0.2)
+
     def test_scout_walker_is_smooth(self):
         sheet = atst_paint.skin()
         self.assertLess(sheet.colour.std() / sheet.colour.mean(), 0.12)
