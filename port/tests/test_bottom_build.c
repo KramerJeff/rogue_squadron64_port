@@ -9,6 +9,8 @@
 #include "../src/bottom/layout.h"
 #include "../src/bottom/logo.h"
 #include "../src/bottom/medal_page.h"
+#include "../src/bottom/page.h"
+#include "../src/bottom/performance_page.h"
 #include "../src/settings.h"
 #include "../src/bottom/placement.h"
 #include "../src/bottom/snapshot.h"
@@ -21,6 +23,7 @@
 #define RS64_TEST_OWN_MAIN
 #include "rs64_test.h"
 
+static int layout_now = RS64_BOTTOM_WITH_RADAR;
 static char glyph_log[4096];
 static int glyph_log_len;
 static u32 glyph_pixels[GLYPH_W * GLYPH_H];
@@ -48,6 +51,24 @@ void rs64_medal_page_draw(Rs64Quads *b, const Rs64Medals *m) {
     page_2_draws++;
     page_2_opacity = b->opacity;
     page_2_clock = m->now[0];
+}
+
+static int performance_draws;
+static float performance_opacity;
+
+void rs64_performance_read(Rs64Performance *out) {
+    memset(out, 0, sizeof(*out));
+    out->frames.fps = 59;
+}
+
+void rs64_performance_page_draw(Rs64Quads *b, const Rs64Performance *p) {
+    performance_draws += p->frames.fps == 59;
+    performance_opacity = b->opacity;
+}
+
+static void set_mix(Rs64BottomState *s, float mix) {
+    s->page = mix > 0.5f ? RS64_PAGE_MEDALS : RS64_PAGE_FLIGHT;
+    s->page_dark = 1.0f - fabsf(2.0f * mix - 1.0f);
 }
 
 static u32 image_colour(u16 id) {
@@ -207,7 +228,7 @@ static int draws_inside(const Rs64GfxFrame *f, int item) {
     u32 i;
 
     for (i = 0; i < f->draw_count; i++) {
-        if (f->draws[i].vertex_count > 0 && inside(bounds(f, &f->draws[i]), rs64_bottom_box(item))) {
+        if (f->draws[i].vertex_count > 0 && inside(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item))) {
             n++;
         }
     }
@@ -219,7 +240,7 @@ static int draws_touching(const Rs64GfxFrame *f, int item) {
     u32 i;
 
     for (i = 0; i < f->draw_count; i++) {
-        if (f->draws[i].vertex_count > 0 && touches(bounds(f, &f->draws[i]), rs64_bottom_box(item))) {
+        if (f->draws[i].vertex_count > 0 && touches(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item))) {
             n++;
         }
     }
@@ -240,7 +261,7 @@ static int image_draws_in(const Rs64GfxFrame *f, u16 id, int item) {
     for (i = 0; i < f->draw_count; i++) {
         const Rs64GfxTexture *t = texture_of(f, &f->draws[i]);
         if (t != NULL && t->rgba != NULL && t->width == 4 && t->height == 4 && t->rgba[0] == image_colour(id) &&
-            (item < 0 || inside(bounds(f, &f->draws[i]), rs64_bottom_box(item)))) {
+            (item < 0 || inside(bounds(f, &f->draws[i]), rs64_bottom_box(layout_now, item)))) {
             n++;
         }
     }
@@ -377,6 +398,180 @@ TEST(missing_items_leave_their_box_empty) {
     check(image_draws_in(&f, 39, RS64_HUD_WEAPON) == 2, "ammo over 99 shows 99");
 }
 
+static int text_height(const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
+    const Rs64GfxTexture *t = texture_of(f, d);
+    Bounds b;
+
+    if (t == NULL || t->height != GLYPH_H || d->vertex_count == 0) {
+        return 0;
+    }
+    b = bounds(f, d);
+    return inside(b, rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES)) ? (int)(b.y1 - b.y0 + 0.5f) : 0;
+}
+
+static int only_text_scales(const Rs64GfxFrame *f, int heading, int body) {
+    int headings = 0;
+    int bodies = 0;
+    u32 i;
+
+    for (i = 0; i < f->draw_count; i++) {
+        int h = text_height(f, &f->draws[i]);
+        if (h == 0) {
+            continue;
+        }
+        if (headings == 0) {
+            headings = h == heading * GLYPH_H;
+        } else if (h == body * GLYPH_H) {
+            bodies++;
+        } else {
+            return 0;
+        }
+    }
+    return headings && bodies > 0;
+}
+
+static int same_picture(const Rs64GfxFrame *a, const Rs64GfxFrame *b) {
+    return a->draw_count == b->draw_count && a->vertex_count == b->vertex_count &&
+           memcmp(a->vertices, b->vertices, a->vertex_count * sizeof(*a->vertices)) == 0;
+}
+
+TEST(an_item_on_the_top_only_leaves_the_bottom) {
+    static const struct {
+        Rs64Setting setting;
+        int items[2];
+    } cases[2] = {
+        {RS64_SET_HUD_SHIELDS, {RS64_HUD_SHIELDS, RS64_HUD_LIVES}},
+        {RS64_SET_HUD_WEAPON, {RS64_HUD_WEAPON, RS64_HUD_WEAPON}},
+    };
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    int c, item;
+
+    memset(&f, 0, sizeof(f));
+    for (c = 0; c < 2; c++) {
+        rs64_settings_reset();
+        rs64_settings_set(cases[c].setting, RS64_HUD_AT_TOP);
+        rs64_bottom_build(&s, &f);
+        for (item = 0; item < RS64_HUD_ITEMS; item++) {
+            int gone = item == cases[c].items[0] || item == cases[c].items[1];
+            checkf((draws_touching(&f, item) == 0) == gone, "case %d: item %d %s", c, item, gone ? "is gone" : "stays");
+        }
+    }
+    rs64_settings_reset();
+}
+
+TEST(both_is_the_same_picture_as_the_bottom) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &plain);
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_BOTH);
+    rs64_settings_set(RS64_SET_HUD_SHIELDS, RS64_HUD_AT_BOTH);
+    rs64_settings_set(RS64_SET_HUD_WEAPON, RS64_HUD_AT_BOTH);
+    rs64_bottom_build(&s, &f);
+    check(same_picture(&plain, &f), "both changes nothing on the bottom");
+    rs64_settings_reset();
+}
+
+TEST(the_radar_on_the_top_makes_the_objectives_large) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    int item;
+    u32 i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &f);
+    check(only_text_scales(&f, 1, 2), "with the radar: the usual text");
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    rs64_bottom_build(&s, &f);
+    check(map_draw(&f) == NULL, "no radar map");
+    check(only_text_scales(&f, 2, 4), "the objectives are twice as large");
+    for (item = RS64_HUD_SHIELDS; item < RS64_HUD_ITEMS; item++) {
+        checkf(draws_inside(&f, item) > 0, "item %d draws in its new box", item);
+    }
+    check(image_draws_in(&f, 21, RS64_HUD_SHIELDS) == 2, "the craft moved up");
+    check(image_draws_in(&f, 33, RS64_HUD_LIVES) == 1, "the lives moved up");
+    check(image_draws_in(&f, 22, RS64_HUD_WEAPON) == 1 && image_draws_in(&f, 36, RS64_HUD_WEAPON) == 1,
+          "the weapon and its count moved up");
+    for (i = 0; i < f.draw_count; i++) {
+        Bounds b = bounds(&f, &f.draws[i]);
+        checkf(b.x1 <= 840.5f || b.y1 <= 388.5f, "draw %u is not left at its old place", i);
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(everything_on_the_top_leaves_only_the_objectives) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    u32 i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    rs64_settings_set(RS64_SET_HUD_SHIELDS, RS64_HUD_AT_TOP);
+    rs64_settings_set(RS64_SET_HUD_WEAPON, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    rs64_bottom_build(&s, &f);
+    check(f.draw_count > 0, "the objectives draw");
+    for (i = 0; i < f.draw_count; i++) {
+        checkf(inside(bounds(&f, &f.draws[i]), rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES)), "draw %u is an objective", i);
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(long_objectives_shrink_until_they_all_fit) {
+    static const int lengths[3] = {40, 100, 127};
+    static const int words[3] = {6, 6, 21};
+    static const int scales[3] = {4, 3, 2};
+    Rs64GfxFrame f;
+    int k, i;
+
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    layout_now = RS64_BOTTOM_NO_RADAR;
+    for (k = 0; k < 3; k++) {
+        Rs64BottomState s = full_state();
+        s.objective_count = 4;
+        s.objectives[3].text_id = 0x46;
+        for (i = 0; i < 4; i++) {
+            int n;
+            for (n = 0; n < lengths[k]; n++) {
+                s.objective_text[i][n] = n % words[k] == words[k] - 1 ? ' ' : (char)('A' + i);
+            }
+            s.objective_text[i][lengths[k] - 1] = (char)('W' + i);
+            s.objective_text[i][lengths[k]] = '\0';
+        }
+        glyph_log_len = 0;
+        glyph_log[0] = '\0';
+        rs64_bottom_build(&s, &f);
+        checkf(only_text_scales(&f, 2, scales[k]), "case %d: scale %d", k, scales[k]);
+        for (i = 0; i < 4; i++) {
+            checkf(strchr(glyph_log, 'W' + i) != NULL, "case %d: objective %d is whole", k, i);
+        }
+    }
+    layout_now = RS64_BOTTOM_WITH_RADAR;
+    rs64_settings_reset();
+}
+
+TEST(a_level_without_a_radar_keeps_the_usual_layout) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+
+    s.has_radar = 0;
+    memset(&f, 0, sizeof(f));
+    rs64_settings_reset();
+    rs64_bottom_build(&s, &f);
+    check(only_text_scales(&f, 1, 2) && draws_inside(&f, RS64_HUD_WEAPON) > 0, "nothing grows or moves");
+}
+
 TEST(objectives_show_text_and_box_only) {
     Rs64BottomState s = full_state();
     Rs64GfxFrame f;
@@ -413,7 +608,7 @@ TEST(objectives_show_text_and_box_only) {
         for (k = 0; k < f.draw_count; k++) {
             const Rs64GfxDraw *dr = &f.draws[k];
             const Rs64GfxVertex *v = &f.vertices[dr->first_vertex];
-            if (dr->vertex_count == 0 || !inside(bounds(&f, dr), rs64_bottom_box(RS64_HUD_OBJECTIVES))) {
+            if (dr->vertex_count == 0 || !inside(bounds(&f, dr), rs64_bottom_box(layout_now, RS64_HUD_OBJECTIVES))) {
                 continue;
             }
             gold += v->r == 0xE1 && v->g == 0xAF && v->b == 0x00;
@@ -754,7 +949,7 @@ TEST(the_pages_fade_through_black) {
     rs64_bottom_build(&s, &plain);
     s.medals.now[0] = 77;
     for (i = 0; i < 7; i++) {
-        s.page_mix = mixes[i];
+        set_mix(&s, mixes[i]);
         page_2_draws = 0;
         rs64_bottom_build(&s, &f);
         checkf(first[i] > 0.0f ? same_page_1(&plain, &f, first[i]) : f.draw_count == 0, "mix %.2f: page 1 has %.1f of its light",
@@ -774,7 +969,7 @@ TEST(page_2_leaves_flight_as_page_1_does) {
 
     memset(&f, 0, sizeof(f));
     logo_loaded = 1;
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     s.exit_fade = 0.5f;
     page_2_draws = 0;
     rs64_bottom_build(&s, &f);
@@ -785,7 +980,7 @@ TEST(page_2_leaves_flight_as_page_1_does) {
     rs64_bottom_build(&s, &f);
     check(page_2_draws == 0 && only_the_logo(&f), "and ends at the logo alone");
     s = full_state();
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     s.logo = 0.5f;
     s.hud_opacity = 0.5f;
     page_2_draws = 0;
@@ -801,12 +996,37 @@ TEST(the_medal_setting_off_shows_page_1_at_once) {
     memset(&plain, 0, sizeof(plain));
     memset(&f, 0, sizeof(f));
     rs64_bottom_build(&s, &plain);
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     page_2_draws = 0;
     rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
     rs64_bottom_build(&s, &f);
     rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
     check(page_2_draws == 0 && same_page_1(&plain, &f, 1.0f), "OFF, with the panel still open");
+}
+
+TEST(the_performance_page_has_its_own_light) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    s.page = RS64_PAGE_PERFORMANCE;
+    s.page_dark = 0.25f;
+    s.hud_opacity = 0.8f;
+    performance_draws = 0;
+    page_2_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 1 && page_2_draws == 0 && f.draw_count == 0, "performance and nothing else");
+    check(fabsf(performance_opacity - 0.6f) < 1e-4f, "at three quarters of the light");
+    s.hud_opacity = 1.0f;
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 2, "the medal setting does not matter to it");
+    rs64_settings_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
+    rs64_bottom_build(&s, &f);
+    check(performance_draws == 2 && same_page_1(&plain, &f, 1.0f), "its own setting shows flight at once");
+    rs64_settings_reset();
 }
 
 TEST(a_picture_from_before_off_and_on_shows_page_1) {
@@ -816,7 +1036,7 @@ TEST(a_picture_from_before_off_and_on_shows_page_1) {
     memset(&plain, 0, sizeof(plain));
     memset(&f, 0, sizeof(f));
     rs64_bottom_build(&s, &plain);
-    s.page_mix = 1.0f;
+    set_mix(&s, 1.0f);
     page_2_draws = 0;
     drops_now = 1;
     rs64_bottom_build(&s, &f);

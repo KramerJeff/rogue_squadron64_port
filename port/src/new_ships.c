@@ -7,7 +7,7 @@
 #include "hob.h"
 #include "model_book.h"
 
-#define LOADED 256
+#define LOADED 512
 #define DISTANCES 4
 #define PICTURE_SCALE (1.0f / 16384.0f)
 
@@ -15,6 +15,7 @@ typedef struct {
     const char *object;
     u8 nodes, mesh, hide;
     const char *model;
+    u8 lacks;
 } ShipPart;
 
 typedef struct {
@@ -63,11 +64,13 @@ static const ShipPart parts[] = {
     {"snowspeeder", 5, 5, 0, "speeder.brake_l"},
     {"wmspdr", 5, 0, 0, "speeder.whole"},
     {"falcon", 5, 0, 0, "falcon.body"},
+    {"falcon", 5, 1, 0, "falcon.glow"},
     {"falcon", 5, 2, 0, "falcon.low"},
     {"falcon", 5, 3, 0, "falcon.low_gun"},
     {"falcon", 5, 4, 0, "falcon.high"},
     {"falcon", 5, 5, 0, "falcon.high_gun"},
     {"wmfalc", 7, 0, 0, "falcon.body"},
+    {"wmfalc", 7, 1, 0, "falcon.glow"},
     {"wmfalc", 7, 2, 0, "falcon.low_all"},
     {"wmfalc", 7, 3, 0, "falcon.high_all"},
     {"wmfalc", 7, 4, 1, "falcon.body"},
@@ -81,6 +84,58 @@ static const ShipPart parts[] = {
     {"tie_fighter", 1, 0, 0, "tie_fighter"},
     {"tie_bomber", 1, 0, 0, "tie_bomber"},
     {"tie_inter", 1, 0, 0, "tie_inter"},
+    {"probe_droid", 1, 0, 0, "probe_droid"},
+};
+
+static const ShipPart walkers[] = {
+    {"atat", 35, 3, 0, "atat.body_far", 11},
+    {"atat", 35, 3, 0, "atat.body", 0},
+    {"atat", 35, 6, 1, "atat.head", 0},
+    {"atat", 35, 7, 1, "atat.head", 0},
+    {"atat", 35, 9, 0, "atat.head", 0},
+    {"atat", 35, 10, 0, "atat.neck", 0},
+    {"atat", 35, 11, 0, "atat.link_fr", 0},
+    {"atat", 35, 12, 0, "atat.upper_fr", 0},
+    {"atat", 35, 13, 0, "atat.lower_fr", 0},
+    {"atat", 35, 16, 0, "atat.foot_fr", 0},
+    {"atat", 35, 17, 0, "atat.link_rl", 0},
+    {"atat", 35, 18, 0, "atat.upper_rl", 0},
+    {"atat", 35, 19, 0, "atat.lower_rl", 0},
+    {"atat", 35, 22, 0, "atat.foot_rl", 0},
+    {"atat", 35, 23, 0, "atat.link_fl", 0},
+    {"atat", 35, 24, 0, "atat.upper_fl", 0},
+    {"atat", 35, 25, 0, "atat.lower_fl", 0},
+    {"atat", 35, 28, 0, "atat.foot_fl", 0},
+    {"atat", 35, 29, 0, "atat.link_rr", 0},
+    {"atat", 35, 30, 0, "atat.upper_rr", 0},
+    {"atat", 35, 31, 0, "atat.lower_rr", 0},
+    {"atat", 35, 34, 0, "atat.foot_rr", 0},
+    {"atst", 24, 3, 0, "atst.hip_far", 4},
+    {"atst", 24, 3, 0, "atst.hip", 0},
+    {"atst", 24, 4, 0, "atst.neck", 0},
+    {"atst", 24, 5, 0, "atst.head_far", 8},
+    {"atst", 24, 5, 0, "atst.head_mid", 6},
+    {"atst", 24, 5, 0, "atst.head", 0},
+    {"atst", 24, 6, 0, "atst.visor_l", 0},
+    {"atst", 24, 7, 0, "atst.visor_r", 0},
+    {"atst", 24, 8, 0, "atst.chin", 0},
+    {"atst", 24, 9, 0, "atst.blaster", 0},
+    {"atst", 24, 10, 0, "atst.launcher", 0},
+    {"atst", 24, 11, 0, "atst.pod_r", 0},
+    {"atst", 24, 12, 0, "atst.thigh_r", 0},
+    {"atst", 24, 13, 0, "atst.shin_r", 0},
+    {"atst", 24, 14, 0, "atst.hock_r", 15},
+    {"atst", 24, 14, 0, "atst.ankle_r", 0},
+    {"atst", 24, 15, 0, "atst.heel_r", 0},
+    {"atst", 24, 16, 0, "atst.foot_r", 0},
+    {"atst", 24, 17, 0, "atst.pod_l", 0},
+    {"atst", 24, 18, 0, "atst.thigh_l", 0},
+    {"atst", 24, 19, 0, "atst.shin_l", 0},
+    {"atst", 24, 20, 0, "atst.hock_l", 21},
+    {"atst", 24, 20, 0, "atst.ankle_l", 0},
+    {"atst", 24, 21, 0, "atst.heel_l", 0},
+    {"atst", 24, 22, 0, "atst.foot_l", 0},
+    {"atst", 24, 23, 0, "atst.bar", 0},
 };
 
 extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
@@ -95,6 +150,29 @@ static const ShipPart *part_of(const char *object, u32 nodes, u32 mesh) {
     for (i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
         if (parts[i].nodes == nodes && parts[i].mesh == mesh && strncmp(parts[i].object, object, RS64_BOOK_NAME) == 0) {
             return &parts[i];
+        }
+    }
+    return NULL;
+}
+
+static int has_mesh(const struct meshdef1_prelude *list, u32 node) {
+    struct meshdef1 *const *mesh = list->meshdef1_offsets_mostly;
+
+    for (; node > 0; mesh++) {
+        node -= *mesh == NULL;
+    }
+    return *mesh != NULL;
+}
+
+static const ShipPart *walker_part(const char *object, const struct meshdef1_prelude *list, u32 node) {
+    u32 i;
+
+    for (i = 0; i < sizeof(walkers) / sizeof(walkers[0]); i++) {
+        const ShipPart *w = &walkers[i];
+
+        if (w->nodes == list->meshdef0_count && w->mesh == node && strncmp(w->object, object, RS64_BOOK_NAME) == 0 &&
+            (w->lacks == 0 || !has_mesh(list, w->lacks))) {
+            return w;
         }
     }
     return NULL;
@@ -121,8 +199,10 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
                     continue;
                 }
                 part = part_of(objects[i].object_name, whole->meshdef0_count, at++);
+                part = part != NULL ? part : walker_part(objects[i].object_name, list, list->meshdef0_count - nodes);
                 if (part != NULL && loaded_count < LOADED) {
-                    loaded[loaded_count++] = (Loaded){*mesh, &objects[i], part, 0};
+                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0};
+                    loaded_count++;
                 }
             }
         }
@@ -163,6 +243,22 @@ static u32 tint_of(const struct object_entry *object) {
     return tint;
 }
 
+static u32 model_of(const char *part) {
+    static const char marks[] = "\0l";
+    char name[RS64_BOOK_NAME] = {0};
+    size_t end = strlen(part);
+
+    memcpy(name, part, end);
+    if (end < sizeof(name)) {
+        name[end] = marks[rs64_ships_on() - 1];
+    }
+    return rs64_book_model(&book, rs64_book_find(&book, name), 1.0f);
+}
+
+const char *rs64_ships_name(u32 model) {
+    return rs64_book_name(&book, model);
+}
+
 int rs64_ship_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
@@ -177,7 +273,7 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
             continue;
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->object);
-        out[0] = rs64_book_model(&book, rs64_book_find(&book, l->part->model), 1.0f);
+        out[0] = model_of(l->part->model);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;

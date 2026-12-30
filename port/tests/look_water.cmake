@@ -3,7 +3,7 @@ rs64_require_rom()
 
 set(until_2 --cutscene --exit-at level_cutscene+6)
 set(until_3 --exit-at "mission_frame#8")
-set(until_4 --exit-at "mission_frame#25")
+set(until_4 --input "${CMAKE_CURRENT_LIST_DIR}/scripts/speed.txt" --exit-at "mission_frame#12")
 set(until_15 --exit-at "mission_frame#2")
 
 foreach(water n64 smooth real)

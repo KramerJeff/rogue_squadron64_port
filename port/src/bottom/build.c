@@ -13,6 +13,7 @@
 #include "logo.h"
 #include "medal_page.h"
 #include "page.h"
+#include "performance_page.h"
 #include "placement.h"
 
 #define PI 3.14159265f
@@ -275,56 +276,111 @@ static void radar(Rs64Quads *b, const Rs64BottomState *s) {
     arrow(b, 1.0f, ARROW);
 }
 
-static void checkbox(Rs64Quads *b, float x, float y, int done) {
+static void checkbox(Rs64Quads *b, float x, float y, float k, int done) {
     if (done) {
-        rs64_quads_rect(b, x + 2, y + 2, x + 26, y + 26, DONE);
-        rs64_bottom_line(b, x + 7, y + 14, x + 12, y + 19, 4, BLACK);
-        rs64_bottom_line(b, x + 12, y + 19, x + 21, y + 9, 4, BLACK);
+        rs64_quads_rect(b, x + 2 * k, y + 2 * k, x + 26 * k, y + 26 * k, DONE);
+        rs64_bottom_line(b, x + 7 * k, y + 14 * k, x + 12 * k, y + 19 * k, 4 * k, BLACK);
+        rs64_bottom_line(b, x + 12 * k, y + 19 * k, x + 21 * k, y + 9 * k, 4 * k, BLACK);
         return;
     }
-    rs64_quads_rect(b, x + 1, y + 1, x + 27, y + 5, GOLD);
-    rs64_quads_rect(b, x + 1, y + 23, x + 27, y + 27, GOLD);
-    rs64_quads_rect(b, x + 1, y + 5, x + 5, y + 23, GOLD);
-    rs64_quads_rect(b, x + 23, y + 5, x + 27, y + 23, GOLD);
+    rs64_quads_rect(b, x + 1 * k, y + 1 * k, x + 27 * k, y + 5 * k, GOLD);
+    rs64_quads_rect(b, x + 1 * k, y + 23 * k, x + 27 * k, y + 27 * k, GOLD);
+    rs64_quads_rect(b, x + 1 * k, y + 5 * k, x + 5 * k, y + 23 * k, GOLD);
+    rs64_quads_rect(b, x + 23 * k, y + 5 * k, x + 27 * k, y + 23 * k, GOLD);
 }
 
-static void objectives(Rs64Quads *b, const Rs64BottomState *s) {
-    Rs64Box o = rs64_bottom_box(RS64_HUD_OBJECTIVES);
-    int lh = rs64_bottom_line_height(RS64_OBJECTIVE_FONT, RS64_OBJECTIVE_SCALE);
-    int text_x = o.x + RS64_LAYOUT_CHECKBOX + RS64_LAYOUT_CHECKBOX_GAP;
-    int y = RS64_LAYOUT_RULE_Y;
+typedef struct {
+    int scale;
+    int checkbox, text_x, text_w, pad, rule;
+} Entries;
+
+static Entries entries_at(int scale, int heading, Rs64Box o) {
+    Entries e;
+
+    e.scale = scale;
+    e.checkbox = RS64_LAYOUT_CHECKBOX * scale / RS64_OBJECTIVE_SCALE;
+    e.text_x = o.x + e.checkbox + RS64_LAYOUT_CHECKBOX_GAP * scale / RS64_OBJECTIVE_SCALE;
+    e.text_w = o.x + o.w - e.text_x;
+    e.pad = RS64_LAYOUT_ENTRY_PAD * scale / RS64_OBJECTIVE_SCALE;
+    e.rule = RS64_LAYOUT_RULE_H * heading / RS64_HEADING_SCALE;
+    return e;
+}
+
+static const char *objective_words(const Rs64BottomState *s, int i) {
+    const char *words = s->objectives[i].hidden ? NULL : s->objective_text[i];
+
+    return words == NULL || words[0] == '\0' ? NULL : words;
+}
+
+static int objective_lines(const Entries *e, const char *words) {
+    int starts[MAX_LINES];
+
+    return rs64_bottom_wrap(RS64_OBJECTIVE_FONT, words, e->scale, e->text_w, starts, MAX_LINES);
+}
+
+static int entry_height(const Entries *e, int lines) {
+    int body = lines * rs64_bottom_line_height(RS64_OBJECTIVE_FONT, e->scale);
+
+    return e->pad * 2 + (body > e->checkbox ? body : e->checkbox);
+}
+
+static int entries_fit(const Rs64BottomState *s, const Entries *e, int room) {
     int i;
 
-    rs64_bottom_text(b, RS64_HEADING_FONT, "OBJECTIVES", 10, RS64_HEADING_SCALE, o.x, RS64_LAYOUT_HEADING_TOP, GOLD);
-    rs64_quads_rect(b, o.x, y, o.x + o.w, y + RS64_LAYOUT_RULE_H, RULE);
-    y += RS64_LAYOUT_RULE_H;
     for (i = 0; i < s->objective_count && i < 4; i++) {
-        const char *words = s->objectives[i].hidden ? NULL : s->objective_text[i];
-        int done = s->objectives[i].done != 0;
-        int starts[MAX_LINES];
-        int lines, body, entry;
+        const char *words = objective_words(s, i);
+        int lines = words == NULL ? 0 : objective_lines(e, words);
+        if (lines > MAX_LINES) {
+            return 0;
+        }
+        room -= words == NULL ? 0 : entry_height(e, lines) + e->rule;
+    }
+    return room >= 0;
+}
 
-        if (words == NULL || words[0] == '\0') {
+static void objectives(Rs64Quads *b, const Rs64BottomState *s, int layout) {
+    Rs64Box o = rs64_bottom_box(layout, RS64_HUD_OBJECTIVES);
+    int large = layout == RS64_BOTTOM_NO_RADAR ? 2 : 1;
+    int heading = RS64_HEADING_SCALE * large;
+    int y = o.y + RS64_LAYOUT_RULE_Y * large;
+    Entries e = entries_at(RS64_OBJECTIVE_SCALE * large, heading, o);
+    int lh;
+    int i;
+
+    rs64_bottom_text(b, RS64_HEADING_FONT, "OBJECTIVES", 10, heading, o.x, o.y + RS64_LAYOUT_HEADING_TOP * large, GOLD);
+    rs64_quads_rect(b, o.x, y, o.x + o.w, y + e.rule, RULE);
+    y += e.rule;
+    while (e.scale > RS64_OBJECTIVE_SCALE && !entries_fit(s, &e, o.y + o.h - y)) {
+        e = entries_at(e.scale - 1, heading, o);
+    }
+    lh = rs64_bottom_line_height(RS64_OBJECTIVE_FONT, e.scale);
+    for (i = 0; i < s->objective_count && i < 4; i++) {
+        const char *words = objective_words(s, i);
+        int done = s->objectives[i].done != 0;
+        int lines, entry;
+
+        if (words == NULL) {
             continue;
         }
-        lines = rs64_bottom_wrap(RS64_OBJECTIVE_FONT, words, RS64_OBJECTIVE_SCALE, o.x + o.w - text_x, starts, MAX_LINES);
-        lines = lines > MAX_LINES ? MAX_LINES : lines;
-        body = lines * lh > RS64_LAYOUT_CHECKBOX ? lines * lh : RS64_LAYOUT_CHECKBOX;
-        entry = RS64_LAYOUT_ENTRY_PAD * 2 + body;
-        if (y + entry + RS64_LAYOUT_RULE_H > o.y + o.h) {
+        lines = objective_lines(&e, words);
+        entry = entry_height(&e, lines > MAX_LINES ? MAX_LINES : lines);
+        if (y + entry + e.rule > o.y + o.h) {
             break;
         }
-        checkbox(b, o.x, y + RS64_LAYOUT_ENTRY_PAD + (lh - RS64_LAYOUT_CHECKBOX) / 2.0f, done);
-        wrapped_text(b, RS64_OBJECTIVE_FONT, words, RS64_OBJECTIVE_SCALE, text_x, y + RS64_LAYOUT_ENTRY_PAD,
-                     o.x + o.w - text_x, done ? DONE : GOLD);
+        checkbox(b, o.x, y + e.pad + (lh - e.checkbox) / 2.0f, (float)e.scale / RS64_OBJECTIVE_SCALE, done);
+        wrapped_text(b, RS64_OBJECTIVE_FONT, words, e.scale, e.text_x, y + e.pad, e.text_w, done ? DONE : GOLD);
         y += entry;
-        rs64_quads_rect(b, o.x, y, o.x + o.w, y + RS64_LAYOUT_RULE_H, RULE);
-        y += RS64_LAYOUT_RULE_H;
+        rs64_quads_rect(b, o.x, y, o.x + o.w, y + e.rule, RULE);
+        y += e.rule;
     }
 }
 
-static void shields(Rs64Quads *b, const Rs64BottomState *s) {
-    Rs64Box sh = rs64_bottom_box(RS64_HUD_SHIELDS);
+static int raised(int layout) {
+    return layout == RS64_BOTTOM_NO_RADAR ? RS64_LAYOUT_RAISE : 0;
+}
+
+static void shields(Rs64Quads *b, const Rs64BottomState *s, int layout) {
+    Rs64Box sh = rs64_bottom_box(layout, RS64_HUD_SHIELDS);
     int craft = game_image(b, s->image_ids[RS64_IMAGE_CRAFT]);
     float cx = sh.x + sh.w / 2.0f, cy = sh.y + sh.h / 2.0f;
 
@@ -332,12 +388,12 @@ static void shields(Rs64Quads *b, const Rs64BottomState *s) {
         image_fit(b, craft, cx, cy, RS64_LAYOUT_CRAFT_SIZE, s->shield_lower);
         image_fit(b, craft, cx, cy, RS64_LAYOUT_CRAFT_SIZE / 1.125f, s->shield_upper);
     }
-    rs64_bottom_text(b, RS64_OBJECTIVE_FONT, "SHIELDS", 7, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_SHIELDS_LABEL_Y,
-         GOLD);
+    rs64_bottom_text(b, RS64_OBJECTIVE_FONT, "SHIELDS", 7, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X,
+                     RS64_LAYOUT_SHIELDS_LABEL_Y - raised(layout), GOLD);
 }
 
-static void lives(Rs64Quads *b, const Rs64BottomState *s) {
-    Rs64Box lv = rs64_bottom_box(RS64_HUD_LIVES);
+static void lives(Rs64Quads *b, const Rs64BottomState *s, int layout) {
+    Rs64Box lv = rs64_bottom_box(layout, RS64_HUD_LIVES);
     int lh = rs64_bottom_line_height(RS64_OBJECTIVE_FONT, RS64_OBJECTIVE_SCALE);
     float x = number(b, s, s->lives, lv.x, lv.y, RS64_LAYOUT_LIVES_DIGIT_H);
 
@@ -345,24 +401,25 @@ static void lives(Rs64Quads *b, const Rs64BottomState *s) {
          GOLD);
 }
 
-static void weapon(Rs64Quads *b, const Rs64BottomState *s) {
-    Rs64Box wb = rs64_bottom_box(RS64_HUD_WEAPON);
+static void weapon(Rs64Quads *b, const Rs64BottomState *s, int layout) {
+    Rs64Box wb = rs64_bottom_box(layout, RS64_HUD_WEAPON);
     int level = s->weapon_level < 0 ? 0 : s->weapon_level > 2 ? 2 : s->weapon_level;
     int icon = game_image(b, s->image_ids[RS64_IMAGE_WEAPON]);
     const char *name = s->weapon_id >= 0 && s->weapon_id < 4 ? weapon_names[s->weapon_id] : weapon_names[0];
+    float cy = RS64_LAYOUT_RING_CY - raised(layout);
     int i;
 
     for (i = 0; i <= level; i++) {
         float r = RS64_LAYOUT_RING_R - i * RS64_LAYOUT_RING_STEP;
-        ring(b, RS64_LAYOUT_RING_CX, RS64_LAYOUT_RING_CY, r - RS64_LAYOUT_RING_STROKE, r, s->weapon_ring);
+        ring(b, RS64_LAYOUT_RING_CX, cy, r - RS64_LAYOUT_RING_STROKE, r, s->weapon_ring);
     }
     if (icon >= 0) {
-        image_fit(b, icon, RS64_LAYOUT_RING_CX, RS64_LAYOUT_RING_CY, RS64_LAYOUT_ICON_SIZE, symbol_colours[level]);
+        image_fit(b, icon, RS64_LAYOUT_RING_CX, cy, RS64_LAYOUT_ICON_SIZE, symbol_colours[level]);
     }
-    wrapped_text(b, RS64_OBJECTIVE_FONT, name, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_WEAPON_NAME_Y,
-                 wb.x + wb.w - RS64_LAYOUT_LABEL_X, GOLD);
+    wrapped_text(b, RS64_OBJECTIVE_FONT, name, RS64_OBJECTIVE_SCALE, RS64_LAYOUT_LABEL_X,
+                 RS64_LAYOUT_WEAPON_NAME_Y - raised(layout), wb.x + wb.w - RS64_LAYOUT_LABEL_X, GOLD);
     if (s->weapon_ammo >= 0) {
-        number(b, s, s->weapon_ammo, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_AMMO_Y, RS64_LAYOUT_AMMO_DIGIT_H);
+        number(b, s, s->weapon_ammo, RS64_LAYOUT_LABEL_X, RS64_LAYOUT_AMMO_Y - raised(layout), RS64_LAYOUT_AMMO_DIGIT_H);
     }
 }
 
@@ -386,28 +443,51 @@ static void logo(Rs64Quads *b, float share) {
 }
 
 static void flight_page(Rs64Quads *b, const Rs64BottomState *s) {
-    if (s->has_radar) {
+    int layout = rs64_hud_wants_bottom(RS64_HUD_RADAR) ? RS64_BOTTOM_WITH_RADAR : RS64_BOTTOM_NO_RADAR;
+
+    if (s->has_radar && layout == RS64_BOTTOM_WITH_RADAR) {
         radar(b, s);
     }
-    objectives(b, s);
-    shields(b, s);
-    lives(b, s);
-    if (s->has_weapon) {
-        weapon(b, s);
+    objectives(b, s, layout);
+    if (rs64_hud_wants_bottom(RS64_HUD_SHIELDS)) {
+        shields(b, s, layout);
+    }
+    if (rs64_hud_wants_bottom(RS64_HUD_LIVES)) {
+        lives(b, s, layout);
+    }
+    if (s->has_weapon && rs64_hud_wants_bottom(RS64_HUD_WEAPON)) {
+        weapon(b, s, layout);
     }
 }
 
+static void performance_page(Rs64Quads *b) {
+    Rs64Performance now;
+
+    rs64_performance_read(&now);
+    rs64_performance_page_draw(b, &now);
+}
+
 static void pages(Rs64Quads *b, const Rs64BottomState *s) {
-    int current = rs64_settings_get(RS64_SET_MEDAL_PAGE) == RS64_MEDALS_ON && s->page_drops == rs64_bottom_page_drops();
-    float mix = current ? s->page_mix : 0.0f;
+    static const Rs64Setting settings[RS64_PAGES] = {
+        [RS64_PAGE_PERFORMANCE] = RS64_SET_PERFORMANCE_PAGE,
+        [RS64_PAGE_MEDALS] = RS64_SET_MEDAL_PAGE,
+    };
     float whole = b->opacity;
 
-    if (mix < 0.5f) {
-        b->opacity = whole * (1.0f - 2.0f * mix);
+    if (s->page != RS64_PAGE_FLIGHT && (rs64_settings_get(settings[s->page]) != 0 || s->page_drops != rs64_bottom_page_drops())) {
         flight_page(b, s);
-    } else if (mix > 0.5f) {
-        b->opacity = whole * (2.0f * mix - 1.0f);
+        return;
+    }
+    if (s->page_dark >= 1.0f) {
+        return;
+    }
+    b->opacity = whole * (1.0f - s->page_dark);
+    if (s->page == RS64_PAGE_MEDALS) {
         rs64_medal_page_draw(b, &s->medals);
+    } else if (s->page == RS64_PAGE_PERFORMANCE) {
+        performance_page(b);
+    } else {
+        flight_page(b, s);
     }
 }
 

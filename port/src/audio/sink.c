@@ -15,6 +15,7 @@ static pthread_mutex_t sink_lock = PTHREAD_MUTEX_INITIALIZER;
 static const char *wav_path;
 static Rs64Wav *wav;
 static unsigned wav_rate;
+static unsigned long written;
 static int use_sdl;
 static int sink_paused;
 
@@ -97,6 +98,7 @@ static void hear(const u8 *bytes, u32 size, u32 rate) {
     }
     if (wav != NULL) {
         rs64_wav_append_n64(wav, bytes, size);
+        written += size;
     }
 #ifdef RS64_HAVE_SDL2
     if (use_sdl) {
@@ -135,6 +137,14 @@ int rs64_audio_sink_paused(void) {
     paused = sink_paused;
     pthread_mutex_unlock(&sink_lock);
     return paused;
+}
+
+unsigned long rs64_audio_sink_written(void) {
+    unsigned long n;
+    pthread_mutex_lock(&sink_lock);
+    n = written;
+    pthread_mutex_unlock(&sink_lock);
+    return n;
 }
 
 int rs64_audio_sink_open(int kind, const char *dump_path) {

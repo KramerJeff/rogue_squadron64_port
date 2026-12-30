@@ -31,6 +31,13 @@ class Shape:
         return sum(len(f[0]) - 2 for f in self.faces)
 
 
+SIMPLE = False
+
+
+def round_with(sides):
+    return max(6, sides // 2) if SIMPLE and sides > 6 else sides
+
+
 def turned(angle, axis="Y"):
     return Matrix.Rotation(math.radians(angle), 4, axis)
 
@@ -68,6 +75,7 @@ def loft(rings, material, closed=True, caps=(True, True), smooth=True):
 
 
 def lathe(profile, sides, material, sheet=None, smooth=True, start=0.0, span=360.0, squash=1.0, ends=False):
+    sides = round_with(sides)
     whole = span >= 360
     steps = sides if whole else sides + 1
     corners, faces, uv = [], [], []
@@ -96,6 +104,7 @@ def lathe(profile, sides, material, sheet=None, smooth=True, start=0.0, span=360
 
 
 def disc(along, radius, sides, material, forward=True):
+    sides = round_with(sides)
     corners = [(0, along, 0)] + [(math.sin(math.tau * i / sides) * radius, along, math.cos(math.tau * i / sides) * radius) for i in range(sides)]
     faces = [(0, 1 + (i + 1) % sides, 1 + i) if not forward else (0, 1 + i, 1 + (i + 1) % sides) for i in range(sides)]
     return Shape().add(corners, faces, material, False)
@@ -103,7 +112,7 @@ def disc(along, radius, sides, material, forward=True):
 
 def block(low, high, material, cut=0.0, top=None):
     (x0, y0, z0), (x1, y1, z1) = low, high
-    if not cut:
+    if not cut or SIMPLE:
         corners = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
         if top:
             corners = corners[:4] + [((x0 + x1) / 2 + (c[0] - (x0 + x1) / 2) * top, (y0 + y1) / 2 + (c[1] - (y0 + y1) / 2) * top, z1) for c in corners[4:]]

@@ -76,7 +76,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Audio | `port/src/audio/` | The MusyX synth, the mixer that replaces the audio microcode, the output sink |
 | Asset converters | `port/src/assets/` | Turn big-endian ROM assets into what native game code can read |
 | Input | `port/src/input/`, `port/src/controls.c` | Pads, keyboard, the remap, input scripts |
-| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, medal page, logo |
+| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, performance page, medal page, logo |
 | Settings and drawer | `port/src/settings.c`, `port/src/profiles.c`, `port/src/panel.c`, `port/src/drawer.c` | `settings.ini`, the profiles and the in-game settings drawer |
 | Hand-written routines | `port/src/hand_asm.c` and others | C for the game's assembly-only functions |
 | Android glue | `port/src/android/`, `port/android/` | `librs64.so` entry points and the app |
@@ -425,15 +425,21 @@ The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each m
 ### New buildings
 
 NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
-Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret) and
-the eight Gerrard V buildings (level 4) from new models.
+Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret),
+the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15) and
+the four Thyferra buildings (level 14) from new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 73 ETC1 pictures and,
-  for each building, vertices, indices and groups, for three distances (Taloraan and Gerrard V: one). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py` and `gerrard.py` (about 3 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
-  the designs were drawn with both sides lit.
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 122 ETC1 pictures and,
+  for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II, Calamari and Thyferra: one). `tools/port/new_buildings/export.py` makes the file from
+  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py` and `thyferra.py` (about 4 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
+  the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
+  model without one is black), and `test_new_ships` counts them.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
-  mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. The far vaporator
+  mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
+  file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
+  bunker, barracks, silos and fuel tank, and those keep the original. That is
+  about meshes of another shape. A copy that the level itself places at a stretched size, as most of Calamari's are, needs nothing: its matrix
+  stretches the new model too. The far vaporator
   card `b_vap_lo` gets the vaporator.
 - **Moving parts:** a mesh of the object after the first is looked up as `name/1`, `name/2`. The Taloraan turret has three
   (base, dome and gun), so the game still turns the dome and aims the gun.
@@ -445,22 +451,28 @@ the eight Gerrard V buildings (level 4) from new models.
   tint. The models cast and take sun shadows.
 - **Night buildings:** Corellia's groups carry `GLOWS`. They take no light, tint or sun shadow from the level: `export.py`
   paints the night light and the lit windows into their pictures and corner colours. They still cast shadows.
-- **Painted models:** Taloraan's and Gerrard V's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
+- **Painted models:** Taloraan's, Gerrard V's, Kile II's, Calamari's and Thyferra's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
   because the pictures already have the original's baked colours. `BRIGHTNESS` in `taloraan.py` brings each model to the
-  original's brightness, measured in the game. In `gerrard.py` each building has two values, for the sides turned to +x and +z
-  and for the others, because the originals are painted dark blue on the first and warm on the second.
+  original's brightness, measured in the game. In `gerrard.py` and `kile.py` each building has two values, for the sides turned to +x and +z
+  and for the others, because the originals are shaded differently on each (Gerrard V: dark blue on the first, warm on the second). A part with
+  a glow of its own in such a design (the bunker's light strips, the bacta tank's windows) becomes a `GLOWS` group, so it stays bright on dark walls. Calamari's
+  originals are shaded by direction, with bright tops and one dark side, so `face_light` in `calamari.py` gives each face its brightness from the
+  way it points, and paints the shadow under the spire's roof. `thyferra.py` has the same.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
 
 ### New ships
 
-NEW SHIPS on the LOOK page (`look_ships`) draws the eleven ships of `tools/port/ships` in place of the originals: the nine
-craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the craft.
+NEW SHIPS on the LOOK page (`look_ships`) draws the fourteen models of `tools/port/ships` in place of the originals: the nine
+craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST and the Imperial probe droid.
 
-- **The models** are in `port/data/new_ships.bin` (39 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (56 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
-  draw.
+  draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
+  leaves alone. Only the Falcon's engine band has it.
+- **Contact shadows in the paint:** for the sheets in `LAID` in `game_pack.py` (the Falcon's top and underside) the shade between
+  pieces is worked out for every dot of the paint. Shade kept only at the corners of large plates smears into soft smudges.
 - **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
   To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
   it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
@@ -468,14 +480,46 @@ craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the c
   (<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>). Keep this credit
   and `pilot/license.txt` wherever the models go.
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
-  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
+  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's,
+  except the Falcon's: its light card becomes `falcon.glow`, nested see-through shells made by `halo` in `game_pack.py`
+  (white inside, blue outside, group flag `SOFT`). It does not flicker with the card. The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
+- **Walkers:** the AT-AT and AT-ST are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
+  goes by the joint's number, because the game draws them at several distances with fewer joints each time. Where a distant copy
+  has lost a joint (`lacks`), its neighbour gets a model that holds both pieces. `walker_pose.json` has the standing pose, which
+  Blender uses for pictures and for how open to the sky each corner is. Large flat panels get one such value, or they show dark triangles.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
-  colour of the ship gives the tint, over an even white light (`TINTED` groups).
-- **Distance:** the full model is drawn at every distance.
-- **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
+  colour of the ship gives the tint, over a white light of the ships' own (`TINTED` groups; `SHIP_AMBIENT` and `SHIP_SUN` in
+  `geometry.c`), with brighter shaded sides than the buildings. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
+- **Distance:** the same model is drawn at every distance, apart from the walkers' merged pieces.
+- **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
+  picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
+  the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
+  The walkers, the probe droid and the Falcon are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and
+  lose their smallest pieces instead, about a third to two fifths of the triangles, because thinning bent their guns and plates.
+- **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes and the AT-ST's wreck (`atstdest`).
+
+### Making another new model
+
+What went wrong before, so it does not happen again:
+
+- **Know which light the model gets.** `GLOWS`: none, all light is painted in. `PAINTED`: white light, no tint. `TINTED`: the ships'
+  white light and the level's tint. No flag: the warm light and the tint. The game dims every side that faces away from the sun. The
+  originals mostly have their light painted in, so they stay bright all round.
+- **Set the brightness in the game, never on a preview page or in Blender.** The new ships were first matched on a page with
+  another light. The paint was darkened there and the game's light dimmed it again: they came out 17 to 46% darker than the originals.
+- **How to measure:** take the same `--fixed-step` picture with the old model, the new model and no model. The pixels that differ from
+  the last one are the model. Compare the average brightness of old and new, from all sides (eight views round the model were
+  used for the ships). One side is not enough: the T-16 was right on average and far too dark from the front.
+- **Aim** for about 5 to 15% above the original's average, so the shaded sides do not look dark next to it. Go higher if the shaded side
+  is the one the player sees.
+- **Check dark and bright levels** before calling it done, for instance 3 and 13 (dark) and 16 and 18 (bright), and look at the
+  pictures as well as the numbers.
+- **Change paint with the model's own `BRIGHTNESS`**, not the light in `geometry.c`: that light is shared by every model with the same flag.
+- **Pin it with a test**, like `the_paint_has_the_brightness_measured_in_the_game` in `test_new_ships.c`.
+- **Look at the paint the right way up**, at moving parts, and at the model from close by. Compare every face with the original.
 
 ### Render size
 
@@ -662,6 +706,7 @@ command line overrides a setting for that run and is not written back.
 | `widescreen` | `off`, `16:9`, `fill` | |
 | `frame_rate` | `30`, `60` | 60 applies in flight only |
 | `draw_distance` | `n64`, `far`, `max` | |
+| `ship_detail` | `high`, `low` | Only matters with NEW SHIPS on |
 | `hd_textures` | `off`, `on` | Takes effect after a restart |
 | `frame_times` | `off`, `on` | |
 | `performance_log` | `off`, `on` | Records each frame in a file; see "Performance log" |
@@ -676,10 +721,12 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
-| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
+| `performance_page` | `on`, `off` | |
+| `hud_radar`, `hud_shields`, `hud_weapon` | `bottom`, `top`, `both` | The screen that shows the radar, the shields and lives, and the weapon |
 
 **Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
 and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
@@ -698,8 +745,8 @@ values in use win over the ones stored in the player's current profile.
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by
 `controls.c`.
 
-With no settings file, the picture is what the port drew before the panel existed, except the three settings whose
-default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`). Tests never read a settings file: every test
+With no settings file, the picture is what the port drew before the panel existed, except the four settings whose
+default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`, `performance_page`). Tests never read a settings file: every test
 helper that gives a save folder also passes `--no-settings`.
 
 ---
@@ -714,6 +761,7 @@ helper that gives a save folder also passes `--no-settings`.
 | `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
 | `port/src/ui_font.c` | The drawer's font: resamples `port/data/ui_font.bin` to the sizes in use, in one texture |
 | `port/src/window_text.c`, `overlay.c`, `font.c`, `frame_stats.c` | The frame-time display and the LOOK TOGGLE label |
+| `port/src/device_stats.c` | Load, clocks, heat, memory and battery, for the performance log and the performance page |
 
 The settings drawer covers the left side of the window and pauses the game. Three things open it: Select (F3), the
 ENHANCEMENTS row in the game's Options menu, and the ENHANCEMENTS row in its pause menu. Both rows call
@@ -746,12 +794,26 @@ file, `performance.log`, in the folder of the run log (`files/logs` in the app, 
 | `s` | At the start and on a change | Every setting, with the LOOK effects as they are on screen |
 | `v` | At the start and on a change | The level and `flying`, `paused`, `cutscene`, `menu` or `other` (`perf_scene.c`) |
 | `b` | Once a second | Battery current in mA, voltage in mV, and 1 if plugged in; left out where it cannot be read |
+| `device_columns` | Once | The names of the numbers in a `d` line |
+| `d` | Once a second | The device numbers below; `-` for a missing one |
 | `end` | At the end | `off` or `full`; a file without it ended with the game |
 
 GPU time covers the 3D picture only, not the copy to the window or the bottom screen, and arrives a frame or two late.
-The texture stage is not timed, because it runs thousands of times a frame. A thread of its own asks Android for the
-battery numbers. While the setting is OFF no file is made and the stage timers are off.
+The texture stage is not timed, because it runs thousands of times a frame. While the setting is OFF no file is made and the stage timers are off.
 `tools/port/performance_table.py` turns a file into a table.
+
+**Device numbers** (`port/src/device_stats.c`). A thread of its own reads them once a second, and only while the log
+records or the performance page shows. A number that cannot be read is missing, never 0; most are on the desktop.
+
+| Number | Source |
+|---|---|
+| GPU load and clocks | `/sys/class/kgsl/kgsl-3d0/`: `gpu_busy_percentage`, `gpuclk`, `max_gpuclk` |
+| Graphics memory | `/sys/class/kgsl/kgsl/proc/<pid>/kernel`, what the graphics driver has given this app |
+| CPU clocks | The core with the highest `scaling_cur_freq`, and that core's `cpuinfo_max_freq` |
+| Temperature | The hottest thermal zone whose type starts with `cpu-0-` or `cpu-1-` |
+| Memory | This app from `/proc/thread-self/smaps_rollup`, the device from `/proc/meminfo` |
+| Battery | Android's `BatteryManager`, through `GameActivity.battery` |
+| Time left | The battery's charge divided by the average current of the last 60 readings |
 
 Not planned: sound options, save states, CRT filters, switching HD textures without a restart.
 
@@ -764,18 +826,21 @@ Source: `port/src/bottom/`, `port/src/present.c`, `port/src/android/bottom_surfa
 **Purpose.** The N64 crowds the radar and status into the corners of a 320x240 picture. On the Thor they move to the
 bottom screen, which clears the top for flying and makes the radar readable.
 
-**Content rule.** The bottom screen shows only what the game tracks. No invented readouts and no touch controls.
+**Content rule.** The bottom screen shows only what the game tracks, or what the port and the device measure (the
+performance page). No invented readouts and no touch controls.
 Objectives show their text and a done or open box; shields show by colour; the radar is the game's own map, blips and
 cone.
 
-**What moves** (owner, 2026-12-20). Radar, shields, lives and the secondary weapon leave the top screen. The top
-keeps crosshairs, targeting markers, messages and subtitles, and the cockpit model's own radar panel. Objectives
+**What moves** (owner, 2026-12-20). Radar, shields, lives and the secondary weapon leave the top screen by
+default. The top keeps crosshairs, targeting markers, messages and subtitles, and the cockpit model's own radar panel. Objectives
 exist on the bottom only.
 
-**Placement** (`placement.c`). One table says, for each item, top, bottom or both. Both the game's top-HUD drawing
-and the bottom builder read it. It follows the bottom surface live: while no bottom screen can be drawn, items fall
-back to the top in the same frame, so nothing vanishes from both screens. A run with no bottom screen draws the
-N64's HUD.
+**Placement** (`placement.c`). Three settings (`hud_radar`, `hud_shields` for the shields and lives, `hud_weapon`) say
+bottom, top or both; bottom is the default. Both the game's top-HUD drawing and the bottom builder read them. With the
+radar on the top only, the bottom uses its second layout (`RS64_BOTTOM_NO_RADAR`): large objectives in the radar's
+place, and the other items at the top of the right column. Placement follows the bottom surface live: while no bottom
+screen can be drawn, items fall back to the top in the same frame, so nothing vanishes from both screens. A run with no
+bottom screen draws the N64's HUD.
 
 **How it is drawn.** Not by the game's drawing code. The game's HUD draw takes a snapshot of its own HUD state each
 frame (`snapshot.c`); the present thread reads the latest snapshot and port code builds a second draw-record frame
@@ -789,8 +854,11 @@ state. It is rebuilt only when the snapshot changes and never blocks the top scr
 **Pages and states.**
 
 - **Flight HUD**: radar, objectives, shields, lives, weapon.
+- **Performance page** (`performance_page.c`, from the numbers `port/src/performance.c` gathers): frames per second, a
+  30-second graph and how steady it is, then GPU, CPU, heat, power, memory and the time since the start. It is redrawn
+  twice a second. Only frames of flight count: not menus, cutscenes or pauses. The PERFORMANCE PAGE setting turns it off.
 - **Medal page** (`medals.c`, `medal_live.c`, `medal_page.c`, `page.c`): what each medal needs and where the player
-  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) switches pages. The MEDAL PAGE setting
+  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals. The MEDAL PAGE setting
   turns it off.
 - **Logo** (`logo.c`): outside flight, the game's own logo art, read from the ROM at start or from an HD pack. The
   BOTTOM LOGO setting turns it off. The bottom fades between states.

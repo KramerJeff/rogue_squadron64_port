@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "rs64_native.h"
 #include "mission_hooks.h"
 
 static int complete_at;
@@ -167,4 +168,29 @@ void rs64_screen_end(void) {
 
 int rs64_wipe_direction(int picked) {
     return rs64_wipe_direction_hook != NULL ? rs64_wipe_direction_hook(picked) : picked;
+}
+
+void (*rs64_scene_hook)(int stage);
+
+void rs64_scene(int stage) {
+    if (rs64_scene_hook != NULL) {
+        rs64_scene_hook(stage);
+    }
+}
+
+static int hidden;
+
+void rs64_hide(int what) {
+    hidden |= what;
+}
+
+int rs64_hidden(int what) {
+    return (hidden & what) != 0;
+}
+
+void rs64_volumes(unsigned char *music, unsigned char *speech) {
+    if (rs64_hidden(RS64_HIDE_MUSIC)) {
+        *music = 0;
+        *speech = 0;
+    }
 }

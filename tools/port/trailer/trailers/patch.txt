@@ -1,0 +1,50 @@
+# A short "what's new" trailer. Copy it for each patch with: trailer new <name>
+# Then change the title, swap in the shots for what the patch changed, and run: trailer make <name>
+music: main theme
+music start: 17.07
+
+shot: title
+  level: Corellia
+  ship: X-wing
+  camera: follow
+  skip: 1.4
+  seconds: 4
+  title: ROGUE SQUADRON 64 | WHAT'S NEW
+
+shot: ships
+  level: Chandrila
+  ship: Millennium Falcon
+  camera: circle, turn 10 to 70
+  skip: 1
+  seconds: 4
+  compare: side by side
+  old: ships old
+  labels: BEFORE | AFTER
+  name: NEW SHIPS
+
+shot: terrain
+  level: Hoth
+  ship: Snowspeeder
+  flight: hoth
+  skip: 1.2
+  seconds: 4.5
+  compare: wipe
+  old: terrain old, sky old
+  labels: BEFORE | AFTER
+  caption: NEW TERRAIN | Rounder hills and real detail on every level
+
+shot: flying
+  level: Barkhesh
+  ship: A-wing
+  camera: follow
+  skip: 1.4
+  seconds: 3.5
+
+shot: end
+  level: Construction Yards
+  cutscene: yes
+  skip: 1.2
+  seconds: 5
+  sound: no
+  card: ROGUE SQUADRON 64 | OUT NOW
+  note: Bring your own ROM. A fan project with no connection to Lucasfilm, Factor 5 or Nintendo.

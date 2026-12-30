@@ -52,6 +52,7 @@ void rs_main(void);
 static struct Rs64ExitAt exit_at;
 static u32 frames_at_milestone;
 static long long clock_at_milestone;
+static unsigned long ticks_at_milestone;
 #ifndef __ANDROID__
 static struct Rs64ExitAt pause_at;
 static double resume_after = -1;
@@ -137,14 +138,17 @@ static int load_input(const char *path) {
 
 #ifndef __ANDROID__
 static void *pause_later(void *unused) {
+    unsigned int frames;
+
     sleep_seconds(pause_at.seconds);
     rs64_app_pause_request();
     rs64_game_pause();
-    printf("paused\n");
+    printf("paused at frame %u\n", rs64_vi_swap_count() - frames_at_milestone);
     fflush(stdout);
     sleep_seconds(resume_after);
+    frames = rs64_vi_swap_count() - frames_at_milestone;
     rs64_game_resume();
-    printf("resumed\n");
+    printf("resumed at frame %u\n", frames);
     fflush(stdout);
     return NULL;
 }
@@ -152,16 +156,22 @@ static void *pause_later(void *unused) {
 
 static void *exit_later(void *unused) {
     sleep_seconds(exit_at.seconds);
-    printf("frames: %u time: %.3f\n", rs64_vi_swap_count() - frames_at_milestone,
-           (double)(rs64_clock_now_ns() - clock_at_milestone) / 1e9);
+    printf("frames: %u time: %.3f retraces: %lu\n", rs64_vi_swap_count() - frames_at_milestone,
+           (double)(rs64_clock_now_ns() - clock_at_milestone) / 1e9,
+           rs64_vi_ticks() - ticks_at_milestone);
     if (!rs64_present_exit_after_frames(EXIT_FRAMES)) {
         rs64_exit(0);
     }
     return NULL;
 }
 
+void (*rs64_milestone_hook)(const char *name);
+
 void rs64_milestone(const char *name) {
     pthread_t t;
+    if (rs64_milestone_hook != NULL) {
+        rs64_milestone_hook(name);
+    }
     printf("milestone: %s\n", name);
     fflush(stdout);
 #ifndef __ANDROID__
@@ -176,6 +186,7 @@ void rs64_milestone(const char *name) {
     if (exit_at.seconds > 0) {
         frames_at_milestone = rs64_vi_swap_count();
         clock_at_milestone = rs64_clock_now_ns();
+        ticks_at_milestone = rs64_vi_ticks();
         exit_at.name = NULL;
         if (pthread_create(&t, NULL, exit_later, NULL) == 0) {
             pthread_detach(t);
@@ -228,7 +239,9 @@ static void open_hd_pack(const char *cli, const char *save_dir) {
     int ok;
 
     if (!rs64_hd_find(cli, getenv("RS64_HD_PACK"), save_dir, path, sizeof(path))) {
-        fprintf(stderr, "hd_pack: none found\n");
+        if (!rs64_hd_pack_wide_art_only()) {
+            fprintf(stderr, "hd_pack: none found\n");
+        }
         return;
     }
     if (stat(path, &st) != 0) {
@@ -466,9 +479,8 @@ int rs64_main(int argc, char **argv) {
     if (hd_pack != NULL) {
         rs64_settings_override(RS64_SET_HD_TEXTURES, 1);
     }
-    if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
-        open_hd_pack(hd_pack, save_dir);
-    }
+    rs64_hd_pack_set_wide_art_only(!rs64_settings_get(RS64_SET_HD_TEXTURES));
+    open_hd_pack(hd_pack, save_dir);
     rs64_perf_log_scene = rs64_perf_scene_read;
     rs64_panel_frames = rs64_vi_swap_count;
     rs64_panel_set_hidden(RS64_SET_LOOK_HDR, 1);

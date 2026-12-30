@@ -401,6 +401,7 @@ void runMissionLoop(void) {
         }
         waitForPrevFrameDone();
         rs64FrameCutscene();
+        rs64_scene(RS64_SCENE_BUILD);
         frameStartReset();
         clearSceneViewLists();
         for (i = 0; i < 1; i++) {
@@ -486,9 +487,11 @@ void runMissionLoop(void) {
         } else {
             setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
             rs64_swap_far_turns();
+            rs64_scene(RS64_SCENE_DRAW);
             renderSceneViewSlots();
             rs64_swap_far_turns();
         }
+        rs64_scene(RS64_SCENE_DONE);
         gFrameCounter++;
         drawFrameProfilerBars();
         submitGfxFrame();

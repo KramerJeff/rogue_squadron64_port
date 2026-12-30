@@ -42,6 +42,8 @@ int rs64_hd_pack_mount(const char *zip_path);
 int rs64_hd_pack_mount_dir(const char *dir_path);
 void rs64_hd_pack_close(void);
 int rs64_hd_pack_is_open(void);
+void rs64_hd_pack_set_wide_art_only(int on);
+int rs64_hd_pack_wide_art_only(void);
 u32 rs64_hd_pack_entry_count(void);
 u32 rs64_hd_pack_generation(void);
 u32 rs64_hd_pack_find(const char *key);

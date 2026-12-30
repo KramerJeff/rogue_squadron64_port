@@ -8,6 +8,7 @@
 #include <PR/ultratypes.h>
 #include <PR/mbi.h>
 
+#include "../src/bottom/page.h"
 #include "../src/bottom/placement.h"
 #include "../src/png.h"
 #include "../src/present.h"
@@ -198,6 +199,52 @@ TEST(a_changed_setting_redraws_a_still_bottom) {
     check(wait_built(before + 2) == before + 2, "a_changed_setting_redraws_a_still_bottom: on redraws too");
     check(show_frame() && show_frame() && built() == before + 2,
           "a_changed_setting_redraws_a_still_bottom: frames after it build nothing");
+}
+
+TEST(moving_an_item_redraws_a_still_bottom) {
+    int before;
+
+    set_state(1, 15);
+    check(show_frame() && show_frame(), "moving_an_item_redraws_a_still_bottom: the bottom is still");
+    before = built();
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    check(rs64_hud_on_top(RS64_HUD_RADAR) && !rs64_hud_on_bottom(RS64_HUD_RADAR),
+          "moving_an_item_redraws_a_still_bottom: the radar moves at once");
+    check(wait_built(before + 1) == before + 1, "moving_an_item_redraws_a_still_bottom: the bottom follows");
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_BOTTOM);
+    check(wait_built(before + 2) == before + 2, "moving_an_item_redraws_a_still_bottom: and back");
+}
+
+TEST(the_performance_page_is_drawn_twice_a_second) {
+    int before;
+    int i;
+
+    set_state(1, 20);
+    check(show_frame(), "a flight page");
+    before = built();
+    for (i = 0; i < 12; i++) {
+        struct timespec t = {0, 50000000L};
+        nanosleep(&t, NULL);
+        show_frame();
+    }
+    check(built() == before, "that stands still is not drawn again");
+    pthread_mutex_lock(&fake_lock);
+    fake.page = RS64_PAGE_PERFORMANCE;
+    fake.sequence = 21;
+    pthread_mutex_unlock(&fake_lock);
+    check(show_frame() && built() == before + 1, "the performance page is drawn");
+    check(show_frame() && show_frame() && built() == before + 1, "not on every frame");
+    for (i = 0; i < 24; i++) {
+        struct timespec t = {0, 50000000L};
+        nanosleep(&t, NULL);
+        show_frame();
+    }
+    check(built() >= before + 3 && built() <= before + 4, "but twice a second");
+    pthread_mutex_lock(&fake_lock);
+    fake.page = RS64_PAGE_FLIGHT;
+    fake.sequence = 22;
+    pthread_mutex_unlock(&fake_lock);
+    show_frame();
 }
 
 int main(void) {

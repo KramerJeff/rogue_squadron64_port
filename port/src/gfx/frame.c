@@ -28,6 +28,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->hd_all = 0;
     f->hd_begun = 0;
     f->original_art = 0;
+    f->wide_art = 0;
     f->boot_logos = 0;
     f->area = 0;
     f->scene_look = 0;

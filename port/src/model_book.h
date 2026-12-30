@@ -4,7 +4,7 @@
 #include <PR/ultratypes.h>
 
 #define RS64_BOOK_NAME 16
-#define RS64_BOOK_MODELS 128
+#define RS64_BOOK_MODELS 256
 
 struct meshdef1;
 
@@ -24,7 +24,9 @@ typedef struct {
 
 u32 rs64_book_size(const Rs64ModelBook *book);
 u32 rs64_book_find(const Rs64ModelBook *book, const char *name);
+const char *rs64_book_name(const Rs64ModelBook *book, u32 model);
 u32 rs64_book_height(const Rs64ModelBook *book, u32 entry);
+const void *rs64_book_end(const Rs64ModelBook *book);
 u32 rs64_book_model(Rs64ModelBook *book, u32 entry, float scale);
 void rs64_mesh_brightest(const struct meshdef1 *mesh, u8 most[4]);
 

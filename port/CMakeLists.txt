@@ -142,7 +142,7 @@ target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 
 file(GLOB RS64_DEBUG_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/debug/*.c)
 if(WIN32)
-    list(REMOVE_ITEM RS64_DEBUG_SOURCES ${RS64_ROOT}/port/src/debug/pacing_run.c)
+    list(REMOVE_ITEM RS64_DEBUG_SOURCES ${RS64_ROOT}/port/src/debug/pacing_run.c ${RS64_ROOT}/port/src/debug/model_view.c)
 endif()
 add_library(rs64_debug STATIC ${RS64_DEBUG_SOURCES})
 target_compile_options(rs64_debug PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
@@ -315,6 +315,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
     rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
+        ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
@@ -322,6 +323,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
     rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
+        ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_exit_fade PRIVATE Threads::Threads)
@@ -382,7 +384,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/perf_scene.c ${RS64_ROOT}/port/src/screen_area.c
     ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
-    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
+    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/performance_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -395,7 +397,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
-        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
+        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/device_stats.c ${RS64_ROOT}/port/src/performance.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -522,6 +524,11 @@ add_test(NAME sky_tuner_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_shader_text.py)
 add_test(NAME sky_tuner_page
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/sky_tuner/test_gather.py)
+add_test(NAME model_viewer_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_model_viewer.py)
+add_test(NAME model_viewer_in_game
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_in_game.py)
+set_tests_properties(model_viewer_in_game PROPERTIES LABELS boot SKIP_RETURN_CODE 77 TIMEOUT 60)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool
@@ -660,6 +667,12 @@ if(NOT ANDROID)
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_fixed_repeat -DSCRIPT=${RS64_ROOT}/port/tests/scripts/to_mission.txt
         "-DMILESTONE=mission_frame#5" -DTIMEOUT=900 -DARGS=--fixed-step -P ${RS64_ROOT}/port/tests/mission_repeat.cmake)
     set_tests_properties(mission_fixed_repeat PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1900 LABELS boot)
+    foreach(name film save_input)
+        add_test(NAME ${name}
+            COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/${name}.cmake)
+        set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no (ROM|EGL)" TIMEOUT 320 LABELS boot)
+    endforeach()
     add_test(NAME mission_same_picture
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/same_picture.cmake)
@@ -777,6 +790,8 @@ if(NOT ANDROID)
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=12 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_ships_lava SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=13 -DKIND=buildings -DSETTING=look_ships)
+    rs64_add_rom_test(look_ships_walkers SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=20 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_buildings SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=16 -DKIND=buildings)
     rs64_add_rom_test(look_buildings_night SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
@@ -809,6 +824,8 @@ if(NOT ANDROID)
             "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
     rs64_add_rom_test(bottom_logo SCRIPT bottom_logo.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_logo -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_placement SCRIPT bottom_placement.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_placement -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_medals SCRIPT bottom_medals.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_medals -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_page_state SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"
@@ -825,7 +842,7 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs sky_tuner_tool sky_tuner_page compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool performance_table_tool
+    test_recomp_funcs sky_tuner_tool sky_tuner_page model_viewer_tool compare_wav_tool rs64_rejects_bad_rom golden_tool perf_report_tool performance_table_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
 set_tests_properties(golden_title boot_title title_rate boot_audio

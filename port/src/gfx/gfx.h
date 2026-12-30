@@ -161,6 +161,7 @@ typedef struct Rs64GfxFrame {
     u8 hd_all;
     u8 hd_begun;
     u8 original_art;
+    u8 wide_art;
     u8 boot_logos;
     u8 area;
     u8 scene_look;

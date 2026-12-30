@@ -2,6 +2,7 @@
 #include "panel_rows.h"
 
 #define OFF_ON {"Off", "On", 0}
+#define SCREENS {"Bottom", "Top", "Both"}
 
 const Rs64PanelSetting rs64_panel_settings[] = {
     {RS64_SET_RESOLUTION, RS64_PANEL_PICTURE, "Resolution", {"Full", "N64", 0}, "Draws at the screen's own size.", 0},
@@ -18,6 +19,8 @@ const Rs64PanelSetting rs64_panel_settings[] = {
      "60 is smoother. 30 saves battery.", 0},
     {RS64_SET_DRAW_DISTANCE, RS64_PANEL_PERFORMANCE, "Draw distance", {"N64", "Far", "Max"},
      "How far away land and buildings appear.", 0},
+    {RS64_SET_SHIP_DETAIL, RS64_PANEL_PERFORMANCE, "Ship detail", {"High", "Low"},
+     "Triangles in the new ships. Needs New ships on.", 0},
     {RS64_SET_FRAME_TIMES, RS64_PANEL_PERFORMANCE, "Frame times", OFF_ON,
      "Shows speed numbers. The same in every profile.", 0},
     {RS64_SET_PERFORMANCE_LOG, RS64_PANEL_PERFORMANCE, "Performance log", OFF_ON,
@@ -36,6 +39,12 @@ const Rs64PanelSetting rs64_panel_settings[] = {
     {RS64_SET_LOOK_BUILDINGS, RS64_PANEL_LOOK, "New buildings", OFF_ON,
      "Rebuilt buildings, on the levels that have them.", 0},
     {RS64_SET_LOOK_SHIPS, RS64_PANEL_LOOK, "New ships", OFF_ON, "Rebuilt rebel ships and TIEs.", 0},
+    {RS64_SET_HUD_RADAR, RS64_PANEL_SECOND_SCREEN, "Radar", SCREENS, "Which screen shows the radar.", 0},
+    {RS64_SET_HUD_SHIELDS, RS64_PANEL_SECOND_SCREEN, "Shields and lives", SCREENS,
+     "Which screen shows them. On top, lives fade after a few seconds.", 0},
+    {RS64_SET_HUD_WEAPON, RS64_PANEL_SECOND_SCREEN, "Weapon", SCREENS, "Which screen shows the secondary weapon.", 0},
+    {RS64_SET_PERFORMANCE_PAGE, RS64_PANEL_SECOND_SCREEN, "Performance page", {"On", "Off", 0},
+     "Live speed, heat and power on the bottom screen.", 0},
     {RS64_SET_MEDAL_PAGE, RS64_PANEL_SECOND_SCREEN, "Medal page", {"On", "Off", 0},
      "Live medal targets on the bottom screen.", 0},
     {RS64_SET_BOTTOM_LOGO, RS64_PANEL_SECOND_SCREEN, "Bottom logo", {"On", "Off", 0},

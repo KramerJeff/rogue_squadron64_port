@@ -9,12 +9,13 @@
 
 #define NAME_MAX_LEN 32
 #define MAX_TOKENS 5
+#define NO_BUTTONS "-"
 #define MAX_PENDING 32
 #define RELEASE_READS 3
 #define DEFAULT_HOLD 3
 #define TEXT_LEN 64
 
-enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK, OP_PAGE };
+enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK, OP_PAD, OP_PAGE };
 
 typedef struct {
     int kind;
@@ -118,6 +119,18 @@ static int parse_buttons(const char *s, u16 *out, char *bad, size_t badlen) {
     }
     *out = bits;
     return 1;
+}
+
+void rs64_script_buttons(u16 bits, char *out, size_t size) {
+    size_t used = 0;
+    size_t i;
+
+    snprintf(out, size, NO_BUTTONS);
+    for (i = 0; i < sizeof(button_names) / sizeof(button_names[0]); i++) {
+        if ((bits & button_names[i].bit) && used < size) {
+            used += (size_t)snprintf(out + used, size - used, used == 0 ? "%s" : "+%s", button_names[i].name);
+        }
+    }
 }
 
 static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
@@ -224,6 +237,26 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
         }
         op->polls = (int)v;
         op->kind = OP_STICK;
+    } else if (strcmp(tok[0], "pad") == 0) {
+        if (n != 5) {
+            return fail(err, errlen, line, "pad needs buttons, x, y and a poll count", NULL);
+        }
+        if (strcmp(tok[1], NO_BUTTONS) != 0 && !parse_buttons(tok[1], &op->buttons, bad, sizeof(bad))) {
+            return fail(err, errlen, line, "unknown button", bad);
+        }
+        if (!parse_int(tok[2], -128, 127, &v)) {
+            return fail(err, errlen, line, "bad number", tok[2]);
+        }
+        op->x = (s8)v;
+        if (!parse_int(tok[3], -128, 127, &v)) {
+            return fail(err, errlen, line, "bad number", tok[3]);
+        }
+        op->y = (s8)v;
+        if (!parse_int(tok[4], 1, 1000000, &v)) {
+            return fail(err, errlen, line, "bad number", tok[4]);
+        }
+        op->polls = (int)v;
+        op->kind = OP_PAD;
     } else if (strcmp(tok[0], "page") == 0) {
         if (n > 1) {
             return fail(err, errlen, line, "too many arguments", NULL);
@@ -387,7 +420,8 @@ static int step(OSContPad *out) {
             polled_releasing = releasing;
             break;
         }
-        if (op->kind == OP_STICK) {
+        if (op->kind == OP_STICK || op->kind == OP_PAD) {
+            out->button = op->buttons;
             out->stick_x = op->x;
             out->stick_y = op->y;
         }

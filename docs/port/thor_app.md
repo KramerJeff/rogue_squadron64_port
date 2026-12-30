@@ -467,7 +467,7 @@ Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bou
 
 ## Menu art
 
-The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`).
+The GRAPHICS page's MENU ART row (WIDE or ORIGINAL; `menu_art=wide|original` in `settings.ini`), chooses what an HD pack's wide backdrops show beside the N64 picture on the title, menus, results, credits, Concert Hall and crawls: the pack's wide art (WIDE, the default) or black sides (ORIGINAL). It needs no restart; the new picture shows within a frame or two of the panel closing. It matters only with WIDESCREEN on and a pack with wide backdrops (`hd_pack.md`). It works with HD TEXTURES on or off.
 
 ### Owner check (menu art)
 
@@ -477,6 +477,7 @@ Seen by the owner on the Thor on 2026-12-22 (build aa5a8022): the row, WIDE and 
 2. Close the panel with B: the sides should be black and the middle unchanged.
 3. Change menu pages a few times: no lines should show in the wipe.
 4. Set WIDE again: the sides should come back.
+5. Turn HD TEXTURES off, close the app and start it again: the wide art should still show, and ORIGINAL should bring the game's own picture.
 
 ## Texture filter
 
@@ -495,17 +496,17 @@ The numbers to look for are in guess 160 of `../ISSUES.md`.
 
 ## Medal page
 
-In flight, RB (Tab on desktop) switches the bottom screen between the flight HUD and the medal page, with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
+In flight, RB (Tab on desktop) goes through the bottom screen's pages (flight HUD, performance page, medal page), with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
 
 The page shows bronze, silver and gold side by side: your time, accuracy, kills, friendlies saved and bonus now, and what each medal needs. A tick means the number is met. A medal with all five met has a frame and says MET. A medal you can no longer win has a red cross over its icon, and a failed mission crosses out all three. On level 16 the page shows the place each medal needs instead. While the page shows, the radar, objectives, shields, lives and weapon are not on either screen.
 
 Demos and the secret level have no medal page, and RB does nothing in cutscenes.
 
-The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB does nothing.
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB skips it.
 
 ### Owner check (medal page)
 
-1. Fly level 0 and press RB: the medal page shows. Press it again: the flight HUD is back.
+1. Fly level 0 and press RB twice: the medal page shows. Press it once more: the flight HUD is back.
 2. Press Start, then RB: the page changes in the pause menu.
 3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
 4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.
@@ -567,16 +568,16 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15) and the four of Thyferra (level 14) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
-1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
+1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON.
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
 
@@ -585,6 +586,10 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new mode
 3. Look at the wingmen on level 12 and the TIEs on level 2, near and far.
 4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
 5. In the hangar, look at the pilots through the glass: markings, visor and suit should read like the originals.
+6. Set SHIP DETAIL to LOW and HIGH in flight. The ship changes at once; note AVG at both on level 12.
+7. Probe droids on level 0, AT-ATs on level 11, AT-STs on levels 13 and 14, near and far, at SHIP DETAIL HIGH and LOW: joints stay
+   together while they walk, and the brightness is close to the original's. Trip an AT-AT with the cable and destroy an AT-ST.
+8. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
 
 ### Owner check (water)
 
@@ -593,6 +598,14 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new mode
 3. Look along the shore and out to the horizon: there should be no line between beach and sea, and no gaps or sparkling dots between tiles.
 4. Do the same on level 15 (Calamari, daylight), level 4 (Gerrard V, sunset) and in level 2's opening cutscene (Nonnah, haze).
 5. Fly low over open sea with FRAME TIMES on and note AVG at N64 and at REAL.
+
+### Screen for each HUD item
+
+The Second screen page has a row for the Radar, for Shields and lives, and for the Weapon: Bottom (the default), Top or Both (`hud_radar`, `hud_shields` and `hud_weapon` = `bottom|top|both` in `settings.ini`). A change shows at once and is part of the profile. Objectives stay on the bottom. Items on the top look as on the N64, so the lives show there for a few seconds at the start of a mission or a new life and then fade. Moved to the top in mid-flight, they show from the next life on. With the radar on the top only, the bottom shows the objectives large in its place.
+
+To check it: fly level 7, open the drawer and try each row. Then set all three to Top and press RB: the items stay on the top screen while the bottom shows the performance and medal pages.
+
+Result (owner, 2026-12-30): "Looks great".
 
 ### Bottom logo
 

@@ -24,7 +24,7 @@ Read from `usage()` and the option loop in `port/src/main.c`. `rs64 --help` prin
 | `--rom <file.z64>` | The ROM. Required |
 | `--save-dir <dir>` | Folder for `eeprom.bin` (the save) and `settings.ini`. The folder must exist. HD packs are also looked for in `<dir>/texture_packs` |
 | `--no-settings` | Do not read or write `settings.ini`; run on defaults. Every test passes it |
-| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s>` for that span. With a screenshot, the picture is the second frame the game sends after that point |
+| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s> retraces: <n>` for that span. With a screenshot, the picture is the second frame the game sends after that point |
 | `--timeout <seconds>` | Dump every thread and exit 4 if the run is still going |
 | `--headless` | Never open a window and use no GL. Cannot be combined with `--window` or `--screenshot` |
 | `--window` | Insist on a window |
@@ -58,12 +58,14 @@ These are compiled out of Android builds.
 | `--cheat <code>` | Enter a cheat code as the passcode screen would. Up to four, 8 characters each |
 | `--complete-mission <mission frame>` | Ask the game to complete the mission at that mission frame |
 | `--pause-at <milestone>[#<count>][+<seconds>]` | Pause the game as the app does when it goes to the background. Needs `--resume-after` |
-| `--resume-after <seconds>` | Resume that long after the pause. Prints `paused` and `resumed` |
+| `--resume-after <seconds>` | Resume that long after the pause. Prints `paused at frame <n>` and `resumed at frame <n>`, counted like `frames:` of `--exit-at` |
 | `--log-dir <dir>` | Send standard error to `<dir>/last_run.log`, keeping the run before as `previous_run.log`. The PERFORMANCE LOG setting writes there too |
 | `--one-screen` | No bottom screen: one window and the N64's HUD. Cannot be combined with `--screenshot-bottom` |
 | `--screenshot-bottom <file.png>` | Write the 1240x1080 bottom screen at exit. Works with `--headless` too |
 | `--draw-distance <n64\|far\|max>` | Override the DRAW DISTANCE setting for the run |
 | `--screen <name>` | Debug: boot straight to one screen and hold it, firing milestone `screen_shown`. Names: `logo`, `logo_end`, `legal`, `title`, `menu`, `bridge`, `hangar`, `crawl`, `cutscene`, `results`, `credits`, `concert`, `ending` |
+| `--film <file>` | Debug: send every picture to a video program as the film file says, and exit when done. See [`trailers.md`](trailers.md#how-it-works) |
+| `--save-input <file>` | Debug: write what the pad does in a mission as an [input script](testing.md#input-scripts). Turns `--fixed-step` on |
 | `--paint-bars` | Debug: paint the widescreen side bars magenta instead of black |
 
 ### Exit codes
@@ -132,6 +134,7 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_EXTRA_TRIANGLES=<1-20000>` | Debug: draw a made-up mesh of this many triangles over each mission frame, through the normal drawing path, to time it with `RS64_PERF=1`. A bad count exits 1 |
 | `RS64_SKY_LOOK=<file>` | Debug: at SKY REAL, give every level the sky in this settings file ([`sky_tuner.md`](sky_tuner.md)) |
 | `RS64_SKY_SHOTS=<dir>` | Debug: write pictures of the sky for the sky tuner and stop. `RS64_SKY_FROM`, `RS64_SKY_EVERY`, `RS64_SKY_COUNT`, `RS64_SKY_NAME`, `RS64_SKY_BODY` and `RS64_SKY_PARTS` say which |
+| `RS64_MODEL_VIEW=<open file number>:<object or player>` | Debug: hold the mission still and answer the model viewer's requests for pictures ([`model_viewer.md`](model_viewer.md)) |
 | `RS64_STATIC_MODELS=1` | Debug: draw the game's opaque meshes as models kept in GPU buffers, built from the game's own data at run time. The picture should be the same. Prints how many at exit. With `RS64_EXTRA_TRIANGLES` the made-up mesh is one stored model |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
 | `RS64_LAND_LOOK=<file>` | Debug: draw the ground of every level with the settings in this file from the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). A bad file exits 1 |
@@ -207,10 +210,11 @@ Without `--save-dir` the save and settings live in memory for the run.
 
 ## HD texture packs
 
-A pack is used only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on for the run). It
-is looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
+A pack replaces the game's textures only when the HD TEXTURES setting is on (or `--hd-pack` is given, which turns it on
+for the run). With it off, only the pack's wide menu backdrops show, with WIDESCREEN on and MENU ART at WIDE. A pack is
+looked for in this order: `--hd-pack`, then `RS64_HD_PACK`, then the first `*.zip` by name in
 `<save-dir>/texture_packs`. A change to the setting takes effect at the next start. `rs64` prints
-`hd_pack: mounted <n> entries from <path>` or `hd_pack: none found`. The pack format and how to build one are in
+`hd_pack: mounted <n> entries from <path>` or, with HD TEXTURES on, `hd_pack: none found`. The pack format and how to build one are in
 [`hd_pack.md`](hd_pack.md).
 
 ## Useful runs

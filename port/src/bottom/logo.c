@@ -58,7 +58,7 @@ void rs64_bottom_logo_load(void) {
 }
 
 int rs64_bottom_logo_texture(Rs64GfxFrame *f) {
-    u32 id = rs64_hd_pack_find("data/backdrop/logo");
+    u32 id = rs64_hd_pack_wide_art_only() ? 0 : rs64_hd_pack_find("data/backdrop/logo");
     Rs64HdPackMeta meta;
     int pack = id != 0 && rs64_hd_pack_meta(id, &meta) && rs64_hd_pack_format_supported(meta.vk_format);
     u64 key = rom_key;

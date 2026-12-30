@@ -744,6 +744,19 @@ TEST(new_ships_row) {
     rs64_settings_reset();
 }
 
+TEST(ship_detail_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_SHIP_DETAIL), "SHIP DETAIL") == 0, "the row is SHIP DETAIL");
+    check(rs64_settings_get(RS64_SET_SHIP_DETAIL) == RS64_SHIPS_HIGH, "it starts at HIGH");
+    check(strcmp(rs64_settings_value_label(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW), "LOW") == 0, "LOW label");
+    check(rs64_settings_values(RS64_SET_SHIP_DETAIL) == 2, "HIGH and LOW only");
+    rs64_settings_set(RS64_SET_SHIP_DETAIL, RS64_SHIPS_LOW);
+    saved_text(text, sizeof text);
+    check(strstr(text, "ship_detail=low\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
 TEST(bottom_logo_defaults_to_on) {
     rs64_settings_reset();
     check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "the logo starts ON");
@@ -751,6 +764,48 @@ TEST(bottom_logo_defaults_to_on) {
     check(rs64_settings_values(RS64_SET_BOTTOM_LOGO) == 2, "it has two values");
     check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_ON), "ON") == 0, "ON label");
     check(strcmp(rs64_settings_value_label(RS64_SET_BOTTOM_LOGO, RS64_LOGO_OFF), "OFF") == 0, "OFF label");
+}
+
+TEST(performance_page_values) {
+    char text[4096];
+    rs64_settings_reset();
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "the performance page starts ON");
+    check(strcmp(rs64_settings_label(RS64_SET_PERFORMANCE_PAGE), "PERFORMANCE PAGE") == 0, "its name");
+    check(load_text("performance_page=off\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_OFF,
+          "performance_page=off loads");
+    saved_text(text, sizeof text);
+    check(strstr(text, "performance_page=off\n") != NULL, "it is saved by name");
+    check(load_text("medal_page=on\n") == 1 && rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON,
+          "an older file means ON");
+    rs64_look_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_OFF);
+    check(rs64_settings_get(RS64_SET_PERFORMANCE_PAGE) == RS64_PERF_PAGE_ON, "it is not a look effect");
+    rs64_settings_reset();
+}
+
+TEST(hud_placement_values) {
+    static const Rs64Setting rows[3] = {RS64_SET_HUD_RADAR, RS64_SET_HUD_SHIELDS, RS64_SET_HUD_WEAPON};
+    static const char *const keys[3] = {"hud_radar", "hud_shields", "hud_weapon"};
+    static const char *const values[3] = {"bottom", "top", "both"};
+    char line[64];
+    char text[4096];
+    int i, v;
+
+    for (i = 0; i < 3; i++) {
+        rs64_settings_reset();
+        checkf(rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "%s starts at the bottom", keys[i]);
+        checkf(rs64_settings_values(rows[i]) == 3, "%s has three values", keys[i]);
+        for (v = 0; v < 3; v++) {
+            snprintf(line, sizeof line, "%s=%s\n", keys[i], values[v]);
+            checkf(load_text(line) == 1 && rs64_settings_get(rows[i]) == v, "%s=%s loads", keys[i], values[v]);
+            saved_text(text, sizeof text);
+            checkf(strstr(text, line) != NULL, "%s=%s is saved by name", keys[i], values[v]);
+        }
+        snprintf(line, sizeof line, "%s=left\n", keys[i]);
+        checkf(load_text(line) == 1 && rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "an unknown %s means bottom", keys[i]);
+        rs64_look_set(rows[i], RS64_HUD_AT_TOP);
+        checkf(rs64_settings_get(rows[i]) == RS64_HUD_AT_BOTTOM, "%s is not a look effect", keys[i]);
+    }
+    rs64_settings_reset();
 }
 
 TEST(bottom_logo_file_values) {

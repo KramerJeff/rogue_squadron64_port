@@ -22,6 +22,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"widescreen", "WIDESCREEN", 3, {"off", "16:9", "fill"}, {"OFF", "16:9", "FILL"}},
     {"frame_rate", "FRAME RATE", 2, {"30", "60", 0}, {"30", "60", 0}},
     {"draw_distance", "DRAW DISTANCE", 3, {"n64", "far", "max"}, {"N64", "FAR", "MAX"}},
+    {"ship_detail", "SHIP DETAIL", 2, {"high", "low", 0}, {"HIGH", "LOW", 0}},
     {"hd_textures", "HD TEXTURES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"frame_times", "FRAME TIMES", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
     {"performance_log", "PERFORMANCE LOG", 2, {"off", "on", 0}, {"OFF", "ON", 0}},
@@ -41,6 +42,10 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_buildings", "NEW BUILDINGS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
+    {"performance_page", "PERFORMANCE PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
+    {"hud_radar", "RADAR", 3, {"bottom", "top", "both"}, {"BOTTOM", "TOP", "BOTH"}},
+    {"hud_shields", "SHIELDS AND LIVES", 3, {"bottom", "top", "both"}, {"BOTTOM", "TOP", "BOTH"}},
+    {"hud_weapon", "WEAPON", 3, {"bottom", "top", "both"}, {"BOTTOM", "TOP", "BOTH"}},
 };
 
 static int stored[RS64_SET_COUNT];

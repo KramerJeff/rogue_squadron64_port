@@ -1,0 +1,16 @@
+[
+    {"id": "atat", "name": "AT-AT", "source": "atat.py", "object": "atat", "level": 11, "away": 5.5, "up": 2.6},
+    {"id": "atst", "name": "AT-ST", "source": "atst.py", "object": "atst", "level": 14, "away": 1.5, "up": 0.7},
+    {"id": "probedroid", "name": "Probe droid", "source": "probedroid.py", "object": "probe_droid", "level": 0, "away": 0.38, "up": 0.05},
+    {"id": "tiefighter", "name": "TIE fighter", "source": "tiefighter.py", "object": "tie_fighter", "level": 10, "away": 0.62, "up": 0},
+    {"id": "tiebomber", "name": "TIE bomber", "source": "tiebomber.py", "object": "tie_bomber", "level": 12, "away": 0.55, "up": 0},
+    {"id": "tieinter", "name": "TIE interceptor", "source": "tieinter.py", "object": "tie_inter", "level": 12, "away": 0.55, "up": 0},
+    {"id": "xwing", "name": "X-wing", "source": "xwing.py", "object": "player", "level": 0, "craft": 0, "away": 0.46, "up": 0},
+    {"id": "ywing", "name": "Y-wing", "source": "ywing.py", "object": "player", "level": 0, "craft": 1, "away": 0.5, "up": 0},
+    {"id": "awing", "name": "A-wing", "source": "awing.py", "object": "player", "level": 0, "craft": 2, "away": 0.32, "up": 0},
+    {"id": "vwing", "name": "V-wing", "source": "vwing.py", "object": "player", "level": 0, "craft": 3, "away": 0.32, "up": 0},
+    {"id": "snowspeeder", "name": "Snowspeeder", "source": "snowspeeder.py", "object": "player", "level": 0, "craft": 4, "away": 0.27, "up": 0},
+    {"id": "falcon", "name": "Millennium Falcon", "source": "falcon.py", "object": "player", "level": 0, "craft": 5, "away": 1.5, "up": 0},
+    {"id": "t16", "name": "T-16", "source": "t16.py", "object": "player", "level": 0, "craft": 7, "away": 1.05, "up": 0},
+    {"id": "koelsch", "name": "Naboo starfighter", "source": "koelsch.py", "object": "player", "level": 0, "craft": 8, "cheats": ["HALIFAX?", "!YNGWIE!"], "away": 0.5, "up": 0}
+]

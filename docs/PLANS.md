@@ -77,24 +77,11 @@ current release, not an emulator. "The same game, made cleaner": the original ar
 further and smoother, with modern comfort features.
 
 Done, and so not described here: Controls, draw distance (N64, Far, Max), sharper texture filtering (TEXTURE FILTER),
-the bottom screen's logo and live medal targets. "Widescreen menus" was replaced by full screen everywhere (owner,
-2026-12-21), which is built. Faults left in the finished items are in [`ISSUES.md`](ISSUES.md).
+the bottom screen's logo and live medal targets, and the screen for each HUD item. "Widescreen
+menus" was replaced by full screen everywhere (owner, 2026-12-21), which is built. Faults left in the finished items
+are in [`ISSUES.md`](ISSUES.md).
 
-Three items are left, in the roadmap's order.
-
-### HUD placement per screen
-
-**Status: approved (owner, 2026-12-20); not built.**
-
-- **Goal:** a setting for each of the radar, shields and lives, and the secondary weapon: top screen, bottom screen
-  or both. Objectives stay on the bottom screen only.
-- **Where:** milestone 6 keeps one placement table in port code for this (`port/src/bottom/placement.h`,
-  `rs64_placement_set`). The work is to add the rows to the settings panel (`port/src/settings.h`,
-  `port/src/panel.c`) and fill the table from them.
-- **Rule from milestone 6:** an item must never disappear from the top screen before the bottom screen can show it
-  (a device or window without a bottom screen keeps the N64 HUD).
-- **Tests:** the settings round-trip (`test_settings`), the panel rows (`test_panel`), and the top and bottom
-  pictures for each placement (`golden_bottom` at the defaults must not change).
+Two items are left, in the roadmap's order.
 
 ### Even frame pacing
 
@@ -319,7 +306,7 @@ State on 2026-12-23:
    owner accepts each by eye against a real N64 capture. The results screen's picture changes from run to run (see
    [`ISSUES.md`](ISSUES.md)), so it needs a fixed moment first or stays out of the byte-identical rule.
 3. **Mostly done: the polish roadmap has landed, as agreed.** Its Picture item (mipmaps on the game's own textures,
-   the one technical blocker for R0) is built. HUD placement, the pacing fix and save states are not; none of them
+   the one technical blocker for R0) is built. The pacing fix and save states are not; neither of them
    changes how textures are sampled.
 4. **Open: GPU time on the Thor** at 1920x1080 and at Fill, with MSAA off and at 4x, in a heavy mission. The 6 ms
    budget below stands on that number.
@@ -676,7 +663,7 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## Replacement ship models
 
-**Status: all nine player ships, the TIE fighter and the TIE bomber are modelled
+**Status: all nine player ships, the TIE fighter, the TIE bomber, the AT-AT, the AT-ST and the probe droid are modelled
 and in the game behind NEW SHIPS since 2026-12-29: see
 [`port/architecture.md`](port/architecture.md), "New ships".** The
 Buick (`rmobil`) is left out: it is a joke car, not a film ship.
@@ -685,7 +672,10 @@ Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 reuses their shapes or paint.
 
 **Ships follow the films (owner, 2026-12-28: "use the movies as a reference and don't make up random stuff").** Shapes
-and markings are copied from photos of one film model per ship. Detail may be cut in a later pass.
+and markings are copied from photos of one film model per ship. The AT-AT, AT-ST and probe droid take their colours, and shapes the props do not
+settle, from stills on starwars.com ([AT-AT](https://www.starwars.com/star-wars-frames-the-empire-strikes-back),
+[AT-ST](https://www.starwars.com/databank/at-st-walker), [probe droid](https://www.starwars.com/databank/Imperial-Probe-Droid)), because
+props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a later pass.
 
 | Ship | Copied from | Triangles |
 |---|---|---|
@@ -699,18 +689,20 @@ and markings are copied from photos of one film model per ship. Detail may be cu
 | Falcon | ILM's 1977 five-foot model; many seams from plans of a kit that copies it | 39,970 |
 | Naboo starfighter (`koelsch`) | the full-size [Phantom Menace prop](https://www.starshipmodeler.com/starwars/smith_sw3.cfm) | 19,397 |
 | T-16 | the [model Luke holds](https://modelermagic.com/t-16-skyhopper-studio-model/); engine bay and underside from a replica | 23,962 |
+| AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,140 |
+| AT-ST | a [studio-scale copy](https://modelermagic.com/studio-scale-at-st-by-code-3) of the Return of the Jedi model | 16,022 |
+| Probe droid | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 19,342 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |
 
 - **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
   builds the model in Blender, `show.py` renders it, `today.py` renders the original and `facts.py` prints its size,
   parts and attach points. `compare_export.py` (Blender) then `compare_page.py` make a page with the original and the new
-  ship side by side in 3D. Its `BRIGHTNESS` numbers darken the paint until the brightest quarter of each ship matches the
-  original (measured under the page's light, not the game's); the owner has not settled them. `test_<ship>.py` runs inside Blender. Output goes to `build/ships/`, which git ignores,
+  ship side by side in 3D. The page's `BRIGHTNESS` numbers only suit the page's own light; the game's are in `game_pack.py`. `test_<ship>.py` runs inside Blender. Output goes to `build/ships/`, which git ignores,
   because the pictures of today show the original game's art.
 - **What every ship keeps:** the original's size, moving parts, laser and engine points. The engine flames and glows
   (`eng_*`, `glw_*`) are not modelled: the game must go on drawing them.
 - **Known gaps:** the moving parts sit right at rest in the game; the owner has not flown them yet. The Naboo starfighter's chrome is painted
-  light and dark by the way it faces, with no true reflection. Nothing gets simpler with distance. The T-16's nose guns stand on small invented mounts, to reach the game's laser points.
+  light and dark by the way it faces, with no true reflection. Nothing gets simpler with distance. The AT-ST's wreck is still the original's. The T-16's nose guns stand on small invented mounts, to reach the game's laser points.
 - **Checks:** `show.py` with an output folder named `insides` paints inside-out faces magenta; check it before showing
   a ship. A few stray pixels are left on most ships, and thin slivers on the Falcon.
 - **Triangles:** the original X-wing has 456. Nothing is timed on the Thor. No limit is known: a made-up mesh of
@@ -772,9 +764,11 @@ Left from phase 2: the bottom screen's saving and the app's start-up time are un
 
 ### Phase 4: replacement models
 
-The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan and the eight buildings of Gerrard V are in the game behind NEW BUILDINGS on the LOOK page: see
+The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan, the eight buildings of Gerrard V, the twelve of Kile II, the five of Calamari and the four of Thyferra are in the game behind NEW BUILDINGS on the LOOK page: see
 [`port/architecture.md`](port/architecture.md), "New buildings". Left:
 
+- Chandrila's seven designs (`tools/port/new_buildings/chandrila.py`) are on hold: the owner sees too little gain over the
+  plain originals, which stay in the game.
 - The buildings of the other levels, each design approved by the owner first. `b_me2_hi` (level 20 only) has no design yet,
   so one original house stands among new ones there.
 
@@ -808,7 +802,6 @@ lift that rule for it, as they did for the polish roadmap's items.
 
 | Idea | Status | Notes |
 |---|---|---|
-| Choose the screen for each HUD item | Approved 2026-12-20, not built | See [HUD placement per screen](#hud-placement-per-screen). |
 | ⚑ A whole-level map beside the close-up radar | Idea only | |
 | Objective counts per level ("2 of 5") | Idea only | Dropped from milestone 6 (owner, 2026-12-20): nothing in the game links a counter to an objective line. "A possible later enhancement." |
 | Touch input on the bottom screen; wingman, pause or target buttons there | Idea only | Non-goals of milestone 6 and the port design. |

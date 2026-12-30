@@ -1052,7 +1052,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## New buildings (2026-12-24)
 
 - **NEW BUILDINGS (owner ruling, 2026-12-24):** the LOOK page has NEW BUILDINGS: OFF or ON, for the ten Mos Eisley and eight Corellia designs the owner approved one by one. REMASTER uses ON; N64 keeps the originals
-- **The models are committed** (`port/data/new_buildings.bin`, 21.0 MB, of which Taloraan is 10.7 and Gerrard V 3.0), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
+- **The models are committed** (`port/data/new_buildings.bin`, 29.6 MB, of which Taloraan is 10.7, Gerrard V 3.0, Kile II 4.3, Calamari 3.1 and Thyferra 1.1), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
 - **The swap happens per frame, around the call of a mesh's list,** not in `rs64_mesh_cover` — why: level buildings have their lists built once at load, so a mark inside them could not follow the light or the switch — cost: one check for each mesh in the frame while the setting is on
 - **Matched by object name, scaled by height:** levels 16 and 20 reuse level 0's names, and two of the buildings at 0.7 or 1.25 times the size. A difference under 8% counts as the same size, for the vaporator's far card — why: collision stays the original's, so the picture has to match its size
 - **Light:** a warm sun (0.66, 0.58, 0.46) over an even light (0.56, 0.54, 0.50), times the level's tint — why: it matches the approved mockup by eye in level 0 — cost if wrong: three numbers in `geometry.c` (guess 185)
@@ -1063,6 +1063,10 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Taloraan (owner, 2026-12-25):** ten buildings and six items (four gas canisters, balloon and turret), each approved. The turret's wreck (`b_ttu_dst`) keeps the original model
 - **Taloraan's light is white:** the warm light made for Mos Eisley left every model there 25 to 40% short of blue - cost if wrong: `PAINTED_AMBIENT` and `PAINTED_SUN` in `geometry.c`
 - **Gerrard V (owner, 2026-12-25):** all eight buildings, each approved from pictures. Roofs stay flat and at the original height, because gun turrets stand on them. The lights keep the original's exact pattern
+- **Kile II (owner, 2026-12-26):** all twelve buildings, each approved from pictures over three rounds. Small details are painted on, because the owner saw no gain from raising them; the Imperial bunker's light strips glow
+- **Calamari (owner, 2026-12-27):** all five buildings, each approved from pictures over two rounds. They use the art that the original never shows (issue T1), so four of the five look different from the N64's on purpose. The darkest sides are kept at 30% where the original goes down to 13%, so the windows can still be seen - cost if wrong: `DARKEST` and `TILT` in `calamari.py` and a new export
+- **Thyferra (owner, 2026-12-27):** all four buildings, each approved from pictures over three rounds. The first round stayed close to the originals and was turned down as not worth a redesign, so these go further: cut stone, timber roofs, a round tank. The windows of the stone buildings stay dark, and only the tank's bacta windows glow
+- **Stretched copies keep the original (2026-12-26):** other levels reuse five Kile II names at other proportions (the bunker at up to 3.75 times the depth). The new model is used only where width, height and depth agree within 8% - why: scaling by height alone would not match the collision, and the owner has not seen stretched versions - cost if wrong: scale each axis on its own in `scale_of`
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
 
@@ -1075,6 +1079,39 @@ A ruling marked "deferred" below was open when written; what is still open today
   two people - cost if wrong: fewer triangles in `PIECES` of `pilot_pose.py`
 - **Paint the right way up (2026-12-29):** `game_pack.py` read every picture from the bottom, so all new ships had their paint flipped from
   top to bottom. `from_the_top` turns it, and `test_game_pack` checks it
+- **Brighter ships (owner, 2026-12-29: "why is the lighting so bad on the new ships?"):** the paint had been darkened to match the originals on a preview
+  page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
+  the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
+  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
+- **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
+- **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
+  or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.
+  `test_imperial_paint.py` checks it - cost if wrong: `HULL` and `METAL` in the paint files
+- **No black square behind the AT-AT's neck (owner, 2026-12-30):** the front of the hull is plain; the dark patch in the stills is shade - cost if
+  wrong: `ends` in `atat.py` and `end` in `atat_paint.py`
+- **Large walker panels take their shade from the points that show** - why: the AT-ST's front was nearly black, because the plate on it covered
+  every point that was measured - cost if wrong: `shades` and `COVER` in `game_export.py`
+- **The probe droid's antennas are as tall as the original game's (owner, 2026-12-30),** not short as in the film. Its one long leg stays too -
+  why: hits still use the original's shape - cost if wrong: `MASTS` in `probedroid.py`
+- **The Falcon's engine band shines by itself, near white (owner, 2026-12-30):** the slats before it and the roof over it catch the
+  light - why: in the film stills it is the brightest thing on the ship; it was shaded like the hull, behind dark slats - cost if
+  wrong: `SHINES` in `game_pack.py`
+- **The Falcon's shade sits in its paint, and its low model keeps whole plates (owner, 2026-12-30: "melted blob"):** contact shadows
+  are worked out for every dot of the hull paint, and the low model drops small pieces instead of thinning the hull; the paint still
+  shows the dropped pieces - why: the stills show crisp gaps between sharp plates - cost if wrong: `LAID` in `game_pack.py`,
+  `SIMPLE` in `detail.py`; the low Falcon has 11,100 triangles, up from 7,500, not yet timed on the Thor
+- **The Falcon's engine is a white-hot band in a royal blue halo (owner, 2026-12-30: "get it to actually match"):** in flight every
+  film shows a white core; solid blue shows only as the engine lights. The halo's blue, width and square ends follow the Mos Eisley
+  takeoff of the 1997 A New Hope, the bluest film; Empire and Jedi are white with a faint edge, the newer films paler and more cyan - why:
+  the original's card washed the band lavender - cost if wrong: `HALO` and `BAND` in `game_pack.py`; the see-through layers are not yet
+  timed on the Thor
+- **The Falcon's halo holds steady (owner, 2026-12-30)** - why: the flicker comes from the N64 game; the films are remembered as steady
+  in flight but only stills were studied, and a band that wide would jump between sizes. Other ships keep the game's flicker - cost if wrong: one more model size per step in `glows` in `game_pack.py`
+- **The model viewer is a live page from the real game (2026-12-30),** with the colour look on in the settings only because the game
+  then marks the end of the scene, so the HUD can be left out; the picture itself is drawn without it - cost if wrong:
+  `tools/port/model_viewer/game.py`
+- **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
+- **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`
@@ -1086,6 +1123,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 | 10 | 14,400 | 184,000 | 3.21 | 3.60 |
 | 12 | 32,000 | 539,000 | 9.88 | 9.41 |
 | 15 | 38,000 | 307,000 | 10.70 | 10.72 |
+
+  The Thor raises and lowers its GPU clock with the load, so these times do not compare across a clock change: on level 12 it ran at
+  475 MHz with the ships and 401 without. At 401 the ships would take about 11.1 ms there. Levels 10 and 15 were not checked
+- **SHIP DETAIL, HIGH or LOW (owner, 2026-12-29):** HIGH is the start value. A MEDIUM with half the triangles was tried and dropped: it looks like
+  HIGH, saved 0.4 ms on level 2 and cost 6 MB. LOW costs 3 MB. GPU ms on level 2 at 401 MHz: originals 6.94, HIGH 8.18, LOW 7.31; on
+  level 12 at 401 MHz: 9.88, about 11.1 (worked out), 10.08. LOW was timed before the snowspeeder, Y-wing and TIE bomber got more
+  triangles - cost if wrong: `LEVELS`, `OWN` and `KEEP` in `detail.py`
 
 - **Engine glows stay the original's** - why: the game animates them with the throttle
 
@@ -1122,9 +1166,42 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Distant textures (owner ruling):** the new name of TEXTURE FILTER, N64 or Smooth, because SHARP suggested added detail. The key and values in `settings.ini` are unchanged
 - **What a profile leaves out:** buttons, sticks, FRAME TIMES and PERFORMANCE LOG are the same in every profile — why: a remapped button must not vanish on a switch, and a recording must not stop — cost if wrong: one line in `rs64_profile_holds`
 - **HD textures are off in both built-in profiles** — why: they need a restart, so a switch could not show them — cost if wrong: a player with a pack makes a copy with them on
+- **MENU ART works with HD TEXTURES off (owner report, 2026-12-29):** the pack is opened at every start; with HD TEXTURES off only backdrops wider than the N64's come from it, with WIDESCREEN on and MENU ART at WIDE — why: WIDE did nothing with HD TEXTURES off, so Remaster lost the wide art — cost if wrong: the N64 look at FILL shows sharp menu backdrops, and MENU ART at ORIGINAL turns them off
 - **A change is saved to the current profile at once,** and a built-in one is copied first — why: no Save button and no question on switching
 - **An old settings file becomes `Profile 1`** with the values it had. `look=remaster` is written out as effects with SMOOTH water — why: an update must not change the picture
 - **Preview (approved as a trial):** four frames after each change, silent, with an empty pad — why: only the game can draw the sky, terrain, buildings and draw distance. A flight moves on by about 0.1 s for each change — cost if wrong: one call to remove in `panel.c`, and changes show on closing
 - **The preview goes through the pause worker** (`rs64_game_request_preview`) — why: the game thread reads the drawer's input while the preview runs, and a lock shared with a pause in progress could stop both
 - **ENHANCEMENTS takes the empty line of Options.** A cheat fills that menu, so the row is then in Game settings — why: a ninth row would move the game's font slots — cost if wrong: that player finds it one menu further in
 - **Font:** made from Ubuntu Sans, whose licence (the Ubuntu Font Licence) allows it; the licence text ships in the program
+
+## Performance page (owner, 2026-12-29)
+
+- **Pages (owner ruling):** RB goes flight, performance, medals, then flight. A page that is OFF is skipped. The radar, shields, lives and weapon do not move to the top screen
+- **Setting:** PERFORMANCE PAGE, ON (the default) or OFF, on the Second screen page and kept in profiles like MEDAL PAGE. Flight stays the first page, so the pictures at the defaults do not change
+- **Look (owner ruling):** laid out like the owner's photo of another app's page, without its buttons, menus and swipe handle — why: the bottom screen has no touch input
+- **Where it works:** every mission, also those without medals (levels 19 and 20), where RB goes between flight and performance. Not in demos, cutscenes or menus
+- **One reader (owner ruling):** the performance log's battery thread became `device_stats.c`, which feeds the log and the page. The log gained `device_columns` and `d` lines; its other lines did not change, so older logs still open
+- **On pace** means within 1.25 times the target of FRAME RATE. A bar is orange over 1.5 times and red over 3 times — why: the picture is shown at whole screen refreshes, so a late frame is at least twice the target at 60
+- **1% low** is the average of the slowest hundredth of the frames of the last 30 seconds, as frames per second
+- **A change of FRAME RATE clears the graph** — why: frames that were on pace for 30 would all look late for 60
+- **Temperature** is the hottest processor sensor, red from 90 degrees — why: the limit is a choice of ours, not Android's — cost if wrong: one number in `performance_page.c`
+- **Power is the whole Thor's,** as Android measures it at the battery. Plugged in, the page says Charging and gives no watts and no time left
+- **Numbers older than three seconds are not shown** — why: the reader stops while the page is closed
+- **Graphics memory** is what the graphics driver has given this app, beside the name GPU; without a number the page shows only the name — why: the photo has it, and a check on the Thor (2026-12-29) found it in the driver's folder for the app
+
+## Tests that failed on a busy computer (2026-12-30)
+
+- **`boot_pause`** counts retraces instead of comparing the frames drawn in two runs, so it needs one run: no frame may be drawn during the pause, and 10 s of running must give 540 to 660 retraces (a burst after the pause gives about 960) — why: the frames drawn depend on how busy the computer is at that moment (552 against 427 in one failure) — cost if wrong: a game that is up to four times slower after a pause passes, because only a quarter of the earlier frames is asked for
+- **`frame_rate_parity`** compares `--fixed-step` runs at 30 and 60, and a real-time run at 60, with the one at 30 — why: at 30 a mission frame counts as 1/30 s however long it took, so in real time the 1800 frames lasted 65 to 70 s on a busy computer against 61 s at 60 — cost if wrong: no test compares mission time at 30 in real time
+- **`look_grading`** takes the title and the cutscene from `--screen`, which holds the scene still — why: the title moves, so two pictures of it matched only by luck, and the level cutscene starts on black, so a picture taken by the clock could be black on a busy computer. The cutscene is now level 1's — cost if wrong: none known
+- **`look_water_4`** closes the S-foils (`scripts/speed.txt`) and takes its picture at mission frame 720 instead of 1500 — why: the sea is far from the start, and three flights of 50 s took 286 of the allowed 300 s on a busy computer — cost if wrong: none known
+
+## HUD placement per screen (owner, 2026-12-30)
+
+- **Rows (owner ruling):** Radar, Shields and lives, and Weapon each go to the bottom, the top or both. Bottom is the default. Objectives stay on the bottom only
+- **Lives on the top (owner ruling)** show for a few seconds and fade, as on the N64. Bottom and Both keep them on the bottom all the time
+- **Radar on the top only (owner ruling):** large objectives take its place on the bottom, and the shields, lives and weapon move up beside them. Other items leave their small spot empty
+- **The settings are the only record of the choice.** The placement table was removed — why: the bottom is redrawn as soon as a setting changes, and a table filled a moment later could be out of date
+- **The bottom's layout follows the choice, not whether a bottom screen is there** (`rs64_hud_wants_bottom`) — why: the layout must not jump while the bottom surface is lost and restored
+- **Objectives are drawn at twice the usual size and shrink when they do not all fit** — why: no objective may disappear. In pictures of levels 0 to 18 early in the mission all fit at the full size — cost if wrong: smaller text on one level
+- **The radar map in widescreen** moves by the projection's own aspect, 4/3 x `gDisplayFullHeight` / `gScreenHeight` — why: with 4/3 it sat left of its ring; pictures confirmed it (guess 124)

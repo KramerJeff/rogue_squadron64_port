@@ -31,7 +31,7 @@ static void dump_written_without_close(void) {
     osAiSetNextBuffer(samples, 0x300);
     osRecvMesg(&queue, &m, OS_MESG_BLOCK);
     osRecvMesg(&queue, &m, OS_MESG_BLOCK);
-    _exit(0);
+    _exit(rs64_audio_sink_written() == 2 * 0x300 ? 0 : 3);
 }
 
 int main(void) {
