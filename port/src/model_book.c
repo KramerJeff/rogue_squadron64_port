@@ -71,6 +71,17 @@ u32 rs64_book_find(const Rs64ModelBook *book, const char *name) {
     return i;
 }
 
+const char *rs64_book_name(const Rs64ModelBook *book, u32 model) {
+    u32 i;
+
+    for (i = 0; i < book->made_count; i++) {
+        if (book->made[i].model == model && model != 0) {
+            return entry_at(book, book->made[i].entry)->name;
+        }
+    }
+    return NULL;
+}
+
 u32 rs64_book_height(const Rs64ModelBook *book, u32 entry) {
     return entry_at(book, entry)->height;
 }

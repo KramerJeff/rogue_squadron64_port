@@ -465,3 +465,16 @@ TEST(off_gives_nothing_and_a_freed_file_is_forgotten) {
     rs64_buildings_forget(meshes, sizeof(meshes));
     CHECK(!rs64_building_words(&meshes[0][0], 0, words) && !rs64_building_light(camera, NULL, words));
 }
+
+TEST(a_model_knows_its_name) {
+    u32 words[RS64_BUILDING_WORDS];
+
+    load("tie_inter", 1, 1, 1);
+    turn(1);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    CHECK(strcmp(rs64_ships_name(words[0]), "tie_inter") == 0);
+    turn(2);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    CHECK(strcmp(rs64_ships_name(words[0]), "tie_interl") == 0);
+    CHECK(rs64_ships_name(0) == NULL && rs64_ships_name(0xFFFFFF) == NULL);
+}

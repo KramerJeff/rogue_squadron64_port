@@ -252,6 +252,10 @@ static u32 model_of(const char *part) {
     return rs64_book_model(&book, rs64_book_find(&book, name), 1.0f);
 }
 
+const char *rs64_ships_name(u32 model) {
+    return rs64_book_name(&book, model);
+}
+
 int rs64_ship_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;

@@ -286,6 +286,7 @@ Each `test_<tool>.py` beside a tool is that tool's own test and runs under CTest
 | `gen_milestones.py` | Build step: the list of milestone names, from the source |
 | `gen_data_symbols.py` | Build `data_symbols.tsv` rows from the matching build's ELF |
 | `sky_tuner/` | Make and check a new sky for a level: [`sky_tuner.md`](sky_tuner.md) |
+| `model_viewer/` | Look at the new models in the game and mark changes: [`model_viewer.md`](model_viewer.md) |
 | `undefined_symbols.py` | Regenerate or check [`undefined_symbols.md`](undefined_symbols.md): `python3 tools/port/undefined_symbols.py build/native` |
 | `recomp_funcs.py` | Recompile named functions of the matching build with N64Recomp, for the difftests |
 | `rsp_replay.py` | Build the local replay of the original audio microcode |

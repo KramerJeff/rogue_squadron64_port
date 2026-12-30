@@ -4,6 +4,7 @@
 #include "debug/extra_triangles.h"
 #include "debug/land_tool.h"
 #include "debug/mission_event.h"
+#include "debug/model_view.h"
 #include "debug/state_print.h"
 #include "debug/static_models.h"
 
@@ -17,5 +18,8 @@ int main(int argc, char **argv) {
     rs64_wipe_direction_install();
     rs64_sky_tool_install();
     rs64_land_tool_install();
+#ifndef _WIN32
+    rs64_model_view_install();
+#endif
     return rs64_main(argc, argv);
 }
