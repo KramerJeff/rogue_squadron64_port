@@ -9,6 +9,7 @@
 #include "bottom/layout.h"
 #include "bottom/page.h"
 #include "bottom/placement.h"
+#include "fast_cores.h"
 #include "frame_stats.h"
 #include "perf_log.h"
 #include "perf.h"
@@ -862,6 +863,7 @@ static int flying(void) {
 static void count_frame(void) {
     long long now = now_ns();
 
+    rs64_fast_cores_frame(now);
     if (last_show_ns != 0) {
         rs64_frame_stats_add(now - last_show_ns, render_ns);
         rs64_perf_log_frame(now, now - last_show_ns);
@@ -1033,6 +1035,7 @@ static void *present_main(void *unused) {
     int mode = open_context(requested_mode);
     const Rs64BottomSurfaceOps *ops;
 
+    rs64_fast_cores_join();
     pthread_mutex_lock(&lock);
     start_result = mode;
     started = 1;

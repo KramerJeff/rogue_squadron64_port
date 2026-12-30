@@ -1,3 +1,6 @@
+#define _GNU_SOURCE
+#include <sched.h>
+
 #include <SDL.h>
 #include <stdio.h>
 
@@ -7,6 +10,8 @@
 #include "input/rumble.h"
 #include "jni_bridge.h"
 #include "present_events.h"
+#include "fast_cores.h"
+#include "frame_rate.h"
 #include "perf_log.h"
 #include "run_log.h"
 #include "rs64_native.h"
@@ -26,6 +31,19 @@ static const Rs64AppHooks hooks = {rs64_android_request_relaunch, rs64_android_f
 
 static void rumble(int on) {
     rs64_rumble_route(on, rs64_input_rumble, rs64_android_vibrate);
+}
+
+static int choose_cores(int tid, unsigned cores) {
+    cpu_set_t set;
+    int i;
+
+    CPU_ZERO(&set);
+    for (i = 0; i < 32; i++) {
+        if (cores & (1u << i)) {
+            CPU_SET(i, &set);
+        }
+    }
+    return sched_setaffinity(tid, sizeof(set), &set);
 }
 
 static void pump(void) {
@@ -67,6 +85,7 @@ int SDL_main(int argc, char **argv) {
     rs64_input_internal_pads = rs64_android_internal_pads;
     rs64_rumble_sink = rumble;
     rs64_device_battery = rs64_android_battery;
+    rs64_fast_cores_start("/sys/devices/system/cpu", rs64_frame_rate_in_flight, choose_cores);
     rs64_android_bottom_start();
     return rs64_app_run_beside(rs64_main, argc, argv, pump);
 }

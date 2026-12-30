@@ -1163,6 +1163,14 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **No texture time** — why: that stage starts and stops thousands of times a frame, and timing it would change what is measured
 - **Battery from Android's `BatteryManager`, on its own thread** — why: the call may take milliseconds, and the app is not known to be allowed to read `/sys/class/power_supply`
 
+## Fast cores (owner, 2026-12-25)
+
+- **The Android app keeps its main threads on the fast cores while flying** — why: a recording showed Android moving them to the slow ones, and the frame rate fell from 60 to about 30 — cost if wrong: more power for nothing
+- **Android only (owner ruling):** Windows and Linux choose the cores themselves — why: no recording shows the fault there
+- **Only in flight** — why: menus ran on the slow cores at 2.0 W with no trouble
+- **By speed, not by core number** — why: other devices number their cores differently
+- **Confirmed on the Thor (2026-12-30):** in a PERFORMANCE LOG of 155 s of level 3 at 60 FPS, the game thread was on a slow core in 2 of 9,291 frames and the drawing thread in none, and the middle frame of every 10 s was 16.7 ms
+
 ## Settings drawer and profiles (owner, 2026-12-28)
 
 - **One menu, two doors (owner ruling):** every setting is in one menu, a drawer over the paused game. Select, the game's Options menu and its pause menu open it — why: two full menus would overlap. This replaces the panel's pages GRAPHICS, CONTROLS and LOOK
