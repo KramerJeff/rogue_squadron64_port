@@ -1,0 +1,203 @@
+{
+ "code": "e",
+ "title": "Thyferra",
+ "round": 3,
+ "designs": "thyferra",
+ "borrowed": {
+  "i_bun_hi": "kile"
+ },
+ "intro": "The three stone buildings and the bacta tank of Moff Seerdon's Revenge. All four are approved and in the game.",
+ "light": {
+  "flip": 0,
+  "sun": [
+   2.2,
+   2.1,
+   1.9
+  ],
+  "around": [
+   [
+    0.8,
+    0.9,
+    1.1
+   ],
+   [
+    0.9,
+    0.9,
+    0.85
+   ],
+   [
+    0.5,
+    0.45,
+    0.35
+   ]
+  ],
+  "fog": [
+   0.004,
+   10,
+   0.6,
+   0.7,
+   0.8
+  ],
+  "horizon": [
+   0.4,
+   0.5,
+   0.6
+  ],
+  "exposure": 0.42,
+  "lift": 3.4
+ },
+ "views": [
+  {
+   "name": "hall",
+   "title": "The halls and the bacta tanks",
+   "eye": [
+    -70.2,
+    -4.2,
+    21.2
+   ],
+   "at": [
+    -75.6,
+    -5.8,
+    28.2
+   ],
+   "fov": 60,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "long",
+   "title": "The long hall from the side",
+   "eye": [
+    -83.5,
+    -4.9,
+    24.4
+   ],
+   "at": [
+    -78.6,
+    -5.9,
+    29.4
+   ],
+   "fov": 56,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "village",
+   "title": "The round houses",
+   "eye": [
+    -43.2,
+    8.4,
+    121.2
+   ],
+   "at": [
+    -48.6,
+    6.6,
+    125
+   ],
+   "fov": 56,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  },
+  {
+   "name": "tank",
+   "title": "A bacta tank up close",
+   "eye": [
+    -65.8,
+    -5.2,
+    26.2
+   ],
+   "at": [
+    -68.6,
+    -5.8,
+    24.4
+   ],
+   "fov": 50,
+   "sun": [
+    0.55,
+    0.75,
+    -0.35
+   ]
+  }
+ ],
+ "buildings": [
+  {
+   "name": "i_bacta_cvl1",
+   "title": "Round stone house",
+   "kept": [
+    "Six leaning sides with two wider rings on top",
+    "Two windows on five sides and the door on the sixth",
+    "The rings of the roof"
+   ],
+   "new": [
+    "A stepped timber roof rises out of the top, with a stone cap",
+    "Walls of cut stone blocks, with pale stone at the corners",
+    "Dark windows set into the wall, under stone lintels",
+    "A big stone doorway",
+    "Wooden beam ends under the overhang"
+   ],
+   "most": 1200,
+   "asked": "Remove the lights.",
+   "approved": true
+  },
+  {
+   "name": "i_bacta_cvl2",
+   "title": "Stone hall with raised roof",
+   "kept": [
+    "The hall with cut corners, the steep house on top and the deep entrance at the back"
+   ],
+   "new": [
+    "The steep house has a real timber roof that hangs over its walls",
+    "It stands on three stone steps instead of one block",
+    "A large stone gateway frames the entrance",
+    "Dark windows on every side, between stone pillars",
+    "A raised stone edge around the roof"
+   ],
+   "most": 1450,
+   "asked": "Remove the lights.",
+   "approved": true
+  },
+  {
+   "name": "i_bacta_cvl3",
+   "title": "Long stone hall",
+   "kept": [
+    "The long hall between two thick side walls",
+    "The four buttresses and the double doors at both ends"
+   ],
+   "new": [
+    "Timber beams cross the roof",
+    "The buttresses step down in three stages of stone blocks",
+    "Tall dark windows between stone pillars, and a row of small ones under the roof",
+    "Beam ends and a stone edge along the walls"
+   ],
+   "most": 1600,
+   "asked": "Remove the lights.",
+   "approved": true
+  },
+  {
+   "name": "r_bacta_hi",
+   "title": "Bacta tank",
+   "kept": [
+    "Two tiers",
+    "The Rebel badge on the same three sides of each tier",
+    "The pipes at the back"
+   ],
+   "new": [
+    "Round instead of eight-sided, with a domed top",
+    "Four glowing windows show the blue bacta inside; the original has none",
+    "Large pipes run from the ground over both tiers",
+    "Steel ribs and rims, and larger, sharper badges"
+   ],
+   "most": 850,
+   "approved": true
+  }
+ ]
+}

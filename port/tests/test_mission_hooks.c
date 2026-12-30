@@ -3,7 +3,36 @@
 
 #include "../src/mission_hooks.h"
 
+#include "rs64_native.h"
 #include "rs64_test.h"
+
+static int last_stage = -1;
+
+static void note_stage(int stage) {
+    last_stage = stage;
+}
+
+TEST(scene_stages_reach_the_hook_only_when_set) {
+    rs64_scene(1);
+    check(last_stage == -1, "nothing listens by default");
+    rs64_scene_hook = note_stage;
+    rs64_scene(2);
+    check(last_stage == 2, "the hook hears the stage");
+    rs64_scene_hook = NULL;
+}
+
+TEST(hiding_music_silences_music_and_speech) {
+    unsigned char music = 100;
+    unsigned char speech = 90;
+
+    rs64_hide(RS64_HIDE_SIGHT);
+    rs64_volumes(&music, &speech);
+    check(music == 100 && speech == 90, "volumes stay as they are");
+    check(rs64_hidden(RS64_HIDE_SIGHT) && !rs64_hidden(RS64_HIDE_MUSIC), "only the sight is hidden");
+    rs64_hide(RS64_HIDE_MUSIC);
+    rs64_volumes(&music, &speech);
+    check(music == 0 && speech == 0, "both are silent");
+}
 
 TEST(command_line_mission_options) {
     int i;

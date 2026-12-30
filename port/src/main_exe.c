@@ -2,6 +2,7 @@
 #include "debug/debug.h"
 #include "debug/draw_limits.h"
 #include "debug/extra_triangles.h"
+#include "debug/film.h"
 #include "debug/land_tool.h"
 #include "debug/mission_event.h"
 #include "debug/model_view.h"
@@ -20,6 +21,9 @@ int main(int argc, char **argv) {
     rs64_land_tool_install();
 #ifndef _WIN32
     rs64_model_view_install();
+#endif
+#ifndef __ANDROID__
+    rs64_film_install();
 #endif
     return rs64_main(argc, argv);
 }

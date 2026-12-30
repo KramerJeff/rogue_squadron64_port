@@ -87,6 +87,10 @@ u32 rs64_book_height(const Rs64ModelBook *book, u32 entry) {
     return entry_at(book, entry)->height;
 }
 
+const void *rs64_book_end(const Rs64ModelBook *book) {
+    return entry_at(book, rs64_book_size(book));
+}
+
 static void add_pictures(Rs64ModelBook *book) {
     u32 i;
 

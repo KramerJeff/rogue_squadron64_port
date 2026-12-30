@@ -76,7 +76,7 @@ content; pixel-exact RDP emulation (coverage, dither, exact blender rounding).
 | Audio | `port/src/audio/` | The MusyX synth, the mixer that replaces the audio microcode, the output sink |
 | Asset converters | `port/src/assets/` | Turn big-endian ROM assets into what native game code can read |
 | Input | `port/src/input/`, `port/src/controls.c` | Pads, keyboard, the remap, input scripts |
-| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, medal page, logo |
+| Bottom screen | `port/src/bottom/` | The Thor's second screen: flight HUD, performance page, medal page, logo |
 | Settings and drawer | `port/src/settings.c`, `port/src/profiles.c`, `port/src/panel.c`, `port/src/drawer.c` | `settings.ini`, the profiles and the in-game settings drawer |
 | Hand-written routines | `port/src/hand_asm.c` and others | C for the game's assembly-only functions |
 | Android glue | `port/src/android/`, `port/android/` | `librs64.so` entry points and the app |
@@ -425,15 +425,20 @@ The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each m
 ### New buildings
 
 NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
-Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret) and
-the eight Gerrard V buildings (level 4) from new models.
+Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret),
+the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15) and
+the four Thyferra buildings (level 14) from new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 73 ETC1 pictures and,
-  for each building, vertices, indices and groups, for three distances (Taloraan and Gerrard V: one). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py` and `gerrard.py` (about 3 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 122 ETC1 pictures and,
+  for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II, Calamari and Thyferra: one). `tools/port/new_buildings/export.py` makes the file from
+  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py` and `thyferra.py` (about 4 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
   the designs were drawn with both sides lit.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
-  mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. The far vaporator
+  mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
+  file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
+  bunker, barracks, silos and fuel tank, and those keep the original. That is
+  about meshes of another shape. A copy that the level itself places at a stretched size, as most of Calamari's are, needs nothing: its matrix
+  stretches the new model too. The far vaporator
   card `b_vap_lo` gets the vaporator.
 - **Moving parts:** a mesh of the object after the first is looked up as `name/1`, `name/2`. The Taloraan turret has three
   (base, dome and gun), so the game still turns the dome and aims the gun.
@@ -445,10 +450,13 @@ the eight Gerrard V buildings (level 4) from new models.
   tint. The models cast and take sun shadows.
 - **Night buildings:** Corellia's groups carry `GLOWS`. They take no light, tint or sun shadow from the level: `export.py`
   paints the night light and the lit windows into their pictures and corner colours. They still cast shadows.
-- **Painted models:** Taloraan's and Gerrard V's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
+- **Painted models:** Taloraan's, Gerrard V's, Kile II's, Calamari's and Thyferra's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
   because the pictures already have the original's baked colours. `BRIGHTNESS` in `taloraan.py` brings each model to the
-  original's brightness, measured in the game. In `gerrard.py` each building has two values, for the sides turned to +x and +z
-  and for the others, because the originals are painted dark blue on the first and warm on the second.
+  original's brightness, measured in the game. In `gerrard.py` and `kile.py` each building has two values, for the sides turned to +x and +z
+  and for the others, because the originals are shaded differently on each (Gerrard V: dark blue on the first, warm on the second). A part with
+  a glow of its own in such a design (the bunker's light strips, the bacta tank's windows) becomes a `GLOWS` group, so it stays bright on dark walls. Calamari's
+  originals are shaded by direction, with bright tops and one dark side, so `face_light` in `calamari.py` gives each face its brightness from the
+  way it points, and paints the shadow under the spire's roof. `thyferra.py` has the same.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
 
@@ -712,10 +720,11 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
-| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan and Gerrard V; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
+| `performance_page` | `on`, `off` | |
 
 **Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
 and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
@@ -734,8 +743,8 @@ values in use win over the ones stored in the player's current profile.
 The controls keys (`bind_*`, `stick_dead_zone`, `stick_response`, `invert_y`) live in the same file and are owned by
 `controls.c`.
 
-With no settings file, the picture is what the port drew before the panel existed, except the three settings whose
-default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`). Tests never read a settings file: every test
+With no settings file, the picture is what the port drew before the panel existed, except the four settings whose
+default is the new behaviour (`menu_art`, `medal_page`, `bottom_logo`, `performance_page`). Tests never read a settings file: every test
 helper that gives a save folder also passes `--no-settings`.
 
 ---
@@ -750,6 +759,7 @@ helper that gives a save folder also passes `--no-settings`.
 | `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
 | `port/src/ui_font.c` | The drawer's font: resamples `port/data/ui_font.bin` to the sizes in use, in one texture |
 | `port/src/window_text.c`, `overlay.c`, `font.c`, `frame_stats.c` | The frame-time display and the LOOK TOGGLE label |
+| `port/src/device_stats.c` | Load, clocks, heat, memory and battery, for the performance log and the performance page |
 
 The settings drawer covers the left side of the window and pauses the game. Three things open it: Select (F3), the
 ENHANCEMENTS row in the game's Options menu, and the ENHANCEMENTS row in its pause menu. Both rows call
@@ -782,12 +792,26 @@ file, `performance.log`, in the folder of the run log (`files/logs` in the app, 
 | `s` | At the start and on a change | Every setting, with the LOOK effects as they are on screen |
 | `v` | At the start and on a change | The level and `flying`, `paused`, `cutscene`, `menu` or `other` (`perf_scene.c`) |
 | `b` | Once a second | Battery current in mA, voltage in mV, and 1 if plugged in; left out where it cannot be read |
+| `device_columns` | Once | The names of the numbers in a `d` line |
+| `d` | Once a second | The device numbers below; `-` for a missing one |
 | `end` | At the end | `off` or `full`; a file without it ended with the game |
 
 GPU time covers the 3D picture only, not the copy to the window or the bottom screen, and arrives a frame or two late.
-The texture stage is not timed, because it runs thousands of times a frame. A thread of its own asks Android for the
-battery numbers. While the setting is OFF no file is made and the stage timers are off.
+The texture stage is not timed, because it runs thousands of times a frame. While the setting is OFF no file is made and the stage timers are off.
 `tools/port/performance_table.py` turns a file into a table.
+
+**Device numbers** (`port/src/device_stats.c`). A thread of its own reads them once a second, and only while the log
+records or the performance page shows. A number that cannot be read is missing, never 0; most are on the desktop.
+
+| Number | Source |
+|---|---|
+| GPU load and clocks | `/sys/class/kgsl/kgsl-3d0/`: `gpu_busy_percentage`, `gpuclk`, `max_gpuclk` |
+| Graphics memory | `/sys/class/kgsl/kgsl/proc/<pid>/kernel`, what the graphics driver has given this app |
+| CPU clocks | The core with the highest `scaling_cur_freq`, and that core's `cpuinfo_max_freq` |
+| Temperature | The hottest thermal zone whose type starts with `cpu-0-` or `cpu-1-` |
+| Memory | This app from `/proc/thread-self/smaps_rollup`, the device from `/proc/meminfo` |
+| Battery | Android's `BatteryManager`, through `GameActivity.battery` |
+| Time left | The battery's charge divided by the average current of the last 60 readings |
 
 Not planned: sound options, save states, CRT filters, switching HD textures without a restart.
 
@@ -800,7 +824,8 @@ Source: `port/src/bottom/`, `port/src/present.c`, `port/src/android/bottom_surfa
 **Purpose.** The N64 crowds the radar and status into the corners of a 320x240 picture. On the Thor they move to the
 bottom screen, which clears the top for flying and makes the radar readable.
 
-**Content rule.** The bottom screen shows only what the game tracks. No invented readouts and no touch controls.
+**Content rule.** The bottom screen shows only what the game tracks, or what the port and the device measure (the
+performance page). No invented readouts and no touch controls.
 Objectives show their text and a done or open box; shields show by colour; the radar is the game's own map, blips and
 cone.
 
@@ -825,8 +850,11 @@ state. It is rebuilt only when the snapshot changes and never blocks the top scr
 **Pages and states.**
 
 - **Flight HUD**: radar, objectives, shields, lives, weapon.
+- **Performance page** (`performance_page.c`, from the numbers `port/src/performance.c` gathers): frames per second, a
+  30-second graph and how steady it is, then GPU, CPU, heat, power, memory and the time since the start. It is redrawn
+  twice a second. Only frames of flight count: not menus, cutscenes or pauses. The PERFORMANCE PAGE setting turns it off.
 - **Medal page** (`medals.c`, `medal_live.c`, `medal_page.c`, `page.c`): what each medal needs and where the player
-  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) switches pages. The MEDAL PAGE setting
+  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals. The MEDAL PAGE setting
   turns it off.
 - **Logo** (`logo.c`): outside flight, the game's own logo art, read from the ROM at start or from an HD pack. The
   BOTTOM LOGO setting turns it off. The bottom fades between states.

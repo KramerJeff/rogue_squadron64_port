@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../src/device_stats.h"
 #include "../src/perf.h"
 #include "../src/perf_log.h"
 #include "../src/settings.h"
@@ -27,18 +28,14 @@ static void read_scene(Rs64PerfScene *out) {
     *out = scene;
 }
 
-static int battery(int *milliamps, int *millivolts, int *plugged) {
+static int battery(Rs64Battery *out) {
     __atomic_fetch_add(&battery_asked, 1, __ATOMIC_SEQ_CST);
-    *milliamps = -900;
-    *millivolts = 4100;
-    *plugged = 0;
+    *out = (Rs64Battery){-900, 4100, 0, 64, 3000};
     return 1;
 }
 
-static int no_battery(int *milliamps, int *millivolts, int *plugged) {
-    (void)milliamps;
-    (void)millivolts;
-    (void)plugged;
+static int no_battery(Rs64Battery *out) {
+    (void)out;
     __atomic_fetch_add(&battery_asked, 1, __ATOMIC_SEQ_CST);
     return 0;
 }
@@ -105,7 +102,7 @@ static void start(void) {
     rs64_perf_log_set_dir(dir);
     rs64_perf_log_set_limit(0);
     rs64_perf_log_scene = read_scene;
-    rs64_perf_log_battery = NULL;
+    rs64_device_battery = NULL;
     scene.level = 3;
     scene.activity = RS64_ACTIVITY_FLYING;
     battery_asked = 0;
@@ -240,7 +237,7 @@ TEST(battery_is_asked_once_a_second_off_the_frame_thread) {
     int i;
 
     start();
-    rs64_perf_log_battery = battery;
+    rs64_device_battery = battery;
     turn(1);
     for (i = 0; i < 1000 && __atomic_load_n(&battery_asked, __ATOMIC_SEQ_CST) == 0; i++) {
         frame();
@@ -254,13 +251,53 @@ TEST(battery_is_asked_once_a_second_off_the_frame_thread) {
     s = log_text("performance.log");
     check(strstr(s, "\nb -900 4100 0\n") != NULL, "current, voltage and whether it is plugged in");
     check(count_lines(s, 'f') / 50 >= count_lines(s, 'b'), "no more than one a second");
+    check(count_lines(s, 'd') == count_lines(s, 'b'), "with the other device numbers beside it");
+}
+
+TEST(a_device_line_follows_the_named_columns) {
+    char columns[256];
+    char values[256];
+    const char *s;
+    char *c;
+    char *v;
+    char *cs;
+    char *vs;
+    int percent = -1;
+    int gpu_missing = 0;
+    int n = 0;
+    int i;
+
+    start();
+    rs64_device_stats_set_root("/proc/rs64_no_such_dir");
+    rs64_device_battery = battery;
+    turn(1);
+    for (i = 0; i < 200; i++) {
+        frame();
+        usleep(500);
+    }
+    turn(0);
+    rs64_device_stats_set_root("");
+    s = log_text("performance.log");
+    check(sscanf(strstr(s, "\ndevice_columns "), "\ndevice_columns %255[^\n]", columns) == 1, "the columns are named");
+    check(strstr(s, "\nd ") != NULL && sscanf(strstr(s, "\nd "), "\nd %255[^\n]", values) == 1, "a device line is there");
+    c = strtok_r(columns, " ", &cs);
+    v = strtok_r(values, " ", &vs);
+    while (c != NULL && v != NULL) {
+        n++;
+        percent = strcmp(c, "battery_percent") == 0 ? atoi(v) : percent;
+        gpu_missing |= strcmp(c, "gpu_load") == 0 && strcmp(v, "-") == 0;
+        c = strtok_r(NULL, " ", &cs);
+        v = strtok_r(NULL, " ", &vs);
+    }
+    check(c == NULL && v == NULL && n == 11, "each column has one value");
+    check(percent == 64 && gpu_missing, "the charge, and a dash for what cannot be read");
 }
 
 TEST(no_battery_numbers_leave_the_line_out) {
     int i;
 
     start();
-    rs64_perf_log_battery = no_battery;
+    rs64_device_battery = no_battery;
     turn(1);
     for (i = 0; i < 300; i++) {
         frame();

@@ -91,3 +91,37 @@ TEST(the_same_sizes_keep_the_same_key) {
     check(texture(sizes, &b)->key == key, "no new upload");
     check(texture(others, &b)->key != key, "another size is another texture");
 }
+
+TEST(two_sets_of_sizes_do_not_mix) {
+    static const int drawer[RS64_UI_FONT_SIZES] = {40, 20, 30, 27, 24};
+    static const int page[RS64_UI_FONT_SIZES] = {128, 48, 40, 32, 28};
+    Rs64Quads b;
+    float narrow, wide;
+    texture(drawer, &b);
+    narrow = rs64_ui_font_width(0, "60", 2);
+    texture(page, &b);
+    wide = rs64_ui_font_width(0, "60", 2);
+    check(wide > narrow * 3.1f && wide < narrow * 3.3f, "the page's own size");
+    texture(drawer, &b);
+    check(rs64_ui_font_width(0, "60", 2) == narrow, "and the drawer's again");
+}
+
+TEST(letters_larger_than_the_font_have_smooth_edges) {
+    static const int sizes[RS64_UI_FONT_SIZES] = {128, 48, 40, 32, 28};
+    Rs64Quads b;
+    const Rs64GfxTexture *t = texture(sizes, &b);
+    Rs64GfxDraw *d = rs64_quads_draw(&b, 0);
+    const Rs64GfxVertex *a;
+    int same = 0;
+    int y, x;
+    rs64_ui_font_draw(&b, d, 0, "/", 1, 10, 200, 0xFFFFFFFFu);
+    a = &frame.vertices[d->first_vertex];
+    for (y = (int)a[0].t + 20; y < (int)a[2].t - 20; y++) {
+        int differs = 0;
+        for (x = (int)a[0].s; x < (int)a[2].s; x++) {
+            differs |= t->rgba[y * t->width + x] != t->rgba[(y + 1) * t->width + x];
+        }
+        same += !differs;
+    }
+    checkf(same == 0, "a slanted line changes on every row, %d rows are repeated", same);
+}

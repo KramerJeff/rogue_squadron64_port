@@ -56,7 +56,7 @@ files, sets it, so a new game test gets it with no extra work. Tests that need n
 `REAL_TIME`:
 
 - Tests about real time: `title_rate`, `boot_pause`, `boot_audio` and `mission_app_pause`. `frame_rate_parity` is
-  `slow`, so it also runs in real time.
+  `slow` and sets the clock itself: two runs at 8 and one in real time.
 - Tests that need the same bottom screen from two runs, or a run and a saved picture, during a flight: `bottom_medals`,
   `bottom_page_state` and `golden_bottom`. The bottom screen shows the newest flight data when it is drawn, not that of
   a fixed frame. Put a new test of this kind on the list.
@@ -132,7 +132,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `boot_gfx_tasks`, `boot_audio`, `boot_audio_capture` | Graphics tasks reach the renderer; the WAV dump is audible; capture works (it writes to `TMPDIR` or `/tmp`: on a busy `/mnt/c` the writes hold up the game until it times out) |
 | `boot_audio_slow` | The boot reaches the title with every audio task held back 12 ms |
 | `boot_demo_repeat`, `mission_fixed_repeat` | The demo, and a fixed-step mission, reach the same frame with the same craft position twice |
-| `boot_pause`, `mission_app_pause` | Pause and resume, in the menus and in a mission |
+| `boot_pause`, `mission_app_pause` | Pause and resume, in the menus and in a mission. `boot_pause` counts retraces, which a busy computer does not slow down |
 | `boot_run_log`, `settings_startup`, `title_rate` | The run log; settings at start-up; the title's frame rate |
 | `level_load_<nn>` | One per level (`00` to `14` hex, without `13`): `--mission <level>` to mission frame 60, with a screenshot in `build/golden/` |
 | `level_load_falcon`, `_tie`, `_naboo`, `_naboo_nokey`, `_naboo_wrongkey`, `level_load_then_menu` | Other crafts, the Naboo Starfighter's key, and back to the title |
@@ -161,7 +161,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_buildings_dusk` | The same for the city in view at the start of level 4 |
 | `look_ships`, `look_ships_wingmen`, `look_ships_lava`, `look_ships_walkers` | NEW SHIPS changes the ships in view on levels 0, 12, 13 and 20, and little else |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
-| `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, page switching and behaviour as a level ends |
+| `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, switching between its three pages and behaviour as a level ends |
 | `golden_*` | Golden images (below) |
 
 ### Windows tests (`port/tests/windows.cmake`)
@@ -184,7 +184,9 @@ carry the `menus` label too. No save data is committed: tests build their saves 
 menus, `mission_results` (600 mission frames) and `mission_game_over` (dives into the ground) still steer with a frame
 time that varies.
 
-`frame_rate_parity` (label `slow`) checks that a mission takes the same time and gives the same results at 30 and 60.
+`frame_rate_parity` (label `slow`) checks that a mission takes the same time and gives the same results at 30 and 60. It
+compares a `--fixed-step` run at 30 with one at 60 and with a real-time run at 60. A real-time run at 30 is no use here: it
+counts frames, so on a busy computer its mission lasts longer.
 
 ### On Android
 
@@ -203,6 +205,7 @@ not depend on settings.
 | `idle <n>` | Send a neutral pad for `n` controller reads |
 | `press <buttons> [n]` | Hold the buttons for `n` reads (default 3), then release for 3 |
 | `stick <x> <y> <n>` | Hold the stick at x, y (each -128 to 127) for `n` reads |
+| `pad <buttons> <x> <y> <n>` | Hold buttons (`-` for none) and the stick together for `n` reads; `--save-input` writes these |
 | `page` | Press the bottom-page button |
 | `# ...` | Comment |
 

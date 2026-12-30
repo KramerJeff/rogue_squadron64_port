@@ -125,7 +125,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
     wrapWidth = gActiveSubtitle->wrapWidth;
     if (gGameSettings.noControllerAtBoot != 0) {
         forceSubtitleText(0x222);
-    } else if (DEMO_ACTIVE) {
+    } else if (DEMO_ACTIVE && !rs64_hidden(RS64_HIDE_DEMO_TEXT)) {
         forceSubtitleText(0x223);
     }
     if (gActiveSubtitle->textId == 0xFFFF) {

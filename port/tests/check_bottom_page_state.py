@@ -6,6 +6,7 @@ from check_bottom_exit import load
 from check_bottom_medals import ICONS, LEAST_LIT, RING, check, crosses, lit
 
 FRAMES = 60
+GRAPH_FLOOR = (400, 502, 1180, 504)
 
 
 def lines(path, count):
@@ -32,15 +33,24 @@ def is_medals(image):
     return lit(image, RING) == 0 and all(lit(image, icon) > LEAST_LIT for icon in ICONS)
 
 
+def is_performance(image):
+    return lit(image, GRAPH_FLOOR) > 0.5 and lit(image, RING) < 0.9 and not is_medals(image)
+
+
 def main(directory):
     picture = {path.stem: load(path) for path in directory.glob("*.png")}
     same(directory, "flight", "medals", 5)
     same(directory, "flight", "off", 5)
     same(directory, "race_flight", "race_medals", 3)
+    same(directory, "flight", "performance", 5)
+    same(directory, "race_flight", "race_performance", 3)
     same(directory, "pause_off", "pause_medals", 4)
     check("the flight run shows page 1", is_flight(picture["flight"]))
     check("the medals run shows page 2", is_medals(picture["medals"]))
     check("OFF shows page 1, pixel for pixel, and RB does nothing", picture["off"] == picture["flight"])
+    check("the performance runs show the performance page",
+          is_performance(picture["performance"]) and is_performance(picture["race_performance"])
+          and not is_performance(picture["flight"]))
     check("level 16 shows page 2 with no red cross",
           is_medals(picture["race_medals"]) and not any(crosses(picture["race_medals"])))
     check("RB in the pause menu shows page 2", is_medals(picture["pause_medals"]) and is_flight(picture["pause_off"]))

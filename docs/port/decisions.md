@@ -1052,7 +1052,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## New buildings (2026-12-24)
 
 - **NEW BUILDINGS (owner ruling, 2026-12-24):** the LOOK page has NEW BUILDINGS: OFF or ON, for the ten Mos Eisley and eight Corellia designs the owner approved one by one. REMASTER uses ON; N64 keeps the originals
-- **The models are committed** (`port/data/new_buildings.bin`, 21.0 MB, of which Taloraan is 10.7 and Gerrard V 3.0), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
+- **The models are committed** (`port/data/new_buildings.bin`, 29.6 MB, of which Taloraan is 10.7, Gerrard V 3.0, Kile II 4.3, Calamari 3.1 and Thyferra 1.1), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
 - **The swap happens per frame, around the call of a mesh's list,** not in `rs64_mesh_cover` — why: level buildings have their lists built once at load, so a mark inside them could not follow the light or the switch — cost: one check for each mesh in the frame while the setting is on
 - **Matched by object name, scaled by height:** levels 16 and 20 reuse level 0's names, and two of the buildings at 0.7 or 1.25 times the size. A difference under 8% counts as the same size, for the vaporator's far card — why: collision stays the original's, so the picture has to match its size
 - **Light:** a warm sun (0.66, 0.58, 0.46) over an even light (0.56, 0.54, 0.50), times the level's tint — why: it matches the approved mockup by eye in level 0 — cost if wrong: three numbers in `geometry.c` (guess 185)
@@ -1063,6 +1063,10 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Taloraan (owner, 2026-12-25):** ten buildings and six items (four gas canisters, balloon and turret), each approved. The turret's wreck (`b_ttu_dst`) keeps the original model
 - **Taloraan's light is white:** the warm light made for Mos Eisley left every model there 25 to 40% short of blue - cost if wrong: `PAINTED_AMBIENT` and `PAINTED_SUN` in `geometry.c`
 - **Gerrard V (owner, 2026-12-25):** all eight buildings, each approved from pictures. Roofs stay flat and at the original height, because gun turrets stand on them. The lights keep the original's exact pattern
+- **Kile II (owner, 2026-12-26):** all twelve buildings, each approved from pictures over three rounds. Small details are painted on, because the owner saw no gain from raising them; the Imperial bunker's light strips glow
+- **Calamari (owner, 2026-12-27):** all five buildings, each approved from pictures over two rounds. They use the art that the original never shows (issue T1), so four of the five look different from the N64's on purpose. The darkest sides are kept at 30% where the original goes down to 13%, so the windows can still be seen - cost if wrong: `DARKEST` and `TILT` in `calamari.py` and a new export
+- **Thyferra (owner, 2026-12-27):** all four buildings, each approved from pictures over three rounds. The first round stayed close to the originals and was turned down as not worth a redesign, so these go further: cut stone, timber roofs, a round tank. The windows of the stone buildings stay dark, and only the tank's bacta windows glow
+- **Stretched copies keep the original (2026-12-26):** other levels reuse five Kile II names at other proportions (the bunker at up to 3.75 times the depth). The new model is used only where width, height and depth agree within 8% - why: scaling by height alone would not match the collision, and the owner has not seen stretched versions - cost if wrong: scale each axis on its own in `scale_of`
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
 
@@ -1160,3 +1164,25 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The preview goes through the pause worker** (`rs64_game_request_preview`) — why: the game thread reads the drawer's input while the preview runs, and a lock shared with a pause in progress could stop both
 - **ENHANCEMENTS takes the empty line of Options.** A cheat fills that menu, so the row is then in Game settings — why: a ninth row would move the game's font slots — cost if wrong: that player finds it one menu further in
 - **Font:** made from Ubuntu Sans, whose licence (the Ubuntu Font Licence) allows it; the licence text ships in the program
+
+## Performance page (owner, 2026-12-29)
+
+- **Pages (owner ruling):** RB goes flight, performance, medals, then flight. A page that is OFF is skipped. The radar, shields, lives and weapon do not move to the top screen
+- **Setting:** PERFORMANCE PAGE, ON (the default) or OFF, on the Second screen page and kept in profiles like MEDAL PAGE. Flight stays the first page, so the pictures at the defaults do not change
+- **Look (owner ruling):** laid out like the owner's photo of another app's page, without its buttons, menus and swipe handle — why: the bottom screen has no touch input
+- **Where it works:** every mission, also those without medals (levels 19 and 20), where RB goes between flight and performance. Not in demos, cutscenes or menus
+- **One reader (owner ruling):** the performance log's battery thread became `device_stats.c`, which feeds the log and the page. The log gained `device_columns` and `d` lines; its other lines did not change, so older logs still open
+- **On pace** means within 1.25 times the target of FRAME RATE. A bar is orange over 1.5 times and red over 3 times — why: the picture is shown at whole screen refreshes, so a late frame is at least twice the target at 60
+- **1% low** is the average of the slowest hundredth of the frames of the last 30 seconds, as frames per second
+- **A change of FRAME RATE clears the graph** — why: frames that were on pace for 30 would all look late for 60
+- **Temperature** is the hottest processor sensor, red from 90 degrees — why: the limit is a choice of ours, not Android's — cost if wrong: one number in `performance_page.c`
+- **Power is the whole Thor's,** as Android measures it at the battery. Plugged in, the page says Charging and gives no watts and no time left
+- **Numbers older than three seconds are not shown** — why: the reader stops while the page is closed
+- **Graphics memory** is what the graphics driver has given this app, beside the name GPU; without a number the page shows only the name — why: the photo has it, and a check on the Thor (2026-12-29) found it in the driver's folder for the app
+
+## Tests that failed on a busy computer (2026-12-30)
+
+- **`boot_pause`** counts retraces instead of comparing the frames drawn in two runs, so it needs one run: no frame may be drawn during the pause, and 10 s of running must give 540 to 660 retraces (a burst after the pause gives about 960) — why: the frames drawn depend on how busy the computer is at that moment (552 against 427 in one failure) — cost if wrong: a game that is up to four times slower after a pause passes, because only a quarter of the earlier frames is asked for
+- **`frame_rate_parity`** compares `--fixed-step` runs at 30 and 60, and a real-time run at 60, with the one at 30 — why: at 30 a mission frame counts as 1/30 s however long it took, so in real time the 1800 frames lasted 65 to 70 s on a busy computer against 61 s at 60 — cost if wrong: no test compares mission time at 30 in real time
+- **`look_grading`** takes the title and the cutscene from `--screen`, which holds the scene still — why: the title moves, so two pictures of it matched only by luck, and the level cutscene starts on black, so a picture taken by the clock could be black on a busy computer. The cutscene is now level 1's — cost if wrong: none known
+- **`look_water_4`** closes the S-foils (`scripts/speed.txt`) and takes its picture at mission frame 720 instead of 1500 — why: the sea is far from the start, and three flights of 50 s took 286 of the allowed 300 s on a busy computer — cost if wrong: none known

@@ -496,17 +496,17 @@ The numbers to look for are in guess 160 of `../ISSUES.md`.
 
 ## Medal page
 
-In flight, RB (Tab on desktop) switches the bottom screen between the flight HUD and the medal page, with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
+In flight, RB (Tab on desktop) goes through the bottom screen's pages (flight HUD, performance page, medal page), with a short fade through black. It works in the pause menu too. The page stays as you left it for the next mission; each start of the app opens on the flight HUD.
 
 The page shows bronze, silver and gold side by side: your time, accuracy, kills, friendlies saved and bonus now, and what each medal needs. A tick means the number is met. A medal with all five met has a frame and says MET. A medal you can no longer win has a red cross over its icon, and a failed mission crosses out all three. On level 16 the page shows the place each medal needs instead. While the page shows, the radar, objectives, shields, lives and weapon are not on either screen.
 
 Demos and the secret level have no medal page, and RB does nothing in cutscenes.
 
-The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB does nothing.
+The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `settings.ini`), is ON by default. OFF removes the page and RB skips it.
 
 ### Owner check (medal page)
 
-1. Fly level 0 and press RB: the medal page shows. Press it again: the flight HUD is back.
+1. Fly level 0 and press RB twice: the medal page shows. Press it once more: the flight HUD is back.
 2. Press Start, then RB: the page changes in the pause menu.
 3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
 4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.
@@ -568,16 +568,16 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10) and the eight buildings of Gerrard V (level 4) with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15) and the four of Thyferra (level 14) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
-1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
+1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON.
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
 

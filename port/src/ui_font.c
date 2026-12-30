@@ -8,6 +8,8 @@
 #define HEADER 16
 #define ENTRY 16
 #define GAP 1
+#define SETS 2
+#define MIDDLE 127.5f
 
 typedef struct {
     int left, top, width, rows;
@@ -22,11 +24,16 @@ typedef struct {
 
 extern const unsigned char rs64_ui_font_file[];
 
-static Glyph glyphs[RS64_UI_FONT_SIZES][RS64_UI_FONT_GLYPHS];
-static int built[RS64_UI_FONT_SIZES];
-static u32 *atlas;
-static int atlas_h;
-static u64 atlas_key;
+typedef struct {
+    Glyph glyphs[RS64_UI_FONT_SIZES][RS64_UI_FONT_GLYPHS];
+    int built[RS64_UI_FONT_SIZES];
+    u32 *atlas;
+    int atlas_h;
+    u64 atlas_key;
+} Set;
+
+static Set sets[SETS];
+static Set *set = &sets[0];
 
 static unsigned read16(const unsigned char *p) {
     return p[0] | (unsigned)p[1] << 8;
@@ -58,11 +65,28 @@ static float overlap(float a0, float a1, int cell) {
     return hi > lo ? hi - lo : 0.0f;
 }
 
+static float texel(const Master *m, int x, int y) {
+    return x >= 0 && y >= 0 && x < m->width && y < m->rows ? (float)m->pixels[y * m->width + x] : 0.0f;
+}
+
+static u32 enlarged(const Master *m, float x, float y, float step) {
+    int s = (int)floorf(x - 0.5f), t = (int)floorf(y - 0.5f);
+    float right = x - 0.5f - (float)s, down = y - 0.5f - (float)t;
+    float top = texel(m, s, t) * (1.0f - right) + texel(m, s + 1, t) * right;
+    float bottom = texel(m, s, t + 1) * (1.0f - right) + texel(m, s + 1, t + 1) * right;
+    float a = (top * (1.0f - down) + bottom * down - MIDDLE) / step + MIDDLE;
+
+    return a <= 0.0f ? 0 : a >= 255.0f ? 255 : (u32)(a + 0.5f);
+}
+
 static u32 sample(const Master *m, float x0, float y0, float step) {
     float x1 = x0 + step;
     float y1 = y0 + step;
     float sum = 0.0f;
     int x, y;
+    if (step < 1.0f) {
+        return enlarged(m, x0 + step / 2.0f, y0 + step / 2.0f, step);
+    }
     for (y = (int)floorf(y0) > 0 ? (int)floorf(y0) : 0; y < m->rows && (float)y < y1; y++) {
         float tall = overlap(y0, y1, y);
         for (x = (int)floorf(x0) > 0 ? (int)floorf(x0) : 0; x < m->width && (float)x < x1; x++) {
@@ -88,7 +112,7 @@ static int place(const int sizes[RS64_UI_FONT_SIZES]) {
     for (i = 0; i < RS64_UI_FONT_SIZES; i++) {
         for (g = 0; g < RS64_UI_FONT_GLYPHS; g++) {
             Master m = master(g);
-            Glyph *out = &glyphs[i][g];
+            Glyph *out = &set->glyphs[i][g];
             measure(&m, (float)sizes[i] / em(), out);
             if (s + out->w > ATLAS_W) {
                 s = 0;
@@ -110,12 +134,12 @@ static void paint(const int sizes[RS64_UI_FONT_SIZES]) {
         float step = em() / (float)sizes[i];
         for (g = 0; g < RS64_UI_FONT_GLYPHS; g++) {
             Master m = master(g);
-            const Glyph *out = &glyphs[i][g];
+            const Glyph *out = &set->glyphs[i][g];
             for (y = 0; y < out->h; y++) {
                 for (x = 0; x < out->w; x++) {
                     u32 a = sample(&m, (float)(out->left + x) * step - (float)m.left,
                                    (float)m.top - (float)(out->top - y) * step, step);
-                    atlas[(out->t + y) * ATLAS_W + out->s + x] = a > 0 ? 0xFFFFFFu | a << 24 : 0;
+                    set->atlas[(out->t + y) * ATLAS_W + out->s + x] = a > 0 ? 0xFFFFFFu | a << 24 : 0;
                 }
             }
         }
@@ -124,36 +148,39 @@ static void paint(const int sizes[RS64_UI_FONT_SIZES]) {
 
 static int rebuild(const int sizes[RS64_UI_FONT_SIZES]) {
     int h = place(sizes);
-    u32 *p = realloc(atlas, (size_t)ATLAS_W * h * 4);
+    u32 *p = realloc(set->atlas, (size_t)ATLAS_W * h * 4);
     if (p == NULL) {
-        memset(built, 0, sizeof(built));
+        memset(set->built, 0, sizeof(set->built));
         return 0;
     }
-    atlas = p;
-    atlas_h = h;
-    memset(atlas, 0, (size_t)ATLAS_W * h * 4);
+    set->atlas = p;
+    set->atlas_h = h;
+    memset(set->atlas, 0, (size_t)ATLAS_W * h * 4);
     paint(sizes);
-    atlas_key = rs64_quads_key(atlas, ATLAS_W, h);
-    memcpy(built, sizes, sizeof(built));
+    set->atlas_key = rs64_quads_key(set->atlas, ATLAS_W, h);
+    memcpy(set->built, sizes, sizeof(set->built));
     return 1;
 }
 
 int rs64_ui_font_texture(Rs64GfxFrame *f, const int sizes[RS64_UI_FONT_SIZES]) {
     u32 *copy;
-    if (memcmp(built, sizes, sizeof(built)) != 0 && !rebuild(sizes)) {
-        return -1;
+    if (memcmp(set->built, sizes, sizeof(set->built)) != 0) {
+        set = set == &sets[0] ? &sets[1] : &sets[0];
+        if (memcmp(set->built, sizes, sizeof(set->built)) != 0 && !rebuild(sizes)) {
+            return -1;
+        }
     }
-    copy = malloc((size_t)ATLAS_W * atlas_h * 4);
+    copy = malloc((size_t)ATLAS_W * set->atlas_h * 4);
     if (copy == NULL) {
         return -1;
     }
-    memcpy(copy, atlas, (size_t)ATLAS_W * atlas_h * 4);
-    return rs64_quads_texture(f, copy, ATLAS_W, atlas_h, 0, atlas_key);
+    memcpy(copy, set->atlas, (size_t)ATLAS_W * set->atlas_h * 4);
+    return rs64_quads_texture(f, copy, ATLAS_W, set->atlas_h, 0, set->atlas_key);
 }
 
 static const Glyph *glyph(int size, char c) {
     int g = (unsigned char)c - RS64_UI_FONT_FIRST;
-    return &glyphs[size][g >= 0 && g < RS64_UI_FONT_GLYPHS ? g : 0];
+    return &set->glyphs[size][g >= 0 && g < RS64_UI_FONT_GLYPHS ? g : 0];
 }
 
 float rs64_ui_font_width(int size, const char *text, int length) {

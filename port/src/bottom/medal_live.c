@@ -37,8 +37,12 @@ static int mission_failed(void) {
            (leaving && (result == RESULT_FAILED || result == RESULT_GAME_OVER));
 }
 
+int rs64_medal_live_demo(void) {
+    return (gGameSettings.unlockAndSettingsFlags[1] & DEMO_RUNNING) != 0;
+}
+
 void rs64_medal_live_read(Rs64Medals *out) {
-    int level = (gGameSettings.unlockAndSettingsFlags[1] & DEMO_RUNNING) ? -1 : (int)gCurrentLevel;
+    int level = rs64_medal_live_demo() ? -1 : (int)gCurrentLevel;
     struct mission_stats live;
     int k;
 
