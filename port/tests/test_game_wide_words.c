@@ -5,6 +5,7 @@
 
 #include "levels.h"
 #include "../src/new_buildings.h"
+#include "../src/new_ships.h"
 #include "../src/sun.h"
 #include "../src/water.h"
 #include "../src/widescreen.h"
@@ -26,6 +27,7 @@ u16 gMenuOverlayScreen;
 u8 gCinematicActive;
 enum Level gCurrentLevel;
 struct hmp_context gLevelTerrain;
+Vec3f gWorldLightColor;
 
 RS64_ZERO_STUB(guPerspective);
 RS64_ZERO_STUB(guScale);
@@ -382,6 +384,32 @@ TEST(new_buildings_wrap_their_faces) {
     check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_LIGHT_MARK) == 0, "new buildings: none left after the level is freed");
     rs64_buildings_set(0);
     rs64_buildings_latch();
+}
+
+TEST(new_ships_get_the_light_of_the_level) {
+    static struct light_object light = { .location = { 0.0f, 1.0f, 0.0f }, .rgb_intensity = { 52.0f, 80.0f, 114.0f } };
+    static struct object_entry object;
+    static struct meshdef1_prelude prelude;
+    static struct meshdef1 mesh;
+
+    strcpy(object.object_name, "tie_fighter");
+    prelude.meshdef0_count = 1;
+    prelude.meshdef1_offsets_mostly[0] = &mesh;
+    object.offs.hdr.meshdef1_prelude_offsets[0] = &prelude;
+    rs64_ships_loaded(&object, 1);
+    gLevelTerrain.lights[0] = &light;
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SHIP_LIGHT_MARK) == 0, "new ships: no light at OFF");
+    rs64_ships_set(1);
+    rs64_buildings_latch();
+    wide_words_in_a_frame(4.0f / 3.0f);
+    check(mark_count(RS64_SHIP_LIGHT_MARK) == 2 && mark_count(RS64_SHIP_LIGHT_MARK + RS64_SHIP_LIGHT_WORDS - 1) == 2,
+          "new ships: a light for each camera");
+    check(setup_list_ends_in_bounds(gOrderedDrawDl[0].dl), "new ships: the setup list stays inside its chunks");
+    rs64_ships_forget(&mesh, sizeof(mesh));
+    rs64_ships_set(0);
+    rs64_buildings_latch();
+    gLevelTerrain.lights[0] = NULL;
 }
 
 TEST(a_sea_marks_each_camera) {

@@ -281,6 +281,10 @@ number, with the top bit set when the list must draw nothing at all (a second pa
 0x00575411 is its tint, and 0x00575414 to 0x00575416 the direction towards the light as the camera sees it, float bits.
 `beginFrameDLChunk` writes the first two and `setupCameraMatrices` the light, only while NEW BUILDINGS is on.
 
+`w0` 0x00575420 to 0x00575428 (ship light) carry the light on new ships as float bits: the light all round (3), the sun (3)
+and how far the level dims them (3). `setupCameraMatrices` writes them for every camera while NEW SHIPS is on; all are 0
+outside the mission camera and level cutscenes, which means plain white light.
+
 `w0` 0x00575406 (sky) turns the new sky on for the frame; `w1` is its clock in seconds, as float bits.
 `setupCameraMatrices` writes it for every camera, and never while SKY is N64.
 

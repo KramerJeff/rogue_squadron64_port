@@ -49,8 +49,8 @@ MODELS = {
     "atst.hock_r": ("atst", ("ankle_r", "heel_r")), "atst.hock_l": ("atst", ("ankle_l", "heel_l")),
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
-BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.68, "tiefighter": 0.92, "tiebomber": 0.77,
-              "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58}
+BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.95, "snowspeeder": 0.86, "falcon": 0.73, "tiefighter": 0.92, "tiebomber": 0.77,
+              "tieinter": 0.71, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58}
 SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.86, 0.93, 1.0)}}
 LOWER = {"low": "l"}
 LAID = {"falcon": {"top": 1, "under": -1}}

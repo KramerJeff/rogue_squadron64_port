@@ -112,6 +112,8 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_WHOLE_HIDE 0x80000000u
 #define RS64_BUILDING_WORDS 2
 #define RS64_BUILDING_LIGHT_WORDS 3
+#define RS64_SHIP_LIGHT_MARK 0x00575420u
+#define RS64_SHIP_LIGHT_WORDS 9
 #define RS64_SUN_MARK 0x00575500u
 #define RS64_SUN_WORDS 16
 #define RS64_SUN_FULL 1
@@ -167,6 +169,7 @@ void rs64_mesh_forget(const void *from, unsigned int size);
 void rs64_buildings_latch(void);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
 int rs64_building_light(float (*camera)[3], const float *light, unsigned int *out);
+int rs64_ship_light(int scene, const float *shadow, const float *beam, const float *tint, unsigned int *out);
 void rs64_sun_submit(const void *node, int player, const char *name);
 void rs64_sun_object(const void *node);
 void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted);

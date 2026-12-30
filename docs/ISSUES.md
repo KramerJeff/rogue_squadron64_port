@@ -356,6 +356,7 @@ picture".
 | 195 | The new AT-AT, AT-ST and probe droid keep the frame rate, and look right when tripped and in cutscenes (New ships). The owner played with them on the Thor and they look good (2026-12-30); no frame times were noted | The owner's check in `port/thor_app.md`, "new ships", steps 7 and 8 | A joint that comes apart, a piece missing far away, under 60 FPS on level 11 |
 | 196 | The Falcon's engine halo and its low model keep the frame rate (New ships). The halo is 28 see-through layers (14 on low), and the low hull has 11,100 triangles. The owner saw it on the Thor (2026-12-30); no frame times were noted | Fly the Falcon at SHIP DETAIL HIGH and LOW with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS with the Falcon filling the screen |
 | 197 | Shadows as dark as each level's own light look right in flight (Sun shadows). Only still pictures of twelve levels were looked at, on the desktop, and none had a shadow on water | Fly the Jade Moon, Kessel, the Trench Run, Beggar's Canyon and low over water at ALL | Shadows look too black, or too faint to see |
+| 198 | The level's light on new ships looks right in flight (New ships). Only still pictures were looked at, on the desktop | Fly the Jade Moon, Sullust and the Trench Run at REMASTER | Hulls look tinted like paint, or too dark to see |
 
 ### Tables
 

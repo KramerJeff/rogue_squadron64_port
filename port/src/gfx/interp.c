@@ -143,6 +143,9 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             if ((w0 & ~7u) == RS64_WHOLE_MARK) {
                 rs64_gfx_whole_word(&state, w0, w1);
             }
+            if ((w0 & ~0xFu) == RS64_SHIP_LIGHT_MARK) {
+                rs64_gfx_ship_light_word(&state, w0 & 0xF, w1);
+            }
             if (w0 == RS64_SCENE_END_MARK) {
                 f->scene_end = f->draw_count;
                 f->scene_look = (u8)w1;

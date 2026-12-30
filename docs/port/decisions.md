@@ -1083,7 +1083,16 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Brighter ships (owner, 2026-12-29: "why is the lighting so bad on the new ships?"):** the paint had been darkened to match the originals on a preview
   page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
   the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
-  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
+  `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `port/src/new_ships.h` (`RS64_` names)
+- **Ships take the level's light (owner, 2026-12-30):** new ships had the same white light on every level. Now the sun and the light all round
+  take half of the level's colours (`COLOUR_SHARE`), and a dark level dims them by 30% of what it dims its buildings (`LEVEL_SHARE`, from the
+  game's own `gWorldLightColor`). The deeper a level's shadows, the more the sunlit side stands out (`DEEPER_SUN`); the shaded side gives up
+  just as much, so the average stays what the paint was made for. Green never leads (`MOST_GREEN`): COLOUR GRADING warms bright spots on the
+  Jade Moon, and blue light there turned hulls mint. A ship that the level has dimmed itself (the Construction Yard's walkers) is not dimmed
+  twice. Menus and the hangar keep the white light, and so do the original ships - cost if wrong: these numbers in `port/src/new_ships.c` (guess 198)
+- **Brighter paint for three ships (2026-12-30):** with that light the Y-wing, the Falcon and the TIE interceptor were 6 to 13% darker than the
+  originals on the Jade Moon, so their `BRIGHTNESS` went up by 7 to 11%. Averaged over eight sides, all seven ships measured there
+  are now within 6% of the originals; on Hoth the Y-wing and A-wing are about 10% brighter
 - **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
 - **Colours come from film stills (owner, 2026-12-29: "use stills from the movies as color references since the props themselves aren't lit
   or edited the same"):** neutral grey walkers and a cool, nearly black probe droid, where photos of the props gave browner and dirtier paint.
