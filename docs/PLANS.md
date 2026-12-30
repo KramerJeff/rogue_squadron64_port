@@ -664,55 +664,14 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## One light for each level
 
-**Status: approved as the next step (owner, 2026-12-30). The owner has flown the new shadows and ship light on the Thor, and they look and run great.**
+**Status: partly done. Steps 1 to 4 are built (2026-12-30, [`port/decisions.md`](port/decisions.md), "One light for each level"). Step 5, the level's
+colours on buildings, was tried and dropped by the owner the same day. The sea is left, only if wanted.**
 
-One module works out a level's light once a frame, and everything that needs light reads it. Today each part works it out
-for itself from the same level data, so they drift apart and a change has to be made in several places.
+`port/src/level_light.c` works out a level's light, and shadows, new ships, new buildings, terrain and sky read it.
 
-### Where the light is worked out today
-
-| Part | Takes from the level | Its own numbers |
-|---|---|---|
-| Original ground (`grid_cell_mesh.c`) | Base light, sun, lamps, explosions | None: this is the reference |
-| Sun shadows (`sun.c`, `gles/sun.c`) | Direction, base light, sun colour | `LOWEST_SUN`, `LEAST_LIGHT`, `OBJECT_SHARE` |
-| Terrain and sky (`gles/land.c`, `gles/sky.c`) | Direction, lifted when the sun is low (`lifted_light`) | A look for each level; the sky has a sun colour of its own |
-| New ships (`new_ships.c`) | Base light, sun colour, `gWorldLightColor` | `COLOUR_SHARE`, `LEVEL_SHARE`, `DEEPER_SUN`, `MOST_GREEN` |
-| New buildings (`new_buildings.c`, `gfx/geometry.c`) | Direction, never lifted; `gWorldLightColor` through the tint | A warm light made for Mos Eisley, a white one for painted models, `usual_light` |
-| Sea (`gles/water.c`) | Nothing | A sun and colours for each look |
-
-Two faults follow from it: when the sun is low or below the horizon, terrain and buildings are lit from different sides, and
-the buildings without painted light have Mos Eisley's warm sun on every level.
-
-### The design
-
-- **`port/src/level_light.c`** holds one struct: the real direction of the sun, the direction to draw with (lifted when low), whether it casts
-  shadows, the base light, the sun colour, the level's dimming, and the light on flat ground.
-- **Game code** calls it once in `setupCameraMatrices`. One block of marker words replaces the shade, building light and ship light
-  words. The sun's camera words stay, since shadows need them.
-- **Each part keeps its own taste, not its own light.** How much colour a ship takes stays a number of the ships, in one table in the module.
-- **The renderer** reads the struct from the frame, and the shaders get it as one block.
-- **No new setting, and no change at N64:** the words are written only while a part that needs them is on.
-
-### Steps
-
-Each step is its own commit, and the game works after each.
-
-1. **Pin today's picture.** Save pictures of all 19 levels at REMASTER with `--fixed-step`, and unit tests with the light of five levels that differ most: Mos
-   Eisley, Jade Moon, Construction Yard (sun from below), Sullust and Calamari (sun on the horizon).
-2. **Add the module, with tests first,** and move the shadows and the ships to it. Every picture must stay the same.
-3. **Move terrain and sky to it.** Every picture must stay the same.
-4. **Move the direction of the buildings to it.** This changes levels with a low sun on purpose; show before and after.
-5. **Give buildings the level's colours, one level at a time.** Start with Mos Eisley, whose warm light must not change much. Painted and glowing
-   buildings keep their light, because it is in their pictures. The owner approves each level.
-6. **Sea, only if wanted.** Take its sun direction and colour from the level. Its looks were approved by eye, so this may not be worth it.
-
-### Cost and risk
-
-- **Thor:** next to nothing, since the same sums are done once. Time it anyway, at the longest draw distance.
-- **Size:** steps 1 to 4 are M. Step 5 is S for each level.
-- **Main risk:** approved looks change without anyone noticing. Steps 2 and 3 guard against it by allowing no difference; steps 4 and 5 need the
-  owner's eye.
-- **Do not repaint models here.** If a building is too bright or dark afterwards, change its own `BRIGHTNESS`, measured in the game.
+- **Sea, only if wanted.** Take its sun direction and colour from the level. Its looks were approved by eye, so this may not be worth it.
+- **Still owed:** a timing on the Thor at the longest draw distance. No change is expected, since the same sums are done once.
+- **Do not repaint models here.** If a building is too bright or dark, change its own `BRIGHTNESS`, measured in the game.
 
 ### Later, not part of this
 

@@ -345,7 +345,7 @@ TEST(a_whole_model_is_lit_from_the_level) {
     begin();
     for (i = 0; i < 3; i++) {
         memcpy(&word, &light[i], 4);
-        cmd(&at, RS64_WHOLE_LIGHT_MARK + (u32)i, word);
+        cmd(&at, RS64_LIGHT_MARK + 9 + (u32)i, word);
     }
     matrix(&at, 3, turned, G_MTX_LOAD);
     cmd(&at, RS64_WHOLE_MARK, building);
@@ -475,7 +475,11 @@ TEST(a_ship_takes_white_light_scaled_by_the_level) {
 }
 
 TEST(a_ship_takes_the_colours_of_the_level) {
-    static const float light[RS64_SHIP_LIGHT_WORDS] = {0.7f, 0.75f, 0.8f, 0.4f, 0.5f, 0.6f, 0.8f, 0.8f, 0.9f};
+    static const float light[RS64_LIGHT_WORDS] = {4, 4, 4, 52, 80, 114, 0.5f, 0.5f, 0.5f, 0, -1, 0};
+    Rs64LevelLight level;
+    float ambient[3];
+    float sun[3];
+    float most[3];
     static const u32 tints[2] = {0xFFFFFFFF, 0xFF336680};
     Rs64ModelGroup part = shape.groups[0];
     Rs64ModelShape ship = shape;
@@ -489,11 +493,11 @@ TEST(a_ship_takes_the_colours_of_the_level) {
     ship.group_count = 1;
     number = rs64_model_add(&ship);
     begin();
-    for (i = 0; i < RS64_SHIP_LIGHT_WORDS; i++) {
+    for (i = 0; i < RS64_LIGHT_WORDS; i++) {
         u32 word;
 
         memcpy(&word, &light[i], 4);
-        cmd(&at, RS64_SHIP_LIGHT_MARK + (u32)i, word);
+        cmd(&at, RS64_LIGHT_MARK + (u32)i, word);
     }
     for (k = 0; k < 2; k++) {
         cmd(&at, RS64_WHOLE_MARK, number);
@@ -503,12 +507,14 @@ TEST(a_ship_takes_the_colours_of_the_level) {
     }
     end();
     CHECK(frame.model_count == 2);
+    memcpy(&level, light, sizeof(level));
+    rs64_light_on(RS64_LIT_SHIP, &level, ambient, sun, most);
     if (frame.model_count == 2) {
         const Rs64ModelLighting *plain = &frame.models[0].lighting;
         const Rs64ModelLighting *dark = &frame.models[1].lighting;
-        CHECK(near(plain->ambient[0], 0.7 * 0.8, 0.001) && near(plain->ambient[2], 0.8 * 0.9, 0.001));
-        CHECK(near(plain->light[0].colour[1], 0.5 * 0.8, 0.001));
-        checkf(near(dark->ambient[0], 0.7 * 128 / 255, 0.001), "a ship the level has dimmed already is not dimmed twice: %f",
+        CHECK(near(plain->ambient[0], ambient[0] * 0.85, 0.001) && near(plain->ambient[2], ambient[2] * 0.85, 0.001));
+        CHECK(near(plain->light[0].colour[1], sun[1] * 0.85, 0.001));
+        checkf(near(dark->ambient[0], ambient[0] * 128 / 255, 0.001), "a ship the level has dimmed already is not dimmed twice: %f",
                dark->ambient[0]);
     }
     rs64_model_remove(number);

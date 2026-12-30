@@ -108,17 +108,13 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_SKY_MARK 0x00575406u
 #define RS64_WHOLE_MARK 0x00575410u
 #define RS64_WHOLE_TINT_MARK 0x00575411u
-#define RS64_WHOLE_LIGHT_MARK 0x00575414u
 #define RS64_WHOLE_HIDE 0x80000000u
 #define RS64_BUILDING_WORDS 2
-#define RS64_BUILDING_LIGHT_WORDS 3
-#define RS64_SHIP_LIGHT_MARK 0x00575420u
-#define RS64_SHIP_LIGHT_WORDS 9
+#define RS64_LIGHT_MARK 0x00575420u
+#define RS64_LIGHT_WORDS 12
 #define RS64_SUN_MARK 0x00575500u
 #define RS64_SUN_WORDS 16
 #define RS64_SUN_FULL 1
-#define RS64_SHADE_MARK 0x00575520u
-#define RS64_SHADE_WORDS 2
 #define RS64_CUTSCENE_FOV 49.330357f
 #define RS64_CUTSCENE_FULL_FOV 62.354587f
 static inline int rs64_cutscene_height(int full) {
@@ -161,15 +157,15 @@ void rs64_land_load(int level, const unsigned short *map, const void *tiles, int
                     float x, float z);
 void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
-void rs64_sun_shade(const float *shadow, const float *beam, unsigned int *out);
+void rs64_light_words(int scene, float (*camera)[3], const float *location, const float *base, const float *sun,
+                      const float *level, unsigned int *out);
 int rs64_sun_hides_flat(int player, const float *pos);
 void rs64_mesh_cover(const void *mesh, const void *faces, const void *ctx);
 void rs64_mesh_uncover(const void *mesh);
 void rs64_mesh_forget(const void *from, unsigned int size);
 void rs64_buildings_latch(void);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
-int rs64_building_light(float (*camera)[3], const float *light, unsigned int *out);
-int rs64_ship_light(int scene, const float *shadow, const float *beam, const float *tint, unsigned int *out);
+int rs64_new_models_lit(void);
 void rs64_sun_submit(const void *node, int player, const char *name);
 void rs64_sun_object(const void *node);
 void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted);
