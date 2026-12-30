@@ -9,10 +9,9 @@
 
 #define LOADED 512
 #define DISTANCES 4
-#define CARDS 8
-#define CARD_CORNERS 15
-#define CARD_HEIGHT 0.35f
-#define CARD_WIDTH 0.93f
+#define GLOW_CORNERS 16
+#define FLICKER_SMALL (0.6f * 256.0f)
+#define FLICKER_LARGE (2.4f * 256.0f)
 #define PICTURE_SCALE (1.0f / 16384.0f)
 
 typedef struct {
@@ -27,6 +26,7 @@ typedef struct {
     const struct object_entry *object;
     const ShipPart *part;
     u32 tint;
+    s16 rest[GLOW_CORNERS];
 } Loaded;
 
 static const ShipPart parts[] = {
@@ -68,11 +68,13 @@ static const ShipPart parts[] = {
     {"snowspeeder", 5, 5, 0, "speeder.brake_l"},
     {"wmspdr", 5, 0, 0, "speeder.whole"},
     {"falcon", 5, 0, 0, "falcon.body"},
+    {"falcon", 5, 1, 0, "falcon.glow0"},
     {"falcon", 5, 2, 0, "falcon.low"},
     {"falcon", 5, 3, 0, "falcon.low_gun"},
     {"falcon", 5, 4, 0, "falcon.high"},
     {"falcon", 5, 5, 0, "falcon.high_gun"},
     {"wmfalc", 7, 0, 0, "falcon.body"},
+    {"wmfalc", 7, 1, 0, "falcon.glow0"},
     {"wmfalc", 7, 2, 0, "falcon.low_all"},
     {"wmfalc", 7, 3, 0, "falcon.high_all"},
     {"wmfalc", 7, 4, 1, "falcon.body"},
@@ -143,14 +145,7 @@ static const ShipPart walkers[] = {
 extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
 
 static Rs64ModelBook book = {rs64_ships_file, PICTURE_SCALE, 0, {{0}}, 0};
-typedef struct {
-    const struct meshdef1 *mesh;
-    s16 width[CARD_CORNERS], height[CARD_CORNERS];
-} LightCard;
-
 static Loaded loaded[LOADED];
-static LightCard cards[CARDS];
-static u32 card_count;
 static u32 loaded_count;
 
 static const ShipPart *part_of(const char *object, u32 nodes, u32 mesh) {
@@ -187,41 +182,32 @@ static const ShipPart *walker_part(const char *object, const struct meshdef1_pre
     return NULL;
 }
 
-static int is_card(const char *object, u32 nodes, u32 mesh) {
-    return mesh == 1 && ((nodes == 5 && strncmp(object, "falcon", RS64_BOOK_NAME) == 0) ||
-                         (nodes == 7 && strncmp(object, "wmfalc", RS64_BOOK_NAME) == 0));
+static int is_glow(const ShipPart *part) {
+    return strcmp(part->model, "falcon.glow0") == 0;
 }
 
-static void keep_card(const struct meshdef1 *mesh) {
-    int i;
-
-    if (card_count == CARDS || mesh->vertex_counts[0] != CARD_CORNERS || mesh->vertex_pointers[0] == NULL) {
-        return;
-    }
-    cards[card_count].mesh = mesh;
-    for (i = 0; i < CARD_CORNERS; i++) {
-        cards[card_count].width[i] = mesh->vertex_pointers[0][i].x;
-        cards[card_count].height[i] = mesh->vertex_pointers[0][i].y;
-    }
-    card_count++;
+static u32 glow_corners(const struct meshdef1 *mesh) {
+    return mesh->vertex_pointers[0] == NULL ? 0 : mesh->vertex_counts[0] < GLOW_CORNERS ? mesh->vertex_counts[0] : GLOW_CORNERS;
 }
 
-static void fit_card(const struct meshdef1 *mesh) {
-    struct vertex *corners = mesh->vertex_pointers[0] != NULL || mesh->sourceMesh == NULL ? mesh->vertex_pointers[0]
-                                                                                       : mesh->sourceMesh->vertex_pointers[0];
-    float high = rs64_ships_on() ? CARD_HEIGHT : 1.0f;
-    float wide = rs64_ships_on() ? CARD_WIDTH : 1.0f;
+static void keep_rest(Loaded *l) {
     u32 i;
-    int k;
 
-    for (i = 0; i < card_count && corners != NULL; i++) {
-        if (cards[i].mesh == mesh || cards[i].mesh == mesh->sourceMesh) {
-            for (k = 0; k < CARD_CORNERS; k++) {
-                corners[k].x = (s16)(cards[i].width[k] * wide);
-                corners[k].y = (s16)(cards[i].height[k] * high);
-            }
-        }
+    for (i = 0; is_glow(l->part) && i < glow_corners(l->mesh); i++) {
+        l->rest[i] = l->mesh->vertex_pointers[0][i].z;
     }
+}
+
+static int glow_size(const Loaded *l) {
+    float most = 0.0f;
+    u32 i;
+
+    for (i = 0; i < glow_corners(l->mesh); i++) {
+        float moved = (float)(l->rest[i] - l->mesh->vertex_pointers[0][i].z);
+
+        most = moved > most ? moved : most;
+    }
+    return most < FLICKER_SMALL ? 0 : most < FLICKER_LARGE ? 1 : 2;
 }
 
 void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
@@ -244,13 +230,11 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
                     nodes--;
                     continue;
                 }
-                if (distance == 0 && is_card(objects[i].object_name, whole->meshdef0_count, at)) {
-                    keep_card(*mesh);
-                }
                 part = part_of(objects[i].object_name, whole->meshdef0_count, at++);
                 part = part != NULL ? part : walker_part(objects[i].object_name, list, list->meshdef0_count - nodes);
                 if (part != NULL && loaded_count < LOADED) {
-                    loaded[loaded_count++] = (Loaded){*mesh, &objects[i], part, 0};
+                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0, {0}};
+                    keep_rest(&loaded[loaded_count++]);
                 }
             }
         }
@@ -263,13 +247,6 @@ void rs64_ships_forget(const void *from, unsigned int size) {
     while (i < loaded_count) {
         if ((uintptr_t)loaded[i].mesh - (uintptr_t)from < size) {
             loaded[i] = loaded[--loaded_count];
-        } else {
-            i++;
-        }
-    }
-    for (i = 0; i < card_count;) {
-        if ((uintptr_t)cards[i].mesh - (uintptr_t)from < size) {
-            cards[i] = cards[--card_count];
         } else {
             i++;
         }
@@ -298,12 +275,13 @@ static u32 tint_of(const struct object_entry *object) {
     return tint;
 }
 
-static u32 model_of(const char *part) {
+static u32 model_of(const char *part, int size) {
     static const char marks[] = "\0l";
     char name[RS64_BOOK_NAME] = {0};
     size_t end = strlen(part);
 
     memcpy(name, part, end);
+    name[end - 1] = (char)(name[end - 1] + size);
     if (end < sizeof(name)) {
         name[end] = marks[rs64_ships_on() - 1];
     }
@@ -318,9 +296,6 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
 
-    if (node != NULL) {
-        fit_card(mesh);
-    }
     if (!rs64_ships_on() || node == NULL) {
         return 0;
     }
@@ -331,7 +306,7 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
             continue;
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->object);
-        out[0] = model_of(l->part->model);
+        out[0] = model_of(l->part->model, is_glow(l->part) ? glow_size(l) : 0);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;

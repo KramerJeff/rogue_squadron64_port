@@ -13,6 +13,7 @@
 #define GLOWS 0x100
 #define PAINTED 0x200
 #define TINTED 0x400
+#define SOFT 0x800
 
 typedef struct {
     u32 magic, picture_count, entry_count;
@@ -120,7 +121,7 @@ static u32 add_model(const Rs64ModelBook *book, const FileEntry *e, float scale)
         for (i = 0; i < e->group_count; i++) {
             const FileGroup *g = &e->groups[i];
             groups[i] = (Rs64ModelGroup){g->first_index, g->index_count, (u8)g->level, (u8)(book->first_picture + g->picture - 1),
-                                         (g->level & GLOWS) != 0, (g->level & PAINTED) != 0, (g->level & TINTED) != 0};
+                                         (g->level & GLOWS) != 0, (g->level & PAINTED) != 0, (g->level & TINTED) != 0, (g->level & SOFT) != 0};
         }
         model = rs64_model_add(&shape);
     }

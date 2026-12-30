@@ -1096,8 +1096,11 @@ A ruling marked "deferred" below was open when written; what is still open today
   are worked out for every dot of the hull paint, and the low model drops small pieces instead of thinning the hull; the paint still
   shows the dropped pieces - why: the stills show crisp gaps between sharp plates - cost if wrong: `LAID` in `game_pack.py`,
   `SIMPLE` in `detail.py`; the low Falcon has 11,100 triangles, up from 7,500, not yet timed on the Thor
-- **The original's engine light on the Falcon is squeezed to fit the new rim (2026-12-30)** - why: it stuck out above the hull as white
-  patches - cost if wrong: `CARD_HEIGHT` and `CARD_WIDTH` in `new_ships.c`
+- **The Falcon's engine is a white-hot band in a royal blue halo (owner, 2026-12-30: "get it to actually match"):** in flight every
+  film shows a white core; solid blue shows only as the engine lights. The halo's blue, width and square ends follow the Mos Eisley
+  takeoff of the 1997 A New Hope, the bluest film; Empire and Jedi are white with a faint edge, the newer films paler and more cyan - why:
+  the original's card washed the band lavender - cost if wrong: `HALO` and `BAND` in `game_pack.py`; the see-through layers are not yet
+  timed on the Thor
 - **The model viewer is a live page from the real game (2026-12-30),** with the colour look on in the settings only because the game
   then marks the end of the scene, so the HUD can be left out; the picture itself is drawn without it - cost if wrong:
   `tools/port/model_viewer/game.py`

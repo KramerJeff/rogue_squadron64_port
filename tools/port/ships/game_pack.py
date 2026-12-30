@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tools/port/new_buildings"))
 MAGIC = 0x31425352
 TINTED = 0x400
 GLOWS = 0x100
+SOFT = 0x800
 SIDE = 2048
 LEVELS = 6
 PADDING = 16
@@ -50,9 +51,12 @@ MODELS = {
 }
 BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.68, "tiefighter": 0.92, "tiebomber": 0.77,
               "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58}
-SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.88, 0.96, 1.0)}}
+SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.86, 0.93, 1.0)}}
 LOWER = {"low": "l"}
 LAID = {"falcon": {"top": 1, "under": -1}}
+BAND, BAND_END, HALO_SIZES = 28.3, 18.7, (1.0, 1.08, 1.18)
+HALO = ((0.6, 0.985, (1.0, 1.0, 1.0)), (0.95, 0.90, (0.97, 0.98, 1.0)), (1.25, 0.72, (0.66, 0.77, 1.0)), (1.6, 0.54, (0.36, 0.52, 1.0)),
+        (2.1, 0.34, (0.28, 0.44, 1.0)), (2.7, 0.17, (0.25, 0.41, 1.0)), (3.3, 0.06, (0.24, 0.39, 1.0)), (3.9, 0.0, (0.24, 0.38, 1.0)))
 REACHES, TURNS, CONTACT, LARGE, ALIKE = (0.07, 0.14, 0.24, 0.38, 0.58, 0.85, 1.2), 16, 1.25, 3.0, 0.95
 TILTS = {
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
@@ -287,6 +291,69 @@ def beside(parts, first, part, places, ways):
     return places @ turn[:3, :3].T + turn[:3, 3], ways @ turn[:3, :3].T
 
 
+def shells(count):
+    radii = np.linspace(HALO[-1][0], HALO[0][0], count + 1)
+    solid = np.interp(radii, [r for r, _, _ in HALO], [s for _, s, _ in HALO])
+    colours = np.array([np.interp(radii[1:], [r for r, _, _ in HALO], [c[k] for _, _, c in HALO]) for k in range(3)]).T
+    alphas = 1 - (1 - solid[1:]) / (1 - solid[:-1])
+    return [(float(r), float(a), c) for r, a, c in zip(radii[:-1], alphas, colours)]
+
+
+def looked_through(miss, count=28):
+    colour, solid = np.zeros(3), 0.0
+    for radius, alpha, here in shells(count):
+        if radius > miss:
+            colour, solid = colour * (1 - alpha) + here * alpha, solid + alpha * (1 - solid)
+    return np.append(colour / max(solid, 1e-9), solid)
+
+
+def halo(size, low):
+    along, round_, count, caps = (16, 8, 14, 1) if low else (16, 10, 28, 2)
+    edge = math.asin(BAND_END / BAND)
+    places, colours, faces = [], [], []
+    for radius, alpha, colour in shells(count):
+        radius *= HALO_SIZES[size]
+        past = max(0.0, radius - HALO[1][0])
+        ends = [math.pi / 2 * i / caps for i in range(caps, 0, -1)]
+        rings = [(-edge, -past * math.sin(e), radius * math.cos(e)) for e in ends]
+        rings += [(edge * (2 * i / along - 1), 0.0, radius) for i in range(along + 1)]
+        rings += [(edge, past * math.sin(e), radius * math.cos(e)) for e in ends[::-1]]
+        first = sum(len(p) for p in places)
+        spots = []
+        for angle, beyond, wide in rings:
+            out, side = np.array((math.sin(angle), -math.cos(angle), 0)), np.array((math.cos(angle), math.sin(angle), 0))
+            for i in range(round_):
+                turn = math.tau * i / round_
+                spots.append(out * (BAND + wide * math.cos(turn)) + side * beyond + np.array((0, 0, wide * math.sin(turn))))
+        places.append(np.array(spots))
+        colours.append(np.tile(np.append(colour, alpha), (len(spots), 1)))
+        for ring in range(len(rings) - 1):
+            for i in range(round_):
+                a, b = first + ring * round_ + i, first + ring * round_ + (i + 1) % round_
+                faces += [(a, a + round_, b + round_), (a, b + round_, b)]
+    places = np.concatenate(places)
+    corners = places[np.array(faces)]
+    way = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    whole = np.linalg.norm(way, axis=1) > 1e-9
+    faces = np.array(faces)[whole]
+    if np.einsum("ij,ij->i", corners[:, 0], way).sum() < 0:
+        faces = faces[:, ::-1]
+    return in_game(places), np.concatenate(colours), faces.reshape(-1)
+
+
+def glows(atlas, low):
+    x, y, width, height, _ = atlas["white"]
+    models = {}
+    for size in range(len(HALO_SIZES)):
+        places, colours, indices = halo(size, low)
+        steps = steps_for(places)
+        vertices = packed(places, np.tile((0.0, 0.0, 1.0), (len(places), 1)), np.tile([(x + width / 2) / SIDE, (y + height / 2) / SIDE], (len(places), 1)),
+                          colours[:, :3], steps)
+        vertices["colour"][:, 3] = np.rint(colours[:, 3] * 255)
+        models[f"falcon.glow{size}"] = (vertices, indices.astype("<u2"), steps, 0)
+    return models
+
+
 def packed(places, ways, sheets, colours, steps):
     out = np.zeros(len(places), VERTEX)
     out["place"] = np.rint(places * steps)
@@ -354,7 +421,11 @@ def ship(name):
     atlas = {path: (*spots[path], areas.get(path)) for path in spots}
     grounded(page, name, parts, arrays, atlas)
     models = shaped(name, parts, arrays, atlas)
+    if name == "falcon":
+        models.update(glows(atlas, False))
     for wanted, mark in LOWER.items():
+        if name == "falcon":
+            models.update({model + mark: made for model, made in glows(atlas, True).items()})
         models.update({model + mark: made for model, made in shaped(name, *lowered(name, wanted, atlas), atlas).items()})
     return page, scale, models
 
@@ -375,7 +446,7 @@ def encoded(strip):
 
 
 def written(pages, models):
-    groups = {name: [g for g in ((0, plain, TINTED), (plain, len(indices) - plain, GLOWS)) if g[1]] for name, (_, _, indices, _, plain) in models.items()}
+    groups = {name: [g for g in ((0, plain, TINTED), (plain, len(indices) - plain, GLOWS if plain else GLOWS | SOFT)) if g[1]] for name, (_, _, indices, _, plain) in models.items()}
     head = 12 + 16 * len(pages) + 44 * len(models) + 16 * sum(map(len, groups.values()))
     table, body = struct.pack("<3I", MAGIC, len(pages), len(models)), bytearray()
 
@@ -406,6 +477,7 @@ def main():
         path.write_bytes(b"".join(next(data) for _ in page))
     pages = [path.read_bytes() for path in kept]
     models = {n + mark: (names.index(MODELS[n][0]), *made[names.index(MODELS[n][0])][2][n + mark]) for mark in ("", *LOWER.values()) for n in MODELS}
+    models.update({n: (names.index("falcon"), *found) for n, found in made[names.index("falcon")][2].items() if n.startswith("falcon.glow")})
     for name, (page, scale, _) in zip(names, made):
         print(name, "paint at", round(scale, 2))
         Image.fromarray(page).save(PARTS / f"{name}_page.png")

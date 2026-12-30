@@ -30,7 +30,7 @@ static const Ship ships[SHIPS] = {
     {"ywing", 2, "n.h.n", {-11.7f, -2.4f, -23.1f}, {11.7f, 2.9f, 22.9f}},
     {"vwing", 3, "nh..nn", {-16.2f, -2.3f, -8.1f}, {16.2f, 3.6f, 11.5f}},
     {"snowspeeder", 5, "nhnnnn", {-8.4f, -3.1f, -7.2f}, {8.4f, 1.8f, 11.2f}},
-    {"falcon", 5, "n.nnnn", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+    {"falcon", 5, "ngnnnn", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
     {"t16", 1, "n..", {-36.9f, -44.0f, -9.4f}, {36.9f, 18.1f, 25.0f}},
     {"koelsch", 3, "n.hhhnn", {-11.5f, -4.3f, -30.3f}, {11.5f, 1.8f, 13.3f}},
     {"tie_fighter", 1, "n", {-8.5f, -11.2f, -9.0f}, {8.5f, 11.2f, 9.0f}},
@@ -42,7 +42,7 @@ static const Ship ships[SHIPS] = {
     {"wmywng", 3, "nn.", {-11.7f, -2.4f, -23.1f}, {11.7f, 2.9f, 22.9f}},
     {"wmvwng", 5, "n.nn.", {-16.2f, -2.3f, -8.1f}, {16.2f, 3.6f, 11.5f}},
     {"wmspdr", 5, "n", {-8.4f, -3.1f, -7.2f}, {8.4f, 1.8f, 11.2f}},
-    {"wmfalc", 7, "n.nnh", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+    {"wmfalc", 7, "ngnnh", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
 };
 
 typedef struct {
@@ -165,34 +165,50 @@ TEST(every_part_is_new_hidden_or_left_alone) {
     }
 }
 
-TEST(the_falcons_light_fits_its_new_hull_and_goes_back) {
+static u32 glow_drawn(float drop, struct vertex *corners) {
+    u32 words[RS64_BUILDING_WORDS] = {0};
+
+    corners[2].z = (s16)(-6000 - drop * 256.0f);
+    CHECK(rs64_ship_words(&meshes[0][1], 0, words));
+    return words[0];
+}
+
+TEST(the_falcons_engine_glows_white_inside_and_blue_outside) {
     static struct vertex corners[15];
-    struct meshdef1 copy = {0};
     u32 words[RS64_BUILDING_WORDS];
+    u32 glow[3];
+    int detail;
     int i;
 
-    rs64_ships_forget(meshes, sizeof(meshes));
     load("falcon", 5, 6, 1);
     for (i = 0; i < 15; i++) {
-        corners[i] = (struct vertex){1000, (s16)(i * 60 - 400), 20, 0};
+        corners[i].z = -6000;
     }
     meshes[0][1].vertex_counts[0] = 15;
     meshes[0][1].vertex_pointers[0] = corners;
     rs64_ships_forget(meshes, sizeof(meshes));
     rs64_ships_loaded(&object, 1);
-    copy.sourceMesh = &meshes[0][1];
-    turn(1);
-    CHECK(!rs64_ship_words(&copy, 0, words));
-    CHECK(!rs64_ship_words(&copy, 0, words));
-    CHECK(corners[0].y == -140);
-    CHECK(corners[14].y == 154);
-    CHECK(corners[14].z == 20);
-    CHECK(corners[14].x == 930);
+    for (detail = 1; detail <= 2; detail++) {
+        const Rs64ModelShape *s;
+        const Rs64ModelVertex *outer;
+        const Rs64ModelVertex *inner;
+
+        turn(detail);
+        glow[0] = glow_drawn(0.0f, corners);
+        glow[1] = glow_drawn(1.5f, corners);
+        glow[2] = glow_drawn(3.5f, corners);
+        CHECK(glow[0] != glow[1] && glow[1] != glow[2] && glow[0] != glow[2]);
+        s = rs64_model_lock(glow[0]);
+        CHECK(s != NULL && s->group_count == 1 && s->groups[0].glows && s->groups[0].soft && !s->groups[0].tinted);
+        outer = &s->vertices[s->indices[0]];
+        inner = &s->vertices[s->indices[s->index_count - 1]];
+        CHECK(outer->b > 240 && outer->r < 110 && outer->a < 40);
+        CHECK(inner->b > 240 && inner->r > 230 && inner->g > 230);
+        rs64_model_unlock();
+    }
     turn(0);
-    CHECK(!rs64_ship_words(&copy, 0, words));
-    CHECK(corners[0].y == -400);
-    CHECK(corners[14].y == 440);
-    CHECK(corners[14].x == 1000);
+    CHECK(!rs64_ship_words(&meshes[0][1], 0, words));
+    CHECK(corners[2].z == (s16)(-6000 - 3.5f * 256.0f));
 }
 
 TEST(the_hulls_fill_the_space_of_the_originals) {
