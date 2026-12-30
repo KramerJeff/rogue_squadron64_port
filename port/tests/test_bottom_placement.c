@@ -1,15 +1,24 @@
 #include <stdio.h>
 
 #include "../src/bottom/placement.h"
+#include "../src/settings.h"
 
 #include "rs64_test.h"
 
-static void reset(void) {
-    int i;
+static const struct {
+    int item;
+    Rs64Setting setting;
+} moved[] = {
+    {RS64_HUD_RADAR, RS64_SET_HUD_RADAR},
+    {RS64_HUD_SHIELDS, RS64_SET_HUD_SHIELDS},
+    {RS64_HUD_LIVES, RS64_SET_HUD_SHIELDS},
+    {RS64_HUD_WEAPON, RS64_SET_HUD_WEAPON},
+};
 
-    for (i = 0; i < RS64_HUD_ITEMS; i++) {
-        rs64_placement_set(i, RS64_PLACE_BOTTOM);
-    }
+enum { MOVED = sizeof(moved) / sizeof(moved[0]) };
+
+static void reset(void) {
+    rs64_settings_reset();
     rs64_placement_bottom_available(0);
 }
 
@@ -25,28 +34,61 @@ TEST(defaults_move_four_items_to_the_bottom) {
     }
 }
 
-TEST(no_bottom_puts_them_back_on_top) {
-    reset();
-    rs64_placement_bottom_available(0);
-    check(!rs64_placement_has_bottom(), "no bottom screen");
-    check(rs64_hud_on_top(RS64_HUD_RADAR) == 1, "radar on top");
-    check(rs64_hud_on_bottom(RS64_HUD_RADAR) == 0, "radar not on bottom");
-    check(rs64_hud_on_top(RS64_HUD_SHIELDS) == 1, "shields on top");
-    check(rs64_hud_on_top(RS64_HUD_LIVES) == 1, "lives on top");
-    check(rs64_hud_on_top(RS64_HUD_WEAPON) == 1, "weapon on top");
-    check(rs64_hud_on_top(RS64_HUD_OBJECTIVES) == 0, "objectives never on top");
-    check(rs64_hud_on_bottom(RS64_HUD_OBJECTIVES) == 0, "objectives not on bottom");
+TEST(each_setting_places_its_items) {
+    int i;
+
+    for (i = 0; i < MOVED; i++) {
+        reset();
+        rs64_placement_bottom_available(1);
+        rs64_settings_set(moved[i].setting, RS64_HUD_AT_TOP);
+        checkf(rs64_hud_on_top(moved[i].item) && !rs64_hud_on_bottom(moved[i].item), "item %d: top only", moved[i].item);
+        rs64_settings_set(moved[i].setting, RS64_HUD_AT_BOTH);
+        checkf(rs64_hud_on_top(moved[i].item) && rs64_hud_on_bottom(moved[i].item), "item %d: both", moved[i].item);
+        rs64_settings_set(moved[i].setting, RS64_HUD_AT_BOTTOM);
+        checkf(!rs64_hud_on_top(moved[i].item) && rs64_hud_on_bottom(moved[i].item), "item %d: bottom only", moved[i].item);
+    }
 }
 
-TEST(both_draws_on_both) {
+TEST(a_setting_leaves_the_other_items) {
     reset();
-    rs64_placement_set(RS64_HUD_RADAR, RS64_PLACE_BOTH);
     rs64_placement_bottom_available(1);
-    check(rs64_hud_on_top(RS64_HUD_RADAR) == 1, "both: top");
-    check(rs64_hud_on_bottom(RS64_HUD_RADAR) == 1, "both: bottom");
-    rs64_placement_set(RS64_HUD_RADAR, RS64_PLACE_TOP);
-    check(rs64_hud_on_top(RS64_HUD_RADAR) == 1, "top only: top");
-    check(rs64_hud_on_bottom(RS64_HUD_RADAR) == 0, "top only: not bottom");
+    rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    check(!rs64_hud_on_top(RS64_HUD_SHIELDS) && !rs64_hud_on_top(RS64_HUD_LIVES) && !rs64_hud_on_top(RS64_HUD_WEAPON),
+          "only the radar moves");
+    check(!rs64_hud_on_top(RS64_HUD_OBJECTIVES) && rs64_hud_on_bottom(RS64_HUD_OBJECTIVES), "objectives stay");
+}
+
+TEST(no_bottom_puts_them_on_top_for_every_setting) {
+    int place, i;
+
+    for (place = RS64_HUD_AT_BOTTOM; place <= RS64_HUD_AT_BOTH; place++) {
+        reset();
+        check(!rs64_placement_has_bottom(), "no bottom screen");
+        for (i = 0; i < MOVED; i++) {
+            rs64_settings_set(moved[i].setting, place);
+        }
+        for (i = 0; i < MOVED; i++) {
+            checkf(rs64_hud_on_top(moved[i].item) && !rs64_hud_on_bottom(moved[i].item), "place %d: item %d on top", place,
+                   moved[i].item);
+        }
+        check(!rs64_hud_on_top(RS64_HUD_OBJECTIVES), "objectives never on top");
+        check(!rs64_hud_on_bottom(RS64_HUD_OBJECTIVES), "objectives not on bottom");
+    }
+}
+
+TEST(wanting_the_bottom_does_not_need_one) {
+    int available;
+
+    for (available = 0; available < 2; available++) {
+        reset();
+        rs64_placement_bottom_available(available);
+        check(rs64_hud_wants_bottom(RS64_HUD_RADAR) == 1, "at the bottom");
+        rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+        check(rs64_hud_wants_bottom(RS64_HUD_RADAR) == 0, "at the top");
+        rs64_settings_set(RS64_SET_HUD_RADAR, RS64_HUD_AT_BOTH);
+        check(rs64_hud_wants_bottom(RS64_HUD_RADAR) == 1, "both");
+        check(rs64_hud_wants_bottom(RS64_HUD_OBJECTIVES) == 1, "objectives always");
+    }
 }
 
 TEST(bottom_lost_mid_mission_returns_the_same_frame) {
@@ -63,8 +105,7 @@ TEST(bottom_lost_mid_mission_returns_the_same_frame) {
 TEST(out_of_range_items_are_ignored) {
     reset();
     rs64_placement_bottom_available(1);
-    check(rs64_hud_on_top(-1) == 0, "negative item not on top");
-    check(rs64_hud_on_bottom(RS64_HUD_ITEMS) == 0, "past-the-end item not on bottom");
-    rs64_placement_set(-1, RS64_PLACE_BOTH);
-    rs64_placement_set(RS64_HUD_ITEMS, RS64_PLACE_BOTH);
+    check(rs64_hud_on_top(-1) == 0 && rs64_hud_on_top(RS64_HUD_ITEMS) == 0, "unknown item not on top");
+    check(rs64_hud_on_bottom(-1) == 0 && rs64_hud_on_bottom(RS64_HUD_ITEMS) == 0, "unknown item not on bottom");
+    check(rs64_hud_wants_bottom(-1) == 0 && rs64_hud_wants_bottom(RS64_HUD_ITEMS) == 0, "unknown item wants nothing");
 }

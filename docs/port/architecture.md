@@ -714,6 +714,7 @@ command line overrides a setting for that run and is not written back.
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |
+| `hud_radar`, `hud_shields`, `hud_weapon` | `bottom`, `top`, `both` | The screen that shows the radar, the shields and lives, and the weapon |
 
 **Profiles** (`port/src/profiles.c`). A profile holds every setting above except `frame_times` and `performance_log`. N64
 and Remaster are built in and cannot change; the player has up to six more. The keys above are the values in use, and
@@ -818,14 +819,16 @@ performance page). No invented readouts and no touch controls.
 Objectives show their text and a done or open box; shields show by colour; the radar is the game's own map, blips and
 cone.
 
-**What moves** (owner, 2026-12-20). Radar, shields, lives and the secondary weapon leave the top screen. The top
-keeps crosshairs, targeting markers, messages and subtitles, and the cockpit model's own radar panel. Objectives
+**What moves** (owner, 2026-12-20). Radar, shields, lives and the secondary weapon leave the top screen by
+default. The top keeps crosshairs, targeting markers, messages and subtitles, and the cockpit model's own radar panel. Objectives
 exist on the bottom only.
 
-**Placement** (`placement.c`). One table says, for each item, top, bottom or both. Both the game's top-HUD drawing
-and the bottom builder read it. It follows the bottom surface live: while no bottom screen can be drawn, items fall
-back to the top in the same frame, so nothing vanishes from both screens. A run with no bottom screen draws the
-N64's HUD.
+**Placement** (`placement.c`). Three settings (`hud_radar`, `hud_shields` for the shields and lives, `hud_weapon`) say
+bottom, top or both; bottom is the default. Both the game's top-HUD drawing and the bottom builder read them. With the
+radar on the top only, the bottom uses its second layout (`RS64_BOTTOM_NO_RADAR`): large objectives in the radar's
+place, and the other items at the top of the right column. Placement follows the bottom surface live: while no bottom
+screen can be drawn, items fall back to the top in the same frame, so nothing vanishes from both screens. A run with no
+bottom screen draws the N64's HUD.
 
 **How it is drawn.** Not by the game's drawing code. The game's HUD draw takes a snapshot of its own HUD state each
 frame (`snapshot.c`); the present thread reads the latest snapshot and port code builds a second draw-record frame

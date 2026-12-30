@@ -662,7 +662,8 @@ static void rs64WidenHud(struct HudState *hud) {
     if (sRs64RadarMtx != NULL) {
         dx = rs64_widescreen_shift_for(&hud->elems[7]);
         half = gSceneViewSlots[0].cam.fov * 0.008726646f;
-        (*sRs64RadarMtx)[3][0] = 0.55f + (f32)dx * 0.9f * 1.3333334f * sinf(half) / ((f32)(sw / 2) * cosf(half));
+        (*sRs64RadarMtx)[3][0] = 0.55f + (f32)dx * 0.9f * (1.3333334f * (f32)gDisplayFullHeight / (f32)gScreenHeight) *
+                                       sinf(half) / ((f32)(sw / 2) * cosf(half));
     }
 }
 

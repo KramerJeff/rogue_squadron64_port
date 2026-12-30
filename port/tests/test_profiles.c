@@ -71,6 +71,21 @@ TEST(remaster_has_the_owners_values) {
     check(rs64_settings_get(RS64_SET_BOTTOM_LOGO) == RS64_LOGO_ON, "logo");
 }
 
+TEST(a_profile_keeps_the_hud_placement) {
+    rs64_settings_reset();
+    change(RS64_SET_HUD_RADAR, RS64_HUD_AT_TOP);
+    check(rs64_profile_current() == 2, "moving the radar on N64 makes a copy");
+    rs64_profile_select(RS64_PROFILE_REMASTER);
+    check(rs64_settings_get(RS64_SET_HUD_RADAR) == RS64_HUD_AT_BOTTOM, "Remaster has it at the bottom");
+    rs64_profile_select(RS64_PROFILE_N64);
+    check(rs64_settings_get(RS64_SET_HUD_RADAR) == RS64_HUD_AT_BOTTOM, "so has N64");
+    rs64_profile_select(2);
+    check(rs64_settings_get(RS64_SET_HUD_RADAR) == RS64_HUD_AT_TOP, "the own profile kept it");
+    load("profile=1\nprofile_1_name=Old\nprofile_1_look=n64\n");
+    check(rs64_settings_get(RS64_SET_HUD_RADAR) == RS64_HUD_AT_BOTTOM, "an older profile means the bottom");
+    rs64_settings_reset();
+}
+
 TEST(speed_numbers_are_shared) {
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_FRAME_TIMES, 1);

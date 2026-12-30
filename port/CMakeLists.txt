@@ -315,6 +315,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
         ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
     rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
+        ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
     rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
@@ -322,6 +323,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
     rs64_add_game_test(test_game_exit_fade ${RS64_ROOT}/src/mission_overlay/mission_flow.c ${RS64_ROOT}/port/src/widescreen.c
+        ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c ${RS64_ROOT}/port/src/controls.c
         ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/tests/bottom_page_stubs.c
         ${RS64_BOTTOM_ART_TEST_SOURCES})
     target_link_libraries(test_game_exit_fade PRIVATE Threads::Threads)
@@ -815,6 +817,8 @@ if(NOT ANDROID)
             "-DPLAIN_ARGS=--mission@@0@@--exit-at@@mission_frame#1")
     rs64_add_rom_test(bottom_logo SCRIPT bottom_logo.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_logo -DPYTHON=${Python3_EXECUTABLE})
+    rs64_add_rom_test(bottom_placement SCRIPT bottom_placement.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DNAME=bottom_placement -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_medals SCRIPT bottom_medals.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_medals -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_page_state SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"

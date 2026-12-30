@@ -77,24 +77,11 @@ current release, not an emulator. "The same game, made cleaner": the original ar
 further and smoother, with modern comfort features.
 
 Done, and so not described here: Controls, draw distance (N64, Far, Max), sharper texture filtering (TEXTURE FILTER),
-the bottom screen's logo and live medal targets. "Widescreen menus" was replaced by full screen everywhere (owner,
-2026-12-21), which is built. Faults left in the finished items are in [`ISSUES.md`](ISSUES.md).
+the bottom screen's logo and live medal targets, and the screen for each HUD item. "Widescreen
+menus" was replaced by full screen everywhere (owner, 2026-12-21), which is built. Faults left in the finished items
+are in [`ISSUES.md`](ISSUES.md).
 
-Three items are left, in the roadmap's order.
-
-### HUD placement per screen
-
-**Status: approved (owner, 2026-12-20); not built.**
-
-- **Goal:** a setting for each of the radar, shields and lives, and the secondary weapon: top screen, bottom screen
-  or both. Objectives stay on the bottom screen only.
-- **Where:** milestone 6 keeps one placement table in port code for this (`port/src/bottom/placement.h`,
-  `rs64_placement_set`). The work is to add the rows to the settings panel (`port/src/settings.h`,
-  `port/src/panel.c`) and fill the table from them.
-- **Rule from milestone 6:** an item must never disappear from the top screen before the bottom screen can show it
-  (a device or window without a bottom screen keeps the N64 HUD).
-- **Tests:** the settings round-trip (`test_settings`), the panel rows (`test_panel`), and the top and bottom
-  pictures for each placement (`golden_bottom` at the defaults must not change).
+Two items are left, in the roadmap's order.
 
 ### Even frame pacing
 
@@ -319,7 +306,7 @@ State on 2026-12-23:
    owner accepts each by eye against a real N64 capture. The results screen's picture changes from run to run (see
    [`ISSUES.md`](ISSUES.md)), so it needs a fixed moment first or stays out of the byte-identical rule.
 3. **Mostly done: the polish roadmap has landed, as agreed.** Its Picture item (mipmaps on the game's own textures,
-   the one technical blocker for R0) is built. HUD placement, the pacing fix and save states are not; none of them
+   the one technical blocker for R0) is built. The pacing fix and save states are not; neither of them
    changes how textures are sampled.
 4. **Open: GPU time on the Thor** at 1920x1080 and at Fill, with MSAA off and at 4x, in a heavy mission. The 6 ms
    budget below stands on that number.
@@ -809,7 +796,6 @@ lift that rule for it, as they did for the polish roadmap's items.
 
 | Idea | Status | Notes |
 |---|---|---|
-| Choose the screen for each HUD item | Approved 2026-12-20, not built | See [HUD placement per screen](#hud-placement-per-screen). |
 | ⚑ A whole-level map beside the close-up radar | Idea only | |
 | Objective counts per level ("2 of 5") | Idea only | Dropped from milestone 6 (owner, 2026-12-20): nothing in the game links a counter to an objective line. "A possible later enhancement." |
 | Touch input on the bottom screen; wingman, pause or target buttons there | Idea only | Non-goals of milestone 6 and the port design. |
