@@ -178,6 +178,16 @@ TEST(painted_shadows_and_lights_do_not_cast) {
     check(casts(&object), "an object without a name casts");
 }
 
+TEST(the_shade_holds_the_colours_of_the_level) {
+    static const float shadow[3] = {117, 96, 74};
+    static const float beam[3] = {203.6f, 300, -20};
+    u32 shade[RS64_SHADE_WORDS];
+
+    rs64_sun_shade(shadow, beam, shade);
+    checkf(shade[0] == 0x75604AFF, "the light left in a shadow: %08x", shade[0]);
+    checkf(shade[1] == 0xCBFF00FF, "the light of the sun, kept in range: %08x", shade[1]);
+}
+
 TEST(the_list_ends_are_safe) {
     look(RS64_SUN_ALL, 1, down);
     rs64_sun_object(words);

@@ -132,6 +132,7 @@ typedef struct {
     u8 on;
     float world[16];
     float eye[3], ahead[3], towards[3];
+    float shadow[3], beam[3];
 } Rs64GfxSun;
 
 typedef struct {
@@ -185,6 +186,7 @@ typedef struct Rs64GfxFrame {
 typedef struct {
     u32 model, tint;
     float light[3];
+    float ship_light[9];
     u8 hide, drawn;
 } Rs64GfxWhole;
 
@@ -219,6 +221,7 @@ void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
 void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
 void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1);
+void rs64_gfx_ship_light_word(Rs64GfxState *s, u32 at, u32 word);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
