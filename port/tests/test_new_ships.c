@@ -17,6 +17,9 @@
 #define NODES 35
 #define FACE_WORDS 24
 
+extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
+extern const u8 rs64_buildings_file[] __attribute__((visibility("hidden")));
+
 typedef struct {
     const char *name;
     int nodes;
@@ -529,4 +532,16 @@ TEST(a_model_knows_its_name) {
     CHECK(rs64_ship_words(&meshes[0][0], 0, words));
     CHECK(strcmp(rs64_ships_name(words[0]), "tie_interl") == 0);
     CHECK(rs64_ships_name(0) == NULL && rs64_ships_name(0xFFFFFF) == NULL);
+}
+
+TEST(ships_and_buildings_have_room_for_all_their_pictures) {
+    u32 ship_pictures;
+    u32 building_pictures;
+
+    memcpy(&ship_pictures, rs64_ships_file + 4, sizeof(ship_pictures));
+    memcpy(&building_pictures, rs64_buildings_file + 4, sizeof(building_pictures));
+    checkf(ship_pictures > 0 && building_pictures > 0, "%u and %u pictures", ship_pictures, building_pictures);
+    checkf(ship_pictures + building_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
+           ship_pictures + building_pictures, RS64_MODEL_PICTURES);
+    CHECK(RS64_MODEL_PICTURES <= 255);
 }

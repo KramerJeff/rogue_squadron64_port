@@ -7,6 +7,7 @@
 
 #define RS64_FILM_COMMAND 2048
 #define RS64_FILM_PATH 512
+#define RS64_FILM_SWITCHES 8
 
 enum { RS64_FILM_NO_START, RS64_FILM_MISSION, RS64_FILM_MILESTONE };
 
@@ -24,6 +25,9 @@ struct Rs64FilmSpec {
     int each;
     int quiet;
     int moves;
+    int names;
+    int switches[RS64_FILM_SWITCHES];
+    int switch_count;
     struct Rs64FilmCamera camera;
 };
 

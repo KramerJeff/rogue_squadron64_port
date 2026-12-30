@@ -10,7 +10,7 @@
 #define RS64_MODEL_GROUPS 256
 #define RS64_MODEL_VERTICES 65536
 #define RS64_MODEL_LIGHTS 8
-#define RS64_MODEL_PICTURES 128
+#define RS64_MODEL_PICTURES 255
 
 typedef struct {
     float x, y, z;
