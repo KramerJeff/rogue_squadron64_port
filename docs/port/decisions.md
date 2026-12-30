@@ -1169,6 +1169,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Android only (owner ruling):** Windows and Linux choose the cores themselves — why: no recording shows the fault there
 - **Only in flight** — why: menus ran on the slow cores at 2.0 W with no trouble
 - **By speed, not by core number** — why: other devices number their cores differently
+- **Confirmed on the Thor (2026-12-30):** in a PERFORMANCE LOG of 155 s of level 3 at 60 FPS, the game thread was on a slow core in 2 of 9,291 frames and the drawing thread in none, and the middle frame of every 10 s was 16.7 ms
 
 ## Settings drawer and profiles (owner, 2026-12-28)
 
