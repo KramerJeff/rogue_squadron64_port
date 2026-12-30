@@ -4,6 +4,6 @@
 #include "film_camera.h"
 
 int rs64_film_frame(void);
-void rs64_film_scene_install(const struct Rs64FilmCamera *camera, int from);
+void rs64_film_scene_install(const struct Rs64FilmCamera *camera, int from, int names);
 
 #endif

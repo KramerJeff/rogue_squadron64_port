@@ -61,10 +61,12 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`f5_audio_microcode.md`](f5_audio_microcode.md) | The Factor 5 audio microcode: the parameter block and voice records the mixer reads |
 | [`hd_pack.md`](hd_pack.md) | HD texture packs: format, backdrops, adding wider backdrops, the MENU ART setting, sky tiles that meet |
 | [`sky_tuner.md`](sky_tuner.md) | How to tune a new sky for a level and put it in the game |
+| [`model_viewer.md`](model_viewer.md) | The page for judging the new models in the game's own light and marking what to change |
 | [`thor_app.md`](thor_app.md) | The Android app: building and installing it, what the Thor showed, and the owner's device checks |
 | [`terrain_tuner.md`](terrain_tuner.md) | The slider page for tuning each level's ground, and how its settings get into the game |
 | [`building_review.md`](building_review.md) | How to compare a level's new buildings with the originals and make its approval page |
 | [`trailers.md`](trailers.md) | Making trailers of the game from a text file, and saving your own flying for them |
+| [`trailer_design.md`](trailer_design.md) | What makes a good trailer: rules, the study of real trailers, camera lessons, and good moments in the game |
 | [`thor_display_probe.md`](thor_display_probe.md) | What the probe app showed about the Thor's two displays |
 | [`bottom_screen_mockup.png`](bottom_screen_mockup.png), [`.html`](bottom_screen_mockup.html) | The owner-approved mockup the bottom screen's layout was built from |
 

@@ -432,7 +432,8 @@ the four Thyferra buildings (level 14) from new models.
 - **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 122 ETC1 pictures and,
   for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II, Calamari and Thyferra: one). `tools/port/new_buildings/export.py` makes the file from
   the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py` and `thyferra.py` (about 4 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
-  the designs were drawn with both sides lit.
+  the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
+  model without one is black), and `test_new_ships` counts them.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
   file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
@@ -462,13 +463,16 @@ the four Thyferra buildings (level 14) from new models.
 
 ### New ships
 
-NEW SHIPS on the LOOK page (`look_ships`) draws the eleven ships of `tools/port/ships` in place of the originals: the nine
-craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the craft.
+NEW SHIPS on the LOOK page (`look_ships`) draws the fourteen models of `tools/port/ships` in place of the originals: the nine
+craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST and the Imperial probe droid.
 
-- **The models** are in `port/data/new_ships.bin` (44 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (56 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
-  draw.
+  draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
+  leaves alone. Only the Falcon's engine band has it.
+- **Contact shadows in the paint:** for the sheets in `LAID` in `game_pack.py` (the Falcon's top and underside) the shade between
+  pieces is worked out for every dot of the paint. Shade kept only at the corners of large plates smears into soft smudges.
 - **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
   To make them again, unpack the download and run `pilot_pose.py` (Blender: pose, trim) and `pilot_paint.py` (WSL: outfits) on
   it. They are changed from "Star Wars X-wing Rebel Flight Suit (rigged)"
@@ -476,18 +480,26 @@ craft, the TIE fighter and the TIE bomber, and the wingmen's own copies of the c
   (<https://sketchfab.com/tegnemaskin>), licensed under CC BY 4.0 (<http://creativecommons.org/licenses/by/4.0/>). Keep this credit
   and `pilot/license.txt` wherever the models go.
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
-  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's. The
+  and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's,
+  except the Falcon's: its light card becomes `falcon.glow`, nested see-through shells made by `halo` in `game_pack.py`
+  (white inside, blue outside, group flag `SOFT`). It does not flicker with the card. The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
+- **Walkers:** the AT-AT and AT-ST are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
+  goes by the joint's number, because the game draws them at several distances with fewer joints each time. Where a distant copy
+  has lost a joint (`lacks`), its neighbour gets a model that holds both pieces. `walker_pose.json` has the standing pose, which
+  Blender uses for pictures and for how open to the sky each corner is. Large flat panels get one such value, or they show dark triangles.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. The brightest
   colour of the ship gives the tint, over a white light of the ships' own (`TINTED` groups; `SHIP_AMBIENT` and `SHIP_SUN` in
   `geometry.c`), with brighter shaded sides than the buildings. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
-- **Distance:** the same model is drawn at every distance.
+- **Distance:** the same model is drawn at every distance, apart from the walkers' merged pieces.
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
   picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
   the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
-- **Not replaced:** the TIE droid, the cockpits, the Buick and the wrecked Y-wing of the cutscenes.
+  The walkers, the probe droid and the Falcon are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and
+  lose their smallest pieces instead, about a third to two fifths of the triangles, because thinning bent their guns and plates.
+- **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes and the AT-ST's wreck (`atstdest`).
 
 ### Making another new model
 

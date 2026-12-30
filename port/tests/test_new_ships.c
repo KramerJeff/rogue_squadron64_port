@@ -12,8 +12,13 @@
 #include "rs64_test.h"
 
 #define MESHES 9
-#define SHIPS 17
+#define SHIPS 18
+#define WALKERS 2
+#define NODES 35
 #define FACE_WORDS 24
+
+extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
+extern const u8 rs64_buildings_file[] __attribute__((visibility("hidden")));
 
 typedef struct {
     const char *name;
@@ -28,21 +33,35 @@ static const Ship ships[SHIPS] = {
     {"ywing", 2, "n.h.n", {-11.7f, -2.4f, -23.1f}, {11.7f, 2.9f, 22.9f}},
     {"vwing", 3, "nh..nn", {-16.2f, -2.3f, -8.1f}, {16.2f, 3.6f, 11.5f}},
     {"snowspeeder", 5, "nhnnnn", {-8.4f, -3.1f, -7.2f}, {8.4f, 1.8f, 11.2f}},
-    {"falcon", 5, "n.nnnn", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+    {"falcon", 5, "ngnnnn", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
     {"t16", 1, "n..", {-36.9f, -44.0f, -9.4f}, {36.9f, 18.1f, 25.0f}},
     {"koelsch", 3, "n.hhhnn", {-11.5f, -4.3f, -30.3f}, {11.5f, 1.8f, 13.3f}},
     {"tie_fighter", 1, "n", {-8.5f, -11.2f, -9.0f}, {8.5f, 11.2f, 9.0f}},
     {"tie_bomber", 1, "n", {-13.0f, -9.0f, -10.8f}, {13.0f, 9.0f, 10.8f}},
     {"tie_inter", 1, "n", {-8.3f, -8.1f, -5.2f}, {8.3f, 8.1f, 15.9f}},
+    {"probe_droid", 1, "n", {-6.1f, -14.6f, -7.0f}, {6.4f, 12.3f, 5.4f}},
     {"wmxwng", 7, "nn..n..", {-2.6f, -2.9f, -16.6f}, {2.6f, 2.9f, 18.9f}},
     {"wmawng", 12, "n.hh..nn", {-6.8f, -4.0f, -11.5f}, {6.8f, 4.2f, 11.5f}},
     {"wmywng", 3, "nn.", {-11.7f, -2.4f, -23.1f}, {11.7f, 2.9f, 22.9f}},
     {"wmvwng", 5, "n.nn.", {-16.2f, -2.3f, -8.1f}, {16.2f, 3.6f, 11.5f}},
     {"wmspdr", 5, "n", {-8.4f, -3.1f, -7.2f}, {8.4f, 1.8f, 11.2f}},
-    {"wmfalc", 7, "n.nnh", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+    {"wmfalc", 7, "ngnnh", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+};
+
+typedef struct {
+    const char *name;
+    int nodes;
+    const char *parts[3];
+} Walker;
+
+static const Walker walkers[WALKERS] = {
+    {"atat", 35, {"...n..hh.nnnnn..nnnn..nnnn..nnnn..n", "...n.....nn.nn..n.nn..n.nn..n.nn..n", NULL}},
+    {"atst", 24, {"...nnnnnnnnnnnnnnnnnnnnn", "...nnn..nnnnnnnnnnnnnnnn", "...n.n.....nnnn.nnnnn.n."}},
 };
 
 static struct object_entry object;
+static uintptr_t walker_lists[3][NODES * 2 + 16];
+static struct meshdef1 walker_meshes[3][NODES];
 static uintptr_t lists[4][MESHES * 2 + 16];
 static struct meshdef1 meshes[4][MESHES];
 static u32 faces[2][FACE_WORDS];
@@ -53,6 +72,7 @@ static void load(const char *name, int nodes, int count, int levels) {
     int i;
 
     rs64_ships_forget(meshes, sizeof(meshes));
+    rs64_ships_forget(walker_meshes, sizeof(walker_meshes));
     memset(&object, 0, sizeof(object));
     memset(lists, 0, sizeof(lists));
     memset(meshes, 0, sizeof(meshes));
@@ -75,6 +95,32 @@ static void load(const char *name, int nodes, int count, int levels) {
     group.face_offset = (struct face *)faces;
     group.face_count = 2;
     meshes[0][count - 1].facegroup_pointer = &group;
+    rs64_ships_loaded(&object, 1);
+}
+
+static void load_walker(const Walker *w) {
+    int l;
+    int i;
+
+    rs64_ships_forget(meshes, sizeof(meshes));
+    rs64_ships_forget(walker_meshes, sizeof(walker_meshes));
+    memset(&object, 0, sizeof(object));
+    memset(walker_lists, 0, sizeof(walker_lists));
+    memset(walker_meshes, 0, sizeof(walker_meshes));
+    strcpy(object.object_name, w->name);
+    for (l = 0; l < 3 && w->parts[l] != NULL; l++) {
+        struct meshdef1_prelude *list = (struct meshdef1_prelude *)walker_lists[l];
+        int at = 0;
+
+        list->meshdef0_count = w->nodes;
+        for (i = 0; i < w->nodes; i++, at++) {
+            if (w->parts[l][i] != '.') {
+                list->meshdef1_offsets_mostly[at++] = &walker_meshes[l][i];
+                list->meshdef1_count++;
+            }
+        }
+        object.offs.hdr.meshdef1_prelude_offsets[l] = list;
+    }
     rs64_ships_loaded(&object, 1);
 }
 
@@ -122,6 +168,52 @@ TEST(every_part_is_new_hidden_or_left_alone) {
     }
 }
 
+static u32 glow_drawn(float drop, struct vertex *corners) {
+    u32 words[RS64_BUILDING_WORDS] = {0};
+
+    corners[2].z = (s16)(-6000 - drop * 256.0f);
+    CHECK(rs64_ship_words(&meshes[0][1], 0, words));
+    return words[0];
+}
+
+TEST(the_falcons_engine_glows_steadily_white_inside_and_blue_outside) {
+    static struct vertex corners[15];
+    u32 words[RS64_BUILDING_WORDS];
+    u32 glow[3];
+    int detail;
+    int i;
+
+    load("falcon", 5, 6, 1);
+    for (i = 0; i < 15; i++) {
+        corners[i].z = -6000;
+    }
+    meshes[0][1].vertex_counts[0] = 15;
+    meshes[0][1].vertex_pointers[0] = corners;
+    rs64_ships_forget(meshes, sizeof(meshes));
+    rs64_ships_loaded(&object, 1);
+    for (detail = 1; detail <= 2; detail++) {
+        const Rs64ModelShape *s;
+        const Rs64ModelVertex *outer;
+        const Rs64ModelVertex *inner;
+
+        turn(detail);
+        glow[0] = glow_drawn(0.0f, corners);
+        glow[1] = glow_drawn(1.5f, corners);
+        glow[2] = glow_drawn(3.5f, corners);
+        CHECK(glow[0] != 0 && glow[1] == glow[0] && glow[2] == glow[0]);
+        s = rs64_model_lock(glow[0]);
+        CHECK(s != NULL && s->group_count == 1 && s->groups[0].glows && s->groups[0].soft && !s->groups[0].tinted);
+        outer = &s->vertices[s->indices[0]];
+        inner = &s->vertices[s->indices[s->index_count - 1]];
+        CHECK(outer->b > 240 && outer->r < 110 && outer->a < 40);
+        CHECK(inner->b > 240 && inner->r > 230 && inner->g > 230);
+        rs64_model_unlock();
+    }
+    turn(0);
+    CHECK(!rs64_ship_words(&meshes[0][1], 0, words));
+    CHECK(corners[2].z == (s16)(-6000 - 3.5f * 256.0f));
+}
+
 TEST(the_hulls_fill_the_space_of_the_originals) {
     int i;
     int k;
@@ -153,14 +245,18 @@ TEST(each_part_is_one_draw_with_a_picture) {
         for (k = 0; ships[i].parts[k] != 0; k++) {
             u32 words[RS64_BUILDING_WORDS];
             const Rs64ModelShape *s;
+            u32 shines;
 
             if (ships[i].parts[k] != 'n') {
                 continue;
             }
             CHECK(rs64_ship_words(&meshes[0][k], 0, words));
             s = rs64_model_lock(words[0]);
-            checkf(s != NULL && s->group_count == 1 && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
+            shines = (strcmp(ships[i].name, "falcon") == 0 || strcmp(ships[i].name, "wmfalc") == 0) && k == 0;
+            checkf(s != NULL && s->group_count == 1u + shines && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
                    "%s part %d is not one tinted draw", ships[i].name, k);
+            checkf(s != NULL && (!shines || (s->groups[1].level == 0 && s->groups[1].glows && !s->groups[1].tinted)),
+                   "%s part %d has no light of its own", ships[i].name, k);
             checkf(s != NULL && rs64_model_picture(s->groups[0].picture) != NULL, "%s part %d has no picture", ships[i].name, k);
             rs64_model_unlock();
         }
@@ -171,8 +267,8 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
     static const struct {
         const char *name;
         float level;
-    } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.88f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.79f},
-                 {"t16", 0.88f}, {"koelsch", 0.90f}, {"tie_fighter", 0.92f}, {"tie_bomber", 0.77f}, {"tie_inter", 0.64f}};
+    } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.88f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.68f},
+                 {"t16", 0.88f}, {"koelsch", 0.90f}, {"tie_fighter", 0.92f}, {"tie_bomber", 0.77f}, {"tie_inter", 0.64f}, {"probe_droid", 0.72f}};
     int detail;
     u32 i;
     int k;
@@ -190,11 +286,38 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
             turn(detail);
             CHECK(rs64_ship_words(&meshes[0][0], 0, words));
             s = rs64_model_lock(words[0]);
+            for (v = 0; s != NULL && v < s->groups[0].index_count; v++) {
+                const Rs64ModelVertex *corner = &s->vertices[s->indices[s->groups[0].first_index + v]];
+
+                most = corner->r > most ? corner->r : most;
+            }
+            rs64_model_unlock();
+            checkf(fabsf(most / 255.0f - paint[i].level) < 0.02f, "%s is painted at %f", paint[i].name, most / 255.0f);
+        }
+    }
+}
+
+TEST(walkers_have_the_brightness_measured_in_the_game) {
+    static const float paint[WALKERS] = {0.72f, 0.58f};
+    int i;
+    int detail;
+
+    for (i = 0; i < WALKERS; i++) {
+        load_walker(&walkers[i]);
+        for (detail = 1; detail <= 2; detail++) {
+            u32 words[RS64_BUILDING_WORDS] = {0};
+            const Rs64ModelShape *s;
+            u32 most = 0;
+            u32 v;
+
+            turn(detail);
+            CHECK(rs64_ship_words(&walker_meshes[0][i == 0 ? 3 : 5], 0, words));
+            s = rs64_model_lock(words[0]);
             for (v = 0; s != NULL && v < s->vertex_count; v++) {
                 most = s->vertices[v].r > most ? s->vertices[v].r : most;
             }
             rs64_model_unlock();
-            checkf(fabsf(most / 255.0f - paint[i].level) < 0.02f, "%s is painted at %f", paint[i].name, most / 255.0f);
+            checkf(fabsf(most / 255.0f - paint[i]) < 0.02f, "%s is painted at %f", walkers[i].name, most / 255.0f);
         }
     }
 }
@@ -229,6 +352,100 @@ TEST(low_detail_has_fewer_triangles_and_the_same_picture) {
         }
         checkf(count[2] > count[1] * 0.12f && count[2] < count[1] * 0.36f, "%s low has %u of %u", ships[i].name, count[2], count[1]);
         checkf(picture[1] != 0 && picture[1] == picture[2], "%s has other pictures", ships[i].name);
+    }
+}
+
+TEST(every_joint_of_a_walker_has_a_part_at_every_distance) {
+    int i;
+    int l;
+    int k;
+
+    turn(1);
+    for (i = 0; i < WALKERS; i++) {
+        load_walker(&walkers[i]);
+        for (l = 0; l < 3 && walkers[i].parts[l] != NULL; l++) {
+            for (k = 0; k < walkers[i].nodes; k++) {
+                u32 words[RS64_BUILDING_WORDS] = {0};
+                const char part = walkers[i].parts[l][k];
+                int found = rs64_ship_words(&walker_meshes[l][k], 0, words);
+                const Rs64ModelShape *s;
+
+                checkf(found == (part != '.'), "%s distance %d joint %d: found %d", walkers[i].name, l, k, found);
+                checkf(((words[0] & RS64_WHOLE_HIDE) != 0) == (part == 'h'), "%s distance %d joint %d is wrongly shown", walkers[i].name, l, k);
+                if (part != 'n') {
+                    continue;
+                }
+                s = rs64_model_lock(words[0]);
+                checkf(s != NULL && s->group_count == 1 && s->groups[0].tinted, "%s joint %d is not one tinted draw", walkers[i].name, k);
+                rs64_model_unlock();
+            }
+        }
+    }
+}
+
+static u32 walker_triangles(int distance, int node) {
+    u32 words[RS64_BUILDING_WORDS] = {0};
+
+    CHECK(rs64_ship_words(&walker_meshes[distance][node], 0, words));
+    return triangles_of(words[0]);
+}
+
+TEST(a_distant_walker_draws_the_pieces_its_missing_joints_held) {
+    turn(1);
+    load_walker(&walkers[0]);
+    CHECK(walker_triangles(1, 3) == walker_triangles(0, 3) + walker_triangles(0, 11) + walker_triangles(0, 17) + walker_triangles(0, 23) + walker_triangles(0, 29));
+    CHECK(walker_triangles(1, 9) == walker_triangles(0, 9));
+    load_walker(&walkers[1]);
+    CHECK(walker_triangles(1, 5) == walker_triangles(0, 5) + walker_triangles(0, 6) + walker_triangles(0, 7));
+    CHECK(walker_triangles(2, 5) == walker_triangles(1, 5) + walker_triangles(0, 8) + walker_triangles(0, 9) + walker_triangles(0, 10));
+    CHECK(walker_triangles(2, 3) == walker_triangles(0, 3) + walker_triangles(0, 4) + walker_triangles(0, 23));
+    CHECK(walker_triangles(2, 14) == walker_triangles(0, 14) + walker_triangles(0, 15));
+    CHECK(walker_triangles(2, 20) == walker_triangles(0, 20) + walker_triangles(0, 21));
+    CHECK(walker_triangles(2, 13) == walker_triangles(0, 13));
+}
+
+TEST(walker_parts_sit_round_their_own_joints) {
+    static const struct {
+        int walker, node;
+        float low[3], high[3];
+    } boxes[] = {{0, 3, {-12.0f, -73.4f, -29.1f}, {12.0f, -42.0f, 26.3f}}, {0, 13, {-2.1f, -31.7f, 10.7f}, {1.7f, -11.4f, 23.2f}},
+                 {0, 16, {-10.3f, -16.1f, -0.1f}, {10.4f, 2.3f, 18.3f}}, {1, 5, {-13.8f, -23.8f, -21.6f}, {13.6f, 9.8f, 15.6f}},
+                 {1, 16, {-7.2f, -1.9f, -14.6f}, {7.3f, 2.4f, 4.2f}}};
+    u32 i;
+    int k;
+
+    turn(1);
+    for (i = 0; i < sizeof(boxes) / sizeof(boxes[0]); i++) {
+        u32 words[RS64_BUILDING_WORDS] = {0};
+        float low[3];
+        float high[3];
+
+        load_walker(&walkers[boxes[i].walker]);
+        CHECK(rs64_ship_words(&walker_meshes[0][boxes[i].node], 0, words));
+        box_of(words[0], low, high);
+        for (k = 0; k < 3; k++) {
+            checkf(fabsf(low[k] - boxes[i].low[k]) < 2.7f, "part %u starts at %f on axis %d", i, low[k], k);
+            checkf(fabsf(high[k] - boxes[i].high[k]) < 1.5f, "part %u ends at %f on axis %d", i, high[k], k);
+        }
+    }
+}
+
+TEST(low_detail_walkers_have_fewer_triangles) {
+    int i;
+    int k;
+
+    for (i = 0; i < WALKERS; i++) {
+        u32 count[3] = {0};
+        int level;
+
+        load_walker(&walkers[i]);
+        for (level = 1; level <= 2; level++) {
+            turn(level);
+            for (k = 0; k < walkers[i].nodes; k++) {
+                count[level] += walkers[i].parts[0][k] == 'n' ? walker_triangles(0, k) : 0;
+            }
+        }
+        checkf(count[2] > count[1] * 0.12f && count[2] < count[1] * 0.43f, "%s low has %u of %u", walkers[i].name, count[2], count[1]);
     }
 }
 
@@ -302,4 +519,29 @@ TEST(off_gives_nothing_and_a_freed_file_is_forgotten) {
     CHECK(rs64_building_words(&meshes[0][0], 0, words) && rs64_building_light(camera, NULL, words));
     rs64_buildings_forget(meshes, sizeof(meshes));
     CHECK(!rs64_building_words(&meshes[0][0], 0, words) && !rs64_building_light(camera, NULL, words));
+}
+
+TEST(a_model_knows_its_name) {
+    u32 words[RS64_BUILDING_WORDS];
+
+    load("tie_inter", 1, 1, 1);
+    turn(1);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    CHECK(strcmp(rs64_ships_name(words[0]), "tie_inter") == 0);
+    turn(2);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    CHECK(strcmp(rs64_ships_name(words[0]), "tie_interl") == 0);
+    CHECK(rs64_ships_name(0) == NULL && rs64_ships_name(0xFFFFFF) == NULL);
+}
+
+TEST(ships_and_buildings_have_room_for_all_their_pictures) {
+    u32 ship_pictures;
+    u32 building_pictures;
+
+    memcpy(&ship_pictures, rs64_ships_file + 4, sizeof(ship_pictures));
+    memcpy(&building_pictures, rs64_buildings_file + 4, sizeof(building_pictures));
+    checkf(ship_pictures > 0 && building_pictures > 0, "%u and %u pictures", ship_pictures, building_pictures);
+    checkf(ship_pictures + building_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
+           ship_pictures + building_pictures, RS64_MODEL_PICTURES);
+    CHECK(RS64_MODEL_PICTURES <= 255);
 }

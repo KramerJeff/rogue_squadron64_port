@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model viewer</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--bg:#1d1d1d;--panel:#272727;--line:#424242;--text:#ececec;--soft:#a9a9a9;--mark:#ff3fc8}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 330px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 14px;border-bottom:1px solid var(--line)}
+main{position:relative;display:grid;place-items:center;overflow:hidden;padding:10px}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:14px;overflow:auto}
+#stage{position:relative;touch-action:none;user-select:none;background:#000}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage.look{cursor:grab}
+#stage.look.held{cursor:grabbing}
+#stage.mark{cursor:none}
+#brush{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #000;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#said{position:absolute;left:50%;top:24px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:4px;max-width:90%}
+.tag{position:absolute;transform:translate(-50%,-50%);background:var(--mark);color:#000;font-weight:700;font-size:13px;min-width:22px;padding:1px 6px;border-radius:11px;text-align:center;pointer-events:none}
+button,select,textarea{font:inherit;color:var(--text);background:#333;border:1px solid #5a5a5a;border-radius:4px;padding:6px 11px}
+button{cursor:pointer}
+button:hover:not(:disabled){border-color:#aaa}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:#e6e6e6;color:#111;border-color:#e6e6e6}
+button.main{background:var(--mark);border-color:var(--mark);color:#000;font-weight:600}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.set{display:flex}
+.set button{border-radius:0;margin-left:-1px}
+.set button:first-child{border-radius:4px 0 0 4px;margin:0}
+.set button:last-child{border-radius:0 4px 4px 0}
+label{display:flex;align-items:center;gap:8px}
+h2{font-size:15px;margin:0 0 8px}
+p{margin:0 0 12px;color:var(--soft)}
+textarea{width:100%;min-height:84px;resize:vertical;margin:0 0 8px;background:#1d1d1d}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#draft{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:16px}
+ol{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line);padding:12px 0}
+li b{color:var(--mark)}
+li small{color:var(--soft)}
+li .words{margin:4px 0 8px;overflow-wrap:anywhere;white-space:pre-wrap}
+li button{padding:3px 9px;font-size:14px}
+details{margin-top:18px;color:var(--soft)}
+summary{cursor:pointer}
+@media(max-width:820px){body{grid-template:auto 60vh auto/1fr}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+<label>Model <select id="model"></select></label>
+<div class="set" id="detail" role="group" aria-label="Detail">
+<button data-v="high" aria-pressed="true">High</button><button data-v="low" aria-pressed="false">Low</button><button data-v="original" aria-pressed="false">Original</button>
+</div>
+<div class="set" id="tool" role="group" aria-label="Tool">
+<button data-v="look" aria-pressed="true">Look around</button><button data-v="mark" aria-pressed="false">Mark</button>
+</div>
+<label>Brush <input type="range" id="size" min="4" max="60" value="16"></label>
+<label><input type="checkbox" id="shown" checked> Show marks</label>
+<button id="reset">Reset view</button>
+</header>
+<main id="room">
+<div id="stage" class="look">
+<canvas id="game"></canvas><canvas id="paint"></canvas><div id="tags"></div><div id="brush" hidden></div><div id="said" role="status">Starting the game…</div>
+</div>
+</main>
+<aside>
+<section id="draft" hidden>
+<h2>New mark</h2>
+<textarea id="note" placeholder="What should change here?" aria-label="What should change here?"></textarea>
+<div class="row"><button class="main" id="save">Save mark</button><button id="undo">Undo stroke</button><button id="drop">Discard</button></div>
+</section>
+<h2 id="title">Marks</h2>
+<p id="none">Choose Mark, then paint over the part you want changed.</p>
+<ol id="list"></ol>
+<details><summary>Controls</summary>
+<p>Drag to turn. Scroll to zoom. Hold Shift and drag to move sideways or up. While marking, the right mouse button turns the view.</p>
+<p>Keys: L look, M mark, H hide marks, 1 high, 2 low, 3 original, R reset view.</p>
+</details>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+const stage = $("stage"), game = $("game"), paint = $("paint");
+const gameInk = game.getContext("2d"), paintInk = paint.getContext("2d");
+let models = [], marks = [], model, look, detail = "high", tool = "look";
+let frame = null, busy = false, wanted = false, strokes = [], chosen = 0, started = {};
+
+const say = text => { $("said").textContent = text; $("said").hidden = !text; };
+
+function read(buffer) {
+    const bytes = new Uint8Array(buffer), end = bytes.indexOf(10);
+    const facts = JSON.parse(new TextDecoder().decode(bytes.subarray(0, end)));
+    const size = facts.width * facts.height * 4, cells = facts.map_width * facts.map_height;
+    const from = end + 1;
+    facts.pixels = new ImageData(new Uint8ClampedArray(buffer, from, size), facts.width, facts.height);
+    facts.depth = new Float32Array(buffer.slice(from + size, from + size + cells * 4));
+    facts.part = new Uint8Array(buffer, from + size + cells * 4, cells);
+    facts.parts.forEach(p => p.back = turned(p.place));
+    return facts;
+}
+
+function turned(p) {
+    const [a, b, c, , d, e, f, , g, h, i] = p;
+    const x = e * i - f * h, y = f * g - d * i, z = d * h - e * g, whole = a * x + b * y + c * z;
+    return [x, c * h - b * i, b * f - c * e, y, a * i - c * g, c * d - a * f, z, b * g - a * h, a * e - b * d].map(v => v / whole);
+}
+
+function place_at(part, x, y, w) {
+    const p = part.place, b = part.back;
+    const u = x * w - p[3], v = y * w - p[7], k = w - p[11];
+    return [b[0] * u + b[1] * v + b[2] * k, b[3] * u + b[4] * v + b[5] * k, b[6] * u + b[7] * v + b[8] * k];
+}
+
+function on_picture(part, at) {
+    const p = part.place, row = r => p[r] * at[0] + p[r + 1] * at[1] + p[r + 2] * at[2] + p[r + 3];
+    const w = row(8);
+    return w > 0 ? [row(0) / w, row(4) / w, w] : null;
+}
+
+function step_of(part, x, y, w) {
+    const a = place_at(part, x, y, w), b = place_at(part, x + 1, y, w);
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+async function draw() {
+    wanted = true;
+    if (busy) return;
+    busy = true;
+    while (wanted) {
+        wanted = false;
+        const asked = {model: model.id, detail, look};
+        if (!started[model.id]) say("Starting the game…");
+        try {
+            const answer = await fetch("/frame", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(asked)});
+            if (!answer.ok) throw new Error(await answer.text());
+            const got = read(await answer.arrayBuffer());
+            if (asked.model !== model.id) continue;
+            started[model.id] = true;
+            frame = got;
+            show();
+            say("");
+        } catch (e) {
+            say(e.message === "Failed to fetch" ? "The viewer has stopped. Start it again, then reload this page." : e.message);
+        }
+    }
+    busy = false;
+}
+
+function show() {
+    if (game.width !== frame.width) {
+        game.width = frame.width; game.height = frame.height;
+        paint.width = frame.map_width; paint.height = frame.map_height;
+        fit();
+    }
+    gameInk.putImageData(frame.pixels, 0, 0);
+    cover();
+}
+
+function cover() {
+    if (!frame) return;
+    const out = paintInk.createImageData(frame.map_width, frame.map_height);
+    $("tags").textContent = "";
+    if ($("shown").checked) {
+        marks.filter(m => m.model === model.id).forEach(m => stain(out, m.points, m.id === chosen ? [255, 235, 60] : [255, 63, 200], m.id));
+        stain(out, strokes.flat(), [255, 63, 200], 0);
+    }
+    paintInk.putImageData(out, 0, 0);
+}
+
+function stain(out, points, colour, number) {
+    const seen = [];
+    for (const p of points) {
+        for (const part of frame.parts) {
+            if (part.name !== p.part) continue;
+            const at = on_picture(part, p.place);
+            if (!at) continue;
+            const reach = p.size / step_of(part, at[0], at[1], at[2]) + 1;
+            const x0 = Math.max(0, Math.floor(at[0] - reach)), x1 = Math.min(frame.map_width, Math.ceil(at[0] + reach));
+            const y0 = Math.max(0, Math.floor(at[1] - reach)), y1 = Math.min(frame.map_height, Math.ceil(at[1] + reach));
+            for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+                const i = y * frame.map_width + x;
+                if (!frame.part[i] || out.data[i * 4 + 3] === 150 && out.data[i * 4 + 1] === colour[1]) continue;
+                const q = place_at(part, x + .5, y + .5, frame.depth[i]);
+                if (Math.hypot(q[0] - p.place[0], q[1] - p.place[1], q[2] - p.place[2]) > p.size) continue;
+                out.data.set([...colour, 150], i * 4);
+                if (number) seen.push([x, y]);
+            }
+        }
+    }
+    if (seen.length) {
+        const sum = seen.reduce((a, b) => [a[0] + b[0], a[1] + b[1]]), off = q => Math.hypot(q[0] - sum[0] / seen.length, q[1] - sum[1] / seen.length);
+        const spot = seen.reduce((a, b) => off(b) < off(a) ? b : a);
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = number;
+        tag.style.left = spot[0] / frame.map_width * 100 + "%";
+        tag.style.top = spot[1] / frame.map_height * 100 + "%";
+        $("tags").append(tag);
+    }
+}
+
+function fit() {
+    const room = $("room"), wide = frame ? frame.width / frame.height : 1.5;
+    const w = Math.min(room.clientWidth - 20, (room.clientHeight - 20) * wide);
+    stage.style.width = w + "px";
+    stage.style.height = w / wide + "px";
+}
+
+const brush_on_map = () => $("size").value * frame.map_width / stage.clientWidth;
+
+function touch(clientX, clientY) {
+    const box = stage.getBoundingClientRect();
+    const x = (clientX - box.left) / box.width * frame.map_width, y = (clientY - box.top) / box.height * frame.map_height;
+    const i = Math.floor(y) * frame.map_width + Math.floor(x);
+    const part = x >= 0 && y >= 0 && x < frame.map_width && y < frame.map_height ? frame.parts[frame.part[i] - 1] : null;
+    if (!part || !part.name) return;
+    const size = brush_on_map() * step_of(part, x, y, frame.depth[i]);
+    const at = place_at(part, x, y, frame.depth[i]), stroke = strokes[strokes.length - 1], last = stroke[stroke.length - 1];
+    if (last && last.part === part.name && Math.hypot(at[0] - last.place[0], at[1] - last.place[1], at[2] - last.place[2]) < size / 3) return;
+    stroke.push({part: part.name, place: at, size});
+}
+
+function paint_to(x, y) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - held.x, y - held.y) / ($("size").value / 2)));
+    for (let i = 1; i <= steps; i++) touch(held.x + (x - held.x) * i / steps, held.y + (y - held.y) * i / steps);
+    held.x = x; held.y = y;
+    cover();
+}
+
+let held = null;
+stage.addEventListener("contextmenu", e => e.preventDefault());
+stage.addEventListener("pointerdown", e => {
+    if (!frame) return;
+    e.preventDefault();
+    stage.setPointerCapture(e.pointerId);
+    const paints = tool === "mark" && e.button === 0 && !e.shiftKey;
+    held = {x: e.clientX, y: e.clientY, paints, moves: e.shiftKey || e.button === 1};
+    stage.classList.add("held");
+    if (paints) { strokes.push([]); paint_to(e.clientX, e.clientY); }
+});
+stage.addEventListener("pointermove", e => {
+    const box = stage.getBoundingClientRect(), brush = $("brush");
+    brush.style.left = e.clientX - box.left + "px";
+    brush.style.top = e.clientY - box.top + "px";
+    brush.style.width = brush.style.height = $("size").value * 2 + "px";
+    brush.hidden = tool !== "mark" || detail === "original";
+    if (!held) return;
+    if (held.paints) {
+        paint_to(e.clientX, e.clientY);
+        return;
+    }
+    const dx = e.clientX - held.x, dy = e.clientY - held.y;
+    held.x = e.clientX; held.y = e.clientY;
+    if (held.moves) {
+        const t = look.turn * Math.PI / 180, tilt = look.tilt * Math.PI / 180, k = look.away / box.height;
+        look.middle[0] += (Math.cos(t) * dx - Math.sin(t) * Math.sin(tilt) * dy) * k;
+        look.middle[2] += (-Math.sin(t) * dx - Math.cos(t) * Math.sin(tilt) * dy) * k;
+        look.middle[1] += Math.cos(tilt) * dy * k;
+    } else {
+        look.turn = (look.turn + dx * .4) % 360;
+        look.tilt = Math.max(-85, Math.min(85, look.tilt + dy * .4));
+    }
+    draw();
+});
+const letGo = () => {
+    if (held && held.paints && !strokes[strokes.length - 1].length) strokes.pop();
+    held = null;
+    stage.classList.remove("held");
+    drafts();
+};
+stage.addEventListener("pointerup", letGo);
+stage.addEventListener("pointercancel", letGo);
+stage.addEventListener("pointerleave", () => $("brush").hidden = true);
+stage.addEventListener("wheel", e => {
+    e.preventDefault();
+    look.away = Math.max(model.away / 12, Math.min(model.away * 6, look.away * Math.exp(e.deltaY * .001)));
+    draw();
+}, {passive: false});
+
+function press(group, value) {
+    $(group).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === value));
+}
+
+function use_tool(value) {
+    if (value === "mark" && detail === "original") use_detail("high");
+    tool = value;
+    stage.classList.toggle("mark", tool === "mark");
+    stage.classList.toggle("look", tool === "look");
+    $("brush").hidden = true;
+    press("tool", value);
+}
+
+function use_detail(value) {
+    detail = value;
+    if (value === "original" && tool === "mark") use_tool("look");
+    press("detail", value);
+    draw();
+}
+
+const first_look = () => ({turn: 30, tilt: 12, away: model.away, middle: [0, model.up, 0]});
+
+function drafts() {
+    $("draft").hidden = !strokes.length;
+}
+
+function use_model(id) {
+    model = models.find(m => m.id === id);
+    $("model").value = id;
+    look = first_look();
+    strokes = [];
+    chosen = 0;
+    drafts();
+    listed();
+    try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    draw();
+}
+
+function listed() {
+    const mine = marks.filter(m => m.model === model.id);
+    $("title").textContent = "Marks on the " + model.name;
+    $("none").hidden = mine.length > 0;
+    [...$("model").options].forEach(o => {
+        const n = marks.filter(m => m.model === o.value).length;
+        o.textContent = models.find(m => m.id === o.value).name + (n ? ` (${n})` : "");
+    });
+    $("list").replaceChildren(...mine.map(m => {
+        const item = document.createElement("li"), head = document.createElement("div"), words = document.createElement("div"), row = document.createElement("div");
+        const number = document.createElement("b"), parts = document.createElement("small");
+        number.textContent = m.id + " ";
+        parts.textContent = m.sections.map(s => s.part).join(", ");
+        head.append(number, parts);
+        words.className = "words";
+        words.textContent = m.note || "No note";
+        row.className = "row";
+        const add = (name, act) => {
+            const b = document.createElement("button");
+            b.textContent = name;
+            b.addEventListener("click", act);
+            row.append(b);
+        };
+        add("Show", () => {
+            look = structuredClone(m.look);
+            chosen = m.id;
+            $("shown").checked = true;
+            use_detail(m.detail);
+        });
+        add("Edit note", () => {
+            const box = document.createElement("textarea");
+            box.value = m.note;
+            box.setAttribute("aria-label", "Note for mark " + m.id);
+            words.replaceChildren(box);
+            box.focus();
+            box.addEventListener("change", async () => {
+                if (await send("POST", "/marks/" + m.id, {note: box.value.trim()})) m.note = box.value.trim();
+                listed();
+            });
+            box.addEventListener("blur", () => setTimeout(listed));
+        });
+        add("Delete", async () => {
+            if (!confirm(`Delete mark ${m.id}?`) || !await send("DELETE", "/marks/" + m.id)) return;
+            marks = marks.filter(x => x !== m);
+            listed();
+            cover();
+        });
+        item.append(head, words, row);
+        return item;
+    }));
+}
+
+async function send(method, path, data) {
+    try {
+        const answer = await fetch(path, {method, headers: {"Content-Type": "application/json"}, body: data && JSON.stringify(data)});
+        if (!answer.ok) throw new Error(await answer.text());
+        return answer;
+    } catch (e) {
+        say("That was not saved: " + e.message);
+        return null;
+    }
+}
+
+function picture() {
+    const both = document.createElement("canvas"), ink = both.getContext("2d");
+    both.width = game.width; both.height = game.height;
+    ink.drawImage(game, 0, 0);
+    const out = paintInk.createImageData(paint.width, paint.height), only = document.createElement("canvas");
+    stain(out, strokes.flat(), [255, 63, 200], 0);
+    only.width = paint.width; only.height = paint.height;
+    const edge = new Uint8ClampedArray(out.data), w = paint.width;
+    for (let i = 0; i < edge.length; i += 4) {
+        const inside = a => a >= 0 && a < edge.length && edge[a + 3];
+        if (edge[i + 3] && inside(i - 4) && inside(i + 4) && inside(i - w * 4) && inside(i + w * 4)) out.data[i + 3] = 45;
+        else if (edge[i + 3]) out.data[i + 3] = 255;
+    }
+    only.getContext("2d").putImageData(out, 0, 0);
+    ink.drawImage(only, 0, 0, both.width, both.height);
+    return both.toDataURL("image/png");
+}
+
+$("save").addEventListener("click", async () => {
+    $("save").disabled = true;
+    const answer = await send("POST", "/marks", {model: model.id, detail, look, note: $("note").value.trim(), points: strokes.flat(), picture: picture()});
+    $("save").disabled = false;
+    if (!answer) return;
+    marks.push(await answer.json());
+    strokes = [];
+    $("note").value = "";
+    say("");
+    drafts();
+    listed();
+    cover();
+});
+$("undo").addEventListener("click", () => { strokes.pop(); drafts(); cover(); });
+$("drop").addEventListener("click", () => { strokes = []; $("note").value = ""; drafts(); cover(); });
+$("reset").addEventListener("click", () => { look = first_look(); draw(); });
+$("shown").addEventListener("change", cover);
+$("tool").addEventListener("click", e => e.target.dataset.v && use_tool(e.target.dataset.v));
+$("detail").addEventListener("click", e => e.target.dataset.v && use_detail(e.target.dataset.v));
+$("model").addEventListener("change", e => {
+    if (strokes.length && !confirm("Discard the mark you have not saved?")) { e.target.value = model.id; return; }
+    use_model(e.target.value);
+});
+addEventListener("resize", fit);
+addEventListener("beforeunload", e => { if (strokes.length) e.preventDefault(); });
+addEventListener("keydown", e => {
+    if (/^(TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const act = {l: () => use_tool("look"), m: () => use_tool("mark"), h: () => $("shown").click(), r: () => $("reset").click(),
+        1: () => use_detail("high"), 2: () => use_detail("low"), 3: () => use_detail("original")}[e.key.toLowerCase()];
+    if (act) act();
+});
+
+fit();
+(async () => {
+    const all = await (await fetch("/models")).json();
+    models = all.models;
+    marks = all.marks;
+    $("model").append(...models.map(m => new Option(m.name, m.id)));
+    use_model(models.some(m => m.id === location.hash.slice(1)) ? location.hash.slice(1) : models[0].id);
+})();
+</script>
+</body>
+</html>

@@ -660,6 +660,14 @@ static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     }
 }
 
+static void see_through(Rs64GfxFrame *f, Rs64GfxDraw *d) {
+    d->othermode_l &= ~(0xFFFF0000u | ZMODE_DEC | Z_UPD);
+    d->othermode_l |= Z_CMP | FORCE_BL | ZMODE_XLU | GBL_c1(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA) |
+                      GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA);
+    d->geometry_mode |= G_CULL_BACK;
+    f->models[f->model_count - 1].fogged = 0;
+}
+
 static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGroup *group) {
     Rs64GfxDraw *d;
 
@@ -670,7 +678,9 @@ static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGro
     if (group->glows) {
         d->sunlit = 0;
     }
-    if (s->casting && s->draw.sunlit) {
+    if (group->soft) {
+        see_through(f, d);
+    } else if (s->casting && s->draw.sunlit) {
         rs64_gfx_frame_add_model_cast(f, &solid_cast);
     }
 }

@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (196 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (198 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -350,7 +350,9 @@ picture".
 | 192 | Kile II's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from 938 triangles to about 42,000, and only still pictures were looked at, on the desktop. The bunker's light strips stay bright but light nothing around them | Fly level 7 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, buildings too bright or dark beside the ground, or light strips that look pasted on |
 | 193 | Calamari's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 2,300 triangles to 25,300, and only still pictures were looked at, on the desktop. The light does not follow how far a copy is stretched | Fly level 15 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 | 194 | Thyferra's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,900 triangles to 31,000, and only still pictures were looked at, on the desktop | Fly level 14 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
-| 195 | With RADAR at TOP the large objectives read well on the Thor's bottom screen, and the N64's radar, shields and weapon are large enough on its top screen (HUD placement) | On the Thor set Radar, Shields and lives, and Weapon to Top in the drawer, then fly level 7 | Objectives too large or small for the screen, or a top item too small to read in flight |
+| 195 | The new AT-AT, AT-ST and probe droid keep the frame rate, and look right when tripped and in cutscenes (New ships). The owner played with them on the Thor and they look good (2026-12-30); no frame times were noted | The owner's check in `port/thor_app.md`, "new ships", steps 7 and 8 | A joint that comes apart, a piece missing far away, under 60 FPS on level 11 |
+| 196 | The Falcon's engine halo and its low model keep the frame rate (New ships). The halo is 28 see-through layers (14 on low), and the low hull has 11,100 triangles. The owner saw it on the Thor (2026-12-30); no frame times were noted | Fly the Falcon at SHIP DETAIL HIGH and LOW with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS with the Falcon filling the screen |
+| 197 | With RADAR at TOP the large objectives read well on the Thor's bottom screen, and the N64's radar, shields and weapon are large enough on its top screen (HUD placement) | On the Thor set Radar, Shields and lives, and Weapon to Top in the drawer, then fly level 7 | Objectives too large or small for the screen, or a top item too small to read in flight |
 
 ### Tables
 
@@ -432,6 +434,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15 | "Look" | 185, 186, 187, 188, 192, 193, 194 |
 | NEW SHIPS at OFF and ON, on levels 2, 12 and 15, with frame times | "New ships" | 191 |
+| The AT-AT, AT-ST and probe droid on levels 0, 11, 13, 14 and 20, with frame times | "New ships" | 192 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

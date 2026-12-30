@@ -34,14 +34,40 @@ static int start(struct Rs64FilmSpec *spec, const char *text) {
 }
 
 static int camera(struct Rs64FilmSpec *spec, const char *text) {
+    static const char marks[] = {[RS64_FILM_FIXED] = '!', [RS64_FILM_STILL] = '=', [RS64_FILM_RIDE] = '^'};
+    struct Rs64FilmCamera *c = &spec->camera;
+    int end = 0;
+    int i;
+
+    for (i = RS64_FILM_FIXED; i <= RS64_FILM_RIDE; i++) {
+        c->kind = text[0] == marks[i] ? i : c->kind;
+    }
+    text += c->kind != RS64_FILM_ORBIT;
+    spec->moves = 1;
+    if (sscanf(text, "%31s %f %f %f %f %f %d %f%n", c->target, &c->distance[0], &c->turn[0], &c->turn[1], &c->tilt[0],
+               &c->tilt[1], &c->frames, &c->lift, &end) != 8) {
+        return 0;
+    }
+    c->distance[1] = c->distance[0];
+    return text[end] == '\0' && c->distance[0] > 0.0f && c->frames > 0;
+}
+
+static int framing(struct Rs64FilmSpec *spec, const char *text) {
     struct Rs64FilmCamera *c = &spec->camera;
     int end = 0;
 
-    c->fixed = text[0] == '!';
-    spec->moves = 1;
-    return sscanf(text + c->fixed, "%31s %f %f %f %f %f %d %f%n", c->target, &c->distance, &c->turn[0], &c->turn[1],
-                  &c->tilt[0], &c->tilt[1], &c->frames, &c->lift, &end) == 8 &&
-           text[c->fixed + end] == '\0' && c->distance > 0.0f && c->frames > 0;
+    if (sscanf(text, "%f %f %f %f %f %f %f %f %f %f %31s%n", &c->distance[1], &c->roll[0], &c->roll[1], &c->across[0],
+               &c->across[1], &c->above[0], &c->above[1], &c->bank, &c->lag, &c->ahead, c->first, &end) != 11) {
+        return 0;
+    }
+    if (strcmp(c->first, "-") == 0) {
+        c->first[0] = '\0';
+    }
+    return spec->moves && text[end] == '\0' && c->distance[1] > 0.0f && c->lag >= 0.0f;
+}
+
+static int switch_look(struct Rs64FilmSpec *spec, const char *text) {
+    return spec->switch_count < RS64_FILM_SWITCHES && number(text, MOST_FRAMES, &spec->switches[spec->switch_count++]);
 }
 
 static int flag(int *out, const char *text) {
@@ -73,6 +99,15 @@ static int take(struct Rs64FilmSpec *spec, const char *key, const char *value) {
     }
     if (strcmp(key, "camera") == 0) {
         return camera(spec, value);
+    }
+    if (strcmp(key, "framing") == 0) {
+        return framing(spec, value);
+    }
+    if (strcmp(key, "switch") == 0) {
+        return switch_look(spec, value);
+    }
+    if (strcmp(key, "names") == 0) {
+        return flag(&spec->names, value);
     }
     if (strcmp(key, "each") == 0) {
         return flag(&spec->each, value);
