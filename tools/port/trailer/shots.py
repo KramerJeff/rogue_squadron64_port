@@ -13,12 +13,24 @@ SHIPS = {
     'millennium falcon': (5, 2.05), 'tie interceptor': (6, 0.52), 't-16 skyhopper': (7, 1.10),
     'naboo starfighter': (8, 0.44),
 }
-OTHERS = {'tie bomber': ('tie_bomber', 0.72), 'tie fighter': ('tie_fighter', 0.64)}
-MOVES = {
-    'circle': {'turn': (-5, 91), 'tilt': (-22, -12), 'distance': 1.0, 'lift': 0, 'fixed': False},
-    'follow': {'turn': (215, 147), 'tilt': (-10, -5), 'distance': 1.1, 'lift': 0, 'fixed': False},
-    'fly past': {'turn': (172, 172), 'tilt': (-10, -10), 'distance': 1.9, 'lift': 0, 'fixed': True},
+OTHERS = {
+    'tie bomber': ('tie_bomber', 0.72), 'tie fighter': ('tie_fighter', 0.64), 'tie interceptor': ('tie_inter', 0.52),
+    'at-at': ('atat', 3.0), 'at-st': ('atst', 1.0), 'shuttle': ('imp_shuttle', 1.6), 'x-wing': ('wmxwng', 0.58),
+    'y-wing': ('wmywng', 0.64), 'a-wing': ('wmawng', 0.40), 'snowspeeder': ('wmspdr', 0.42),
 }
+MOVES = {
+    'circle': {'turn': (-5, 91), 'tilt': (-22, -12), 'distance': (1.0, 1.0)},
+    'follow': {'turn': (215, 147), 'tilt': (-10, -5), 'distance': (1.1, 1.1)},
+    'fly past': {'kind': '!', 'turn': (172, 172), 'tilt': (-10, -10), 'distance': (1.9, 1.9)},
+    'chase': {'turn': (180, 180), 'tilt': (12, 8), 'distance': (3.2, 3.2), 'across': (0.18, -0.14), 'above': (-0.1, 0.06),
+              'bank': 0.5, 'loose': 14, 'ahead': 1},
+    'beside': {'turn': (95, 80), 'tilt': (4, 2), 'distance': (1.5, 1.5), 'across': (0.12, -0.1), 'bank': 0.3},
+    'close pass': {'kind': '=', 'turn': (90, 90), 'tilt': (-12, -12), 'distance': (0.9, 0.9), 'ahead': 4.5},
+    'ride': {'kind': '^', 'turn': (160, 160), 'tilt': (14, 14), 'distance': (0.8, 0.8), 'ahead': 40},
+}
+FRAMING = {'roll': (0, 0), 'across': (0, 0), 'above': (0, 0), 'bank': 0, 'loose': 0, 'ahead': 0}
+PAIRS = ('turn', 'tilt', 'distance', 'roll', 'across', 'above')
+FLASHES = {'white': 'white', 'fire': '0xFFB040'}
 SETTINGS = {
     'ships': 'look_ships', 'buildings': 'look_buildings', 'sky': 'look_sky', 'water': 'look_water',
     'terrain': 'look_land', 'shadows': 'look_sun', 'glow': 'look_glow', 'shine': 'look_shine',
@@ -32,7 +44,8 @@ WORDS = {'look_ships': ('off', 'on'), 'look_buildings': ('off', 'on'), 'look_sky
 COMPARES = ('wipe', 'reveal', 'side by side')
 TRAILER_KEYS = ('music', 'music start', 'music volume', 'sound volume')
 SHOT_KEYS = ('level', 'demo', 'cutscene', 'ship', 'camera', 'flight', 'skip', 'seconds', 'compare', 'old', 'new',
-             'labels', 'caption', 'before', 'title', 'name', 'card', 'note', 'bottom screen', 'sound', 'crop')
+             'labels', 'caption', 'before', 'title', 'name', 'card', 'note', 'bottom screen', 'sound', 'crop', 'flash',
+             'place', 'switch')
 
 
 class Mistake(Exception):
@@ -53,7 +66,15 @@ class Camera:
     turn: tuple
     tilt: tuple
     lift: float
-    fixed: bool
+    kind: str
+    end_distance: float
+    roll: tuple
+    across: tuple
+    above: tuple
+    bank: float
+    loose: float
+    ahead: float
+    first: str = ''
 
 
 @dataclass
@@ -82,6 +103,9 @@ class Shot:
     bottom: bool = False
     sound: bool = True
     crop: int = 0
+    flash: str = ''
+    place: str = ''
+    switches: tuple = ()
 
 
 @dataclass
@@ -145,6 +169,14 @@ def pair(text):
     return ends[0], ends[-1]
 
 
+def craft(text):
+    name, _, which = text.rpartition(' ')
+    if not which.isdigit():
+        name, which = text, ''
+    target, size = OTHERS[one_of(name, OTHERS, 'craft to film')]
+    return target + (f':{which}' if which else ''), size
+
+
 def camera(text, ship):
     parts = [p.strip() for p in text.split(',')]
     first = parts[0].lower()
@@ -156,14 +188,23 @@ def camera(text, ship):
     target, size = 'player', ship[1]
     if around:
         first = around.group(1)
-        target, size = OTHERS[one_of(around.group(2), OTHERS, 'craft to film')]
-    move = dict(MOVES[one_of(first, MOVES, 'camera move')])
+        target, size = craft(around.group(2))
+    move = {'kind': '', 'lift': 0, 'first': '', **FRAMING, **MOVES[one_of(first, MOVES, 'camera move')]}
     for part in parts[1:]:
         key, _, value = part.partition(' ')
-        key = one_of(key, ('turn', 'tilt', 'distance', 'lift'), 'camera change')
-        move[key] = pair(value) if key in ('turn', 'tilt') else number(value, -100 if key == 'lift' else 0.05, 100)
-    return Camera(target, round(move['distance'] * size, 4), tuple(move['turn']), tuple(move['tilt']), move['lift'],
-                  move['fixed'])
+        key = one_of(key, ('turn', 'tilt', 'distance', 'lift', *FRAMING, 'from'), 'camera change')
+        if key == 'from':
+            move['first'] = craft(value.lower().removeprefix('the '))[0]
+        elif key in PAIRS:
+            move[key] = pair(value)
+        else:
+            move[key] = number(value, 0 if key == 'loose' else -500, 500)
+    if min(move['distance']) < 0.05:
+        raise Mistake('the distance must be at least 0.05')
+    near, far = (round(d * size, 4) for d in move['distance'])
+    return Camera(target, near, tuple(move['turn']), tuple(move['tilt']), move['lift'], move['kind'], far,
+                  tuple(move['roll']), tuple(move['across']), tuple(move['above']), move['bank'], move['loose'],
+                  round(move['ahead'] * size, 4), move['first'])
 
 
 def set_trailer(trailer, key, value):
@@ -211,6 +252,10 @@ def build_shot(name, line, rows):
                 shot.crop = int(number(value, -480, 480))
             elif key == 'compare':
                 shot.compare = one_of(value, COMPARES, 'way to compare')
+            elif key == 'flash':
+                shot.flash = one_of(value, FLASHES, 'flash')
+            elif key == 'switch':
+                shot.switches = tuple(number(part.strip(), 0.1, 120) for part in value.split(','))
             elif key in ('old', 'new'):
                 setattr(shot, key, look(value))
             elif key == 'caption' and value.lower() == 'same':
@@ -239,10 +284,14 @@ def check_shot(shot):
         wrong = 'needs two labels with | between'
     elif shot.cutscene and (shot.flight or shot.camera or shot.demo >= 0):
         wrong = 'is a cutscene, so it cannot have a flight, a camera or a demo'
-    elif shot.demo >= 0 and (shot.flight or shot.camera):
-        wrong = 'is a demo, so it cannot have a flight or a camera'
+    elif shot.demo >= 0 and shot.flight:
+        wrong = 'is a demo, so it cannot have a flight'
     elif shot.bottom and shot.compare:
         wrong = 'cannot compare and show the bottom screen'
+    elif shot.compare and shot.switches:
+        wrong = 'cannot compare and switch'
+    elif shot.switches and max(shot.switches) >= shot.seconds:
+        wrong = 'has a switch after its end'
     if wrong:
         raise Mistake(f'line {shot.line}: shot "{shot.id}" {wrong}')
 

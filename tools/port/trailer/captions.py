@@ -73,6 +73,13 @@ def label(path, text, colour, right):
     shaded(image, path)
 
 
+def place(path, text):
+    image, draw = blank()
+    draw.rectangle((110, 960, 114, 1004), fill=AMBER)
+    write(draw, 134, 956, text, fitted(draw, text, 44, 8, style='SemiBold'), WHITE, 8)
+    shaded(image, path)
+
+
 def before(path, text):
     image, draw = blank()
     centre(draw, 960, text, 58, WHITE, 10, 'Bold')

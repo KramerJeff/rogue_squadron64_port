@@ -65,6 +65,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`terrain_tuner.md`](terrain_tuner.md) | The slider page for tuning each level's ground, and how its settings get into the game |
 | [`building_review.md`](building_review.md) | How to compare a level's new buildings with the originals and make its approval page |
 | [`trailers.md`](trailers.md) | Making trailers of the game from a text file, and saving your own flying for them |
+| [`trailer_design.md`](trailer_design.md) | What makes a good trailer: rules, the study of real trailers, camera lessons, and good moments in the game |
 | [`thor_display_probe.md`](thor_display_probe.md) | What the probe app showed about the Thor's two displays |
 | [`bottom_screen_mockup.png`](bottom_screen_mockup.png), [`.html`](bottom_screen_mockup.html) | The owner-approved mockup the bottom screen's layout was built from |
 

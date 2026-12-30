@@ -57,6 +57,8 @@ def draw_art(shot, folder, shared):
                 make(kind, captions.label, word, colour, right)
         if shot.before:
             make('before', captions.before, shot.before)
+        if shot.place:
+            make('place', captions.place, shot.place)
         if shot.title:
             make('title', captions.title, *both(shot.title))
         if shot.caption:

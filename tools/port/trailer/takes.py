@@ -75,12 +75,16 @@ def game_args(shot):
 
 def film_lines(shot, frames):
     if shot.cutscene:
-        return (f'start milestone level_cutscene {shot.skip:g}',)
+        return (f'start milestone level_cutscene {shot.skip:g}', *(f'switch {round(at * FPS)}' for at in shot.switches))
     lines = [f'start mission {1 + round(shot.skip * GAME_FPS)}']
     if shot.camera:
         c = shot.camera
-        lines.append(f'camera {"!" if c.fixed else ""}{c.target} {c.distance:g} {c.turn[0]:g} {c.turn[1]:g} '
+        lines.append(f'camera {c.kind}{c.target} {c.distance:g} {c.turn[0]:g} {c.turn[1]:g} '
                      f'{c.tilt[0]:g} {c.tilt[1]:g} {frames} {c.lift:g}')
+        framing = (c.end_distance, *c.roll, *c.across, *c.above, c.bank, c.loose, c.ahead)
+        if c.first or framing != (c.distance, *[0] * 9):
+            lines.append(f'framing {" ".join(f"{v:g}" for v in framing)} {c.first or "-"}')
+    lines += [f'switch {round(at * FPS)}' for at in shot.switches]
     return tuple(lines)
 
 
