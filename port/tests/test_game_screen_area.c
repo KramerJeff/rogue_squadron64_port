@@ -55,11 +55,7 @@ static void cutscene(int level, u32 want, const char *name) {
     checkf(got == want, "%s: area %u, want %u", name, (unsigned)got, (unsigned)want);
 }
 
-int rs64_ship_light(int scene, const float *shadow, const float *beam, const float *tint, unsigned int *out) {
-    return 0;
-}
-
-int rs64_building_light(float (*camera)[3], const float *light, unsigned int *out) {
+int rs64_new_models_lit(void) {
     return 0;
 }
 

@@ -664,12 +664,12 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## One light for each level
 
-**Status: approved as the next step (owner, 2026-12-30). The owner has flown the new shadows and ship light on the Thor, and they look and run great.**
+**Status: partly done. Steps 1 to 3 are built (2026-12-30, `port/decisions.md`, "One light for each level"); steps 4 to 6 are left.**
 
 One module works out a level's light once a frame, and everything that needs light reads it. Today each part works it out
 for itself from the same level data, so they drift apart and a change has to be made in several places.
 
-### Where the light is worked out today
+### Where the light was worked out before
 
 | Part | Takes from the level | Its own numbers |
 |---|---|---|
@@ -680,15 +680,15 @@ for itself from the same level data, so they drift apart and a change has to be 
 | New buildings (`new_buildings.c`, `gfx/geometry.c`) | Direction, never lifted; `gWorldLightColor` through the tint | A warm light made for Mos Eisley, a white one for painted models, `usual_light` |
 | Sea (`gles/water.c`) | Nothing | A sun and colours for each look |
 
-Two faults follow from it: when the sun is low or below the horizon, terrain and buildings are lit from different sides, and
-the buildings without painted light have Mos Eisley's warm sun on every level.
+One fault follows from it: when the sun is low or below the horizon, terrain and buildings are lit from different sides. That is so
+on two levels, the Construction Yard (sun below the ground) and Calamari (sun on the horizon).
 
 ### The design
 
 - **`port/src/level_light.c`** holds one struct: the real direction of the sun, the direction to draw with (lifted when low), whether it casts
   shadows, the base light, the sun colour, the level's dimming, and the light on flat ground.
 - **Game code** calls it once in `setupCameraMatrices`. One block of marker words replaces the shade, building light and ship light
-  words. The sun's camera words stay, since shadows need them.
+  words. The sun's camera words stay, with the direction in them, since shadows need both.
 - **Each part keeps its own taste, not its own light.** How much colour a ship takes stays a number of the ships, in one table in the module.
 - **The renderer** reads the struct from the frame, and the shaders get it as one block.
 - **No new setting, and no change at N64:** the words are written only while a part that needs them is on.
@@ -702,14 +702,15 @@ Each step is its own commit, and the game works after each.
 2. **Add the module, with tests first,** and move the shadows and the ships to it. Every picture must stay the same.
 3. **Move terrain and sky to it.** Every picture must stay the same.
 4. **Move the direction of the buildings to it.** This changes levels with a low sun on purpose; show before and after.
-5. **Give buildings the level's colours, one level at a time.** Start with Mos Eisley, whose warm light must not change much. Painted and glowing
-   buildings keep their light, because it is in their pictures. The owner approves each level.
+5. **Give buildings the level's colours.** Only the Mos Eisley set takes a warm light of its own, and it stands on three levels: Mos Eisley, Beggar's
+   Canyon and the AT-ST bonus level. The first two must not change much; the bonus level has a green sun. All other new buildings keep their light,
+   because it is in their pictures. The owner approves each level.
 6. **Sea, only if wanted.** Take its sun direction and colour from the level. Its looks were approved by eye, so this may not be worth it.
 
 ### Cost and risk
 
 - **Thor:** next to nothing, since the same sums are done once. Time it anyway, at the longest draw distance.
-- **Size:** steps 1 to 4 are M. Step 5 is S for each level.
+- **Size:** steps 1 to 4 are M. Step 5 is S.
 - **Main risk:** approved looks change without anyone noticing. Steps 2 and 3 guard against it by allowing no difference; steps 4 and 5 need the
   owner's eye.
 - **Do not repaint models here.** If a building is too bright or dark afterwards, change its own `BRIGHTNESS`, measured in the game.

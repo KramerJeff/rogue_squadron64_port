@@ -29,8 +29,6 @@ typedef struct {
 
 extern const u8 rs64_buildings_file[] __attribute__((visibility("hidden")));
 
-static const float usual_light[3] = {0.4f, 0.8f, 0.45f};
-
 static Loaded loaded[BUILDINGS];
 static u32 loaded_count;
 static Rs64ModelBook book = {rs64_buildings_file, PICTURE_SCALE, 0, {{0}}, 0};
@@ -154,22 +152,6 @@ int rs64_building_words(const void *node, int hide, u32 *out) {
     return building_words(node, hide, out) || rs64_ship_words(node, hide, out);
 }
 
-int rs64_building_light(float (*camera)[3], const float *light, u32 *out) {
-    float seen[RS64_BUILDING_LIGHT_WORDS];
-    float length;
-    int i;
-
-    if (!(rs64_buildings_on() && loaded_count != 0) && !(rs64_ships_on() && rs64_ships_held())) {
-        return 0;
-    }
-    length = light == NULL ? 0.0f : sqrtf(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
-    if (!(length > 0.0f)) {
-        light = usual_light;
-        length = 1.0f;
-    }
-    for (i = 0; i < RS64_BUILDING_LIGHT_WORDS; i++) {
-        seen[i] = -(camera[i][0] * light[0] + camera[i][1] * light[1] + camera[i][2] * light[2]) / length;
-    }
-    memcpy(out, seen, sizeof(seen));
-    return 1;
+int rs64_new_models_lit(void) {
+    return (rs64_buildings_on() && loaded_count != 0) || (rs64_ships_on() && rs64_ships_held());
 }

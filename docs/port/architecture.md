@@ -491,8 +491,8 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. New
-  ships (`TINTED` groups) take the sun and the light all round from the level: `rs64_ship_light` in `new_ships.c` works them out from
-  the level's own colours. In menus the light is white (`RS64_SHIP_AMBIENT`, `RS64_SHIP_SUN`). The ship's brightest colour or the level's
+  ships (`TINTED` groups) take the sun and the light all round from the level: `rs64_light_on` in `level_light.c` works them out from
+  the level's own colours. In menus the light is white (`own_light`). The ship's brightest colour or the level's
   dimming, whichever is darker, scales it. Shaded sides are brighter than the buildings'. `BRIGHTNESS` in `game_pack.py` sets each ship's paint, measured in the game.
 - **Distance:** the same model is drawn at every distance, apart from the walkers' merged pieces.
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
@@ -518,7 +518,7 @@ What went wrong before, so it does not happen again:
   is the one the player sees.
 - **Check dark and bright levels** before calling it done, for instance 3 and 13 (dark) and 16 and 18 (bright), and look at the
   pictures as well as the numbers.
-- **Change paint with the model's own `BRIGHTNESS`**, not the light in `geometry.c`: that light is shared by every model with the same flag.
+- **Change paint with the model's own `BRIGHTNESS`**, not the light in `level_light.c`: that light is shared by every model with the same flag.
 - **Pin it with a test**, like `the_paint_has_the_brightness_measured_in_the_game` in `test_new_ships.c`.
 - **Look at the paint the right way up**, at moving parts, and at the model from close by. Compare every face with the original.
 
