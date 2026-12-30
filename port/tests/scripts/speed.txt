@@ -1,0 +1,2 @@
+wait mission_start
+press CR

@@ -24,7 +24,7 @@ Read from `usage()` and the option loop in `port/src/main.c`. `rs64 --help` prin
 | `--rom <file.z64>` | The ROM. Required |
 | `--save-dir <dir>` | Folder for `eeprom.bin` (the save) and `settings.ini`. The folder must exist. HD packs are also looked for in `<dir>/texture_packs` |
 | `--no-settings` | Do not read or write `settings.ini`; run on defaults. Every test passes it |
-| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s>` for that span. With a screenshot, the picture is the second frame the game sends after that point |
+| `--exit-at <milestone>[#<count>][+<seconds>]` | Exit when the milestone has been reached `count` times (default 1), then `seconds` later if given. With `+<seconds>` it prints `frames: <n> time: <s> retraces: <n>` for that span. With a screenshot, the picture is the second frame the game sends after that point |
 | `--timeout <seconds>` | Dump every thread and exit 4 if the run is still going |
 | `--headless` | Never open a window and use no GL. Cannot be combined with `--window` or `--screenshot` |
 | `--window` | Insist on a window |
@@ -58,7 +58,7 @@ These are compiled out of Android builds.
 | `--cheat <code>` | Enter a cheat code as the passcode screen would. Up to four, 8 characters each |
 | `--complete-mission <mission frame>` | Ask the game to complete the mission at that mission frame |
 | `--pause-at <milestone>[#<count>][+<seconds>]` | Pause the game as the app does when it goes to the background. Needs `--resume-after` |
-| `--resume-after <seconds>` | Resume that long after the pause. Prints `paused` and `resumed` |
+| `--resume-after <seconds>` | Resume that long after the pause. Prints `paused at frame <n>` and `resumed at frame <n>`, counted like `frames:` of `--exit-at` |
 | `--log-dir <dir>` | Send standard error to `<dir>/last_run.log`, keeping the run before as `previous_run.log`. The PERFORMANCE LOG setting writes there too |
 | `--one-screen` | No bottom screen: one window and the N64's HUD. Cannot be combined with `--screenshot-bottom` |
 | `--screenshot-bottom <file.png>` | Write the 1240x1080 bottom screen at exit. Works with `--headless` too |
