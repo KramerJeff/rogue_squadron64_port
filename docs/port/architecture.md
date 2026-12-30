@@ -432,7 +432,8 @@ the four Thyferra buildings (level 14) from new models.
 - **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 122 ETC1 pictures and,
   for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II, Calamari and Thyferra: one). `tools/port/new_buildings/export.py` makes the file from
   the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py` and `thyferra.py` (about 4 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
-  the designs were drawn with both sides lit.
+  the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
+  model without one is black), and `test_new_ships` counts them.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
   file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
