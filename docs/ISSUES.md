@@ -352,7 +352,6 @@ picture".
 | 194 | Thyferra's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,900 triangles to 31,000, and only still pictures were looked at, on the desktop | Fly level 14 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 | 195 | The new AT-AT, AT-ST and probe droid keep the frame rate, and look right when tripped and in cutscenes (New ships). The owner played with them on the Thor and they look good (2026-12-30); no frame times were noted | The owner's check in `port/thor_app.md`, "new ships", steps 7 and 8 | A joint that comes apart, a piece missing far away, under 60 FPS on level 11 |
 | 196 | The Falcon's engine halo and its low model keep the frame rate (New ships). The halo is 28 see-through layers (14 on low), and the low hull has 11,100 triangles. The owner saw it on the Thor (2026-12-30); no frame times were noted | Fly the Falcon at SHIP DETAIL HIGH and LOW with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS with the Falcon filling the screen |
-| 197 | With RADAR at TOP the large objectives read well on the Thor's bottom screen, and the N64's radar, shields and weapon are large enough on its top screen (HUD placement) | On the Thor set Radar, Shields and lives, and Weapon to Top in the drawer, then fly level 7 | Objectives too large or small for the screen, or a top item too small to read in flight |
 
 ### Tables
 
@@ -398,6 +397,7 @@ Kept as a record, because other documents cite the numbers. One line each; the f
 | 155 | The picture growing 5 to 9% when flight takes over from a cutscene is not noticed | No longer applies: since FS4 such a cutscene gets flight's zoom (`port/decisions.md`, "FS4 with FS9") |
 | 178 | On the Thor's Adreno the static model shader compiles, and culling drops the same faces as on the CPU | Confirmed on the Thor 2026-12-24: `test_gles_model` passes (at most 3 pixels of 65,536 differ, by 1 step), and levels 0, 5 and 18 match with the N64, REMASTER, sun and glow looks |
 | 179 | A replacement building can be split by the original's materials, so the original's state and texture commands are enough to draw it | Overtaken 2026-12-24 (New buildings): the first ones needed pictures of their own, so each group names its picture and the renderer sets the state |
+| 197 | With RADAR at TOP the large objectives, and the N64-size radar, shields and weapon on the top screen, read well on the Thor (HUD placement) | Confirmed by the owner on the Thor (2026-12-30): "Looks great" |
 
 ## Port: checks still to run
 

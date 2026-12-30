@@ -605,6 +605,8 @@ The Second screen page has a row for the Radar, for Shields and lives, and for t
 
 To check it: fly level 7, open the drawer and try each row. Then set all three to Top and press RB: the items stay on the top screen while the bottom shows the performance and medal pages.
 
+Result (owner, 2026-12-30): "Looks great".
+
 ### Bottom logo
 
 BOTTOM LOGO on the Second screen page (ON or OFF; `bottom_logo=on|off` in `settings.ini`) is ON by default. OFF leaves the bottom screen black wherever the game's logo would show. It needs no restart, and it is part of the profile. A `settings.ini` from an older build has no such line and means ON.
