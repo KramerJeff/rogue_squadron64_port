@@ -4,7 +4,7 @@
 #include <PR/ultratypes.h>
 
 #define RS64_BOOK_NAME 16
-#define RS64_BOOK_MODELS 128
+#define RS64_BOOK_MODELS 256
 
 struct meshdef1;
 

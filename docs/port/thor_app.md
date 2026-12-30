@@ -577,7 +577,7 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new models; REMASTER uses ON.
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON.
 
 ### Owner check (new ships)
 
@@ -587,6 +587,9 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen and the TIEs with new mode
 4. Note AVG in FRAME TIMES at OFF and at ON on levels 2, 12 and 15, with DRAW DISTANCE at MAX.
 5. In the hangar, look at the pilots through the glass: markings, visor and suit should read like the originals.
 6. Set SHIP DETAIL to LOW and HIGH in flight. The ship changes at once; note AVG at both on level 12.
+7. Probe droids on level 0, AT-ATs on level 11, AT-STs on levels 13 and 14, near and far, at SHIP DETAIL HIGH and LOW: joints stay
+   together while they walk, and the brightness is close to the original's. Trip an AT-AT with the cable and destroy an AT-ST.
+8. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
 
 ### Owner check (water)
 

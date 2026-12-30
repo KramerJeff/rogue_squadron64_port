@@ -351,6 +351,7 @@ picture".
 | 189 | In the settings drawer the smallest text reads well on the Thor, the preview after a change does not disturb a flight, and pausing and resuming that fast makes no sound (Settings drawer and profiles). Seen on the desktop only | The owner's check in `port/thor_app.md`, "Settings drawer and profiles" | text too small; a craft that has moved too far; a click or a stutter at each change |
 | 190 | Remaster keeps the frame rate on every level of the Thor with 4x anti-aliasing, REAL water and the longest draw distance (Settings drawer and profiles). Not measured, by the owner's choice | Frame times while flying at Remaster, above all levels 2, 3, 4 and 15 | a flight below 60 |
 | 191 | The new ships look right in flight and keep the frame rate at the longest draw distance (New ships). Still pictures were looked at, on the desktop and the Thor, but no TIE from close by, and four levels timed from the command line (`port/decisions.md`, "New ships") | The owner's check in `port/thor_app.md`, "new ships" | Under 60 FPS in a fight, a part that floats or does not turn, a ship too bright or dark, shimmer far away |
+| 192 | The new AT-AT, AT-ST and probe droid look right while they walk, fall and explode, and keep the frame rate (New ships). Still pictures were looked at on the desktop only, near and far; not a tripped AT-AT, a cutscene or the Thor | The owner's check in `port/thor_app.md`, "new ships", steps 7 and 8 | A joint that comes apart, a piece missing far away, under 60 FPS on level 11 |
 
 ### Tables
 
@@ -431,6 +432,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
 | NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10 and Gerrard V in level 4 | "Look" | 185, 186, 187, 188 |
 | NEW SHIPS at OFF and ON, on levels 2, 12 and 15, with frame times | "New ships" | 191 |
+| The AT-AT, AT-ST and probe droid on levels 0, 11, 13, 14 and 20, with frame times | "New ships" | 192 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |

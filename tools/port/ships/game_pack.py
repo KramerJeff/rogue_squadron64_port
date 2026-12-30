@@ -35,10 +35,19 @@ MODELS = {
     "falcon.low_all": ("falcon", ("part1", "part2")), "falcon.high_all": ("falcon", ("part3", "part4")),
     "t16.body": ("t16", ("body",)),
     "naboo.body": ("koelsch", ("body",)), "naboo.flap_r": ("koelsch", ("part_1",)), "naboo.flap_l": ("koelsch", ("part_2",)),
+    "probe_droid": ("probedroid", ("droid",)),
+    "atat.body": ("atat", ("body",)), "atat.body_far": ("atat", ("body", "link_fr", "link_rl", "link_fl", "link_rr")),
+    "atat.head": ("atat", ("head",)), "atat.neck": ("atat", ("neck",)),
+    **{f"atat.{part}_{leg}": ("atat", (f"{part}_{leg}",)) for leg in ("fr", "rl", "fl", "rr") for part in ("link", "upper", "lower", "foot")},
+    "atst.hip_far": ("atst", ("hip", "bar", "neck")), "atst.head_mid": ("atst", ("head", "visor_l", "visor_r")),
+    "atst.head_far": ("atst", ("head", "visor_l", "visor_r", "chin", "blaster", "launcher")),
+    **{f"atst.{part}": ("atst", (part,)) for part in ("hip", "neck", "head", "visor_l", "visor_r", "chin", "blaster", "launcher", "bar")},
+    **{f"atst.{part}_{leg}": ("atst", (f"{part}_{leg}",)) for leg in ("r", "l") for part in ("pod", "thigh", "shin", "ankle", "heel", "foot")},
+    "atst.hock_r": ("atst", ("ankle_r", "heel_r")), "atst.hock_l": ("atst", ("ankle_l", "heel_l")),
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
 BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.88, "snowspeeder": 0.86, "falcon": 0.79, "tiefighter": 0.92, "tiebomber": 0.77,
-              "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84}
+              "tieinter": 0.64, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.52, "atat": 0.77, "atst": 0.66}
 LOWER = {"low": "l"}
 TILTS = {
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
@@ -168,6 +177,14 @@ def untilted(name, places, ways):
     return (places - there) @ turn + here, ways @ turn
 
 
+def beside(parts, first, part, places, ways):
+    if part == first or "pose" not in parts[part]:
+        return places, ways
+    base, pose = (np.vstack([parts[p]["pose"], (0, 0, 0, 1)]) for p in (first, part))
+    turn = np.linalg.inv(base) @ pose
+    return places @ turn[:3, :3].T + turn[:3, 3], ways @ turn[:3, :3].T
+
+
 def packed(places, ways, sheets, colours, steps):
     out = np.zeros(len(places), VERTEX)
     out["place"] = np.rint(places * steps)
@@ -209,7 +226,7 @@ def shaped(name, parts, arrays, atlas):
         for part in wanted:
             rows = arrays[part]
             keep, sheets, colours = corners(part, parts[part], rows, arrays[part + "_open"], atlas, BRIGHTNESS[name])
-            found.append((rows["place"][keep], rows["way"][keep][:, :3].astype(float), sheets, colours))
+            found.append((*beside(parts, wanted[0], part, rows["place"][keep], rows["way"][keep][:, :3].astype(float)), sheets, colours))
         places, ways, sheets, colours = (np.concatenate(v) for v in zip(*found))
         places, ways = untilted(model, in_game(places), in_game(ways))
         steps = steps_for(places)

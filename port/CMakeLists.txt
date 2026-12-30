@@ -777,6 +777,8 @@ if(NOT ANDROID)
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=12 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_ships_lava SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=13 -DKIND=buildings -DSETTING=look_ships)
+    rs64_add_rom_test(look_ships_walkers SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=20 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_buildings SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=16 -DKIND=buildings)
     rs64_add_rom_test(look_buildings_night SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"

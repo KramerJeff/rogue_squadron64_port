@@ -1079,6 +1079,11 @@ A ruling marked "deferred" below was open when written; what is still open today
   page, and the game's light dimmed it again. Ships now have a light of their own with brighter shaded sides, and `BRIGHTNESS` is measured in
   the game: about 10% above the original's average over eight views, more for the T-16. The buildings keep their light - cost if wrong:
   `BRIGHTNESS` in `game_pack.py`, `SHIP_AMBIENT` and `SHIP_SUN` in `geometry.c`
+- **Imperial walkers and probe droid (owner, 2026-12-29):** the AT-AT, AT-ST and probe droid join NEW SHIPS, each with a HIGH and a LOW model
+- **The probe droid keeps the game's shape where the film model differs in size:** two tall antennas and one long leg - why: the glow and
+  the hits belong to the original's shape - cost if wrong: `MASTS` and the legs in `probedroid.py`
+- **The AT-AT's guns are part of its head,** and the original's gun joints 6 and 7 are hidden - cost if wrong: two rows in `walkers`
+- **A destroyed AT-ST shows the original's wreck** - why: the wreck has its own moving pieces - cost if wrong: one more model
 - **Full detail first (owner, 2026-12-28: "we can cut details in a future pass if needed"):** each ship is drawn whole at every distance, 18,000 to 40,000 triangles, and the speed is measured on the Thor - cost if wrong: simpler models for the wingmen and TIEs far away
 - **Paint at about half size,** 2048x2048 for each ship - why: 27 MB of pictures and one draw a part, against 107 MB at full size - cost if wrong: `SIDE` in `game_pack.py`
 - **Darker crevices are worked out in Blender** and kept in the corner colours - why: the game has one light and no soft shadows - cost if wrong: `CREVICE` in `game_pack.py`

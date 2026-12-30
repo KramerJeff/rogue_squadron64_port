@@ -1,5 +1,4 @@
 import importlib
-import json
 import math
 import sys
 from pathlib import Path
@@ -13,6 +12,8 @@ from mathutils import Vector
 
 LEVELS = {"low": (0.2, 0.016)}
 OWN = {"falcon": (0.2, 0.034), "tiebomber": (0.3, 0.03)}
+SIMPLE = {"probedroid": 0.34, "atat": 0.42, "atst": 0.41}
+ALWAYS, PART = ("lens",), 0.33
 KEEP = {
     "snowspeeder": [(("edge", "rib"), -1.3, 1.3, 1), (("cannon",), -7.0, 11.1, 0.5), (("edge",), 8.9, 10.7, 0.5)],
     "ywing": [(("vectral", "vane"), -23.1, -19.9, 1), (("nozzle", "nozzle_fin"), -12.5, -9.0, 1), (("ember", "metal"), -11.7, -11.0, 0.7), (("works_side",), -8.7, -7.2, 0.8)],
@@ -136,32 +137,63 @@ def lower(things, level, ship=None):
     bpy.context.view_layer.update()
 
 
-def save(ship, level, things):
-    import compare_export
-    import compare_page
-    import game_export
-    import game_pack
-    parts, arrays = {}, {}
-    for name, thing in things.items():
-        info, rows = compare_export.gathered([thing], compare_page.ROOT)
-        arrays[name], arrays[name + "_open"] = rows, game_export.openness(rows, things.values())
-        parts[name] = dict(materials=info["materials"], groups=info["groups"])
-    np.savez(game_pack.PARTS / f"{ship}_{level}.npz", **arrays)
-    (game_pack.PARTS / f"{ship}_{level}.json").write_text(json.dumps(parts))
-    print("saved", ship, level, {name: len(arrays[name]) // 3 for name in parts}, flush=True)
+def trimmed(things, most):
+    meshes, found = [], []
+    for thing in things:
+        mesh = bmesh.new()
+        mesh.from_mesh(thing.data)
+        meshes.append(mesh)
+        names, here = [m.name for m in thing.data.materials], []
+        for corners in islands(mesh):
+            faces = {f for v in corners for f in v.link_faces}
+            count = sum(len(f.verts) - 2 for f in faces)
+            here.append([size_of(corners) ** 3 / max(count, 1), count, mesh, corners, any(names[f.material_index] in ALWAYS for f in faces)])
+        here.sort(key=lambda island: -island[0])
+        floor = sum(island[1] for island in here) * PART
+        for island in here:
+            island[4] = island[4] or floor > 0
+            floor -= island[1]
+        found += here
+    left, limit = most - sum(count for _, count, _, _, stays in found if stays), 0
+    for worth, count, _, _, stays in sorted(found, key=lambda island: -island[0]):
+        left -= 0 if stays else count
+        if left < 0:
+            limit = worth * 1.001
+            break
+    for thing, mesh in zip(things, meshes):
+        gone = [v for worth, _, owner, corners, stays in found if owner is mesh and worth <= limit and not stays for v in corners]
+        bmesh.ops.delete(mesh, geom=gone, context="VERTS")
+        mesh.to_mesh(thing.data)
+        mesh.free()
+    bpy.context.view_layer.update()
+
+
+def simple(model, ship, folder):
+    import kit
+    whole = sum(shape.triangles() for shape in model.shapes().values())
+    kit.SIMPLE = True
+    things = model.assemble(folder)
+    kit.SIMPLE = False
+    trimmed(list(things.values()), whole * SIMPLE[ship])
+    return things
 
 
 def made(ship, level):
     import compare_page
+    import game_export
     import studio
     studio.clear()
-    things = importlib.import_module(ship).assemble(compare_page.ROOT / "build/ships/paint" / ship)
+    model = importlib.import_module(ship)
+    folder = compare_page.ROOT / "build/ships/paint" / ship
+    if ship in SIMPLE:
+        things = simple(model, ship, folder)
+        game_export.save(f"{ship}_{level}", model, things)
+        return things
+    things = model.assemble(folder)
     turns = {name: thing.rotation_euler.copy() for name, thing in things.items()}
-    for thing in things.values():
-        thing.rotation_euler = (0, 0, 0)
-    bpy.context.view_layer.update()
+    game_export.level(model, things)
     lower(things.values(), level, ship)
-    save(ship, level, things)
+    game_export.save(f"{ship}_{level}", model, things)
     for name, thing in things.items():
         thing.rotation_euler = turns[name]
     return things

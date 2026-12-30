@@ -48,6 +48,16 @@ class Pack(unittest.TestCase):
         self.assertTrue(np.allclose(back, flat) and np.allclose(ways, [[0, -1, 0]]))
         self.assertTrue(np.allclose(pack.untilted("speeder.body", ship, ship)[0], ship))
 
+    def test_a_merged_part_moves_to_the_joint_of_the_first(self):
+        hip = [[1, 0, 0, 5], [0, 1, 0, 0], [0, 0, 1, 10]]
+        knee = [[0, -1, 0, 5], [1, 0, 0, 0], [0, 0, 1, 4]]
+        parts = {"hip": dict(pose=hip), "knee": dict(pose=knee), "wing": {}}
+        places, ways = pack.beside(parts, "hip", "knee", np.array([[1.0, 0, 0]]), np.array([[1.0, 0, 0]]))
+        np.testing.assert_allclose(places, [[0, 1, -6]], atol=1e-9)
+        np.testing.assert_allclose(ways, [[0, 1, 0]], atol=1e-9)
+        same = pack.beside(parts, "wing", "wing", places, ways)
+        np.testing.assert_allclose(same[0], places)
+
     def test_glass_is_left_out_and_crevices_are_darker(self):
         rows = np.zeros(9, compare_page.ROW)
         rows["way"][:, 2] = 127

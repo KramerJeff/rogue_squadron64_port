@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 import compare_export
@@ -17,6 +17,8 @@ import studio
 
 RAYS = 24
 REACH = 0.12
+INWARD = 0.3
+ALIKE = 0.95
 
 
 def tree_of(things):
@@ -26,6 +28,46 @@ def tree_of(things):
         places.extend(thing.matrix_world @ v.co for v in thing.data.vertices)
         faces.extend([start + i for i in t.vertices] for t in thing.data.loop_triangles)
     return BVHTree.FromPolygons(places, faces)
+
+
+def large_faces(rows):
+    corners = rows["place"].reshape(-1, 3, 3)
+    reach = float(np.ptp(rows["place"], axis=0).max()) * REACH
+    return np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) > reach
+
+
+def even(rows, seen):
+    corners, large = rows["place"].reshape(-1, 3, 3).astype(float), large_faces(rows)
+    out = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    size = np.linalg.norm(out, axis=1)
+    out /= np.maximum(size, 1e-9)[:, None]
+    group, edges = list(range(len(corners))), {}
+
+    def first(face):
+        while group[face] != face:
+            face = group[face]
+        return face
+
+    for face in np.flatnonzero(large):
+        spots = [tuple(spot) for spot in np.rint(corners[face] * 1000).astype(int)]
+        for edge in zip(spots, spots[1:] + spots[:1]):
+            for other in edges.setdefault(tuple(sorted(edge)), []):
+                if out[face] @ out[other] > ALIKE:
+                    group[first(face)] = first(other)
+            edges[tuple(sorted(edge))].append(face)
+    group = np.array([first(face) for face in range(len(corners))])
+    faces, weight = seen.reshape(-1, 3).copy(), size * large
+    mean = np.bincount(group, faces.mean(1) * weight) / np.maximum(np.bincount(group, weight), 1e-9)
+    faces[large] = mean[group[large]][:, None]
+    return faces.reshape(-1)
+
+
+def inside_large(rows):
+    out = rows.copy()
+    corners, large = rows["place"].reshape(-1, 3, 3), large_faces(rows)
+    moved = corners + (corners.mean(1, keepdims=True) - corners) * INWARD * large[:, None, None]
+    out["place"] = moved.reshape(-1, 3)
+    return out
 
 
 def openness(rows, things):
@@ -50,24 +92,56 @@ def openness(rows, things):
     return seen[order.reshape(-1)]
 
 
+def posed(rows, pose):
+    out, turn = rows.copy(), np.array(pose)
+    out["place"] = rows["place"] @ turn[:3, :3].T + turn[:3, 3]
+    ways = rows["way"][:, :3] @ turn[:3, :3].T
+    out["way"][:, :3] = np.rint(ways / np.maximum(np.linalg.norm(ways, axis=1), 1e-6)[:, None] * 127)
+    return out
+
+
+def gathered_parts(things, walks):
+    parts, arrays = {}, {}
+    for name, thing in things.items():
+        pose = thing.matrix_world.copy()
+        if walks:
+            thing.matrix_world = Matrix()
+        info, rows = compare_export.gathered([thing], compare_page.ROOT)
+        thing.matrix_world = pose
+        parts[name] = dict(materials=info["materials"], groups=info["groups"])
+        if walks:
+            parts[name]["pose"] = [list(row) for row in pose[:3]]
+        arrays[name] = rows
+        if walks:
+            here = posed(rows, pose)
+            arrays[name + "_open"] = even(here, openness(inside_large(here), things.values()))
+        else:
+            arrays[name + "_open"] = openness(rows, things.values())
+    return parts, arrays
+
+
+def level(model, things):
+    if not hasattr(model, "NODES"):
+        for thing in things.values():
+            thing.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+
+
+def save(name, model, things):
+    game_pack.PARTS.mkdir(parents=True, exist_ok=True)
+    parts, arrays = gathered_parts(things, hasattr(model, "NODES"))
+    np.savez(game_pack.PARTS / f"{name}.npz", **arrays)
+    (game_pack.PARTS / f"{name}.json").write_text(json.dumps(parts))
+    print("saved", name, {part: len(arrays[part]) // 3 for part in parts}, flush=True)
+
+
 def main():
-    out = game_pack.PARTS
-    out.mkdir(parents=True, exist_ok=True)
     for ship in sys.argv[sys.argv.index("--") + 1:] or compare_page.SHIPS:
         model = importlib.import_module(ship)
         studio.clear()
         things = model.assemble(compare_page.ROOT / "build/ships/paint" / ship)
-        for thing in things.values():
-            thing.rotation_euler = (0, 0, 0)
-        bpy.context.view_layer.update()
-        parts, arrays = {}, {}
-        for name, thing in things.items():
-            info, rows = compare_export.gathered([thing], compare_page.ROOT)
-            arrays[name], arrays[name + "_open"] = rows, openness(rows, things.values())
-            parts[name] = dict(materials=info["materials"], groups=info["groups"])
-        np.savez(out / f"{ship}.npz", **arrays)
-        (out / f"{ship}.json").write_text(json.dumps(parts))
-        print("saved", ship, {name: len(arrays[name]) // 3 for name in parts})
+        level(model, things)
+        save(ship, model, things)
 
 
 if __name__ == "__main__":
