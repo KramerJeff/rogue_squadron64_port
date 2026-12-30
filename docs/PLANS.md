@@ -664,7 +664,7 @@ same on all three; only the texture memory cap changes with RAM.
 
 ## One light for each level
 
-**Status: approved as the next step (owner, 2026-12-30), once the owner has judged the new shadows and the ship light in flight.**
+**Status: approved as the next step (owner, 2026-12-30). The owner has flown the new shadows and ship light on the Thor, and they look and run great.**
 
 One module works out a level's light once a frame, and everything that needs light reads it. Today each part works it out
 for itself from the same level data, so they drift apart and a change has to be made in several places.
