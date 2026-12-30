@@ -1221,3 +1221,5 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Each part keeps its own taste** (`own_light`, and the numbers at the top of the file): how much colour a ship takes is not a fact about the level
 - **New buildings and ships are lit from the same side as the hills:** on the two levels with the sun below or on the horizon they take the lifted sun of the
   terrain - why: on the Construction Yard the sun is 56 degrees below the ground, so models there were brightest from underneath. Changes levels 6 and 15 only
+- **New buildings keep their own light colours (owner, 2026-12-30):** the level's sun colour was tried on the Mos Eisley set, the only one that is not painted or
+  glowing - why: Mos Eisley hardly changed, Beggar's Canyon turned yellow and the AT-ST bonus level's buildings turned bright green, while the originals there are beige
