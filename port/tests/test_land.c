@@ -177,6 +177,18 @@ TEST(the_trench_run_keeps_its_light) {
     check(!rs64_land_shade(east, &land), "its walls cast nothing");
 }
 
+TEST(kile_ii_keeps_some_sun_in_the_shade) {
+    static const float east[3] = {0.7071f, -0.7071f, 0};
+
+    ridge();
+    shade(east);
+    check(land.strength == 1.0f, "other levels are shaded fully");
+    free(land.texels);
+    rs64_land_load(7, map, tiles, 4, 3, 16.0f, 1.0f, 10.0f, -4.0f);
+    check(rs64_land_shade(east, &land), "its canyon still has shade");
+    checkf(land.strength > 0.0f && land.strength < 0.6f, "but keeps its orange light: %f", land.strength);
+}
+
 TEST(a_slanting_sun_shades_along_its_way) {
     static const float slant[3] = {0.5f, -0.5f, 0.5f};
 

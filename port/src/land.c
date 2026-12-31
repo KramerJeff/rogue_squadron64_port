@@ -203,6 +203,8 @@ int rs64_land_map(Rs64LandMap *out) {
 }
 
 #define TRENCH_RUN 17
+#define KILE_II 7
+#define KILE_II_SHADE 0.25f
 #define SHADE_STEP 0.25f
 #define SHADE_FLOOR 1.0f
 #define SHADE_SOFT 0.06f
@@ -298,6 +300,7 @@ int rs64_land_shade(const float towards[3], Rs64LandMap *out) {
             spline_line(spare + i, ground + i, rows, out->width, out->width, 0);
         }
         shades(ground, out->texels, out->width, out->height, towards);
+        out->strength = loaded == KILE_II ? KILE_II_SHADE : 1.0f;
     } else {
         free(out->texels);
         out->texels = NULL;

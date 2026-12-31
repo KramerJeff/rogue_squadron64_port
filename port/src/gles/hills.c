@@ -13,6 +13,7 @@ static GLuint sampler;
 static u32 generation;
 static float made_for[3];
 static float place[4];
+static float strength;
 
 static int is_made(const float towards[3]) {
     return texture != 0 && generation == rs64_land_generation() && fabsf(made_for[0] - towards[0]) < 0.001f &&
@@ -41,6 +42,7 @@ static int make(const float towards[3]) {
     place[1] = m.z;
     place[2] = 1.0f / (float)m.width;
     place[3] = 1.0f / (float)m.height;
+    strength = m.strength;
     memcpy(made_for, towards, sizeof(made_for));
     generation = m.generation;
     return 1;
@@ -61,7 +63,7 @@ int rs64_gles_hills_begin(const float towards[3]) {
 
 void rs64_gles_hills_constants(Rs64SunConstants *k) {
     memcpy(k->land, place, sizeof(place));
-    k->dim[3] = 1.0f;
+    k->dim[3] = strength;
 }
 
 void rs64_gles_hills_unbind(void) {

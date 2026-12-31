@@ -10,6 +10,7 @@ typedef struct {
     int width, height;
     float x, z;
     int level;
+    float strength;
     float *texels;
 } Rs64LandMap;
 

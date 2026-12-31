@@ -195,7 +195,7 @@ TEST(a_shadow_is_never_black) {
     checkf(abs(least - 50) < 4, "a quarter of the light stays: %d", least);
 }
 
-static void ridge(float height) {
+static void ridge_on(int level, float height) {
     static u8 tiles[60];
     static const u16 map[16] = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0};
     int i;
@@ -203,7 +203,11 @@ static void ridge(float height) {
     for (i = 0; i < 25; i++) {
         tiles[35 + i] = (u8)(s8)(i % 5 % 4 == 0 ? 0 : -height * 16);
     }
-    rs64_land_load(0, map, tiles, 4, 4, 16.0f, 0.9f, -4.0f, -4.0f);
+    rs64_land_load(level, map, tiles, 4, 4, 16.0f, 0.9f, -4.0f, -4.0f);
+}
+
+static void ridge(float height) {
+    ridge_on(0, height);
 }
 
 TEST(a_hill_shades_the_ground_and_what_stands_there) {
@@ -226,6 +230,19 @@ TEST(a_hill_shades_the_ground_and_what_stands_there) {
     rs64_gles_set_hills(0);
     render(pixels);
     check(memcmp(plain, pixels, sizeof(plain)) == 0, "OFF is the same picture");
+}
+
+TEST(kile_ii_is_shaded_less) {
+    int red;
+
+    ridge_on(7, 1.5f);
+    scene();
+    frame.cast_count = 0;
+    rs64_gles_set_hills(1);
+    render(pixels);
+    rs64_gles_set_hills(0);
+    red = at(pixels, -0.125f, 0.6f)[0];
+    checkf(red > 140 && red < 190, "between the shade and the sun: %d", red);
 }
 
 TEST(a_lamp_shines_into_a_shadow) {

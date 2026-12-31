@@ -1252,6 +1252,8 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Worked out once a level, not drawn every frame** - why: the ground and the sun never move, so each pixel needs one read, and hills far away cast too
 - **As dark as the level's own light**, like every other shadow. The ground's own angle comes from the height grid, not from the drawn triangles - why: flat
   triangles that face away kept their sunlight and left red streaks on Kile II's canyon floor
+- **Kile II has a quarter of the shade (owner, 2026-12-31: "Bring back the orange light"):** ground, ships and buildings there lose a quarter of the sun a hill would hide - why: at full strength
+  nearly the whole canyon was in shade and lost the orange ridges that the N64 has too. Picked by eye from 0.25, 0.4, 0.55 and 1 - cost if wrong: `KILE_II_SHADE` in `port/src/land.c`
 - **The Trench Run is left out** - why: its walls put the whole floor in shade and hid the shadows of its blocks, a look the owner had approved
 - **Levels with the sun on or below the horizon** (Construction Yard, Calamari) have none, as with all sun shadows
 

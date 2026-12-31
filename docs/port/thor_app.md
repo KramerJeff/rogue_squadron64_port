@@ -590,7 +590,7 @@ HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMAS
 
 ### Owner check (hill shadows)
 
-1. Fly Kile II (level 7) through the canyon and up out of it: the floor is in shade, and your ship darkens as it goes in and brightens as it comes out.
+1. Fly Kile II (level 7) through the canyon and up out of it: the ridges are orange as on the N64, and the canyon is only a little darker at ON than at OFF.
 2. Look at Barkhesh (level 1), Thyferra (level 14) and Beggar's Canyon (level 16) at OFF and ON.
 3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether a level starts more slowly.
 

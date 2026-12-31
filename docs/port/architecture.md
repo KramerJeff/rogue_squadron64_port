@@ -582,7 +582,8 @@ HILL SHADOWS on the LOOK page (`look_hills`) works with SUN SHADOWS at any setti
 `rs64_land_shade` (`port/src/land.c`) walks once over the level's height grid, away from the sun, and notes four things for every quarter unit: how deep the ground is in
 shade, how high the shade reaches, how soft its edge is (softer further from the hill) and how far the ground faces the sun. `gles/hills.c` keeps them in one
 texture, made again when the level or its sun changes. `hill_shade` in `gles/sun.c` reads it once a pixel: the ground by depth, ships and buildings by their
-height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped.
+height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped. `strength` in
+`Rs64LandMap` says how much of the shade a level takes: all of it, or a quarter on Kile II.
 
 ### Film trench
 
