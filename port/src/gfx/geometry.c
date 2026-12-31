@@ -832,13 +832,12 @@ static float between(const float *values, int stride, float x, float z) {
 
 static void round_ground(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64GfxGround *g, const float place[3], float size,
                          float texels, const float moved[25], const float colours[25][4]) {
-    static float heights[(RS64_GROUND_SEGMENTS + 1) * (RS64_GROUND_SEGMENTS + 1)];
+    const float *heights = rs64_gfx_ground_heights(g);
     int count = g->segments + 1;
     int i;
     int j;
     int k;
 
-    rs64_gfx_ground_shape(g->around, g->round, g->segments, g->edge, heights);
     for (j = 0; j < count; j++) {
         for (i = 0; i < count; i++) {
             GridVertex *v = &grid_vertices[j * count + i];

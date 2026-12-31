@@ -96,6 +96,9 @@ static u32 addr_tag_live;
 static u32 addr_tag_clears;
 static u32 addr_tag_used;
 static TmemTag tmem_tags[TMEM_WORDS];
+static u8 maybe_tagged[TMEM_WORDS];
+static u32 tag_clears;
+static u32 byte_writes;
 static char pending_asset_key[128];
 static Rs64GfxPicturePart pending_part;
 static int tags_on;
@@ -427,15 +430,23 @@ static const AddrTag *read_addr_tag(u32 rdram_addr, AddrTag *copy) {
 }
 
 static void clear_tmem_words(u32 start_word, u32 word_count) {
-    u32 i;
+    u32 end = start_word + word_count < TMEM_WORDS ? start_word + word_count : TMEM_WORDS;
+    u32 at = start_word;
+
     if (!tags_on) {
         return;
     }
-    for (i = 0; i < word_count && start_word + i < TMEM_WORDS; i++) {
-        u32 idx = start_word + i;
-        tmem_tags[idx].width = 0;
-        tmem_tags[idx].height = 0;
-        tmem_tags[idx].key[0] = '\0';
+    while (at < end) {
+        const u8 *found = memchr(&maybe_tagged[at], 1, end - at);
+        if (found == NULL) {
+            return;
+        }
+        at = (u32)(found - maybe_tagged);
+        tag_clears++;
+        tmem_tags[at].width = 0;
+        tmem_tags[at].height = 0;
+        tmem_tags[at].key[0] = '\0';
+        maybe_tagged[at++] = 0;
     }
 }
 
@@ -445,6 +456,7 @@ static void set_tmem_slot_tag(u16 tmem_word, const AddrTag *at) {
         return;
     }
     if (at != NULL && at->key[0] != '\0') {
+        maybe_tagged[idx] = 1;
         tmem_tags[idx].width = at->width;
         tmem_tags[idx].height = at->height;
         tmem_tags[idx].hd_id = at->hd_id;
@@ -536,6 +548,14 @@ void rs64_gfx_texture_epoch_bump(void) {
     if (epoch == 0) {
         epoch = 1;
     }
+}
+
+u32 rs64_gfx_tmem_byte_writes(void) {
+    return byte_writes;
+}
+
+u32 rs64_gfx_tmem_tag_clears(void) {
+    return tag_clears;
 }
 
 u32 rs64_gfx_tmem_load_gen(void) {
@@ -766,6 +786,7 @@ static void mark_words(u32 first, u32 n) {
 
 static void put(u32 offset, u8 value) {
     if (offset < TMEM_SIZE) {
+        byte_writes++;
         tmem.bytes[offset] = value;
         mark(offset / 8, (u8)(1u << (offset % 8)));
     }
@@ -792,6 +813,45 @@ static void put_texel(u32 base, u32 byte, int siz, const u8 *src, int odd) {
         at ^= 4;
     }
     put(at, src[0]);
+}
+
+static void put_word(u32 at, const u8 *src, int odd) {
+    memcpy(&tmem.bytes[at + (odd ? 4 : 0)], src, 4);
+    memcpy(&tmem.bytes[at + (odd ? 0 : 4)], src + 4, 4);
+}
+
+static void put_split_word(u32 at, const u8 *src, int odd) {
+    u8 low[8];
+    u8 high[8];
+    int k;
+
+    for (k = 0; k < 4; k++) {
+        memcpy(&low[k * 2], &src[k * 4], 2);
+        memcpy(&high[k * 2], &src[k * 4 + 2], 2);
+    }
+    put_word(at, low, odd);
+    put_word(TMEM_HALF + at, high, odd);
+}
+
+static u32 put_row_words(u32 at, const u8 *src, u32 size, int siz, int odd) {
+    int split = siz == G_IM_SIZ_32b;
+    u32 bytes = split ? 16 : 8;
+    u32 room = ((split ? TMEM_HALF : TMEM_SIZE) - at) / 8;
+    u32 words = size / bytes < room ? size / bytes : room;
+    u32 i;
+
+    if (split) {
+        for (i = 0; i < words; i++) {
+            put_split_word(at + i * 8, src + i * 16, odd);
+        }
+        mark_words((TMEM_HALF + at) / 8, words);
+    } else {
+        for (i = 0; i < words; i++) {
+            put_word(at + i * 8, src + i * 8, odd);
+        }
+    }
+    mark_words(at / 8, words);
+    return words * bytes;
 }
 
 static u32 texel_bytes(int siz) {
@@ -827,11 +887,15 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
         base &= TMEM_HALF - 1;
     }
     i = 0;
-    if (timg_siz != G_IM_SIZ_32b && (base & 7) == 0) {
-        for (; i + 8 <= size && base + i + 8 <= TMEM_SIZE; i += 8) {
-            int odd = dxt != 0 && (((i / 8) * dxt) >> 11) & 1;
-            memcpy(&tmem.bytes[base + i + (odd ? 4 : 0)], src + i, 4);
-            memcpy(&tmem.bytes[base + i + (odd ? 0 : 4)], src + i + 4, 4);
+    if (timg_siz == G_IM_SIZ_32b) {
+        for (; i + 16 <= size; i += 16) {
+            put_split_word(base + i / 2, src + i, (((i / 16) * dxt) >> 11) & 1);
+        }
+        mark_words(base / 8, i / 16);
+        mark_words((TMEM_HALF + base) / 8, i / 16);
+    } else {
+        for (; i + 8 <= size; i += 8) {
+            put_word(base + i, src + i, (((i / 8) * dxt) >> 11) & 1);
         }
         mark_words(base / 8, i / 8);
     }
@@ -891,7 +955,8 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
             return;
         }
         source_feed(src, row_bytes);
-        for (i = 0; i < row_bytes; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
+        i = put_row_words(row_base, src, row_bytes, timg_siz, r & 1);
+        for (; i < row_bytes; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
             put_texel(row_base, i, timg_siz, src + i, r & 1);
         }
         if (timg_siz == G_IM_SIZ_32b) {
