@@ -47,7 +47,7 @@ def resize(built, original):
 
 def model(name, new, scene=None):
     original = work["level"].building(name)
-    if not new:
+    if not new or name not in work["designs"]:
         scene = scene or pictures.Scene()
         pictures.add_original(scene, original)
         return scene

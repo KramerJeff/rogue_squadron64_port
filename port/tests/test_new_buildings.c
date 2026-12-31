@@ -9,7 +9,7 @@
 
 #include "rs64_test.h"
 
-#define NAMES 64
+#define NAMES 65
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
@@ -19,6 +19,7 @@
 #define CALAMARI 55
 #define THYFERRA 60
 #define TANK 63
+#define PALACE 64
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 5
 #define DIM 160
@@ -35,7 +36,7 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
                                          "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi",
                                          "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05",
-                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi"};
+                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi", "b_jab_hi"};
 
 static struct object_entry objects[NAMES + 1];
 static struct meshdef1_prelude preludes[NAMES + 1];
@@ -375,14 +376,14 @@ TEST(the_porthole_tower_has_a_dark_side) {
 }
 
 TEST(thyferra_buildings_fill_the_space_of_the_originals) {
-    static const float sizes[NAMES - THYFERRA][3] = {{7.7f, 4.73f, 6.67f}, {12.84f, 10.4f, 12.84f}, {9.2f, 4.8f, 13.2f}, {6.09f, 4.13f, 6.24f}};
+    static const float sizes[PALACE - THYFERRA][3] = {{7.7f, 4.73f, 6.67f}, {12.84f, 10.4f, 12.84f}, {9.2f, 4.8f, 13.2f}, {6.09f, 4.13f, 6.24f}};
     u32 words[RS64_BUILDING_WORDS];
     int i;
     int k;
 
     load();
     turn(1);
-    for (i = THYFERRA; i < NAMES; i++) {
+    for (i = THYFERRA; i < PALACE; i++) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
@@ -395,13 +396,56 @@ TEST(thyferra_buildings_fill_the_space_of_the_originals) {
     }
 }
 
+TEST(the_palace_fills_the_space_of_the_original) {
+    static const float low[3] = {-12.5f, -11.3f, -6.1f};
+    static const float high[3] = {6.1f, 0.0f, 7.0f};
+    u32 words[RS64_BUILDING_WORDS];
+    Box b;
+    int k;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[PALACE], 0, words));
+    b = box_of(words[0]);
+    for (k = 0; k < 3; k++) {
+        checkf(fabsf(b.low[k] - low[k]) < 0.5f && fabsf(b.high[k] - high[k]) < 0.5f, "axis %d goes from %f to %f, the original from %f to %f",
+               k, b.low[k], b.high[k], low[k], high[k]);
+    }
+}
+
+TEST(the_palace_is_lighter_where_the_level_leaves_it_dark) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    float sum[2] = {0.0f, 0.0f};
+    int count[2] = {0, 0};
+    u32 i;
+
+    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[PALACE], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (i = 0; s != NULL && i < s->vertex_count; i++) {
+        const Rs64ModelVertex *v = &s->vertices[i];
+        checkf(v->b < v->r, "corner %u is not warm: %d %d %d", (unsigned)i, v->r, v->g, v->b);
+        float way = 0.81f * v->nx - 0.58f * v->nz;
+        if (fabsf(way) > 0.95f) {
+            sum[way > 0.0f] += v->g;
+            count[way > 0.0f]++;
+        }
+    }
+    rs64_model_unlock();
+    CHECK(count[0] > 0 && count[1] > 0);
+    checkf(sum[1] / count[1] > 245.0f && sum[0] / count[0] < 0.75f * sum[1] / count[1], "one side %f, the other %f", sum[0] / count[0],
+           sum[1] / count[1]);
+}
+
 TEST(only_the_bacta_windows_glow_on_thyferra) {
     u32 words[RS64_BUILDING_WORDS];
     int i;
 
     load();
     turn(1);
-    for (i = THYFERRA; i < NAMES; i++) {
+    for (i = THYFERRA; i < PALACE; i++) {
         const Rs64ModelShape *s;
         u32 glowing = 0;
         u32 g;

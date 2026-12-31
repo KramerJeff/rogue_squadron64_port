@@ -818,7 +818,7 @@ Left from phase 2: the bottom screen's saving and the app's start-up time are un
 
 ### Phase 4: replacement models
 
-The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan, the eight buildings of Gerrard V, the twelve of Kile II, the five of Calamari and the four of Thyferra are in the game behind NEW BUILDINGS on the LOOK page: see
+The ten Mos Eisley buildings, the eight of Corellia, the sixteen models of Taloraan, the eight buildings of Gerrard V, the twelve of Kile II, the five of Calamari, the four of Thyferra and Jabba's palace are in the game behind NEW BUILDINGS on the LOOK page: see
 [`port/architecture.md`](port/architecture.md), "New buildings". Left:
 
 - Chandrila's seven designs (`tools/port/new_buildings/chandrila.py`) are on hold: the owner sees too little gain over the

@@ -15,6 +15,7 @@ import calamari
 import corellia
 import etc1
 import gerrard
+import jabba
 import kile
 import kit
 import mos_eisley
@@ -150,13 +151,23 @@ def open_air(places, out, towards):
         size = (ab * p).sum(1)
         scale = np.where(np.abs(size) > 1e-9, 1 / np.where(size == 0, 1, size), 0)
         faces = np.nonzero(out @ d > 0.05)[0]
+        if len(faces) == 0:
+            continue
+        across = np.linalg.svd(d[None])[2][1:].T
+        flat, seen_from = places @ across, start @ across
+        low, high = flat.min(1) - 1e-3, flat.max(1) + 1e-3
+        cell = np.ptp(seen_from, axis=0) / max(1, (len(faces) / 256) ** 0.5) + 1e-6
+        rows = np.floor((seen_from[faces] - seen_from.min(0)) / cell)
+        faces = faces[np.lexsort((seen_from[faces, 1], rows[:, 0]))]
         for part in np.array_split(faces, max(1, len(faces) // 256)):
-            away = start[part][:, None] - a[None]
-            u = np.einsum("ijk,jk->ij", away, p) * scale
-            q = np.cross(away, ab[None])
-            v = (q @ d) * scale
-            far = np.einsum("ijk,jk->ij", q, ac) * scale
-            hit = (scale != 0) & (u >= 0) & (v >= 0) & (u + v <= 1) & (far > 1e-4)
+            here = seen_from[part]
+            near = np.nonzero((scale != 0) & (low <= here.max(0)).all(1) & (high >= here.min(0)).all(1))[0]
+            away = start[part][:, None] - a[near][None]
+            u = np.einsum("ijk,jk->ij", away, p[near]) * scale[near]
+            q = np.cross(away, ab[near][None])
+            v = (q @ d) * scale[near]
+            far = np.einsum("ijk,jk->ij", q, ac[near]) * scale[near]
+            hit = (u >= 0) & (v >= 0) & (u + v <= 1) & (far > 1e-4)
             seen[part] += ~hit.any(1) * (out[part] @ d)
     return seen
 
@@ -334,7 +345,7 @@ def main():
     pages.append((atlas(used_pictures(taloraan, taloraan.mats), taloraan.CELLS), ATLAS[2]))
     pictures.append("sky_parts")
     painted = {}
-    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari), ("vale_", thyferra)):
+    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari), ("vale_", thyferra), ("palace_", jabba)):
         used = used_pictures(source, source.mats)
         painted[source] = {}
         for name in sorted(set(used) - set(taloraan.CELLS)):
@@ -346,6 +357,7 @@ def main():
             painted[source][name] = len(pages)
             pages.append((resized(used[name], width, height), mip_levels(width, height)))
             pictures.append(prefix + name)
+    assert set(painted[jabba]) == {"b_jab_hi_0", "b_jab_hi_1"}, "bake the palace first: python bake.py jabba b_jab_hi"
     towns.extend([
         Town(mos_eisley, mos_eisley.mats3, 0, LEVELS, 1024, CELLS, len(TILED), {name: i for i, name in enumerate(TILED)}),
         Town(corellia, corellia.mats, GLOWS, LEVELS, 512, CELLS, len(TILED), {name: pictures.index(name) for name in night}),
@@ -354,6 +366,7 @@ def main():
         Town(kile, kile.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[kile]),
         Town(calamari, calamari.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[calamari]),
         Town(thyferra, thyferra.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[thyferra]),
+        Town(jabba, jabba.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[jabba]),
     ])
     with multiprocessing.Pool(4) as pool:
         made = [(name, pool.apply_async(building, (name, number)))
@@ -361,7 +374,7 @@ def main():
         packed_pages = pool.starmap_async(mips, pages, 1)
         built = {name: m.get() for name, m in made}
         packed_pages = packed_pages.get()
-    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS}
+    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS, **jabba.HEIGHTS}
     head = 12 + 16 * len(pages) + sum(52 + 16 * len(b[2]) for b in built.values())
     table = struct.pack("<3I", MAGIC, len(pages), len(built))
     body = b""

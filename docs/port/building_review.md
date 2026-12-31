@@ -13,6 +13,9 @@ WSL: `~/venvs/rs64_hd/bin/python -B tools/port/building_review/review.py <level>
 3. **Design the buildings** by hand in `tools/port/new_buildings/<designs>.py`, as a `BUILDINGS` table and `mats`.
    A building whose new design was made for another level goes in the level file's `borrowed`, as `"i_bun_hi": "kile"`:
    the level views then show it at the size it has here.
+   Optional: `tools/port/new_buildings/bake.py <designs> <building>` paints wear and soft shade into the model with
+   Blender (Windows, path in the file; about a minute). The designs file needs a `DRAFTS` table with the plain model
+   (`jabba.py` does this). Bake again after every change: an old bake is not used, and a line says so.
 4. **`sheets`** draws today above new from every side (`check_<building>.png`) and notes where the outline, the brightness
    or the light and dark parts differ. The notes are things to look at, not failures. Look at every sheet by eye too.
 5. **`views`** draws both versions standing in the level.
