@@ -38,6 +38,6 @@ int rs64_trench_sun(float out[3]);
 int rs64_trench_shell(Rs64TrenchShell *out);
 void rs64_trench_free(Rs64TrenchShell *shell);
 u32 rs64_trench_block(const char *name);
-int rs64_trench_picture(u8 *rgba);
+int rs64_trench_picture(u8 *rgba, u8 *lamps);
 
 #endif

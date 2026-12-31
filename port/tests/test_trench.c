@@ -17,6 +17,7 @@
 static u8 tiles[2 * TILE];
 static u16 map[ACROSS * ACROSS];
 static u8 picture[RS64_TRENCH_PICTURE * RS64_TRENCH_PICTURE * 4];
+static u8 lights[RS64_TRENCH_PICTURE * RS64_TRENCH_PICTURE];
 
 static void level(int number, int trench) {
     int i;
@@ -151,11 +152,11 @@ TEST(the_picture_has_light_shade_and_lamps) {
     u32 texels = RS64_TRENCH_PICTURE * RS64_TRENCH_PICTURE;
     u32 i;
 
-    check(rs64_trench_picture(picture), "a picture");
+    check(rs64_trench_picture(picture, lights), "a picture");
     for (i = 0; i < texels; i++) {
         lit += picture[i * 4 + 1] > 100;
         dark += picture[i * 4 + 1] < 20;
-        lamps += picture[i * 4 + 3] == 255;
+        lamps += lights[i] == 255;
     }
     checkf(lit > texels / 2, "most is lit: %u", lit);
     checkf(dark > texels / 100 && dark < texels / 3, "relief casts shadows: %u", dark);

@@ -584,7 +584,7 @@ FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the fi
 1. Fly the Trench Run at OFF and ON. One wall is lit at the top with a hard shadow edge, the rest is in shade.
 2. Can you still see the blocks and turrets in time to dodge them?
 3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether the level starts more slowly.
-4. Watch the walls when the Falcon arrives, and the small details as you fly past: nothing should blink or pop.
+4. Watch the walls and their tiny lights when the Falcon arrives, and the small details as you fly past: nothing should blink or pop.
 
 HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMASTER uses ON. The Trench Run has none.
 

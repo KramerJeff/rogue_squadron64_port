@@ -843,7 +843,7 @@ static void greebles(Sheet *s, int x, int y, int wide, int tall) {
         for (i = 0; i < row; i++) {
             int at;
             for (at = 0; at < 6; at++) {
-                s->light[WRAP(py + at / 3) * SIDE + WRAP(px + i * 9 + at % 3)] = 1;
+                s->light[WRAP(py + at / 3) * SIDE + WRAP(px + i * 9 + at % 3)] = 255;
             }
         }
     }
@@ -929,17 +929,18 @@ static void light_sheet(const Sheet *s, float along, float down, float out, u8 *
     }
 }
 
-int rs64_trench_picture(u8 *rgba) {
+int rs64_trench_picture(u8 *rgba, u8 *lamps) {
     size_t texels = (size_t)SIDE * SIDE;
-    Sheet s = {malloc(texels * sizeof(float)), malloc(texels * sizeof(float)), calloc(texels, 1), 0x2545F491u};
+    Sheet s = {malloc(texels * sizeof(float)), malloc(texels * sizeof(float)), lamps, 0x2545F491u};
     float *soft = malloc(texels * sizeof(float));
     float *spare = malloc(texels * sizeof(float));
-    int ready = s.height != NULL && s.paint != NULL && s.light != NULL && soft != NULL && spare != NULL;
+    int ready = s.height != NULL && s.paint != NULL && soft != NULL && spare != NULL;
     size_t i;
 
     for (i = 0; ready && i < texels; i++) {
         s.height[i] = 0.0f;
         s.paint[i] = 1.0f;
+        lamps[i] = 0;
     }
     if (ready) {
         sheet_panel(&s, 0, 0, SIDE, SIDE);
@@ -952,11 +953,10 @@ int rs64_trench_picture(u8 *rgba) {
     for (i = 0; ready && i < texels; i++) {
         float open = 1.0f + fminf(fmaxf((s.height[i] - soft[i]) * 0.055f, -0.62f), 0.12f);
 
-        rgba[i * 4 + 3] = s.light[i] ? 255 : (u8)(fminf(open * s.paint[i], 1.1f) * 190.0f + 0.5f);
+        rgba[i * 4 + 3] = (u8)(fminf(open * s.paint[i], 1.1f) * 190.0f + 0.5f);
     }
     free(s.height);
     free(s.paint);
-    free(s.light);
     free(soft);
     free(spare);
     return ready;

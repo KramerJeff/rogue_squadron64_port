@@ -33,6 +33,7 @@ static const float look[3][4] = {
 
 static const char film_fragment[] =
     "uniform mediump sampler2D u_film;\n"
+    "uniform mediump sampler2D u_film_lamps;\n"
     "uniform highp sampler2DShadow u_film_sun;\n"
     "float film_sun(vec3 n) {\n"
     "    vec3 p = (u_film_light * vec4(v_world + n * 0.06, 1.0)).xyz * 0.5 + 0.5;\n"
@@ -65,7 +66,7 @@ static const char film_fragment[] =
     "    float deep = clamp((v_world.y - u_film_look[1].w) / 9.3, 0.0, 1.0);\n"
     "    float bounce = max(dot(n.xz, -normalize(u_towards.xz)), 0.0) * mix(1.0, u_film_look[1].y, deep);\n"
     "    float soft = (u_film_look[0].z + FILM_LIFT + bounce * u_film_look[0].w + max(-n.y, 0.0) * u_film_look[1].x) * open;\n"
-    "    float spot = smoothstep(0.86, 0.97, t.a);\n"
+    "    float spot = min(textureGrad(u_film_lamps, at * 0.25 + vec2(0.37, 0.71) * shift, gx * 0.25, gy * 0.25).r * 1.5, 1.0);\n"
     "    float own = min(t.a * 1.34, 1.15);\n"
     "    float lit = (dot(t.rgb, lane) * 1.3 + t.a * 0.2) * mix(u_film_look[0].x, u_film_look[0].y, lane.x);\n"
     "    vec3 c = tone * (lit * sun * mix(0.7, 1.0, open) + own * soft) * u_film_look[2].rgb;\n"
@@ -104,7 +105,7 @@ typedef struct {
 } Shell;
 
 static struct {
-    GLuint picture, picture_sampler;
+    GLuint picture, lamps, picture_sampler;
     GLuint sun, sun_sampler;
     GLuint vao, buffer[2];
     u32 generation;
@@ -147,6 +148,10 @@ void rs64_gles_trench_units(unsigned int program) {
 
     if (at >= 0) {
         RS64_GL(glUniform1i)(at, RS64_GLES_TRENCH_UNIT);
+    }
+    at = RS64_GL(glGetUniformLocation)(program, "u_film_lamps");
+    if (at >= 0) {
+        RS64_GL(glUniform1i)(at, RS64_GLES_TRENCH_LAMPS_UNIT);
     }
     at = RS64_GL(glGetUniformLocation)(program, "u_film_sun");
     if (at >= 0) {
@@ -199,19 +204,32 @@ int rs64_gles_trench_program(int sun) {
     return 1;
 }
 
-static int make_picture(float aniso) {
-    u8 *rgba = malloc((size_t)RS64_TRENCH_PICTURE * RS64_TRENCH_PICTURE * 4);
+static GLuint wall_texture(GLenum kept, GLenum format, const u8 *texels) {
+    GLuint made = 0;
 
-    if (rgba == NULL || !rs64_trench_picture(rgba)) {
-        free(rgba);
+    RS64_GL(glGenTextures)(1, &made);
+    RS64_GL(glBindTexture)(GL_TEXTURE_2D, made);
+    RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
+    RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, (GLint)kept, RS64_TRENCH_PICTURE, RS64_TRENCH_PICTURE, 0, format, GL_UNSIGNED_BYTE, texels);
+    RS64_GL(glGenerateMipmap)(GL_TEXTURE_2D);
+    return made;
+}
+
+static int make_picture(float aniso) {
+    size_t texels = (size_t)RS64_TRENCH_PICTURE * RS64_TRENCH_PICTURE;
+    u8 *rgba = malloc(texels * 4);
+    u8 *lamps = malloc(texels);
+    int ready = rgba != NULL && lamps != NULL && rs64_trench_picture(rgba, lamps);
+
+    if (ready) {
+        held.picture = wall_texture(GL_RGBA8, GL_RGBA, rgba);
+        held.lamps = wall_texture(GL_R8, GL_RED, lamps);
+    }
+    free(rgba);
+    free(lamps);
+    if (!ready) {
         return 0;
     }
-    RS64_GL(glGenTextures)(1, &held.picture);
-    RS64_GL(glBindTexture)(GL_TEXTURE_2D, held.picture);
-    RS64_GL(glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
-    RS64_GL(glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, RS64_TRENCH_PICTURE, RS64_TRENCH_PICTURE, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    RS64_GL(glGenerateMipmap)(GL_TEXTURE_2D);
-    free(rgba);
     RS64_GL(glGenSamplers)(1, &held.picture_sampler);
     RS64_GL(glSamplerParameteri)(held.picture_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     RS64_GL(glSamplerParameteri)(held.picture_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -404,6 +422,16 @@ static void bind(int unit, GLuint texture, GLuint sampler) {
     RS64_GL(glBindSampler)(unit, sampler);
 }
 
+int rs64_gles_trench_picture(float aniso) {
+    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_TRENCH_UNIT);
+    if (held.picture == 0 && !make_picture(aniso)) {
+        return 0;
+    }
+    bind(RS64_GLES_TRENCH_UNIT, held.picture, held.picture_sampler);
+    bind(RS64_GLES_TRENCH_LAMPS_UNIT, held.lamps, held.picture_sampler);
+    return 1;
+}
+
 int rs64_gles_trench_begin(const Rs64GfxFrame *f, float aniso) {
     float towards[3];
     int ready;
@@ -411,10 +439,8 @@ int rs64_gles_trench_begin(const Rs64GfxFrame *f, float aniso) {
     if (failed || !f->sun.on || !rs64_trench_sun(towards) || !invert(f->sun.world, held.clip)) {
         return 0;
     }
-    RS64_GL(glActiveTexture)(GL_TEXTURE0 + RS64_GLES_TRENCH_UNIT);
-    ready = (held.picture != 0 || make_picture(aniso)) && (held.generation == rs64_land_generation() || make_shell(towards));
+    ready = rs64_gles_trench_picture(aniso) && (held.generation == rs64_land_generation() || make_shell(towards));
     if (ready) {
-        bind(RS64_GLES_TRENCH_UNIT, held.picture, held.picture_sampler);
         bind(RS64_GLES_TRENCH_SUN_UNIT, held.sun, held.sun_sampler);
     } else {
         failed = 1;
@@ -513,6 +539,7 @@ void rs64_gles_trench_draw(int alone) {
 
 void rs64_gles_trench_unbind(void) {
     bind(RS64_GLES_TRENCH_UNIT, 0, 0);
+    bind(RS64_GLES_TRENCH_LAMPS_UNIT, 0, 0);
     bind(RS64_GLES_TRENCH_SUN_UNIT, 0, 0);
     RS64_GL(glActiveTexture)(GL_TEXTURE0);
 }
