@@ -47,6 +47,17 @@ One picture serves every setting. With WIDESCREEN on, the new art shows on both 
 where the picture ends before the display does, the sides stay black. At OFF only the middle shows, framed as on the N64.
 Menus and text do not move.
 
+## HUD
+
+With HD TEXTURES on, the flight HUD comes from the pack: the ship, weapon, digits, radar ring, crosshair and lock marks
+keep their size, place and colour. The bottom screen uses the same ship, weapon and digits. A picture the pack lacks stays
+the N64 one. The names are `data/<file>/<index>_<texture>`, such as `data/ov/1v_xwing/00_ov_xwing_512`.
+
+- The digits are one tall strip, `data/ov/1v_font` (or `ov_font` in low resolution), with each digit in a tenth of it.
+- The crosshair and lock marks have no alpha on the N64: the darker a texel, the clearer. The port does the same with the
+  pack's, so draw them light on black.
+- The crosshair is drawn at 81% strength, so its solid lines are as dark as the N64's soft ones.
+
 ## MENU ART: wide or original
 
 The settings panel's GRAPHICS page has a row MENU ART (`menu_art=wide|original` in `settings.ini`). WIDE, the default,

@@ -211,6 +211,18 @@ static void colour(float *out, u32 rgba) {
     out[3] = (rgba & 0xFF) / 255.0f;
 }
 
+static void soften(float *out, const Rs64GfxFrame *f, const Rs64GfxDraw *d) {
+    int index = d->texture_count > 0 ? d->texture[0] : -1;
+    int i;
+
+    if (index < 0 || (u32)index >= f->texture_count || f->textures[index].strength == 0) {
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        out[i] *= f->textures[index].strength / 255.0f;
+    }
+}
+
 static void setup(DrawCache *c) {
     static const u8 white_texel[4] = {255, 255, 255, 255};
     const char *exts;
@@ -493,6 +505,9 @@ static GLuint upload(DrawCache *cache, const Rs64GfxTexture *t, int mips, u8 *ou
     if (t->ktx2 != NULL || t->hd_key[0] != '\0') {
         int flags = upload_ktx2(t);
         if (flags >= 0) {
+            if (t->alpha_is_red) {
+                RS64_GL(glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
+            }
             slot->upload_flags = (u8)flags;
             *out_flags = slot->upload_flags;
             return slot->name;
@@ -988,6 +1003,7 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         s->smooth = (u32)smooth_cut(c, d, cycle, s);
         s->program = rs64_gles_program(d, sharp, (int)s->smooth, light_kind(c, d))->program;
         colour(k.prim, d->prim_color);
+        soften(k.prim, f, d);
         colour(k.env, d->env_color);
         colour(k.fog, d->fog_color);
         colour(k.blend, d->blend_color);

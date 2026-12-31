@@ -74,6 +74,7 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
         do {
             tex = &hdr->ent;
             if (every == 0 || (rem = i % every) == 0) {
+                rs64_gfx_set_pending_hud_key(assetName, i, hdr->ent.texture_name_offset);
                 hdr->ent.flags_type |= flags;
                 if (prefix != NULL) {
                     sprintf(mat.material_name, "%s%d", prefix, (int)i);
@@ -82,6 +83,7 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
                     rs_strncpy(mat.material_name, hdr->ent.texture_name_offset, 0x10);
                 }
                 list[i] = registerHmtTextureInTable(&mat, &hdr->ent, 0);
+                rs64_gfx_set_pending_asset_key(NULL);
             } else {
                 list[i] = list[i - rem]; /* rem is set: this branch needs every != 0 and a non-zero remainder */
             }
@@ -108,6 +110,8 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     s32 j;
     s32 n;
     s32 row;
+    char rs64_name[17];
+    u16 rs64_sheet_height;
 
     size = get_asset_size_extra(gDataManifestSlot, assetName);
     file = rs_malloc(size, 0);
@@ -115,6 +119,9 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
     teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     file = rs64_image_single_replace(file);
+    rs_strncpy(rs64_name, file->ent.texture_name_offset, 16);
+    rs64_name[16] = 0;
+    rs64_sheet_height = file->ent.height;
     tex = &file->ent;
     n = (s16)file->ent.height / frameHeight;
     if (maxFrames < n) {
@@ -160,7 +167,9 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     for (i = 0; i < n; i++) {
         sprintf(mat.material_name, "%s_%d", prefix, (int)i);
         rs_strcpy((char *)file->ent.texture_name_offset, (char *)mat.material_name);
+        rs64_gfx_set_pending_hud_frame(assetName, rs64_name, i, file->ent.width, frameHeight, rs64_sheet_height);
         *out = registerHmtTextureInTable(&mat, &file->ent, 0);
+        rs64_gfx_set_pending_asset_key(NULL);
         file->ent.pixel_offsets[0] += row;
         out++;
     }
@@ -198,6 +207,7 @@ u16 loadAndRelocateAsset(char *assetName, char *textureName, u32 flags) {
     mat.alwaysa = 1;
     mat.misc_float = 0.2f;
     mat.one = 1.0f;
+    rs64_gfx_set_pending_hud_key(assetName, 0, file->ent.texture_name_offset);
     file->ent.flags_type |= flags;
     if (textureName != NULL) {
         rs_strncpy(mat.material_name, textureName, 0x10U);
@@ -206,6 +216,7 @@ u16 loadAndRelocateAsset(char *assetName, char *textureName, u32 flags) {
         rs_strncpy(mat.material_name, file->ent.texture_name_offset, 0x10U);
     }
     textureId = registerHmtTextureInTable(&mat, &file->ent, 0U);
+    rs64_gfx_set_pending_asset_key(NULL);
     rs_free(file);
     return textureId;
 }

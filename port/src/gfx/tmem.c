@@ -247,7 +247,7 @@ void rs64_gfx_set_pending_asset_key(const char *asset_key) {
     if (!tags_on) {
         return;
     }
-    pending_part.width = 0;
+    pending_part = (Rs64GfxPicturePart){0};
     if (asset_key != NULL) {
         snprintf(pending_asset_key, sizeof(pending_asset_key), "%s", asset_key);
     } else {
@@ -261,7 +261,7 @@ void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, 
     if (!tags_on) {
         return;
     }
-    pending_part.width = 0;
+    pending_part = (Rs64GfxPicturePart){0};
     if (hmt_path == NULL || hmt_path[0] == '\0') {
         pending_asset_key[0] = '\0';
         return;
@@ -307,6 +307,19 @@ void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, u1
     pending_part.y = (u16)(index / columns * tile_height);
     pending_part.width = width;
     pending_part.height = height;
+}
+
+void rs64_gfx_set_pending_hud_key(const char *asset, unsigned int index, const char *tex_name) {
+    rs64_gfx_set_pending_hmt_key(strncmp(asset, "ov/", 3) == 0 ? asset : NULL, index, tex_name);
+}
+
+void rs64_gfx_set_pending_hud_frame(const char *asset, const char *tex_name, unsigned int frame, u16 width,
+                                    u16 frame_height, u16 sheet_height) {
+    rs64_gfx_set_pending_hud_key(asset, 0, tex_name);
+    if (!tags_on || pending_asset_key[0] == '\0') {
+        return;
+    }
+    pending_part = (Rs64GfxPicturePart){0, (u16)(frame * frame_height), width, sheet_height, 1};
 }
 
 static void tag_texture_addr(u32 rdram_addr, const char *asset_key, u16 width, u16 height, Rs64GfxPicturePart part) {
@@ -427,6 +440,22 @@ static const AddrTag *read_addr_tag(u32 rdram_addr, AddrTag *copy) {
     }
     pthread_mutex_unlock(&addr_tag_lock);
     return at;
+}
+
+int rs64_gfx_texture_addr_key(u32 rdram_addr, char *key, size_t size, Rs64GfxPicturePart *part) {
+    AddrTag found;
+    const AddrTag *at;
+
+    if (!tags_on) {
+        return 0;
+    }
+    at = read_addr_tag(rdram_addr, &found);
+    if (at == NULL || at->key[0] == '\0') {
+        return 0;
+    }
+    snprintf(key, size, "%s", at->key);
+    *part = at->part;
+    return 1;
 }
 
 static void clear_tmem_words(u32 start_word, u32 word_count) {

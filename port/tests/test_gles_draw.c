@@ -585,13 +585,47 @@ TEST(hd_ktx2_uv_scaling) {
     d->st_in_texels = 1;
     screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
     render();
-    free(ktx);
-    textures[0].ktx2 = NULL;
 
     check(near_rgb(pixel(16, 16), 255, 0, 0, 0), "hd_ktx2: top-left quadrant red");
     check(near_rgb(pixel(48, 16), 0, 255, 0, 0), "hd_ktx2: top-right quadrant green");
     check(near_rgb(pixel(16, 48), 0, 0, 255, 0), "hd_ktx2: bottom-left quadrant blue");
     check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
+
+    begin();
+    textures[0].alpha_is_red = 1;
+    textures[0].key = 0x999A;
+    frame.texture_count = 1;
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 10, 20, 30, 255);
+    d = draw(G_CYC_1CYCLE, G_RM_XLU_SURF | G_RM_XLU_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+    render();
+    check(near_rgb(pixel(16, 16), 255, 0, 0, 0), "alpha_is_red: red stays solid");
+    check(near_rgb(pixel(48, 16), 10, 20, 30, 0), "alpha_is_red: green is clear");
+    check(near_rgb(pixel(16, 48), 10, 20, 30, 0), "alpha_is_red: blue is clear");
+
+    begin();
+    textures[0].strength = 128;
+    frame.texture_count = 1;
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 100, 100, 100, 255);
+    d = draw(G_CYC_1CYCLE, G_RM_XLU_SURF | G_RM_XLU_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA_PRIM, G_CC_MODULATERGBA_PRIM));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    d->prim_color = 0xFFFFFFFF;
+    screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+    textures[0].alpha_is_red = 0;
+    textures[0].strength = 0;
+    check(near_rgb(pixel(16, 16), 114, 50, 50, 2), "strength: colour and alpha are both halved");
 }
 
 TEST(a_picture_part_is_drawn_from_its_offset) {
