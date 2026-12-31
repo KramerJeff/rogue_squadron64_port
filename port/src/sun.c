@@ -20,6 +20,7 @@ static int placed;
 static float centre[3];
 static const void *player_node;
 static const void *left_out[LEFT_OUT];
+static u8 shines[LEFT_OUT];
 static u8 casting;
 static u8 casts[2][ENTRIES];
 
@@ -98,16 +99,27 @@ int rs64_sun_hides_flat(int player, const float *pos) {
     return in_view && (player || mode == RS64_SUN_ALL) && x * x + y * y + z * z < FLAT_REACH * FLAT_REACH;
 }
 
-static int never_casts(const char *name) {
-    static const char *const names[] = {"v_rtr", "_laser", "wake", "shock_", "engybeam", "wtrspray"};
+static int named(const char *name, const char *const *names, unsigned count) {
     unsigned i;
 
-    for (i = 0; name != NULL && i < sizeof(names) / sizeof(names[0]); i++) {
+    for (i = 0; name != NULL && i < count; i++) {
         if (strstr(name, names[i]) != NULL) {
             return 1;
         }
     }
     return 0;
+}
+
+static int never_casts(const char *name) {
+    static const char *const names[] = {"v_rtr", "wake", "shock_", "wtrspray"};
+
+    return named(name, names, sizeof(names) / sizeof(names[0]));
+}
+
+static int is_a_bolt(const char *name) {
+    static const char *const names[] = {"_laser", "engybeam"};
+
+    return named(name, names, sizeof(names) / sizeof(names[0]));
 }
 
 void rs64_sun_submit(const void *node, int player, const char *name) {
@@ -125,8 +137,9 @@ void rs64_sun_submit(const void *node, int player, const char *name) {
         }
         free_slot = left_out[i] == NULL ? i : free_slot;
     }
-    if (free_slot >= 0 && never_casts(name)) {
+    if (free_slot >= 0 && (never_casts(name) || is_a_bolt(name))) {
         left_out[free_slot] = node;
+        shines[free_slot] = is_a_bolt(name);
     }
 }
 
@@ -135,7 +148,9 @@ void rs64_sun_object(const void *node) {
 
     casting = mode == RS64_SUN_ALL || (mode == RS64_SUN_CRAFT && node == player_node);
     for (i = 0; i < LEFT_OUT; i++) {
-        casting = casting && left_out[i] != node;
+        if (left_out[i] == node) {
+            casting = shines[i] && (mode != RS64_SUN_OFF || camera_on) ? RS64_SHINES : RS64_NO_CAST;
+        }
     }
 }
 
@@ -151,5 +166,5 @@ void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted) {
 }
 
 int rs64_sun_casts(int sorted, int index) {
-    return index >= 0 && index < ENTRIES && casts[sorted][index];
+    return index >= 0 && index < ENTRIES ? casts[sorted][index] : RS64_NO_CAST;
 }

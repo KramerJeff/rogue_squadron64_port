@@ -541,6 +541,15 @@ GLOW (OFF, SOFT or STRONG) lights the picture around engines, laser bolts, flash
 3. Look for small lights that flicker: far bolts and engines are the likeliest.
 4. Note AVG in FRAME TIMES at OFF and at SOFT.
 
+The shield dome is a round, pale blue dome that moves and never vanishes in REMASTER, and in your own look with any effect on. It has no row, and NEW SHIPS does not
+change it. The N64 look keeps the N64's faint haze (before 2026-12-31 it was solid cyan and green by mistake).
+
+### Owner check (shield dome)
+
+1. Fly levels 5, 9, 11, 13 and 20 and press Y near a dome to compare it with the N64's.
+2. Shoot it: a red or green ring spreads from the hit. Watch it sink when it is shut down.
+3. Fly close to it, and inside it on level 13, and note AVG in FRAME TIMES in both looks.
+
 SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast from the sun, by your craft or by every object; REMASTER uses ALL.
 
 ### Owner check (sun shadows)
@@ -568,16 +577,41 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15) and the four of Thyferra (level 14) with new models; REMASTER uses ON.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15), the four of Thyferra (level 14) and Jabba's palace (level 0) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
-1. Fly over Mos Eisley in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
+1. Fly over Mos Eisley and round Jabba's palace in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
+FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the film's light; REMASTER uses ON. No other level changes.
+
+### Owner check (film trench)
+
+1. Fly the Trench Run at OFF and ON. One wall is lit at the top with a hard shadow edge, the rest is in shade.
+2. Can you still see the blocks and turrets in time to dodge them?
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether the level starts more slowly.
+4. Watch the walls and their tiny lights when the Falcon arrives, and the small details as you fly past: nothing should blink or pop.
+
+HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMASTER uses ON. The Trench Run has none.
+
+### Owner check (hill shadows)
+
+1. Fly Kile II (level 7) through the canyon and up out of it: the ridges are orange as on the N64, and the canyon is only a little darker at ON than at OFF.
+2. Look at Barkhesh (level 1), Thyferra (level 14) and Beggar's Canyon (level 16) at OFF and ON.
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether a level starts more slowly.
+
+LAMP LIGHT (OFF or ON) lets explosions, bolts and lamps light ships and buildings; REMASTER uses ON.
+
+### Owner check (lamp light)
+
+1. Fly the Jade Moon (level 5) low between the lamps and shoot things close to your ship and to buildings. They should catch the light for a moment.
+2. Fly the Trench Run (level 17): green bolts tint the blocks and your hull.
+3. Note AVG in FRAME TIMES at OFF and at ON on both, with DRAW DISTANCE at MAX.
+
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST, the AT-PT, the Imperial shuttle, the probe droid, the Imperial gun and missile turrets and the Rebel shield generator with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
 
@@ -589,7 +623,13 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the 
 6. Set SHIP DETAIL to LOW and HIGH in flight. The ship changes at once; note AVG at both on level 12.
 7. Probe droids on level 0, AT-ATs on level 11, AT-STs on levels 13 and 14, near and far, at SHIP DETAIL HIGH and LOW: joints stay
    together while they walk, and the brightness is close to the original's. Trip an AT-AT with the cable and destroy an AT-ST.
-8. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
+8. Shuttles on levels 3 and 7: the wings fold and open round their hinges, and the engines glow white with a blue halo. AT-PTs on
+   levels 2, 4, 5 and 11: near and far, walking, firing and destroyed.
+9. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
+10. Turrets on levels 5, 6 and 13: the heads turn and the guns tilt over their drums (the drums stay still), shots leave the muzzles, a destroyed one leaves the
+    torn stump, and far ones look the same with DRAW DISTANCE at MAX. Note AVG over a group of them at OFF and at ON.
+11. Shield generator (four half-round drums in a row) on levels 5, 9, 11, 18 and 20: it stands on the ground at the size of the original (switch NEW SHIPS
+    OFF and ON beside it), and looks right when shot and destroyed.
 
 ### Owner check (water)
 

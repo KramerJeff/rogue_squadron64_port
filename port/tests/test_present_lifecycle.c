@@ -56,6 +56,9 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
+void rs64_gles_warm_dome(void) {
+}
+
 int rs64_gles_warm_buildings(int sun) {
     gl_used();
     return 0;
@@ -65,10 +68,24 @@ int rs64_gles_warm_sky(void) {
     return 0;
 }
 
+void rs64_gles_set_hills(int on) {
+}
+
+void rs64_trench_set(int on) {
+}
+
+int rs64_trench_sun(float out[3]) {
+    return 0;
+}
+
 void rs64_gles_set_land(int on) {
 }
 
 int rs64_gles_warm_land(int sun) {
+    return 0;
+}
+
+int rs64_gles_warm_lamps(int sun) {
     return 0;
 }
 

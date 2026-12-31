@@ -1050,3 +1050,9 @@ wrote to numbers. A search of `src/` for pointers read or written at a number fo
 | File | What | Why | Test |
 |---|---|---|---|
 | `src/mission_overlay/hud_and_pause_menu.c` | `rs64WidenHud` moves the radar map by 4/3 x `gDisplayFullHeight` / `gScreenHeight` instead of 4/3 | the projection uses that aspect, so the map moved 3.5% or 6.7% too little | `test_game_hud_top` |
+
+## Shield dome colours (2026-12-31)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/shield_ripple_npcs.c` | `transformMeshVerticesForNpc` puts each corner's colour together with red in the lowest byte | the renderer reads the bytes as red, green, blue, opacity; the number in PC byte order gave them backwards, so the faint pale blue haze was solid cyan and green | `test_game_shield` (`shield_colours_are_stored_red_first`) |

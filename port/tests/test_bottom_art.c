@@ -9,6 +9,7 @@ int access(const char *path, int mode);
 #include "main/texture_loader.h"
 
 #include "../src/bottom/art.h"
+#include "../src/gfx/gfx.h"
 #include "../src/bottom/layout.h"
 #include "../src/os/os_internal.h"
 
@@ -119,6 +120,43 @@ TEST(decodes_ci4_with_palette) {
     rs64_bottom_art_prepare_on_game_thread(ids, 2);
     check(rs64_bottom_game_image_copy(4, &w, &h) == NULL, "unloaded material has no image");
     check(rs64_bottom_game_image_copy(0xFFFF, &w, &h) == NULL, "no-texture id has no image");
+}
+
+static const char *name_now;
+static u8 *name_at;
+static Rs64GfxPicturePart part_now;
+
+int rs64_gfx_texture_addr_key(u32 addr, char *key, size_t size, Rs64GfxPicturePart *part) {
+    if (name_now == NULL || addr != (u32)(uintptr_t)name_at) {
+        return 0;
+    }
+    snprintf(key, size, "%s", name_now);
+    *part = part_now;
+    return 1;
+}
+
+TEST(pictures_keep_their_pack_names) {
+    static u8 data[8 * 2];
+    Rs64BottomPackPart pack;
+    u16 id = 2;
+    u32 version;
+
+    setup_tables();
+    set_texture(2, 0, 5, 4, 2, data, 0xFFFF);
+    rs64_bottom_art_prepare_on_game_thread(&id, 1);
+    check(!rs64_bottom_game_image_pack(2, &pack), "a picture with no name has no pack picture");
+    version = rs64_bottom_art_version();
+    name_now = "data/ov/ov_xwing/00_ov_xwing";
+    name_at = data;
+    rs64_bottom_art_prepare_on_game_thread(&id, 1);
+    check(rs64_bottom_art_version() != version, "a new name is a new picture");
+    check(rs64_bottom_game_image_pack(2, &pack) && __builtin_strcmp(pack.key, name_now) == 0 && pack.y == 0 &&
+              pack.sheet_height == 0, "a whole picture");
+    part_now = (Rs64GfxPicturePart){0, 14, 4, 20, 1};
+    rs64_bottom_art_prepare_on_game_thread(&id, 1);
+    check(rs64_bottom_game_image_pack(2, &pack) && pack.y == 14 && pack.sheet_height == 20, "a part of a strip");
+    check(!rs64_bottom_game_image_pack(3, &pack), "a picture that is not there has none");
+    name_now = NULL;
 }
 
 TEST(decodes_ia8_and_rgba16) {

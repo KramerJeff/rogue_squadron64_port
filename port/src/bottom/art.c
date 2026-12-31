@@ -37,6 +37,7 @@ typedef struct {
     u16 width, height;
     u64 key;
     u32 *rgba;
+    Rs64BottomPackPart pack;
 } CachedImage;
 
 typedef struct {
@@ -125,7 +126,20 @@ static void forget(u16 texture_id) {
     pthread_mutex_unlock(&lock);
 }
 
+static Rs64BottomPackPart pack_part(const void *texels) {
+    Rs64BottomPackPart pack;
+    Rs64GfxPicturePart part = {0};
+
+    __builtin_memset(&pack, 0, sizeof(pack));
+    if (rs64_gfx_texture_addr_key((u32)(uintptr_t)texels, pack.key, sizeof(pack.key), &part)) {
+        pack.y = part.y;
+        pack.sheet_height = part.height;
+    }
+    return pack;
+}
+
 static void prepare_one(u16 texture_id) {
+    Rs64BottomPackPart pack;
     const struct TextureDataSlot *t;
     Rs64GfxImage img;
     CachedImage *slot;
@@ -164,6 +178,8 @@ static void prepare_one(u16 texture_id) {
     if (tlut_bytes != 0) {
         key = rs64_hash_bytes(key, img.tlut, tlut_bytes);
     }
+    pack = pack_part(t->texture_data);
+    key = rs64_hash_bytes(key, &pack, sizeof(pack));
 
     pthread_mutex_lock(&lock);
     slot = cached(texture_id);
@@ -188,6 +204,7 @@ static void prepare_one(u16 texture_id) {
     slot->height = img.height;
     slot->key = key;
     slot->rgba = rgba;
+    slot->pack = pack;
     art_version++;
     pthread_mutex_unlock(&lock);
 }
@@ -220,6 +237,20 @@ u32 *rs64_bottom_game_image_copy(u16 texture_id, u16 *width, u16 *height) {
     }
     pthread_mutex_unlock(&lock);
     return copy;
+}
+
+int rs64_bottom_game_image_pack(u16 texture_id, Rs64BottomPackPart *out) {
+    CachedImage *slot;
+    int named;
+
+    pthread_mutex_lock(&lock);
+    slot = cached(texture_id);
+    named = slot != NULL && slot->pack.key[0] != '\0';
+    if (named) {
+        *out = slot->pack;
+    }
+    pthread_mutex_unlock(&lock);
+    return named;
 }
 
 void rs64_bottom_art_reset(void) {

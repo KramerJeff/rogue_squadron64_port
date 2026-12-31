@@ -30,6 +30,8 @@ f32 gMissionElapsedTime;
 static struct CameraObject camera;
 
 #include "rs64_test.h"
+
+RS64_ZERO_STUB(rs64_gfx_texture_addr_key);
 #define RS64_FIXTURES_NO_LIBC
 #include "fixtures.h"
 

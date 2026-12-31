@@ -10,6 +10,7 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gles/gles.h"
+#include "../src/land.h"
 
 #define SIZE 256
 
@@ -194,6 +195,56 @@ TEST(a_shadow_is_never_black) {
     checkf(abs(least - 50) < 4, "a quarter of the light stays: %d", least);
 }
 
+static void ridge_on(int level, float height) {
+    static u8 tiles[60];
+    static const u16 map[16] = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0};
+    int i;
+
+    for (i = 0; i < 25; i++) {
+        tiles[35 + i] = (u8)(s8)(i % 5 % 4 == 0 ? 0 : -height * 16);
+    }
+    rs64_land_load(level, map, tiles, 4, 4, 16.0f, 0.9f, -4.0f, -4.0f);
+}
+
+static void ridge(float height) {
+    ridge_on(0, height);
+}
+
+TEST(a_hill_shades_the_ground_and_what_stands_there) {
+    const u8 *shade;
+
+    ridge(1.5f);
+    scene();
+    frame.cast_count = 0;
+    render(plain);
+    check(at(plain, -0.125f, 0.6f)[0] == 200, "nothing at OFF");
+    rs64_gles_set_hills(1);
+    render(pixels);
+    shade = at(pixels, -0.125f, 0.6f);
+    checkf(abs(shade[0] - 100) < 4, "the ground has the level's own light: %d", shade[0]);
+    check(same_at(-0.95f, 0.6f), "further away it is lit");
+    checkf(at(pixels, 0.4f, 0)[0] < hull[0], "a ship under the crest is shaded: %d", at(pixels, 0.4f, 0)[0]);
+    ridge(0.1f);
+    render(pixels);
+    check(at(pixels, 0.4f, 0)[0] == hull[0], "a ship above it is not");
+    rs64_gles_set_hills(0);
+    render(pixels);
+    check(memcmp(plain, pixels, sizeof(plain)) == 0, "OFF is the same picture");
+}
+
+TEST(kile_ii_is_shaded_less) {
+    int red;
+
+    ridge_on(7, 1.5f);
+    scene();
+    frame.cast_count = 0;
+    rs64_gles_set_hills(1);
+    render(pixels);
+    rs64_gles_set_hills(0);
+    red = at(pixels, -0.125f, 0.6f)[0];
+    checkf(red > 140 && red < 190, "between the shade and the sun: %d", red);
+}
+
 TEST(a_lamp_shines_into_a_shadow) {
     static const u8 by_a_lamp[3] = {240, 240, 240};
     int near_lamp = shaded(40, 100, by_a_lamp);
@@ -241,6 +292,79 @@ TEST(see_through_texels_let_the_sun_pass) {
         render(pixels);
         check(same_at(-0.125f, 0) == !solid, solid ? "a solid picture casts" : "an empty one does not");
     }
+}
+
+static void lamp(float x, float y, float z, float red, float range) {
+    Rs64Lamp *l = &frame.lamps[frame.lamp_count++];
+
+    *l = (Rs64Lamp){{x, y, z}, range, {red, 0, 0}};
+}
+
+TEST(a_lamp_lights_the_side_of_a_ship_that_faces_it) {
+    int before;
+    int lit;
+
+    scene();
+    render(pixels);
+    before = at(pixels, 0.4f, 0)[0];
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    render(pixels);
+    lit = at(pixels, 0.4f, 0)[0];
+    checkf(abs(lit - before - 76) < 5, "its red goes from %d to %d", before, lit);
+    check(at(pixels, 0.4f, 0)[1] == hull[1], "its green stays");
+    render(plain);
+    scene();
+    lamp(0.4f, 0.6f, 0, 0.5f, 1);
+    render(pixels);
+    checkf(at(pixels, 0.4f, 0)[0] == before, "a lamp behind it adds nothing: %d", at(pixels, 0.4f, 0)[0]);
+}
+
+TEST(the_ground_has_its_lamp_light_from_the_game) {
+    scene();
+    render(plain);
+    lamp(-0.6f, 0.5f, 0, 0.5f, 2);
+    render(pixels);
+    check(same_at(-0.6f, 0) && same_at(-0.125f, 0), "it is not lit twice");
+}
+
+TEST(a_lamp_shines_without_sun_shadows) {
+    scene();
+    frame.sun.on = 2;
+    frame.cast_count = 0;
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    render(pixels);
+    checkf(abs(at(pixels, 0.4f, 0)[0] - hull[0] - 76) < 5, "red %d", at(pixels, 0.4f, 0)[0]);
+}
+
+TEST(a_shadow_does_not_dim_a_lamp) {
+    int dark;
+    int lit;
+
+    scene();
+    draws[1].terrain = 0;
+    vertices[6].r = vertices[7].r = vertices[8].r = vertices[9].r = vertices[10].r = vertices[11].r = 100;
+    render(pixels);
+    dark = at(pixels, -0.125f, 0)[0];
+    lamp(-0.125f, 0.5f, 0, 0.5f, 1);
+    render(pixels);
+    lit = at(pixels, -0.125f, 0)[0];
+    checkf(dark < 70 && abs(lit - dark - 76) < 6, "from %d to %d", dark, lit);
+}
+
+TEST(a_bolt_keeps_its_own_colour) {
+    scene();
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    draws[2].bright = 1;
+    render(pixels);
+    check(at(pixels, 0.4f, 0)[0] == hull[0], "a lamp adds nothing to it");
+}
+
+TEST(two_lamps_add_up) {
+    scene();
+    lamp(0.4f, -0.2f, 0, 0.2f, 1);
+    lamp(0.4f, -0.2f, 0, 0.3f, 1);
+    render(pixels);
+    checkf(abs(at(pixels, 0.4f, 0)[0] - hull[0] - 76) < 5, "red %d", at(pixels, 0.4f, 0)[0]);
 }
 
 TEST(draws_from_another_camera_are_left_alone) {

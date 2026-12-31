@@ -6,6 +6,7 @@
 #include "levels.h"
 #include "../src/new_buildings.h"
 #include "../src/new_ships.h"
+#include "../src/lamps.h"
 #include "../src/sun.h"
 #include "../src/water.h"
 #include "../src/widescreen.h"
@@ -248,6 +249,26 @@ TEST(the_scene_camera_sends_the_sun) {
     check(mark_count(RS64_SUN_MARK) == 0 && mark_count(RS64_SUN_MARK + 15) == 2, "sun: a level without a light says off");
     check(mark_count(RS64_LIGHT_MARK) == 0, "sun: and sends no light");
     sun(RS64_SUN_OFF);
+}
+
+TEST(the_scene_camera_sends_the_lamps) {
+    float (*eye)[3] = ((struct CameraSetup *)&gSceneViewSlots[0].cam)->mtx;
+    static const float grid[3] = {0, 0, 0};
+    static const float white[3] = {255, 255, 255};
+    float place[3];
+    int i;
+
+    wide_words_in_a_frame(4.0f / 3.0f);
+    for (i = 0; i < 3; i++) {
+        place[i] = -(eye[i][0] * eye[3][0] + eye[i][1] * eye[3][1] + eye[i][2] * eye[3][2]);
+    }
+    rs64_lamp_lit(&place, grid, 10, white, place);
+    check(mark_count(RS64_LAMP_MARK) == 0, "lamps: no words at OFF");
+    rs64_lamps_set(1);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    checkf(mark_count(RS64_LAMP_MARK) == 1 && mark_count(RS64_LAMP_MARK + RS64_LAMP_WORDS - 1) == 1, "lamps: %d of the first word", mark_count(RS64_LAMP_MARK));
+    rs64_lamps_set(0);
+    rs64_lamps_clear();
 }
 
 TEST(the_scene_camera_sends_the_sky_time) {

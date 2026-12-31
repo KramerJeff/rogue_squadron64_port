@@ -41,6 +41,9 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_land", "TERRAIN", 2, {"n64", "detail", 0}, {"N64", "DETAIL", 0}, RS64_LAND_DETAIL},
     {"look_buildings", "NEW BUILDINGS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_lamps", "LAMP LIGHT", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_hills", "HILL SHADOWS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_trench", "FILM TRENCH", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
     {"performance_page", "PERFORMANCE PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
     {"hud_radar", "RADAR", 3, {"bottom", "top", "both"}, {"BOTTOM", "TOP", "BOTH"}},
@@ -218,6 +221,12 @@ void rs64_look_toggle(void) {
         preset = RS64_LOOK_REMASTER;
     }
     rs64_settings_override(RS64_SET_LOOK, preset);
+}
+
+int rs64_look_remastered(void) {
+    int look = rs64_settings_get(RS64_SET_LOOK);
+
+    return look == RS64_LOOK_REMASTER || (look == RS64_LOOK_CUSTOM && !custom_is_empty());
 }
 
 void rs64_look_restore(void) {

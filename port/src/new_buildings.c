@@ -9,6 +9,8 @@
 #include "hob.h"
 #include "model_book.h"
 #include "new_ships.h"
+#include "gfx/dome.h"
+#include "trench.h"
 
 #define NAME 16
 #define BUILDINGS 128
@@ -21,6 +23,7 @@ typedef struct {
     u32 building;
     float scale;
     u32 tint;
+    u32 block;
 } Loaded;
 
 typedef struct {
@@ -72,11 +75,15 @@ static void part_loaded(const char *object, u32 part, const struct meshdef1 *mes
     u32 number;
 
     snprintf(name, sizeof(name), part == 0 ? "%.16s" : "%.16s/%u", object, part);
+    if (rs64_trench_block(name) != 0 && loaded_count < BUILDINGS) {
+        loaded[loaded_count++] = (Loaded){mesh, 0, 1.0f, 0, rs64_trench_block(name)};
+        return;
+    }
     number = number_of(name);
     if (number < rs64_book_size(&book) && loaded_count < BUILDINGS) {
         float scale = scale_of(mesh, number);
         if (scale > 0.0f) {
-            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0};
+            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0, 0};
         }
     }
 }
@@ -127,7 +134,7 @@ static int building_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
 
-    if (!rs64_buildings_on() || node == NULL) {
+    if (node == NULL || (!rs64_buildings_on() && !rs64_trench_here())) {
         return 0;
     }
     for (i = 0; i < loaded_count; i++) {
@@ -136,8 +143,11 @@ static int building_words(const void *node, int hide, u32 *out) {
         if (l->mesh != mesh && l->mesh != mesh->sourceMesh) {
             continue;
         }
+        if (l->block != 0 ? !rs64_trench_here() : !rs64_buildings_on()) {
+            return 0;
+        }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->mesh);
-        out[0] = rs64_book_model(&book, l->building, l->scale);
+        out[0] = l->block != 0 ? l->block : rs64_book_model(&book, l->building, l->scale);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;
@@ -149,7 +159,7 @@ static int building_words(const void *node, int hide, u32 *out) {
 }
 
 int rs64_building_words(const void *node, int hide, u32 *out) {
-    return building_words(node, hide, out) || rs64_ship_words(node, hide, out);
+    return building_words(node, hide, out) || rs64_dome_words(node, hide, out) || rs64_ship_words(node, hide, out);
 }
 
 int rs64_new_models_lit(void) {

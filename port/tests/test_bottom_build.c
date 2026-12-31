@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../src/bottom/art.h"
+#include "../src/gfx/hd_pack.h"
 #include "../src/bottom/build.h"
 #include "../src/bottom/draw.h"
 #include "../src/bottom/layout.h"
@@ -35,6 +36,42 @@ static int logo_loaded;
 
 int rs64_bottom_logo_texture(Rs64GfxFrame *f) {
     return logo_loaded ? rs64_quads_texture(f, calloc(2, sizeof(u32)), 2, 1, 0, 0x1060) : -1;
+}
+
+static u16 pack_id = 0xFFFF;
+static Rs64BottomPackPart pack_part;
+static int pack_open;
+static int pack_wide_only;
+
+int rs64_bottom_game_image_pack(u16 texture_id, Rs64BottomPackPart *out) {
+    if (texture_id != pack_id) {
+        return 0;
+    }
+    *out = pack_part;
+    return 1;
+}
+
+u32 rs64_hd_pack_find(const char *key) {
+    return pack_open && strcmp(key, pack_part.key) == 0 ? 5 : 0;
+}
+
+int rs64_hd_pack_meta(u32 id, Rs64HdPackMeta *out) {
+    memset(out, 0, sizeof(*out));
+    out->key = pack_part.key;
+    return id == 5;
+}
+
+int rs64_hd_pack_format_supported(u32 vk_format) {
+    (void)vk_format;
+    return 1;
+}
+
+int rs64_hd_pack_wide_art_only(void) {
+    return pack_wide_only;
+}
+
+u32 rs64_hd_pack_generation(void) {
+    return 1;
 }
 
 static int page_2_draws;
@@ -433,6 +470,71 @@ static int only_text_scales(const Rs64GfxFrame *f, int heading, int body) {
 static int same_picture(const Rs64GfxFrame *a, const Rs64GfxFrame *b) {
     return a->draw_count == b->draw_count && a->vertex_count == b->vertex_count &&
            memcmp(a->vertices, b->vertices, a->vertex_count * sizeof(*a->vertices)) == 0;
+}
+
+static const Rs64GfxDraw *pack_draw(const Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->draw_count; i++) {
+        const Rs64GfxTexture *t = texture_of(f, &f->draws[i]);
+        if (t != NULL && t->hd_key[0] != 0) {
+            return &f->draws[i];
+        }
+    }
+    return NULL;
+}
+
+TEST(hud_pictures_come_from_the_pack) {
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame plain, f;
+    const Rs64GfxDraw *d;
+
+    memset(&plain, 0, sizeof(plain));
+    memset(&f, 0, sizeof(f));
+    rs64_bottom_build(&s, &plain);
+    snprintf(pack_part.key, sizeof(pack_part.key), "data/ov/ov_xwing/00_ov_xwing");
+    pack_part.y = 0;
+    pack_part.sheet_height = 0;
+    pack_id = s.image_ids[RS64_IMAGE_CRAFT];
+    rs64_bottom_build(&s, &f);
+    check(pack_draw(&f) == NULL && same_picture(&plain, &f), "without a pack nothing changes");
+    pack_open = 1;
+    rs64_bottom_build(&s, &f);
+    d = pack_draw(&f);
+    check(d != NULL, "the craft is the pack's");
+    if (d != NULL) {
+        check(!texture_of(&f, d)->nearest, "and is drawn smooth");
+        check(texture_of(&f, d)->key != 0 && texture_of(&f, d)->rgba != NULL, "the game's picture is there to fall back on");
+        check(memcmp(f.vertices, plain.vertices, f.vertex_count * sizeof(*f.vertices)) == 0, "nothing moves");
+    }
+    pack_wide_only = 1;
+    rs64_bottom_build(&s, &f);
+    check(pack_draw(&f) == NULL, "HD TEXTURES off keeps the game's picture");
+    pack_wide_only = 0;
+    snprintf(pack_part.key, sizeof(pack_part.key), "data/ov/ov_font/00_ov_font");
+    pack_part.y = 28;
+    pack_part.sheet_height = 40;
+    s.lives = 7;
+    pack_id = s.image_ids[RS64_IMAGE_DIGIT0 + 7];
+    rs64_bottom_build(&s, &f);
+    d = pack_draw(&f);
+    check(d != NULL && d->picture_t[0] == 28.0f && texture_of(&f, d)->n64_height == 40 && texture_of(&f, d)->n64_width == 4,
+          "a digit is its part of the strip");
+    if (d != NULL) {
+        const Rs64GfxVertex *v = &f.vertices[d->first_vertex];
+        const Rs64GfxVertex *w = v;
+        const Rs64GfxVertex *p = &plain.vertices[d->first_vertex];
+        float bottom = 0.0f, was = 0.0f;
+        u32 i;
+
+        for (i = 0; i < d->vertex_count; i++) {
+            bottom = fmaxf(bottom, w[i].t);
+            was = fmaxf(was, p[i].t);
+        }
+        check(bottom == was * 3.0f / 4.0f, "its last row, smeared by the next digit, is left out");
+    }
+    pack_open = 0;
+    pack_id = 0xFFFF;
 }
 
 TEST(an_item_on_the_top_only_leaves_the_bottom) {

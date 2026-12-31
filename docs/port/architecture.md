@@ -426,12 +426,12 @@ The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each m
 
 NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
 Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret),
-the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15) and
-the four Thyferra buildings (level 14) from new models.
+the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15),
+the four Thyferra buildings (level 14) and Jabba's palace (level 0) from new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 128 ETC1 pictures and,
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 130 ETC1 pictures and,
   for each building, vertices, indices and groups, for one distance (Corellia: three). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley_worn.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py` and `thyferra.py` (about 4 minutes; it needs `numpy` and `Pillow`). It turns every surface towards open air, because
+  the designs in `mos_eisley_worn.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py`, `thyferra.py` and `jabba.py` (about 5 minutes; it needs `numpy` and `Pillow`, and the palace's paint from `bake.py`, below). It turns every surface towards open air, because
   the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
   model without one is black), and `test_new_ships` counts them.
 - **Mos Eisley comes from Blender:** `mos_eisley_blender.py` builds each of the ten twice, a worn, detailed one and a plain one with few triangles, and
@@ -457,26 +457,31 @@ the four Thyferra buildings (level 14) from new models.
   tint. The models cast and take sun shadows.
 - **Night buildings:** Corellia's groups carry `GLOWS`. They take no light, tint or sun shadow from the level: `export.py`
   paints the night light and the lit windows into their pictures and corner colours. They still cast shadows.
-- **Painted models:** Taloraan's, Gerrard V's, Kile II's, Calamari's and Thyferra's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
+- **Painted models:** Taloraan's, Gerrard V's, Kile II's, Calamari's, Thyferra's and the palace's groups carry `PAINTED`. They take the level's light direction but white light and no tint,
   because the pictures already have the original's baked colours. `BRIGHTNESS` in `taloraan.py` brings each model to the
   original's brightness, measured in the game. In `gerrard.py` and `kile.py` each building has two values, for the sides turned to +x and +z
   and for the others, because the originals are shaded differently on each (Gerrard V: dark blue on the first, warm on the second). A part with
   a glow of its own in such a design (the bunker's light strips, the bacta tank's windows) becomes a `GLOWS` group, so it stays bright on dark walls. Calamari's
   originals are shaded by direction, with bright tops and one dark side, so `face_light` in `calamari.py` gives each face its brightness from the
-  way it points, and paints the shadow under the spire's roof. `thyferra.py` has the same.
+  way it points, and paints the shadow under the spire's roof. `thyferra.py` and `jabba.py` have the same.
+- **Baked paint:** the palace has two 2048 x 2048 pictures of its own, one spot for each face, with wear and soft shade painted in by
+  Blender: `tools/port/new_buildings/bake.py jabba b_jab_hi`. They are in `build/`, which git ignores, so run it before `export.py` on a
+  fresh checkout. `export.py` stops if the paint is missing or older than the model.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
   holds a middle and a far model for each Corellia building, which nothing draws.
 
 ### New ships
 
-NEW SHIPS on the LOOK page (`look_ships`) draws the fourteen models of `tools/port/ships` in place of the originals: the nine
-craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST and the Imperial probe droid.
+NEW SHIPS on the LOOK page (`look_ships`) draws the nineteen models of `tools/port/ships` in place of the originals: the nine
+craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST,
+the AT-PT, the Imperial shuttle, the Imperial probe droid, the Imperial gun turret and missile turret, and the Rebel shield
+generator.
 
-- **The models** are in `port/data/new_ships.bin` (56 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (73 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
   draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
-  leaves alone. Only the Falcon's engine band has it.
+  leaves alone. The Falcon's engine band and the shuttle's two engine bars have it.
 - **Contact shadows in the paint:** for the sheets in `LAID` in `game_pack.py` (the Falcon's top and underside) the shade between
   pieces is worked out for every dot of the paint. Shade kept only at the corners of large plates smears into soft smudges.
 - **The pilots** come from one seated figure, `tools/port/ships/pilot/figure.npz`, dressed by `crew.py` from four pictures beside it.
@@ -488,12 +493,28 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 - **Which part goes where:** the table `parts` in `new_ships.c` names the object, its number of nodes, the number of the mesh
   and the model, or hides a mesh the new model covers (windows, chrome). Engine glows and flames stay the original's,
   except the Falcon's: its light card becomes `falcon.glow`, nested see-through shells made by `halo` in `game_pack.py`
-  (white inside, blue outside, group flag `SOFT`). It does not flicker with the card. The
+  (white inside, blue outside, group flag `SOFT`). It does not flicker with the card. The shuttle's light cards are part of
+  the original's body, so its new body brings its own: a third, soft draw made by `bars`. The
   number of nodes keeps the Buick, whose object is also called `vwing`, and the small snowspeeder in the file `opkg`.
-- **Walkers:** the AT-AT and AT-ST are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
+- **Walkers:** the AT-AT, AT-ST and AT-PT are one part for each joint, modelled round that joint. The table `walkers` in `new_ships.c`
   goes by the joint's number, because the game draws them at several distances with fewer joints each time. Where a distant copy
   has lost a joint (`lacks`), its neighbour gets a model that holds both pieces. `walker_pose.json` has the standing pose, which
   Blender uses for pictures and for how open to the sky each corner is. Large flat panels get one such value, or they show dark triangles.
+- **Turrets:** `gunturret.py` and `misturret.py` share the tower in `turret.py`. `turret_plates.py` cuts each wall into plates; the paint and
+  the raised pieces use the same cut, so change both by its seeds. The game tilts the guns 0 to 45 degrees round the middle of the head, which is
+  also the middle of the toothed drums. A destroyed missile turret becomes the gun turret's wreck, as in the original. The wreck stands
+  40 units to the side in Blender, so the tower does not shade it; `TILTS` moves it back.
+- **Shield generator:** the original (`r_pgn_hi`) is one shape at four sizes, squeezed along its length on levels 5 (half) and 18 (nine tenths).
+  `fit` in `new_ships.c` measures the mesh the level loaded, scales the model to it and picks `generator`, `generator.mid` or `generator.half`;
+  `SQUEEZED` in `game_pack.py` makes the last two. `generator.py` builds it four times larger (`GROWN`), so bevels and contact shade fit it.
+- **Shield dome:** not a model but a shader, part of the remaster with no row of its own (`rs64_look_remastered`), whatever NEW SHIPS says. `npcShieldUpdate` hands each dome's clock, height and hits to `port/src/gfx/dome.c`
+  (`rs64_dome_show`, `rs64_dome_hit`), `rs64_building_words` marks the display list, and `add_dome` in `geometry.c` puts a round shell in place of
+  the 200 faces: a halo, then the far side, then the near side. `port/src/gles/dome.c` draws it. The rising ring and the four sweeping bands come from
+  the dome's clock; the hits and the shut-down are the game's own. The World Devastators' shield parts keep the N64 effect.
+- **Lean models:** the game draws the turrets, the shuttle, the AT-PT and the shield generator from `lean.py`, with about half to two thirds of the triangles of the full ones in
+  their own files. It leaves out small bevels, uses fewer steps on round pieces (`kit.LEAN`, `kit.fine`) and drops every face that no one can see. The turrets
+  are checked together at every gun angle with the ground under them; each part of the shuttle and the AT-PT is checked alone and from all sides, because wings and
+  legs move. The generator stands on the ground (`GROUND`). The shade is worked out before the hidden faces go. `game_export.py` and `detail.py` use the lean shapes for the ships in `lean.SHIPS`.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. New
@@ -504,9 +525,10 @@ craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft
 - **SHIP DETAIL** (`ship_detail`) picks the full models or the `low` ones, about a fifth to a third of the triangles, on the same
   picture. `detail.py` (Blender) makes them: it drops tiny pieces, thins the rest and leaves the parts in `KEEP` alone, such as
   the snowspeeder's barrel teeth. In the file their names end in `l`. `detail_page.py` (WSL) writes a page that shows both in 3D.
-  The walkers, the probe droid and the Falcon are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and
-  lose their smallest pieces instead, about a third to two fifths of the triangles, because thinning bent their guns and plates.
-- **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes and the AT-ST's wreck (`atstdest`).
+  The walkers, the shuttle, the turrets, the shield generator, the probe droid and the Falcon are built again in a plain form (`kit.SIMPLE`: no bevels, half the sides) and
+  lose their smallest pieces instead, about a third to a half of the triangles (the lean ones start from their lean shapes), because thinning bent their guns and plates.
+- **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes, the AT-ST's wreck (`atstdest`), the other turrets and the
+  other shuttles (`v_hls_hi`, `mshuttle`, `raptor`).
 
 ### Making another new model
 
@@ -573,6 +595,37 @@ horizon").
   shimmer less far away. N64, the default, draws as before.
 
 ---
+
+### Lamp light
+
+LAMP LIGHT on the LOOK page (`look_lamps`) lets the game's lamps light ships and buildings; the game itself uses them for the ground only. `port/src/lamps.c` holds a copy of every
+lamp: `load_level_hmp` puts in the level's own, and `terrainPointLightNpcHandler` puts in, moves and takes out those of explosions and bolts. For the flight camera it picks
+the nearest 16 within 110 units and `setupCameraMatrices` sends them to the renderer. `lamp_light` in `gles/sun.c` adds them up for every pixel of an object, with the
+game's own fall-off, and the light goes on after the sun's shadow, so a lamp shows in the shade. The ground is left alone. Bolts (`_laser`, `engybeam`) are
+marked bright by the casts word and take none. With no lamp in reach the picture is the same as at OFF.
+
+### Hill shadows
+
+HILL SHADOWS on the LOOK page (`look_hills`) works with SUN SHADOWS at any setting. Hills are not drawn into the shadow maps, which reach only 16 units. Instead
+`rs64_land_shade` (`port/src/land.c`) walks once over the level's height grid, away from the sun, and notes four things for every quarter unit: how deep the ground is in
+shade, how high the shade reaches, how soft its edge is (softer further from the hill) and how far the ground faces the sun. `gles/hills.c` keeps them in one
+texture, made again when the level or its sun changes. `hill_shade` in `gles/sun.c` reads it once a pixel: the ground by depth, ships and buildings by their
+height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped. `strength` in
+`Rs64LandMap` says how much of the shade a level takes: all of it, or a quarter on Kile II.
+
+### Film trench
+
+FILM TRENCH on the LOOK page (`look_trench`) works on level 17 only. `port/src/trench.c` builds it once from the level's height grid: walls, floor and surface out of panels,
+about 600,000 triangles in 289 parts, always the same. No panel stands where a ship can fly, so what you hit does not change. It also draws one relief picture (4 units
+wide, 1024 texels) that holds how the sun lights fine detail on the floor, on walls along x and on walls along z, and makes panelled models for the blocks `i_mod5`,
+`i_mod6` and `i_bld2`.
+
+`gles/trench.c` draws the shell where the game's first ground triangle would be and leaves the game's ground out. Parts out of view are skipped. Small
+pieces stand out in full up to 16 units and sink into their panel by 32, where they are no longer drawn; `w` in that shader is 256 per unit. Parts past the game's
+far limit are drawn first with a depth range of their own, which is then cleared, or into a thin band of depth if the game has already drawn something nearer than
+its stars. No two visible faces may share a plane, and every inner corner has a post behind it: without them the walls blink (`test_trench`). The tiny wall lights have a picture of their own, so they dim with distance; sharing the shading's channel behind a cutoff made them blink (`test_gles_trench`). The shadows of the walls come from one
+4096 x 4096 depth map of the whole level, drawn once; ships and blocks still use the sun's own maps. The sun itself moves: `rs64_light_towards` asks
+`rs64_light_film` first, so ships and shadows follow it. The colour grade is `rs64_grade_film`.
 
 ## Presenting frames
 
@@ -728,8 +781,11 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
-| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra, and for Jabba's palace; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
+| `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
+| `look_hills` | `off`, `on` | Hills cast shadows from the sun; read at `custom` |
+| `look_trench` | `off`, `on` | The Trench Run built from panels and lit like the film; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |

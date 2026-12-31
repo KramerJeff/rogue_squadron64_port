@@ -10,7 +10,7 @@ import hob_reader
 import pose
 import studio
 
-WALKS = {"atat": "atat_walk", "atst_hi": "atst_walk"}
+WALKS = {"atat": "atat_walk", "atst_hi": "atst_walk", "atpt_i_hi": "atpt_walk"}
 AXES = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 
 

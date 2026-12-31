@@ -689,7 +689,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Sun shadows
 
 - **Sun shadows (owner ruling, 2026-12-24):** the LOOK page has SUN SHADOWS: OFF, CRAFT (the player's craft) or ALL (every object). REMASTER uses ALL
-- **Sun shadows (what casts):** 3D draws that write depth, from objects the game drew this frame. Hills do not cast, since that added little in the mockup. Bolts, wakes and shock waves are light, so they do not. Hoth's transports (`v_rtr`) do not, because their shadow is painted on the snow. The names are in `never_casts`, `port/src/sun.c` - cost if wrong: an object with two shadows or none
+- **Sun shadows (what casts):** 3D draws that write depth, from objects the game drew this frame. Hills have their own row since 2026-12-30 ("Hill shadows"). Bolts, wakes and shock waves are light, so they do not. Hoth's transports (`v_rtr`) do not, because their shadow is painted on the snow. The names are in `never_casts`, `port/src/sun.c` - cost if wrong: an object with two shadows or none
 - **Sun shadows (flat shadows):** a flat shadow is left out only within 14 world units of the middle of the far map and only if its owner casts. Past that, on a level whose sun is below or near the horizon, and on a device that cannot draw the maps, it stays - why: nothing should lose its shadow
 - **Sun shadows (maps):** two 2048x2048 depth maps, 2.5 and 16 world units each way, ahead of the camera, moved in whole texels (`port/src/gles/sun.c`). A pixel takes 8 samples to find the caster and 16 to soften the edge, and stops after the first 8 when nothing is above it - why: the mockup's 48 were not needed
 - **Sun shadows (how dark):** a shadow takes away the level's own sunlight and nothing else, so its darkness and colour follow the level. `setupCameraMatrices` sends the level's shadow light and sun colour (`rs64_light_words`). On the ground the light of lamps and explosions stays, and ground that was already dark gets no darker. Objects have painted light, so they take 0.76 of the ground's change on flat land (`OBJECT_SHARE`), the share the old fixed colours had. At least a quarter of the light always stays (`LEAST_LIGHT`), or the Jade Moon and Kessel would have black shadows. The first version used one blue-grey for every level - cost if wrong: two numbers in `port/src/gles/sun.c` (guess 199)
@@ -1053,7 +1053,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## New buildings (2026-12-24)
 
 - **NEW BUILDINGS (owner ruling, 2026-12-24):** the LOOK page has NEW BUILDINGS: OFF or ON, for the ten Mos Eisley and eight Corellia designs the owner approved one by one. REMASTER uses ON; N64 keeps the originals
-- **The models are committed** (`port/data/new_buildings.bin`, 29.6 MB, of which Taloraan is 10.7, Gerrard V 3.0, Kile II 4.3, Calamari 3.1 and Thyferra 1.1), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
+- **The models are committed** (`port/data/new_buildings.bin`, 35.5 MB, of which Taloraan is 10.7, Gerrard V 3.0, Kile II 4.3, Calamari 3.1, Thyferra 1.1 and Jabba's palace 5.9), not a local pack as phase 4 had planned — why: shapes and pictures are the port's own, drawn by the scripts in `tools/port/new_buildings/`, with nothing copied from the ROM — cost if wrong: move the file out and load it at run time
 - **The swap happens per frame, around the call of a mesh's list,** not in `rs64_mesh_cover` — why: level buildings have their lists built once at load, so a mark inside them could not follow the light or the switch — cost: one check for each mesh in the frame while the setting is on
 - **Matched by object name, scaled by height:** levels 16 and 20 reuse level 0's names, and two of the buildings at 0.7 or 1.25 times the size. A difference under 8% counts as the same size, for the vaporator's far card — why: collision stays the original's, so the picture has to match its size
 - **Light:** a warm sun (0.66, 0.58, 0.46) over an even light (0.56, 0.54, 0.50), times the level's tint — why: it matches the approved mockup by eye in level 0 — cost if wrong: three numbers in `level_light.c` (guess 185)
@@ -1067,6 +1067,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Kile II (owner, 2026-12-26):** all twelve buildings, each approved from pictures over three rounds. Small details are painted on, because the owner saw no gain from raising them; the Imperial bunker's light strips glow
 - **Calamari (owner, 2026-12-27):** all five buildings, each approved from pictures over two rounds. They use the art that the original never shows (issue T1), so four of the five look different from the N64's on purpose. The darkest sides are kept at 30% where the original goes down to 13%, so the windows can still be seen - cost if wrong: `DARKEST` and `TILT` in `calamari.py` and a new export
 - **Thyferra (owner, 2026-12-27):** all four buildings, each approved from pictures over three rounds. The first round stayed close to the originals and was turned down as not worth a redesign, so these go further: cut stone, timber roofs, a round tank. The windows of the stone buildings stay dark, and only the tank's bacta windows glow
+- **Jabba's palace (owner, 2026-12-31):** approved from pictures over three rounds, then made warmer after a look at it in the game. Its brightness is set per side (`face_light` in `jabba.py`): 0 to 14% above the original from eight sides Balcony, stair, ribbed brims and teal bands come from the film and The Mandalorian; the windows stay dark. Its paint is baked with Blender
 - **Stretched copies keep the original (2026-12-26):** other levels reuse five Kile II names at other proportions (the bunker at up to 3.75 times the depth). The new model is used only where width, height and depth agree within 8% - why: scaling by height alone would not match the collision, and the owner has not seen stretched versions - cost if wrong: scale each axis on its own in `scale_of`
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
@@ -1218,6 +1219,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The bottom's layout follows the choice, not whether a bottom screen is there** (`rs64_hud_wants_bottom`) — why: the layout must not jump while the bottom surface is lost and restored
 - **Objectives are drawn at twice the usual size and shrink when they do not all fit** — why: no objective may disappear. In pictures of levels 0 to 18 early in the mission all fit at the full size — cost if wrong: smaller text on one level
 - **The radar map in widescreen** moves by the projection's own aspect, 4/3 x `gDisplayFullHeight` / `gScreenHeight` — why: with 4/3 it sat left of its ring; pictures confirmed it (guess 124)
+- **Shield dome (owner ruling, 2026-12-31):** the "Flowing sweep" look of the mock-up, in the N64's blue. It is part of the remaster and has no row: it shows in REMASTER and in a player's own look with any effect on (`rs64_look_remastered`), and NEW SHIPS does not change it. The N64 look keeps the N64 dome, in its right colours — why: the owner chose the look from three, and wants it in the remaster itself
 
 ## One light for each level (2026-12-30)
 
@@ -1232,3 +1234,50 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **New buildings keep their own light colours (owner, 2026-12-30):** the level's sun colour was tried on the Mos Eisley set, the only one that is not painted or
   glowing - why: Mos Eisley hardly changed, Beggar's Canyon turned yellow and the AT-ST bonus level's buildings turned bright green, while the originals there are beige
 - **Mos Eisley buildings from Blender (owner, 2026-12-31):** all ten follow the film and have worn plaster baked in Blender; the owner approved the amount of wear. The striped awnings, window hoods and white trim are gone because the film frames show none — why: the earlier set looked too clean and flat from far away — cost if wrong: the earlier file is in git history
+
+## Lamp light (2026-12-30)
+
+- **LAMP LIGHT (owner, 2026-12-30: "Do 1 and 2 on a new branch"):** explosions, bolts and lamps light ships and buildings, not only the ground. One row on the LOOK page, OFF or ON. REMASTER uses ON; N64 and
+  a `custom` look without the key keep it off
+- **The same light as the ground gets:** the lamps are the game's own, with their own place, reach and colour, and they fade with distance by the
+  game's formula. The light wraps a third of the way round an edge, because old models have flat faces - cost if wrong: a wall facing away is lit a little
+- **Per pixel, not per corner** - why: a big wall has too few corners to show a lamp in its middle, and the original models have no directions for their
+  corners. Original models take the direction of each face from the picture itself, new models use their smooth one
+- **At most 16 lamps a picture, the nearest to the camera, none past 110 units** - why: every pixel adds up all of them. They fade out near the limit, so none pops
+- **The square pools of light under some floodlights stay on the ground only** - why: the game gives them no height
+- **Lamps that darken** (a few levels use them for shade) are left out - why: they stand for shade on the ground
+- **Bolts take no lamp light** - why: a bolt carries its own lamp and turned white
+
+## Hill shadows (2026-12-30)
+
+- **HILL SHADOWS (owner, 2026-12-30: "Do 1 and 2 on a new branch"):** hills shade the ground, ships and buildings. One row on the LOOK page, OFF or ON. REMASTER uses ON; N64 and a
+  `custom` look without the key keep it off. It replaces the ruling of 2026-12-24 that hills do not cast
+- **Worked out once a level, not drawn every frame** - why: the ground and the sun never move, so each pixel needs one read, and hills far away cast too
+- **As dark as the level's own light**, like every other shadow. The ground's own angle comes from the height grid, not from the drawn triangles - why: flat
+  triangles that face away kept their sunlight and left red streaks on Kile II's canyon floor
+- **Kile II has a quarter of the shade (owner, 2026-12-31: "Bring back the orange light"):** ground, ships and buildings there lose a quarter of the sun a hill would hide - why: at full strength
+  nearly the whole canyon was in shade and lost the orange ridges that the N64 has too. Picked by eye from 0.25, 0.4, 0.55 and 1 - cost if wrong: `KILE_II_SHADE` in `port/src/land.c`
+- **The Trench Run is left out** - why: its walls put the whole floor in shade and hid the shadows of its blocks, a look the owner had approved
+- **Levels with the sun on or below the horizon** (Construction Yard, Calamari) have none, as with all sun shadows
+
+## Film trench (2026-12-30)
+
+- **FILM TRENCH (owner, 2026-12-30: "let's see how close you can get the Trench Run to the actual movie"):** level 17 follows the trench of the 1977 film. One row on the LOOK
+  page, OFF or ON. REMASTER uses ON; N64 and a `custom` look without the key keep the original
+- **The film's frames decide, not written sources** - why: articles describe the miniature (light grey, six kinds of tile) but not its light. Measured on a scale of 0 to 255:
+  lit panels 140 to 205, the shaded wall and floor 23 to 55, the deepest shade and the sky 1 to 12, all a little blue
+- **The sun moved:** low, and diagonal to both directions of the trench, so every section has one lit wall and one in shade, as in the film. The level's own sun stays at OFF
+- **What you can hit is unchanged:** panels are cut into the walls, never out of them, and blocks keep their size and place
+- **The blocks get a little more light than the film would give them** - why: they have to be seen in time to dodge
+- **Ships are not darkened by the walls' shade** - why: a black ship cannot be flown, and the film lights its ships evenly
+- **No motion blur** - the film blurs the walls heavily; left out because it hides what you have to dodge
+- **No film stills in the repository**
+
+## HD flight HUD (2026-12-31)
+
+- **Only files under `ov/` are named:** the same loaders read explosions, clouds and particles - why: the owner wants the original explosions
+- **The crosshair and lock marks take their alpha from red:** the pack stores them opaque, and the N64 reads these intensity textures as clear where they are
+  dark - why: without it a dark box sits behind the crosshair. Limited to `ov/` so no other pack picture changes
+- **The pack's crosshair is drawn at 81% strength (owner, 2026-12-31):** the owner wanted it darker, like the original - why: along the middle of its lines the N64
+  picture averages 81% of the pack's. Only the crosshair; the lock marks have not been compared
+- **The bottom screen leaves out the last N64 row of a pack digit:** the upscaler smeared the next digit's top edge into it, which showed as a faint line

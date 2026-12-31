@@ -27,6 +27,9 @@ typedef enum {
     RS64_SET_LOOK_LAND,
     RS64_SET_LOOK_BUILDINGS,
     RS64_SET_LOOK_SHIPS,
+    RS64_SET_LOOK_LAMPS,
+    RS64_SET_LOOK_HILLS,
+    RS64_SET_LOOK_TRENCH,
     RS64_SET_BOTTOM_LOGO,
     RS64_SET_PERFORMANCE_PAGE,
     RS64_SET_HUD_RADAR,
@@ -72,6 +75,7 @@ void rs64_look_set(Rs64Setting effect, int value);
 void rs64_look_step(int dir);
 void rs64_look_toggle(void);
 void rs64_look_restore(void);
+int rs64_look_remastered(void);
 unsigned rs64_settings_generation(void);
 void rs64_settings_reset(void);
 int rs64_settings_load(const char *path);

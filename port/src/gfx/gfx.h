@@ -1,6 +1,7 @@
 #ifndef RS64_GFX_H
 #define RS64_GFX_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <PR/ultratypes.h>
 #include <PR/sptask.h>
@@ -8,6 +9,8 @@
 #include <PR/os_vi.h>
 
 #include "static_model.h"
+#include "dome.h"
+#include "../lamps.h"
 #include "../level_light.h"
 
 typedef struct {
@@ -26,11 +29,15 @@ typedef struct {
     u16 uls, ult, lrs, lrt;
 } Rs64GfxTile;
 
+#define RS64_CROSSHAIR_STRENGTH 206
+
 typedef struct {
     u16 width, height;
     u16 n64_width, n64_height;
     u8 clamp_s, clamp_t, mirror_s, mirror_t;
     u8 nearest;
+    u8 alpha_is_red;
+    u8 strength;
     u32 *rgba;
     u8 *ktx2;
     u32 ktx2_size;
@@ -42,6 +49,7 @@ typedef struct {
 typedef struct {
     u16 x, y;
     u16 width, height;
+    u8 strip;
 } Rs64GfxPicturePart;
 
 typedef struct {
@@ -68,6 +76,7 @@ typedef struct Rs64GfxDraw {
     int screen_space;
     u8 st_in_texels;
     u8 terrain;
+    u8 film;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;
@@ -79,8 +88,10 @@ typedef struct Rs64GfxDraw {
     u8 water, water_view;
     float water_mix;
     u8 sunlit;
+    u8 bright;
     u8 wet;
     u32 model;
+    u8 dome;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -120,6 +131,15 @@ typedef struct {
 } Rs64ViOutput;
 
 #define RS64_GFX_WATER_VIEWS 4
+#define RS64_GFX_DOMES 8
+
+enum { RS64_DOME_FRONT, RS64_DOME_BACK = 128, RS64_DOME_HALO = 255 };
+
+typedef struct {
+    float inverse[16];
+    float eye[3];
+    Rs64Dome dome;
+} Rs64GfxDomeView;
 
 typedef struct {
     float inverse[16];
@@ -143,6 +163,7 @@ typedef struct {
     s32 fog_multiplier, fog_offset;
     u8 fogged;
     u8 picture;
+    u8 outward;
     Rs64ModelLighting lighting;
 } Rs64GfxModelView;
 
@@ -170,7 +191,11 @@ typedef struct Rs64GfxFrame {
     u32 scene_end;
     Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
     u32 water_view_count;
+    Rs64GfxDomeView domes[RS64_GFX_DOMES];
+    u32 dome_count;
     Rs64GfxSun sun;
+    Rs64Lamp lamps[RS64_LAMPS];
+    u32 lamp_count;
     u8 sky;
     float sky_time;
     Rs64GfxDraw *casts;
@@ -222,6 +247,7 @@ void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
 void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1);
 void rs64_gfx_light_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
+void rs64_gfx_lamp_word(Rs64GfxFrame *f, u32 at, u32 word);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
@@ -232,6 +258,7 @@ u32 rs64_gfx_tmem_tag_clears(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
 const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);
+int rs64_gfx_texture_addr_key(u32 rdram_addr, char *key, size_t size, Rs64GfxPicturePart *part);
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height);
 void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_end);

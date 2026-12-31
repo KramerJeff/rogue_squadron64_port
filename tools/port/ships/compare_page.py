@@ -12,9 +12,9 @@ OUT = ROOT / "build/ships/compare"
 SHIPS = {
     "xwing": "X-wing", "awing": "A-wing", "ywing": "Y-wing", "snowspeeder": "Snowspeeder", "falcon": "Millennium Falcon",
     "tiefighter": "TIE fighter", "tiebomber": "TIE bomber", "tieinter": "TIE interceptor", "koelsch": "Naboo starfighter", "t16": "T-16 skyhopper", "vwing": "V-wing",
-    "probedroid": "Probe droid", "atat": "AT-AT", "atst": "AT-ST",
+    "probedroid": "Probe droid", "atat": "AT-AT", "atst": "AT-ST", "shuttle": "Imperial shuttle", "atpt": "AT-PT", "gunturret": "Imperial gun turret", "misturret": "Imperial missile turret", "generator": "Shield generator",
 }
-BRIGHTNESS = {"xwing": 83, "awing": 63, "ywing": 77, "snowspeeder": 86, "falcon": 64, "tiefighter": 60, "tiebomber": 70, "tieinter": 57, "koelsch": 65, "t16": 65, "vwing": 84, "probedroid": 85, "atat": 85, "atst": 85}
+BRIGHTNESS = {"xwing": 83, "awing": 63, "ywing": 77, "snowspeeder": 86, "falcon": 64, "tiefighter": 60, "tiebomber": 70, "tieinter": 57, "koelsch": 65, "t16": 65, "vwing": 84, "probedroid": 85, "atat": 85, "atst": 85, "shuttle": 85, "atpt": 85, "gunturret": 85, "misturret": 85, "generator": 85}
 ROW = np.dtype([("place", "<f4", 3), ("way", "i1", 4), ("sheet", "<f4", 2), ("shade", "u1", 4)])
 
 

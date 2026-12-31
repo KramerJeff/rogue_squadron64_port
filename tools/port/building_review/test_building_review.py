@@ -237,6 +237,15 @@ class Borrowed(unittest.TestCase):
         high = pictures.bounds(self.review.model("b_hut", True))[1]
         numpy.testing.assert_allclose(high, (2, 3, 0))
 
+    def test_a_building_without_a_new_design_stays_as_it_is_today(self):
+        import types
+        import numpy
+        import pictures
+        face = originals.Face([(-2, 0, 0), (2, 0, 0), (2, 3, 0)], None, 0, None)
+        self.review.work.update(level=types.SimpleNamespace(building=lambda name: [(face, None)]), designs={}, data={})
+        shown = self.review.model("b_neighbour", True, pictures.Scene())
+        numpy.testing.assert_allclose(pictures.bounds(shown)[1], (2, 3, 0))
+
     def test_a_level_without_designs_yet_has_none(self):
         self.assertEqual(self.review.designed({"designs": "not_drawn_yet"}), {})
 
@@ -261,6 +270,80 @@ class LevelView(unittest.TestCase):
         out = self.level_view.behind(sky, (.4, .5, .6))
         for i in range(4):
             self.np.testing.assert_allclose(out[0, i], (.4, .5, .6))
+
+
+class Palace(unittest.TestCase):
+    TOWERS = {"drum": ((0, 0), 5.8, 10.5), "domed drum": ((8.3, 4.3), 2.7, 9.6), "tower": ((10.7, -1.8), 1.8, 11.3)}
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import numpy
+        except ImportError:
+            raise unittest.SkipTest("needs numpy")
+        import jabba
+        import pictures
+        cls.np, cls.scene = numpy, pictures.Scene()
+        jabba.draft(cls.scene, jabba.mats(cls.scene))
+        cls.places = numpy.concatenate([t["p"].reshape(-1, 3) for t in cls.scene.t])
+
+    def around(self, middle, reach):
+        away = self.places[:, [0, 2]] - middle
+        far = self.np.hypot(*away.T)
+        near = far < reach
+        return away[near], far[near], self.places[near, 1]
+
+    def test_the_three_towers_stand_where_the_game_has_them(self):
+        for name, (middle, foot, top) in self.TOWERS.items():
+            with self.subTest(name):
+                _, far, height = self.around(middle, foot * 1.1)
+                self.assertAlmostEqual(far[height < .01].max(), foot, delta=foot * .1)
+                self.assertAlmostEqual(height.max(), top, delta=.35)
+
+    def test_the_towers_are_round(self):
+        for name, (middle, foot, _) in self.TOWERS.items():
+            with self.subTest(name):
+                away, far, height = self.around(middle, foot * 1.1)
+                base = away[(height < .01) & (far > foot * .5)]
+                self.assertGreaterEqual(len(self.np.unique(self.np.round(self.np.arctan2(*base.T), 3))), 18)
+
+    def sticking_out(self, tower, low, high, near, far):
+        away = self.places[:, [0, 2]] - self.TOWERS[tower][0]
+        reach, height = self.np.hypot(*away.T), self.places[:, 1]
+        found = away[(reach > near) & (reach < far) & (height > low) & (height < high)]
+        return len(self.np.unique(self.np.round(self.np.arctan2(*found.T) / .06)))
+
+    def test_beam_ends_stick_out_of_the_brims_the_tower_and_the_dome(self):
+        for place, least in ((("drum", 5.7, 6, 6.34, 6.6), 40), (("drum", 7.5, 7.8, 5.48, 5.8), 40), (("tower", 7.2, 7.4, 1.4, 1.7), 12),
+                             (("tower", 5, 5.2, 1.55, 1.8), 10), (("domed drum", 7.8, 8.1, 2.2, 2.6), 14)):
+            with self.subTest(place):
+                self.assertGreaterEqual(self.sticking_out(*place), least)
+
+    def test_a_stair_winds_down_the_drum_from_the_ledge_to_the_sand(self):
+        away = self.places[:, [0, 2]]
+        reach = self.np.hypot(*away.T)
+        steps = self.places[(reach > 6.1) & (reach < 6.3) & (self.places[:, 1] < 2)]
+        self.assertGreaterEqual(len(self.np.unique(self.np.round(steps[:, 1], 2))), 15)
+
+    def test_a_balcony_hangs_on_the_domed_drum(self):
+        self.assertGreater(self.sticking_out("domed drum", 5.2, 5.5, 2.7, 3.1), 1)
+
+    def test_the_windows_stay_dark(self):
+        used = set(self.np.concatenate([t["m"] for t in self.scene.t]).tolist())
+        self.assertTrue(all(struct.unpack("<7fif", self.scene.mats[m])[5] == 0 for m in used))
+
+    def test_every_wall_looks_away_from_the_middle_of_its_tower(self):
+        middles, feet = (self.np.array([t[k] for t in self.TOWERS.values()]) for k in (0, 1))
+        walls = [self.scene.names[name] for name in ("wall", "small", "mast", "cap", "openings")]
+        for faces in self.scene.t:
+            faces = faces[self.np.isin(faces["m"], walls)]
+            p = faces["p"]
+            out = self.np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+            out /= self.np.linalg.norm(out, axis=1, keepdims=True)
+            away = p.mean(1)[:, None, [0, 2]] - middles
+            own = away[self.np.arange(len(p)), (self.np.hypot(away[..., 0], away[..., 1]) / feet).argmin(1)]
+            upright = (self.np.abs(out[:, 1]) < .2) & (self.np.ptp(p[..., 1], axis=1) > .3)
+            self.assertGreater((out[upright][:, [0, 2]] * own[upright]).sum(1).min(initial=1), 0)
 
 
 class Levels(unittest.TestCase):

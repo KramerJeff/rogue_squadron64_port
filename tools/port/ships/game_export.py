@@ -13,6 +13,7 @@ from mathutils.bvhtree import BVHTree
 import compare_export
 import compare_page
 import game_pack
+import lean
 import studio
 
 RAYS = 24
@@ -93,8 +94,8 @@ def posed(rows, pose):
     return out
 
 
-def gathered_parts(things, walks):
-    parts, arrays = {}, {}
+def gathered_parts(things, walks, cover=None):
+    parts, arrays, cover = {}, {}, (cover or things).values()
     for name, thing in things.items():
         pose = thing.matrix_world.copy()
         if walks:
@@ -107,9 +108,9 @@ def gathered_parts(things, walks):
         arrays[name] = rows
         if walks:
             here = posed(rows, pose)
-            arrays[name + "_open"] = shades(here, things.values())
+            arrays[name + "_open"] = shades(here, cover)
         else:
-            arrays[name + "_open"] = openness(rows, things.values())
+            arrays[name + "_open"] = openness(rows, cover)
     return parts, arrays
 
 
@@ -120,21 +121,33 @@ def level(model, things):
     bpy.context.view_layer.update()
 
 
-def save(name, model, things):
+def sized(model, arrays):
+    for name, rows in arrays.items():
+        if not name.endswith("_open"):
+            rows["place"] /= getattr(model, "GROWN", 1)
+    return arrays
+
+
+def save(name, model, things, cover=None):
     game_pack.PARTS.mkdir(parents=True, exist_ok=True)
-    parts, arrays = gathered_parts(things, hasattr(model, "NODES"))
-    np.savez(game_pack.PARTS / f"{name}.npz", **arrays)
+    parts, arrays = gathered_parts(things, hasattr(model, "NODES"), cover)
+    np.savez(game_pack.PARTS / f"{name}.npz", **sized(model, arrays))
     (game_pack.PARTS / f"{name}.json").write_text(json.dumps(parts))
     print("saved", name, {part: len(arrays[part]) // 3 for part in parts}, flush=True)
+
+
+def built(ship):
+    model, folder = importlib.import_module(ship), compare_page.ROOT / "build/ships/paint" / ship
+    return lean.built(model, folder) if ship in lean.SHIPS else (model.assemble(folder), None)
 
 
 def main():
     for ship in sys.argv[sys.argv.index("--") + 1:] or compare_page.SHIPS:
         model = importlib.import_module(ship)
         studio.clear()
-        things = model.assemble(compare_page.ROOT / "build/ships/paint" / ship)
+        things, cover = built(ship)
         level(model, things)
-        save(ship, model, things)
+        save(ship, model, things, cover)
 
 
 if __name__ == "__main__":

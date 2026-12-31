@@ -47,18 +47,27 @@ MODELS = {
     **{f"atst.{part}": ("atst", (part,)) for part in ("hip", "neck", "head", "visor_l", "visor_r", "chin", "blaster", "launcher", "bar")},
     **{f"atst.{part}_{leg}": ("atst", (f"{part}_{leg}",)) for leg in ("r", "l") for part in ("pod", "thigh", "shin", "ankle", "heel", "foot")},
     "atst.hock_r": ("atst", ("ankle_r", "heel_r")), "atst.hock_l": ("atst", ("ankle_l", "heel_l")),
+    **{f"shuttle.{part}": ("shuttle", (part,)) for part in ("body", "wing_l", "wing_r")},
+    **{f"atpt.{part}": ("atpt", (part,)) for part in ("body", "mount", "guns")},
+    **{f"atpt.{part}_{leg}": ("atpt", (f"{part}_{leg}",)) for leg in ("l", "r") for part in ("arm", "thigh", "shin", "toe", "foot")},
+    **{f"turret.{part}": ("gunturret", (part,)) for part in ("base", "head", "mount", "barrels", "wreck")},
+    "missile.base": ("misturret", ("base",)), "missile.head": ("misturret", ("head",)), "missile.arms": ("misturret", ("launchers",)),
+    **{name: ("generator", ("generator",)) for name in ("generator", "generator.mid", "generator.half")},
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
 BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.95, "snowspeeder": 0.86, "falcon": 0.73, "tiefighter": 0.92, "tiebomber": 0.77,
-              "tieinter": 0.71, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58}
-SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.86, 0.93, 1.0)}}
+              "tieinter": 0.71, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58, "shuttle": 0.92, "atpt": 0.82, "gunturret": 0.80, "misturret": 0.70, "generator": 0.63}
+SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.86, 0.93, 1.0)}, "shuttle": {"glow": (1.0, 1.0, 1.0)}}
 LOWER = {"low": "l"}
 LAID = {"falcon": {"top": 1, "under": -1}}
 BAND, BAND_END = 28.3, 18.7
+BAR, BAR_LONG, BAR_WIDE = (2.0, -3.375, -0.69), 1.12, 0.37
 HALO = ((0.6, 0.985, (1.0, 1.0, 1.0)), (0.95, 0.90, (0.97, 0.98, 1.0)), (1.25, 0.72, (0.66, 0.77, 1.0)), (1.6, 0.54, (0.36, 0.52, 1.0)),
         (2.1, 0.34, (0.28, 0.44, 1.0)), (2.7, 0.17, (0.25, 0.41, 1.0)), (3.3, 0.06, (0.24, 0.39, 1.0)), (3.9, 0.0, (0.24, 0.38, 1.0)))
 REACHES, TURNS, CONTACT, LARGE, ALIKE = (0.07, 0.14, 0.24, 0.38, 0.58, 0.85, 1.2), 16, 1.25, 3.0, 0.95
+SQUEEZED = {"generator.mid": 0.8955, "generator.half": 0.4997}
 TILTS = {
+    "turret.wreck": ((1, 0, 0, 0), (40, 0, 0), (0, 0, 0)),
     "speeder.cover_r": ((0.975949, -0.02183, 0.020611, -0.21592), (-5.718771, -1.388378, -5.205442), (0, 0, 0)),
     "speeder.cover_l": ((0.9759, -0.021858, -0.021329, 0.216071), (5.687994, -1.385453, -5.205442), (0, 0, 0)),
     "naboo.flap_r": ((0.995965, 0.053038, -0.053355, 0.048925), (4.632316, -0.643205, 4.76769), (4.632316, -0.643205, 4.76769)),
@@ -283,6 +292,14 @@ def untilted(name, places, ways):
     return (places - there) @ turn + here, ways @ turn
 
 
+def squeezed(name, places, ways):
+    share = SQUEEZED.get(name)
+    if share is None:
+        return places, ways
+    ways = ways / (1, 1, share)
+    return places * (1, 1, share), ways / np.linalg.norm(ways, axis=1, keepdims=True)
+
+
 def beside(parts, first, part, places, ways):
     if part == first or "pose" not in parts[part]:
         return places, ways
@@ -291,12 +308,12 @@ def beside(parts, first, part, places, ways):
     return places @ turn[:3, :3].T + turn[:3, 3], ways @ turn[:3, :3].T
 
 
-def shells(count):
+def shells(count, wide=1.0):
     radii = np.linspace(HALO[-1][0], HALO[0][0], count + 1)
     solid = np.interp(radii, [r for r, _, _ in HALO], [s for _, s, _ in HALO])
     colours = np.array([np.interp(radii[1:], [r for r, _, _ in HALO], [c[k] for _, _, c in HALO]) for k in range(3)]).T
     alphas = 1 - (1 - solid[1:]) / (1 - solid[:-1])
-    return [(float(r), float(a), c) for r, a, c in zip(radii[:-1], alphas, colours)]
+    return [(float(r) * wide, float(a), c) for r, a, c in zip(radii[:-1], alphas, colours)]
 
 
 def looked_through(miss, count=28):
@@ -307,23 +324,41 @@ def looked_through(miss, count=28):
     return np.append(colour / max(solid, 1e-9), solid)
 
 
+def band(share):
+    angle = math.asin(BAND_END / BAND) * share
+    out = np.array((math.sin(angle), -math.cos(angle), 0))
+    return out * BAND, out, np.array((math.cos(angle), math.sin(angle), 0))
+
+
+def bar(side):
+    return lambda share: (np.array((side * BAR[0] + BAR_LONG * share, *BAR[1:])), np.array((0, -1, 0)), np.array((1, 0, 0)))
+
+
 def halo(low):
     along, round_, count, caps = (16, 8, 14, 1) if low else (16, 10, 28, 2)
-    edge = math.asin(BAND_END / BAND)
+    return swept((band,), along, round_, caps, count, 1.0)
+
+
+def bars(low):
+    round_, count, caps = (8, 10, 1) if low else (10, 16, 2)
+    return swept((bar(-1), bar(1)), 1, round_, caps, count, BAR_WIDE)
+
+
+def swept(paths, along, round_, caps, count, scale):
     places, colours, faces = [], [], []
-    for radius, alpha, colour in shells(count):
-        past = max(0.0, radius - HALO[1][0])
+    for (radius, alpha, colour), path in ((shell, path) for shell in shells(count, scale) for path in paths):
+        past = max(0.0, radius - HALO[1][0] * scale)
         ends = [math.pi / 2 * i / caps for i in range(caps, 0, -1)]
-        rings = [(-edge, -past * math.sin(e), radius * math.cos(e)) for e in ends]
-        rings += [(edge * (2 * i / along - 1), 0.0, radius) for i in range(along + 1)]
-        rings += [(edge, past * math.sin(e), radius * math.cos(e)) for e in ends[::-1]]
+        rings = [(-1.0, -past * math.sin(e), radius * math.cos(e)) for e in ends]
+        rings += [(2 * i / along - 1, 0.0, radius) for i in range(along + 1)]
+        rings += [(1.0, past * math.sin(e), radius * math.cos(e)) for e in ends[::-1]]
         first = sum(len(p) for p in places)
         spots = []
-        for angle, beyond, wide in rings:
-            out, side = np.array((math.sin(angle), -math.cos(angle), 0)), np.array((math.cos(angle), math.sin(angle), 0))
+        for share, beyond, wide in rings:
+            middle, out, side = path(share)
             for i in range(round_):
                 turn = math.tau * i / round_
-                spots.append(out * (BAND + wide * math.cos(turn)) + side * beyond + np.array((0, 0, wide * math.sin(turn))))
+                spots.append(middle + out * wide * math.cos(turn) + side * beyond + np.array((0, 0, wide * math.sin(turn))))
         places.append(np.array(spots))
         colours.append(np.tile(np.append(colour, alpha), (len(spots), 1)))
         for ring in range(len(rings) - 1):
@@ -340,14 +375,29 @@ def halo(low):
     return in_game(places), np.concatenate(colours), faces.reshape(-1)
 
 
-def glows(atlas, low):
+def glows(atlas, made):
     x, y, width, height, _ = atlas["white"]
-    places, colours, indices = halo(low)
+    places, colours, indices = made
     steps = steps_for(places)
     vertices = packed(places, np.tile((0.0, 0.0, 1.0), (len(places), 1)), np.tile([(x + width / 2) / SIDE, (y + height / 2) / SIDE], (len(places), 1)),
                       colours[:, :3], steps)
     vertices["colour"][:, 3] = np.rint(colours[:, 3] * 255)
-    return {"falcon.glow": (vertices, indices.astype("<u2"), steps, 0)}
+    return vertices, indices.astype("<u2"), steps, 0, 0
+
+
+def joined(model, light):
+    vertices, indices, steps, plain, hard = model
+    more, order, scale, _, _ = light
+    assert steps == scale and len(vertices) + len(more) <= 65536
+    return np.concatenate([vertices, more]), np.concatenate([indices, order + len(vertices)]).astype("<u2"), steps, plain, hard
+
+
+def lit(name, models, atlas, low):
+    if name == "falcon":
+        models["falcon.glow"] = glows(atlas, halo(low))
+    if name == "shuttle":
+        models["shuttle.body"] = joined(models["shuttle.body"], glows(atlas, bars(low)))
+    return models
 
 
 def packed(places, ways, sheets, colours, steps):
@@ -393,12 +443,12 @@ def shaped(name, parts, arrays, atlas):
             keep, sheets, colours, lit = corners(part, parts[part], rows, arrays[part + "_open"], atlas, BRIGHTNESS[name], SHINES.get(name, {}), LAID.get(name))
             found.append((*beside(parts, wanted[0], part, rows["place"][keep], rows["way"][keep][:, :3].astype(float)), sheets, colours, lit))
         places, ways, sheets, colours, lit = (np.concatenate(v) for v in zip(*found))
-        places, ways = untilted(model, in_game(places), in_game(ways))
+        places, ways = squeezed(model, *untilted(model, in_game(places), in_game(ways)))
         steps = steps_for(places)
         vertices, indices = np.unique(packed(places, ways, sheets, colours, steps), return_inverse=True)
         assert len(vertices) <= 65536, (model, len(vertices))
         indices, plain = shining_last(indices.reshape(-1), lit)
-        models[model] = (vertices, indices.astype("<u2"), steps, plain)
+        models[model] = (vertices, indices.astype("<u2"), steps, plain, len(indices))
     return models
 
 
@@ -416,13 +466,9 @@ def ship(name):
         page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
     atlas = {path: (*spots[path], areas.get(path)) for path in spots}
     grounded(page, name, parts, arrays, atlas)
-    models = shaped(name, parts, arrays, atlas)
-    if name == "falcon":
-        models.update(glows(atlas, False))
+    models = lit(name, shaped(name, parts, arrays, atlas), atlas, False)
     for wanted, mark in LOWER.items():
-        if name == "falcon":
-            models.update({model + mark: made for model, made in glows(atlas, True).items()})
-        models.update({model + mark: made for model, made in shaped(name, *lowered(name, wanted, atlas), atlas).items()})
+        models.update({model + mark: made for model, made in lit(name, shaped(name, *lowered(name, wanted, atlas), atlas), atlas, True).items()})
     return page, scale, models
 
 
@@ -442,7 +488,8 @@ def encoded(strip):
 
 
 def written(pages, models):
-    groups = {name: [g for g in ((0, plain, TINTED), (plain, len(indices) - plain, GLOWS if plain else GLOWS | SOFT)) if g[1]] for name, (_, _, indices, _, plain) in models.items()}
+    groups = {name: [g for g in ((0, plain, TINTED), (plain, hard - plain, GLOWS), (hard, len(indices) - hard, GLOWS | SOFT)) if g[1]]
+              for name, (_, _, indices, _, plain, hard) in models.items()}
     head = 12 + 16 * len(pages) + 44 * len(models) + 16 * sum(map(len, groups.values()))
     table, body = struct.pack("<3I", MAGIC, len(pages), len(models)), bytearray()
 
@@ -453,7 +500,7 @@ def written(pages, models):
 
     for data in pages:
         table += struct.pack("<2H3I", SIDE, SIDE, LEVELS, put(data), len(data))
-    for name, (page, vertices, indices, steps, _) in models.items():
+    for name, (page, vertices, indices, steps, _, _) in models.items():
         table += struct.pack("<16s7I", name.encode(), len(vertices), len(indices), put(vertices.tobytes()), put(indices.tobytes()), 0, steps, len(groups[name]))
         for first, count, light in groups[name]:
             table += struct.pack("<4I", first, count, light, page + 1)
@@ -477,7 +524,7 @@ def main():
     for name, (page, scale, _) in zip(names, made):
         print(name, "paint at", round(scale, 2))
         Image.fromarray(page).save(PARTS / f"{name}_page.png")
-    for name, (_, vertices, indices, steps, _) in models.items():
+    for name, (_, vertices, indices, steps, _, _) in models.items():
         print(name, len(indices) // 3, "triangles", len(vertices), "corners", steps)
     OUT.write_bytes(written(pages, models))
     print(OUT.stat().st_size, "bytes")

@@ -1047,6 +1047,7 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
             }
             break;
         case 2:
+            rs64_lamp_out(light);
             for (i = 0; i < 64; i++) {
                 idx = light->linkNodes[i];
                 if (idx == 0xFFFF) {
@@ -1113,6 +1114,7 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
             gDoublyLinkedNodePool12[gDoublyLinkedNodePool12FreeHead].prev = 0xFFFF;
                 linkPointLightToGridCells(light, light->linkNodes);
             }
+            rs64_lamp_lit(light, light->pos, light->radius, light->color, gLevelTerrain.origin);
             break;
         case 4:
             break;
