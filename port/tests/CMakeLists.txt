@@ -21,6 +21,7 @@ rs64_add_run(backdrop_pack_check COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURREN
 rs64_add_run(build_hd_pack_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_build_hd_pack.py)
 rs64_add_run(terrain_tuner_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/terrain_tuner/test_tuner.py PROPERTIES SKIP_RETURN_CODE 77)
 rs64_add_run(building_review_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/building_review/test_building_review.py)
+rs64_add_run(new_buildings_unwrap COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/new_buildings/test_unwrap.py)
 rs64_add_run(ground_layout_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/test_ground_layout.py)
 rs64_add_run(layout_check_cases
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_LIST_DIR}/test_layout_check.py ${CMAKE_C_COMPILER} ${RS64_ROOT}/port/layout_checks)
