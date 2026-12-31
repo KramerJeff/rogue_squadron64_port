@@ -1254,3 +1254,16 @@ A ruling marked "deferred" below was open when written; what is still open today
   triangles that face away kept their sunlight and left red streaks on Kile II's canyon floor
 - **The Trench Run is left out** - why: its walls put the whole floor in shade and hid the shadows of its blocks, a look the owner had approved
 - **Levels with the sun on or below the horizon** (Construction Yard, Calamari) have none, as with all sun shadows
+
+## Film trench (2026-12-30)
+
+- **FILM TRENCH (owner, 2026-12-30: "let's see how close you can get the Trench Run to the actual movie"):** level 17 follows the trench of the 1977 film. One row on the LOOK
+  page, OFF or ON. REMASTER uses ON; N64 and a `custom` look without the key keep the original
+- **The film's frames decide, not written sources** - why: articles describe the miniature (light grey, six kinds of tile) but not its light. Measured on a scale of 0 to 255:
+  lit panels 140 to 205, the shaded wall and floor 23 to 55, the deepest shade and the sky 1 to 12, all a little blue
+- **The sun moved:** low, and diagonal to both directions of the trench, so every section has one lit wall and one in shade, as in the film. The level's own sun stays at OFF
+- **What you can hit is unchanged:** panels are cut into the walls, never out of them, and blocks keep their size and place
+- **The blocks get a little more light than the film would give them** - why: they have to be seen in time to dodge
+- **Ships are not darkened by the walls' shade** - why: a black ship cannot be flown, and the film lights its ships evenly
+- **No motion blur** - the film blurs the walls heavily; left out because it hides what you have to dodge
+- **No film stills in the repository**

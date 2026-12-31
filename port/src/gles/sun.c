@@ -34,6 +34,8 @@ const char rs64_gles_sun_block[] =
     "    highp vec4 u_beam;\n"
     "    highp vec4 u_dim;\n"
     "    highp vec4 u_lamps[" TEXT(RS64_LAMP_SPAN) "];\n"
+    "    highp mat4 u_film_light;\n"
+    "    highp vec4 u_film_look[3];\n"
     "};\n";
 
 const char rs64_gles_sun_fragment[] =

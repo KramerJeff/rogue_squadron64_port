@@ -17,7 +17,7 @@ static float *heights;
 static int columns, rows;
 static float left, top;
 static float height_scale, height_base;
-static int loaded;
+static int loaded = -1;
 static u32 generation;
 
 static int smaller(int a, int b) {
@@ -53,13 +53,34 @@ void rs64_land_load(int level, const u16 *map, const void *tiles, int width, int
     top = z;
     height_scale = scale;
     height_base = base;
-    loaded = level;
+    __atomic_store_n(&loaded, level, __ATOMIC_RELAXED);
     __atomic_store_n(&generation, generation + 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&lock);
 }
 
 u32 rs64_land_generation(void) {
     return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
+}
+
+int rs64_land_level(void) {
+    return __atomic_load_n(&loaded, __ATOMIC_RELAXED);
+}
+
+float *rs64_land_heights(int *across, int *down, float *x, float *z, u32 *made) {
+    float *copy;
+
+    pthread_mutex_lock(&lock);
+    copy = heights != NULL ? malloc((size_t)columns * (size_t)rows * sizeof(*copy)) : NULL;
+    if (copy != NULL) {
+        memcpy(copy, heights, (size_t)columns * (size_t)rows * sizeof(*copy));
+        *across = columns;
+        *down = rows;
+        *x = left;
+        *z = top;
+        *made = generation;
+    }
+    pthread_mutex_unlock(&lock);
+    return copy;
 }
 
 static void blur_line(const float *in, float *out, int count, int stride) {

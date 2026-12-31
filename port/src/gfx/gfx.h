@@ -69,6 +69,7 @@ typedef struct Rs64GfxDraw {
     int screen_space;
     u8 st_in_texels;
     u8 terrain;
+    u8 film;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;

@@ -28,11 +28,16 @@ static float length_of(const float *v) {
     return v == NULL ? 0.0f : sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 }
 
+int (*rs64_light_film)(float out[3]);
+
 int rs64_light_towards(const float *location, float out[3]) {
     float length = length_of(location);
     float flat;
     int i;
 
+    if (rs64_light_film != NULL && rs64_light_film(out)) {
+        return 1;
+    }
     if (length > 0.0f && location[1] / length >= LOWEST_SUN) {
         for (i = 0; i < 3; i++) {
             out[i] = -location[i] / length;

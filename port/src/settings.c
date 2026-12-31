@@ -43,6 +43,7 @@ static const SettingInfo infos[RS64_SET_COUNT] = {
     {"look_ships", "NEW SHIPS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_lamps", "LAMP LIGHT", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"look_hills", "HILL SHADOWS", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
+    {"look_trench", "FILM TRENCH", 2, {"off", "on", 0}, {"OFF", "ON", 0}, 1},
     {"bottom_logo", "BOTTOM LOGO", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
     {"performance_page", "PERFORMANCE PAGE", 2, {"on", "off", 0}, {"ON", "OFF", 0}},
     {"hud_radar", "RADAR", 3, {"bottom", "top", "both"}, {"BOTTOM", "TOP", "BOTH"}},

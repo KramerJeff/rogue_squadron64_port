@@ -20,6 +20,7 @@ enum {
 };
 
 #define RS64_LAMPLIT 32
+#define RS64_FILMED 64
 
 typedef struct {
     float world[16];
@@ -32,6 +33,8 @@ typedef struct {
     float beam[4];
     float dim[4];
     float lamps[RS64_LAMPS][8];
+    float film_light[16];
+    float film_look[3][4];
 } Rs64SunConstants;
 
 extern const char rs64_gles_sun_block[];

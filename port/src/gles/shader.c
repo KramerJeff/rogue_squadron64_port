@@ -9,6 +9,7 @@
 #include "hills.h"
 #include "land.h"
 #include "sun.h"
+#include "trench.h"
 #include "water.h"
 #include "../settings.h"
 #include "../hash.h"
@@ -20,7 +21,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model, lamps;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model, lamps, film;
 } Key;
 
 typedef struct {
@@ -33,7 +34,7 @@ static Entry cache[CACHE_SIZE];
 static int break_next;
 static Rs64GlesProgram overflow;
 
-static const char draw_block[] =
+const char rs64_gles_draw_block[] =
     "layout(std140) uniform Draw {\n"
     "    highp vec4 u_prim;\n"
     "    highp vec4 u_env;\n"
@@ -212,7 +213,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "    vec4 t1 = %s;\n"
                    "%s"
                    "    vec4 c = vec4(0.0);\n",
-                   draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land || k->lamps ? rs64_gles_sun_block : "",
+                   rs64_gles_draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land || k->lamps ? rs64_gles_sun_block : "",
                    sky ? rs64_gles_sky_block : "", k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
                    sky ? rs64_gles_sky_paint : k->sunlit ? rs64_gles_sun_fragment : k->land || k->lamps ? "in vec3 v_world;\n" : "",
                    sky ? rs64_gles_sky_fragment : "", k->land && k->textures > 0 ? "#define LAND_PICTURE\n" : "",
@@ -323,7 +324,7 @@ unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fr
 }
 
 static GLuint link(const char *fragment, int real, int sunlit, int model, int lamps) {
-    const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "",
+    const char *vertex[] = {vertex_head, rs64_gles_draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "",
                             sunlit ? "#define SUN\nout vec3 v_world;\n" : "", sunlit ? rs64_gles_sun_block : "",
                             lamps && model ? model_lamps : "",
                             model ? rs64_gles_model_block : "", model ? model_body : vertex_body};
@@ -360,6 +361,7 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     out->tex[0] = RS64_GL(glGetUniformLocation)(p, "u_tex0");
     out->tex[1] = RS64_GL(glGetUniformLocation)(p, "u_tex1");
     RS64_GL(glUseProgram)(p);
+    rs64_gles_trench_units(p);
     if (out->tex[0] >= 0) {
         RS64_GL(glUniform1i)(out->tex[0], 0);
     }
@@ -412,7 +414,13 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     }
     k.sunlit = (u8)(light % RS64_SUNLIT_KINDS);
     k.land = (u8)(light % RS64_LAMPLIT / RS64_SUNLIT_KINDS);
-    k.lamps = (u8)(light / RS64_LAMPLIT);
+    k.lamps = (u8)(light % RS64_FILMED / RS64_LAMPLIT);
+    k.film = (u8)(light / RS64_FILMED);
+    if (k.film) {
+        memset(&k, 0, sizeof(k));
+        k.film = 1;
+        k.sunlit = (u8)(light % RS64_SUNLIT_KINDS);
+    }
     k.model = d->model != 0;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
@@ -424,7 +432,11 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
             return &e->program;
         }
     }
-    fragment_source(source, sizeof(source), &k);
+    if (k.film) {
+        rs64_gles_trench_source(source, sizeof(source), k.sunlit, 1);
+    } else {
+        fragment_source(source, sizeof(source), &k);
+    }
     rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
     p = link(source, k.water == RS64_WATER_REAL, light, k.model, k.lamps);
     if (p == 0) {

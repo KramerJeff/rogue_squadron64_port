@@ -355,6 +355,7 @@ picture".
 | 198 | The level's light on new ships looks right in flight (New ships). The owner flew the Jade Moon on the Thor and it looks great (2026-12-30); the other levels were only seen in still pictures. COLOUR GRADING may need a change later to go with it | Fly Sullust and the Trench Run at REMASTER | Hulls look tinted like paint, or too dark to see |
 | 200 | LAMP LIGHT keeps the frame rate and looks right in flight (Lamp light). Only seen on the desktop. Every pixel of an object adds up to 16 lamps | Fly levels 5 and 17 at OFF and ON with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS in a big fight, or buildings that flash too brightly |
 | 201 | HILL SHADOWS keeps the frame rate, does not slow the start of a level, and Kile II is not too gloomy with it (Hill shadows). Only seen on the desktop | Fly levels 1, 7 and 14 at OFF and ON with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, a stutter as a level starts, or a canyon too dark to fly |
+| 202 | FILM TRENCH keeps the frame rate, does not slow the start of the level, and its blocks can be seen in time (Film trench). Only seen on the desktop. Up to about 180,000 triangles are in view, and the panels take about 0.2 s to build on the desktop | Fly level 17 at OFF and ON with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, a long pause as the level starts, or hitting blocks you did not see |
 
 ### Tables
 
@@ -438,6 +439,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | NEW BUILDINGS at OFF and ON, over Mos Eisley in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15 | "Look" | 185, 186, 187, 188, 192, 193, 194 |
 | LAMP LIGHT at OFF and ON, on levels 5 and 17, with frame times | "Look" | 200 |
 | HILL SHADOWS at OFF and ON, on levels 1, 7, 14 and 16, with frame times | "Look" | 201 |
+| FILM TRENCH at OFF and ON, on level 17, with frame times | "Look" | 202 |
 | NEW SHIPS at OFF and ON, on levels 2, 12 and 15, with frame times | "New ships" | 191 |
 | The AT-AT, AT-ST and probe droid on levels 0, 11, 13, 14 and 20, with frame times | "New ships" | 192 |
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |

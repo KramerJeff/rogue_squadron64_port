@@ -157,6 +157,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_sky` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
 | `look_lamps` | LAMP LIGHT changes the shuttle beside a lamp on level 5, and little else |
 | `look_hills` | HILL SHADOWS alone darkens part of the ground on level 1, brightens nothing, and leaves the sky and the radar alone |
+| `look_trench` | FILM TRENCH changes most of level 17, its shadows are black, and the radar keeps its colours |
 | `look_buildings` | NEW BUILDINGS changes the houses in view on level 16, and little else |
 | `look_buildings_night` | The same for the city in view at the start of level 3 |
 | `look_buildings_sky` | The same for the platforms and balloons in view at the start of level 10 |

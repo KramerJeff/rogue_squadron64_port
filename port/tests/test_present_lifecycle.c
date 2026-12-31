@@ -68,6 +68,13 @@ int rs64_gles_warm_sky(void) {
 void rs64_gles_set_hills(int on) {
 }
 
+void rs64_trench_set(int on) {
+}
+
+int rs64_trench_sun(float out[3]) {
+    return 0;
+}
+
 void rs64_gles_set_land(int on) {
 }
 

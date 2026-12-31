@@ -24,6 +24,7 @@
 #include "rs64_native.h"
 #include "settings.h"
 #include "sun.h"
+#include "trench.h"
 #include "lamps.h"
 #include "new_buildings.h"
 #include "new_ships.h"
@@ -666,6 +667,7 @@ static void follow_look(void) {
     int land = rs64_look_value(RS64_SET_LOOK_LAND);
     int lamps = rs64_look_value(RS64_SET_LOOK_LAMPS);
     int hills = rs64_look_value(RS64_SET_LOOK_HILLS);
+    int trench = rs64_look_value(RS64_SET_LOOK_TRENCH);
 
     rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF || sky);
     rs64_gles_set_grading(grading);
@@ -674,7 +676,9 @@ static void follow_look(void) {
     rs64_gles_set_land(land);
     rs64_gfx_ground = land ? rs64_land_tile : NULL;
     rs64_lamps_set(lamps);
-    rs64_sun_camera_set(land || lamps || hills);
+    rs64_sun_camera_set(land || lamps || hills || trench);
+    rs64_trench_set(trench);
+    rs64_light_film = trench ? rs64_trench_sun : NULL;
     rs64_gles_set_hills(hills);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);

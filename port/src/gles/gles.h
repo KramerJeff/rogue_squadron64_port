@@ -44,6 +44,7 @@ void rs64_gles_supersample_forget(void);
 void rs64_gles_draw_size(int *width, int *height);
 unsigned int rs64_gles_scene_framebuffer(void);
 unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fragment);
+extern const char rs64_gles_draw_block[];
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int smooth, int light);
 const Rs64GlesProgram *rs64_gles_solid_program(void);
 int rs64_gles_has_holes(const Rs64GfxDraw *d, int smooth);

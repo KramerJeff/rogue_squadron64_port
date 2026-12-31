@@ -671,10 +671,11 @@ static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGro
     Rs64GfxDraw *d;
 
     light_whole(s, group);
-    s->lighting.lit = group->glows ? 0 : 2;
+    s->lighting.lit = group->glows || group->film ? 0 : 2;
     d = add_model(f, s, s->whole.model, group);
     f->models[f->model_count - 1].outward = 1;
     rs64_gfx_solid_picture(d);
+    d->film = group->film;
     if (group->glows) {
         d->sunlit = 0;
     }

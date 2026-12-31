@@ -577,6 +577,14 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
+FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the film's light; REMASTER uses ON. No other level changes.
+
+### Owner check (film trench)
+
+1. Fly the Trench Run at OFF and ON. One wall is lit at the top with a hard shadow edge, the rest is in shade.
+2. Can you still see the blocks and turrets in time to dodge them?
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether the level starts more slowly.
+
 HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMASTER uses ON. The Trench Run has none.
 
 ### Owner check (hill shadows)

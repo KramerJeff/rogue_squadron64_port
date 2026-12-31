@@ -584,6 +584,18 @@ shade, how high the shade reaches, how soft its edge is (softer further from the
 texture, made again when the level or its sun changes. `hill_shade` in `gles/sun.c` reads it once a pixel: the ground by depth, ships and buildings by their
 height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped.
 
+### Film trench
+
+FILM TRENCH on the LOOK page (`look_trench`) works on level 17 only. `port/src/trench.c` builds it once from the level's height grid: walls, floor and surface out of panels,
+about 600,000 triangles in 289 parts, always the same. No panel stands where a ship can fly, so what you hit does not change. It also draws one relief picture (4 units
+wide, 1024 texels) that holds how the sun lights fine detail on the floor, on walls along x and on walls along z, and makes panelled models for the blocks `i_mod5`,
+`i_mod6` and `i_bld2`.
+
+`gles/trench.c` draws the shell where the game's first ground triangle would be and leaves the game's ground out. Parts out of view are skipped, and small pieces
+past 45 units. Parts past the game's far limit are drawn a second time into a thin band of depth behind everything else. The shadows of the walls come from one
+4096 x 4096 depth map of the whole level, drawn once; ships and blocks still use the sun's own maps. The sun itself moves: `rs64_light_towards` asks
+`rs64_light_film` first, so ships and shadows follow it. The colour grade is `rs64_grade_film`.
+
 ## Presenting frames
 
 Source: `port/src/present.c`, `port/src/png.c`.
@@ -742,6 +754,7 @@ command line overrides a setting for that run and is not written back.
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
 | `look_hills` | `off`, `on` | Hills cast shadows from the sun; read at `custom` |
+| `look_trench` | `off`, `on` | The Trench Run built from panels and lit like the film; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |
