@@ -243,6 +243,79 @@ TEST(see_through_texels_let_the_sun_pass) {
     }
 }
 
+static void lamp(float x, float y, float z, float red, float range) {
+    Rs64Lamp *l = &frame.lamps[frame.lamp_count++];
+
+    *l = (Rs64Lamp){{x, y, z}, range, {red, 0, 0}};
+}
+
+TEST(a_lamp_lights_the_side_of_a_ship_that_faces_it) {
+    int before;
+    int lit;
+
+    scene();
+    render(pixels);
+    before = at(pixels, 0.4f, 0)[0];
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    render(pixels);
+    lit = at(pixels, 0.4f, 0)[0];
+    checkf(abs(lit - before - 76) < 5, "its red goes from %d to %d", before, lit);
+    check(at(pixels, 0.4f, 0)[1] == hull[1], "its green stays");
+    render(plain);
+    scene();
+    lamp(0.4f, 0.6f, 0, 0.5f, 1);
+    render(pixels);
+    checkf(at(pixels, 0.4f, 0)[0] == before, "a lamp behind it adds nothing: %d", at(pixels, 0.4f, 0)[0]);
+}
+
+TEST(the_ground_has_its_lamp_light_from_the_game) {
+    scene();
+    render(plain);
+    lamp(-0.6f, 0.5f, 0, 0.5f, 2);
+    render(pixels);
+    check(same_at(-0.6f, 0) && same_at(-0.125f, 0), "it is not lit twice");
+}
+
+TEST(a_lamp_shines_without_sun_shadows) {
+    scene();
+    frame.sun.on = 2;
+    frame.cast_count = 0;
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    render(pixels);
+    checkf(abs(at(pixels, 0.4f, 0)[0] - hull[0] - 76) < 5, "red %d", at(pixels, 0.4f, 0)[0]);
+}
+
+TEST(a_shadow_does_not_dim_a_lamp) {
+    int dark;
+    int lit;
+
+    scene();
+    draws[1].terrain = 0;
+    vertices[6].r = vertices[7].r = vertices[8].r = vertices[9].r = vertices[10].r = vertices[11].r = 100;
+    render(pixels);
+    dark = at(pixels, -0.125f, 0)[0];
+    lamp(-0.125f, 0.5f, 0, 0.5f, 1);
+    render(pixels);
+    lit = at(pixels, -0.125f, 0)[0];
+    checkf(dark < 70 && abs(lit - dark - 76) < 6, "from %d to %d", dark, lit);
+}
+
+TEST(a_bolt_keeps_its_own_colour) {
+    scene();
+    lamp(0.4f, -0.2f, 0, 0.5f, 1);
+    draws[2].bright = 1;
+    render(pixels);
+    check(at(pixels, 0.4f, 0)[0] == hull[0], "a lamp adds nothing to it");
+}
+
+TEST(two_lamps_add_up) {
+    scene();
+    lamp(0.4f, -0.2f, 0, 0.2f, 1);
+    lamp(0.4f, -0.2f, 0, 0.3f, 1);
+    render(pixels);
+    checkf(abs(at(pixels, 0.4f, 0)[0] - hull[0] - 76) < 5, "red %d", at(pixels, 0.4f, 0)[0]);
+}
+
 TEST(draws_from_another_camera_are_left_alone) {
     without_sun();
     scene();

@@ -1231,3 +1231,16 @@ A ruling marked "deferred" below was open when written; what is still open today
   terrain - why: on the Construction Yard the sun is 56 degrees below the ground, so models there were brightest from underneath. Changes levels 6 and 15 only
 - **New buildings keep their own light colours (owner, 2026-12-30):** the level's sun colour was tried on the Mos Eisley set, the only one that is not painted or
   glowing - why: Mos Eisley hardly changed, Beggar's Canyon turned yellow and the AT-ST bonus level's buildings turned bright green, while the originals there are beige
+
+## Lamp light (2026-12-30)
+
+- **LAMP LIGHT (owner, 2026-12-30: "Do 1 and 2 on a new branch"):** explosions, bolts and lamps light ships and buildings, not only the ground. One row on the LOOK page, OFF or ON. REMASTER uses ON; N64 and
+  a `custom` look without the key keep it off
+- **The same light as the ground gets:** the lamps are the game's own, with their own place, reach and colour, and they fade with distance by the
+  game's formula. The light wraps a third of the way round an edge, because old models have flat faces - cost if wrong: a wall facing away is lit a little
+- **Per pixel, not per corner** - why: a big wall has too few corners to show a lamp in its middle, and the original models have no directions for their
+  corners. Original models take the direction of each face from the picture itself, new models use their smooth one
+- **At most 16 lamps a picture, the nearest to the camera, none past 110 units** - why: every pixel adds up all of them. They fade out near the limit, so none pops
+- **The square pools of light under some floodlights stay on the ground only** - why: the game gives them no height
+- **Lamps that darken** (a few levels use them for shade) are left out - why: they stand for shade on the ground
+- **Bolts take no lamp light** - why: a bolt carries its own lamp and turned white

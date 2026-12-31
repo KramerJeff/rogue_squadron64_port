@@ -568,6 +568,14 @@ horizon").
 
 ---
 
+### Lamp light
+
+LAMP LIGHT on the LOOK page (`look_lamps`) lets the game's lamps light ships and buildings; the game itself uses them for the ground only. `port/src/lamps.c` holds a copy of every
+lamp: `load_level_hmp` puts in the level's own, and `terrainPointLightNpcHandler` puts in, moves and takes out those of explosions and bolts. For the flight camera it picks
+the nearest 16 within 110 units and `setupCameraMatrices` sends them to the renderer. `lamp_light` in `gles/sun.c` adds them up for every pixel of an object, with the
+game's own fall-off, and the light goes on after the sun's shadow, so a lamp shows in the shade. The ground is left alone. Bolts (`_laser`, `engybeam`) are
+marked bright by the casts word and take none. With no lamp in reach the picture is the same as at OFF.
+
 ## Presenting frames
 
 Source: `port/src/present.c`, `port/src/png.c`.
@@ -724,6 +732,7 @@ command line overrides a setting for that run and is not written back.
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
+| `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |

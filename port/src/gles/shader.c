@@ -19,7 +19,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model, lamps;
 } Key;
 
 typedef struct {
@@ -62,6 +62,9 @@ static const char vertex_head[] = "#version 300 es\n";
 #define VERTEX_WORK \
     "#ifdef WATER\n" \
     "    v_place = (u_inverse * a_pos).xyz;\n" \
+    "#endif\n" \
+    "#ifdef LAMPS\n" \
+    "    LAMPS\n" \
     "#endif\n" \
     "#ifdef SUN\n" \
     "    v_world = (u_world * a_pos).xyz;\n" \
@@ -123,6 +126,11 @@ static const char model_body[] =
     "        v_col.a = floor(clamp(fog, 0.0, 255.0)) / 255.0;\n"
     "    }\n"
     VERTEX_WORK;
+
+static const char model_lamps[] =
+    "out vec3 v_out;\n"
+    "out vec3 v_paint;\n"
+    "#define LAMPS v_paint = a_col.rgb; v_out = (u_world * (u_model_place * vec4(a_normal * (u_model_ambient.w * 256.0), 0.0))).xyz;\n";
 
 static const char sharp_helper[] =
     "vec4 sharp_texture(sampler2D s, vec2 uv) {\n"
@@ -196,21 +204,29 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "uniform sampler2D u_tex1;\n"
                    "%s%s%s%s"
                    "out vec4 o;\n"
-                   "%s%s%s%s%s%s%s%s"
+                   "%s%s%s%s%s%s%s%s%s%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
                    "    vec4 t1 = %s;\n"
                    "%s"
                    "    vec4 c = vec4(0.0);\n",
-                   draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land ? rs64_gles_sun_block : "",
+                   draw_block, real ? rs64_gles_water_block : "", k->sunlit || k->land || k->lamps ? rs64_gles_sun_block : "",
                    sky ? rs64_gles_sky_block : "", k->sharp ? sharp_helper : "", real ? rs64_gles_water_fragment : "",
-                   sky ? rs64_gles_sky_paint : k->sunlit ? rs64_gles_sun_fragment : k->land ? "in vec3 v_world;\n" : "",
+                   sky ? rs64_gles_sky_paint : k->sunlit ? rs64_gles_sun_fragment : k->land || k->lamps ? "in vec3 v_world;\n" : "",
                    sky ? rs64_gles_sky_fragment : "", k->land && k->textures > 0 ? "#define LAND_PICTURE\n" : "",
                    k->land ? rs64_gles_land_names : "", k->land ? rs64_gles_land_paint : "", k->land ? rs64_gles_land_fragment : "",
+                   k->lamps && k->model ? "in vec3 v_out;\nin vec3 v_paint;\n" : "", k->lamps ? rs64_gles_lamp_fragment : "",
                    k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
                    k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0",
                    k->water != RS64_WATER_N64 ? "    t0 = t1 = mix(t0, t1, u_lod);\n" : "");
+    if (k->lamps && k->sunlit == RS64_SUNLIT_OBJECT) {
+        at += snprintf(out + at, size - at, "    vec3 dim = mix(u_dim.rgb, vec3(1.0), sun_seen(1.0));\n");
+    }
+    if (k->lamps) {
+        at += snprintf(out + at, size - at, "    shade.rgb += %s%s;\n", k->model ? "v_paint * lamp_light(v_out)" : "lamp_light(vec3(0.0))",
+                       k->sunlit == RS64_SUNLIT_OBJECT ? " / dim" : "");
+    }
     if (k->cycle == G_CYC_FILL >> G_MDSFT_CYCLETYPE) {
         at += snprintf(out + at, size - at, "    c = shade;\n");
     } else if (k->cycle == G_CYC_COPY >> G_MDSFT_CYCLETYPE) {
@@ -235,7 +251,7 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                        k->land == RS64_LAND_WET ? "mix(land(c.rgb), c.rgb, smoothstep(0.0, 0.05, t0.b - t0.r))" : "land(c.rgb)");
     }
     if (k->sunlit == RS64_SUNLIT_OBJECT) {
-        at += snprintf(out + at, size - at, "    c.rgb *= mix(u_dim.rgb, vec3(1.0), sun_seen(1.0));\n");
+        at += snprintf(out + at, size - at, "    c.rgb *= %s;\n", k->lamps ? "dim" : "mix(u_dim.rgb, vec3(1.0), sun_seen(1.0))");
     } else if (k->sunlit == RS64_SUNLIT_GROUND) {
         at += snprintf(out + at, size - at, "    float sun = sun_seen(0.0);\n    c.rgb *= mix(sun_gone(shade.rgb), vec3(1.0), sun);\n");
     }
@@ -305,12 +321,13 @@ unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fr
     return p;
 }
 
-static GLuint link(const char *fragment, int real, int sunlit, int model) {
+static GLuint link(const char *fragment, int real, int sunlit, int model, int lamps) {
     const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "",
                             sunlit ? "#define SUN\nout vec3 v_world;\n" : "", sunlit ? rs64_gles_sun_block : "",
+                            lamps && model ? model_lamps : "",
                             model ? rs64_gles_model_block : "", model ? model_body : vertex_body};
 
-    return rs64_gles_link(vertex, 8, fragment);
+    return rs64_gles_link(vertex, 9, fragment);
 }
 
 static void locate(Rs64GlesProgram *out, GLuint p) {
@@ -392,7 +409,8 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
         k.water = d->water;
     }
     k.sunlit = (u8)(light % RS64_SUNLIT_KINDS);
-    k.land = (u8)(light / RS64_SUNLIT_KINDS);
+    k.land = (u8)(light % RS64_LAMPLIT / RS64_SUNLIT_KINDS);
+    k.lamps = (u8)(light / RS64_LAMPLIT);
     k.model = d->model != 0;
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
@@ -406,10 +424,10 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     }
     fragment_source(source, sizeof(source), &k);
     rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
-    p = link(source, k.water == RS64_WATER_REAL, light, k.model);
+    p = link(source, k.water == RS64_WATER_REAL, light, k.model, k.lamps);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);
-        p = link(fallback_source, 0, 0, k.model);
+        p = link(fallback_source, 0, 0, k.model, 0);
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {

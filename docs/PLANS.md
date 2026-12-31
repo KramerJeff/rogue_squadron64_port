@@ -253,7 +253,7 @@ maps and shadows.
   the stored value at CUSTOM. An effect skips its whole path when it reads 0.
 - A new effect's row goes before BOTTOM LOGO in `port/src/settings.h`: the effects are everything between PRESET and
   BOTTOM LOGO. The stored keys so far are `look`, `look_glow`, `look_hdr`, `look_grading`, `look_fog`, `look_water`, `look_shine`, `look_sun`, `look_sky`, `look_land`,
-  `look_buildings` and `look_ships`.
+  `look_buildings`, `look_ships` and `look_lamps`.
 - Every 0x005753xx `G_SPNOOP` word counts as a widescreen word in `interp.c`, and `tools/port/compare_off.py` fails
   on any at OFF. So a marker word is written only when the look is on.
 
@@ -679,7 +679,6 @@ Each is a decision of its own, and easier once the light is in one place:
 
 - **Hills cast shadows** (owner, 2026-12-30: not yet, first see how the new light works). Most useful in Kile II and Beggar's Canyon. Needs timing on
   the Thor.
-- **Explosions and lamps light ships and buildings.** Today they light only the ground.
 - **Taking the light out of the paint** is left out on purpose: every painted model would have to be made again, and the N64 look would suffer.
 
 ## Replacement ship models

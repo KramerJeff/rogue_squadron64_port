@@ -24,6 +24,7 @@
 #include "rs64_native.h"
 #include "settings.h"
 #include "sun.h"
+#include "lamps.h"
 #include "new_buildings.h"
 #include "new_ships.h"
 #include "water.h"
@@ -663,6 +664,7 @@ static void follow_look(void) {
     int glow = rs64_look_value(RS64_SET_LOOK_GLOW);
     int sky = rs64_look_value(RS64_SET_LOOK_SKY);
     int land = rs64_look_value(RS64_SET_LOOK_LAND);
+    int lamps = rs64_look_value(RS64_SET_LOOK_LAMPS);
 
     rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF || sky);
     rs64_gles_set_grading(grading);
@@ -670,7 +672,8 @@ static void follow_look(void) {
     rs64_sky_set(sky);
     rs64_gles_set_land(land);
     rs64_gfx_ground = land ? rs64_land_tile : NULL;
-    rs64_sun_camera_set(land);
+    rs64_lamps_set(lamps);
+    rs64_sun_camera_set(land || lamps);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
@@ -683,6 +686,7 @@ static void warm_shaders(void) {
     static int warmed_sun;
     static int warmed_sky;
     static int warmed_land;
+    static int warmed_lamps;
     static int warmed_buildings[2];
     int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
 
@@ -702,6 +706,10 @@ static void warm_shaders(void) {
     if (rs64_look_value(RS64_SET_LOOK_LAND) && warmed_land != 1 + sun) {
         warmed_land = 1 + sun;
         rs64_gles_warm_land(sun);
+    }
+    if (rs64_look_value(RS64_SET_LOOK_LAMPS) && warmed_lamps != 1 + sun) {
+        warmed_lamps = 1 + sun;
+        rs64_gles_warm_lamps(sun);
     }
 }
 

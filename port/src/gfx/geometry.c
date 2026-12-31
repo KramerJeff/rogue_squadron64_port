@@ -606,6 +606,7 @@ static Rs64GfxDraw *add_model(Rs64GfxFrame *f, const Rs64GfxState *s, u32 model,
     m->fog_offset = s->fog_offset;
     m->fogged = (s->draw.geometry_mode & G_FOG) != 0;
     m->lighting = s->lighting;
+    m->outward = 0;
     d = rs64_gfx_frame_add_draw(f);
     *d = s->draw;
     d->model = f->model_count;
@@ -672,6 +673,7 @@ static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGro
     light_whole(s, group);
     s->lighting.lit = group->glows ? 0 : 2;
     d = add_model(f, s, s->whole.model, group);
+    f->models[f->model_count - 1].outward = 1;
     rs64_gfx_solid_picture(d);
     if (group->glows) {
         d->sunlit = 0;
@@ -728,6 +730,13 @@ void rs64_gfx_light_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word) {
     for (i = 0; i < 3 && at == RS64_LIGHT_WORDS - 1 && rs64_light_known(l); i++) {
         f->sun.shadow[i] = l->base[i] / 255.0f;
         f->sun.beam[i] = l->sun[i] / 255.0f;
+    }
+}
+
+void rs64_gfx_lamp_word(Rs64GfxFrame *f, u32 at, u32 word) {
+    if (at < RS64_LAMPS * RS64_LAMP_WORDS) {
+        memcpy((u8 *)f->lamps + at * sizeof(word), &word, sizeof(word));
+        f->lamp_count = (at + 1) / RS64_LAMP_WORDS;
     }
 }
 

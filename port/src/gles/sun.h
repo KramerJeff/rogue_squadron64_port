@@ -19,6 +19,8 @@ enum {
     RS64_SUNLIT_KINDS = 8
 };
 
+#define RS64_LAMPLIT 32
+
 typedef struct {
     float world[16];
     float light[RS64_GLES_SUN_MAPS][16];
@@ -29,13 +31,16 @@ typedef struct {
     float shadow[4];
     float beam[4];
     float dim[4];
+    float lamps[RS64_LAMPS][8];
 } Rs64SunConstants;
 
 extern const char rs64_gles_sun_block[];
 extern const char rs64_gles_sun_fragment[];
+extern const char rs64_gles_lamp_fragment[];
 
 int rs64_gles_sunlit(const Rs64GfxDraw *d);
 void rs64_gles_sun_constants(const Rs64GfxSun *sun, Rs64SunConstants *k);
+void rs64_gles_lamp_constants(const Rs64GfxFrame *f, Rs64SunConstants *k);
 int rs64_gles_sun_begin(void);
 void rs64_gles_sun_map(int map);
 int rs64_gles_sun_warm_models(void);

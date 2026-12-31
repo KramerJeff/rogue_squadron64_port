@@ -577,6 +577,14 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
+LAMP LIGHT (OFF or ON) lets explosions, bolts and lamps light ships and buildings; REMASTER uses ON.
+
+### Owner check (lamp light)
+
+1. Fly the Jade Moon (level 5) low between the lamps and shoot things close to your ship and to buildings. They should catch the light for a moment.
+2. Fly the Trench Run (level 17): green bolts tint the blocks and your hull.
+3. Note AVG in FRAME TIMES at OFF and at ON on both, with DRAW DISTANCE at MAX.
+
 NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
