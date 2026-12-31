@@ -453,6 +453,116 @@ TEST(other_pack_textures_stay_off_with_hd_textures_off) {
     }
 }
 
+#define ICON_W 52
+#define ICON_H 64
+#define DIGIT_W 10
+#define DIGIT_H 20
+#define STRIP_H 200
+
+static u32 hud_format = G_IM_FMT_RGBA;
+
+static void draw_hud(u16 width, u16 height) {
+    Gfx *list = (Gfx *)arena(1);
+    Gfx *p = list + 1;
+    u8 *img = arena(0);
+    u32 line = (width + 3) / 4;
+
+    rs64_gfx_commit_pending_asset_tag(addr32(img), width, height);
+    gDPSetColorImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, PICTURE_W, 0x10200000);
+    gDPSetCycleType(p++, G_CYC_1CYCLE);
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, addr32(img));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, line * 4 * height > 2048 ? 2047 : line * 4 * height - 1, 0);
+    gDPSetTile(p++, hud_format, hud_format == G_IM_FMT_I ? G_IM_SIZ_8b : G_IM_SIZ_16b, line, 0, G_TX_RENDERTILE, 0,
+               G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
+    gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, (width - 1) << 2, (height - 1) << 2);
+    gDPTextureRectangle(p, 0, 0, width << 2, height << 2, G_TX_RENDERTILE, 0, 0, 1024, 1024);
+    p += 2;
+    gSPEndDisplayList(p++);
+    run(list);
+}
+
+TEST(a_hud_picture_comes_from_the_pack) {
+    open_pack("data/ov/1v_xwing/00_ov_xwing_512", ICON_W, ICON_H);
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    rs64_gfx_set_pending_hud_key("ov/1v_xwing", 0, "ov_xwing_512");
+    draw_hud(ICON_W, ICON_H);
+    check(is_pack_picture(), "the craft icon is the pack's");
+    expect_rect("craft icon", 0, ICON_W, 0, ICON_W, 0);
+    rs64_gfx_set_pending_hud_key("ov/1v_ywing", 0, "ov_ywing_512");
+    draw_hud(ICON_W, ICON_H);
+    check(!is_pack_picture(), "an icon the pack lacks stays the game's");
+    rs64_hd_pack_set_wide_art_only(1);
+    rs64_gfx_set_pending_hud_key("ov/1v_xwing", 0, "ov_xwing_512");
+    draw_hud(ICON_W, ICON_H);
+    check(!is_pack_picture(), "HD TEXTURES off keeps the game's icon");
+    close_pack();
+}
+
+TEST(dark_is_clear_in_a_hud_picture_with_no_alpha) {
+    const Rs64GfxTexture *t;
+    u64 key;
+
+    open_pack("data/ov/ov_target/00_target", 32, 32);
+    rs64_gfx_set_pending_hud_key("ov/ov_target", 0, "target");
+    draw_hud(32, 32);
+    t = &frame.textures[frame.draws[0].texture[0]];
+    key = t->key;
+    check(is_pack_picture() && !t->alpha_is_red, "a picture with its own alpha keeps it");
+    hud_format = G_IM_FMT_I;
+    rs64_gfx_set_pending_hud_key("ov/ov_target", 0, "target");
+    draw_hud(32, 32);
+    t = &frame.textures[frame.draws[0].texture[0]];
+    check(is_pack_picture() && t->alpha_is_red && t->key != key, "an intensity picture is as clear as it is dark");
+    check(t->strength == RS64_CROSSHAIR_STRENGTH, "the crosshair's outer ring is drawn at the original's strength");
+    close_pack();
+    open_pack("data/ov/ov_track/00_track", 16, 16);
+    rs64_gfx_set_pending_hud_key("ov/ov_track", 0, "track");
+    draw_hud(16, 16);
+    t = &frame.textures[frame.draws[0].texture[0]];
+    check(is_pack_picture() && t->strength == RS64_CROSSHAIR_STRENGTH, "so is its inner ring");
+    close_pack();
+    open_pack("data/ov/ov_lockc/00_lckarw_c", 16, 16);
+    rs64_gfx_set_pending_hud_key("ov/ov_lockc", 0, "lckarw_c");
+    draw_hud(16, 16);
+    t = &frame.textures[frame.draws[0].texture[0]];
+    check(is_pack_picture() && t->strength == 0, "a lock mark keeps its own strength");
+    close_pack();
+    open_pack("data/level/tex/0001", 32, 32);
+    rs64_gfx_set_pending_asset_key("data/level/tex/0001");
+    draw_hud(32, 32);
+    check(is_pack_picture() && !frame.textures[frame.draws[0].texture[0]].alpha_is_red, "other pack pictures stay as they were");
+    hud_format = G_IM_FMT_RGBA;
+    close_pack();
+}
+
+TEST(only_hud_files_are_named) {
+    open_pack("data/explo2_IMGS/00_explo", ICON_W, ICON_H);
+    rs64_gfx_set_pending_hud_key("explo2_IMGS", 0, "explo");
+    draw_hud(ICON_W, ICON_H);
+    check(!is_pack_picture(), "explosions keep the game's pictures");
+    close_pack();
+}
+
+TEST(a_hud_digit_is_its_part_of_the_strip) {
+    int wide;
+
+    for (wide = 0; wide < 2; wide++) {
+        open_pack("data/ov/1v_font/00_ov_font_512", DIGIT_W, STRIP_H);
+        rs64_widescreen_set_current(wide ? 16.0f / 9.0f : 4.0f / 3.0f);
+        rs64_gfx_set_pending_hud_frame("ov/1v_font", "ov_font_512", 7, DIGIT_W, DIGIT_H, STRIP_H);
+        draw_hud(DIGIT_W, DIGIT_H);
+        check(is_pack_picture(), "the digit is the pack's");
+        expect_rect("digit 7", 0, DIGIT_W, 0, DIGIT_W, 7 * DIGIT_H);
+        check(!frame.draws[0].wide, "a digit is not spread like a backdrop");
+        rs64_hd_pack_set_wide_art_only(1);
+        rs64_gfx_set_pending_hud_frame("ov/1v_font", "ov_font_512", 7, DIGIT_W, DIGIT_H, STRIP_H);
+        draw_hud(DIGIT_W, DIGIT_H);
+        check(!is_pack_picture(), "HD TEXTURES off keeps the game's digit");
+        close_pack();
+    }
+}
+
 TEST(original_art_in_the_wipe_matches_a_picture_with_no_wide_art) {
     Rs64GfxDraw draws[2];
     int i;

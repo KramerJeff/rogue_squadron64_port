@@ -1,6 +1,7 @@
 #include "new_buildings.h"
 #include "new_ships.h"
 #include "rs64_native.h"
+#include "gfx/dome.h"
 
 static int wanted;
 static int on;
@@ -14,6 +15,7 @@ void rs64_buildings_set(int now) {
 void rs64_buildings_latch(void) {
     on = __atomic_load_n(&wanted, __ATOMIC_RELAXED);
     ships_on = __atomic_load_n(&ships_wanted, __ATOMIC_RELAXED);
+    rs64_domes_latch();
 }
 
 int rs64_buildings_on(void) {

@@ -12,7 +12,7 @@ from mathutils import Vector
 
 LEVELS = {"low": (0.2, 0.016)}
 OWN = {"tiebomber": (0.3, 0.03)}
-SIMPLE = {"falcon": 0.3, "probedroid": 0.34, "atat": 0.42, "atst": 0.41}
+SIMPLE = {"falcon": 0.3, "probedroid": 0.34, "atat": 0.42, "atst": 0.41, "shuttle": 0.42, "atpt": 0.5, "gunturret": 0.42, "misturret": 0.4, "generator": 0.4}
 ALWAYS, PART = ("lens",), 0.33
 KEEP = {
     "snowspeeder": [(("edge", "rib"), -1.3, 1.3, 1), (("cannon",), -7.0, 11.1, 0.5), (("edge",), 8.9, 10.7, 0.5)],
@@ -168,14 +168,21 @@ def trimmed(things, most):
     bpy.context.view_layer.update()
 
 
-def simple(model, ship, folder):
+def simple(ship):
+    import game_export
     import kit
-    whole = sum(shape.triangles() for shape in model.shapes().values())
+    import lean
+    model = importlib.import_module(ship)
+    whole = {name: shape.triangles() for name, shape in (lean.shapes(model) if ship in lean.SHIPS else model.shapes()).items()}
+    alone = [name for name in lean.ALONE if name in whole]
     kit.SIMPLE = True
-    things = model.assemble(folder)
+    things, cover = game_export.built(ship)
     kit.SIMPLE = False
-    trimmed(list(things.values()), whole * SIMPLE[ship])
-    return things
+    if ship in lean.SHIPS:
+        lean.welded(things, getattr(model, "SHARP", 41.0))
+    for names in ([name for name in whole if name not in alone], *([name] for name in alone)):
+        trimmed([things[name] for name in names], sum(whole[name] for name in names) * SIMPLE[ship])
+    return things, cover
 
 
 def made(ship, level):
@@ -186,8 +193,8 @@ def made(ship, level):
     model = importlib.import_module(ship)
     folder = compare_page.ROOT / "build/ships/paint" / ship
     if ship in SIMPLE:
-        things = simple(model, ship, folder)
-        game_export.save(f"{ship}_{level}", model, things)
+        things, cover = simple(ship)
+        game_export.save(f"{ship}_{level}", model, things, cover)
         return things
     things = model.assemble(folder)
     turns = {name: thing.rotation_euler.copy() for name, thing in things.items()}

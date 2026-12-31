@@ -117,7 +117,8 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
                 memcpy(&f->sky_time, &w1, sizeof(w1));
             }
             if (w0 == RS64_CAST_MARK) {
-                state.casting = w1 != 0;
+                state.casting = w1 == RS64_CASTS;
+                d->bright = w1 == RS64_SHINES;
             }
             if ((w0 & ~(RS64_SUN_WORDS - 1u)) == RS64_SUN_MARK) {
                 rs64_gfx_sun_word(f, &state, w0 & (RS64_SUN_WORDS - 1), w1);
@@ -134,6 +135,9 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             }
             if ((w0 & ~0xFu) == RS64_LIGHT_MARK) {
                 rs64_gfx_light_word(f, &state, w0 & 0xF, w1);
+            }
+            if ((w0 & ~0x7Fu) == RS64_LAMP_MARK) {
+                rs64_gfx_lamp_word(f, w0 & 0x7F, w1);
             }
             if (w0 == RS64_SCENE_END_MARK) {
                 f->scene_end = f->draw_count;
@@ -242,6 +246,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     state.lighting.lit = 0;
     memset(&state.whole, 0, sizeof(state.whole));
     state.draw.sunlit = 0;
+    state.draw.bright = 0;
     state.draw_clean = 0;
     f->original_art = (u8)rs64_widescreen_original_art();
     f->wide_art = (u8)rs64_widescreen_wide_art();

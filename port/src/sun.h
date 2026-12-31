@@ -14,6 +14,8 @@
 #define RS64_SUN_AHEAD 13.0f
 #define RS64_SUN_REACH 16.0f
 
+enum { RS64_NO_CAST, RS64_CASTS, RS64_SHINES };
+
 void rs64_sun_set(int mode);
 void rs64_sky_set(int on);
 void rs64_sky_tick(float dt);

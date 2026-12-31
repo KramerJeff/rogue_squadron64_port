@@ -90,6 +90,9 @@ void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(unsigned int rdram_addr, const char *asset_key, unsigned short width, unsigned short height);
 void rs64_gfx_set_pending_asset_key(const char *asset_key);
 void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
+void rs64_gfx_set_pending_hud_key(const char *asset, unsigned int index, const char *tex_name);
+void rs64_gfx_set_pending_hud_frame(const char *asset, const char *tex_name, unsigned int frame, unsigned short width,
+                                    unsigned short frame_height, unsigned short sheet_height);
 void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, unsigned short tile_width,
                                         unsigned short tile_height, unsigned short width, unsigned short height);
 void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);
@@ -115,6 +118,9 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_SUN_MARK 0x00575500u
 #define RS64_SUN_WORDS 16
 #define RS64_SUN_FULL 1
+#define RS64_LAMP_MARK 0x00575700u
+#define RS64_LAMPS 16
+#define RS64_LAMP_WORDS 7
 #define RS64_CUTSCENE_FOV 49.330357f
 #define RS64_CUTSCENE_FULL_FOV 62.354587f
 static inline int rs64_cutscene_height(int full) {
@@ -159,11 +165,17 @@ void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
 void rs64_light_words(int scene, float (*camera)[3], const float *location, const float *base, const float *sun,
                       const float *level, unsigned int *out);
+void rs64_lamps_clear(void);
+void rs64_lamp_lit(const void *key, const float *grid_place, float grid_range, const float *rgb, const float *origin);
+void rs64_lamp_out(const void *key);
+int rs64_lamp_words(int scene, float (*camera)[3], unsigned int *out);
 int rs64_sun_hides_flat(int player, const float *pos);
 void rs64_mesh_cover(const void *mesh, const void *faces, const void *ctx);
 void rs64_mesh_uncover(const void *mesh);
 void rs64_mesh_forget(const void *from, unsigned int size);
 void rs64_buildings_latch(void);
+void rs64_dome_show(const void *mesh, float clock, float up);
+void rs64_dome_hit(const short *way, float age, int green);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
 int rs64_new_models_lit(void);
 void rs64_sun_submit(const void *node, int player, const char *name);

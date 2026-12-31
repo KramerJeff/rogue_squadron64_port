@@ -14,6 +14,7 @@ import studio
 import today
 
 FLAMES = ("eng", "glw")
+ORIGINALS = {"atpt": "atpt_i_hi", "gunturret": "gun_turret", "misturret": "mis_turret", "generator": "r_pgn_hi"}
 
 
 def described(material, root):
@@ -80,7 +81,7 @@ def main():
     for ship in sys.argv[sys.argv.index("--") + 2:] or compare_page.SHIPS:
         model = importlib.import_module(ship)
         studio.clear()
-        things = [t for t in today.load(assets, ship)[0] if not t.name.split("_", 2)[2].startswith(FLAMES)]
+        things = [t for t in today.load(assets, ORIGINALS.get(ship, ship))[0] if not t.name.split("_", 2)[2].startswith(FLAMES)]
         if ship == "xwing":
             for thing in things:
                 thing.rotation_euler.y = math.radians({"1": model.OPEN, "2": -model.OPEN}.get(thing.name.split("_")[1], 0))

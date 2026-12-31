@@ -192,7 +192,7 @@ void transformMeshVerticesForNpc(struct NpcMeshState *state) {
         b = clamped;
         clamped = (a < 0.0f) ? 0.0f : ((255.0f < a) ? 255.0f : a);
         a = clamped; // a lives to the end, so cse makes it the source of the zero inits (a in $f12, b in $f18)
-        col = ((s32)r << 24) | ((s32)g << 16) | ((s32)b << 8) | (s32)a;
+        col = ((u32)a << 24) | ((s32)b << 16) | ((s32)g << 8) | (s32)r;
         while (*dst != NULL) {
             **dst = col;
             dst++;
@@ -305,7 +305,7 @@ typedef struct {
     Mat4x3 frame;                          /* 0x008: position, two axes, velocity */
     HaMeshState ms;                        /* 0x038 */
     f32 timer;                             /* 0x130 */
-    u8 pad134[4];
+    f32 clock;                             /* 0x134: not used by the N64, runs the port's dome */
     f32 radius;                            /* 0x138 */
     f32 scale[3];                          /* 0x13C */
     Mat4x3 local;                          /* 0x148 */
@@ -366,6 +366,18 @@ static inline void initRipple(HaSlot *s, struct Color4b *c) {
     s->amp = 128.0f;
 }
 
+static void showDome(ShieldState *d) {
+    f32 up = d->phase < 2 ? 1.0f : d->phase == 2 ? (d->timer + 1.0f) * 0.5f : 0.0f;
+    HaSlot *s;
+
+    rs64_dome_show(d->mesh->meshdef0[0].meshdef1_pointer, d->clock, up);
+    for (s = d->ms.slot; s < d->ms.slot + 4; s++) {
+        if (s->active == 1) {
+            rs64_dome_hit(s->dir, s->t, s->g > s->r);
+        }
+    }
+}
+
 s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
     Mat4x3 rot;
     f32 hitDir[3];
@@ -424,6 +436,7 @@ s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
         s->t = 0.5f;
         s->active |= 4;
         d->timer = 0.0f;
+        d->clock = 0.0f;
         d->scale[0] = 1.0f / d->mesh->object_entry->afloat * item->scale;
         d->radius = d->mesh->object_entry->afloat_list[2] * d->item->scale;
         buildMat34FromFrame(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
@@ -442,6 +455,7 @@ s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
     case 3: {
         f32 dt = *(f32 *)arg;
 
+        d->clock += dt;
         if (d->phase == 0) {
             if (d->item->rangeCheck != 0) {
                 if (isNpcWithinActiveReferenceRange(d->frame[0])) {
@@ -549,6 +563,7 @@ s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
 
         if (isMeshSphereVisible(*drawList, (s32)d->mesh, d->frame, d->radius)) {
             transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
+            showDome(d);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
             do {
