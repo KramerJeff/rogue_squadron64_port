@@ -1233,6 +1233,7 @@ A ruling marked "deferred" below was open when written; what is still open today
   terrain - why: on the Construction Yard the sun is 56 degrees below the ground, so models there were brightest from underneath. Changes levels 6 and 15 only
 - **New buildings keep their own light colours (owner, 2026-12-30):** the level's sun colour was tried on the Mos Eisley set, the only one that is not painted or
   glowing - why: Mos Eisley hardly changed, Beggar's Canyon turned yellow and the AT-ST bonus level's buildings turned bright green, while the originals there are beige
+- **Mos Eisley buildings from Blender (owner, 2026-12-31):** all ten follow the film and have worn plaster baked in Blender; the owner approved the amount of wear. The striped awnings, window hoods and white trim are gone because the film frames show none — why: the earlier set looked too clean and flat from far away — cost if wrong: the earlier file is in git history
 
 ## Lamp light (2026-12-30)
 

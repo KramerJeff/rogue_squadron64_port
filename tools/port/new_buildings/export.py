@@ -19,6 +19,7 @@ import jabba
 import kile
 import kit
 import mos_eisley
+import mos_eisley_worn
 import taloraan
 import thyferra
 
@@ -27,7 +28,6 @@ OUT = os.path.join(ROOT, "port", "data", "new_buildings.bin")
 
 MAGIC = 0x31425352
 LEVELS = 3
-TILED = {"pl1": (1024, 640, 6), "pl2": (1024, 640, 6), "plT": (512, 896, 6), "pr1": (512, 512, 6)}
 ATLAS = (1024, 512, 4)
 PADDING = 8
 CLOTH = (-1.12, 0.0, 1.12, 1.32)
@@ -336,8 +336,8 @@ def main():
     mos_eisley.mats3(scene)
     textures = {name: scene.tex[material(scene, name)[1]] for name in scene.names if material(scene, name)[1] >= 0}
     night = night_picture_names()
-    pictures = list(TILED) + ["parts"] + sorted(night)
-    pages = [(resized(textures[n], w, h), levels) for n, (w, h, levels) in TILED.items()] + [(atlas(textures, CELLS), ATLAS[2])]
+    pictures = ["parts"] + sorted(night)
+    pages = [(atlas(textures, CELLS), ATLAS[2])]
     for name in sorted(night):
         width, height, levels = SMALL_WINDOWS if name in corellia.SMALL else WINDOWS
         pages.append((resized(night_picture(night[name]), width, height), levels))
@@ -357,10 +357,15 @@ def main():
             painted[source][name] = len(pages)
             pages.append((resized(used[name], width, height), mip_levels(width, height)))
             pictures.append(prefix + name)
+    worn = {}
+    for name, picture in used_pictures(mos_eisley_worn, mos_eisley_worn.mats).items():
+        worn[name] = len(pages)
+        pages.append((picture[..., :3], mip_levels(*picture.shape[1::-1])))
+        pictures.append(name)
     assert set(painted[jabba]) == {"b_jab_hi_0", "b_jab_hi_1"}, "bake the palace first: python bake.py jabba b_jab_hi"
     towns.extend([
-        Town(mos_eisley, mos_eisley.mats3, 0, LEVELS, 1024, CELLS, len(TILED), {name: i for i, name in enumerate(TILED)}),
-        Town(corellia, corellia.mats, GLOWS, LEVELS, 512, CELLS, len(TILED), {name: pictures.index(name) for name in night}),
+        Town(mos_eisley_worn, mos_eisley_worn.mats, 0, 1, 1024, CELLS, 0, worn),
+        Town(corellia, corellia.mats, GLOWS, LEVELS, 512, CELLS, 0, {name: pictures.index(name) for name in night}),
         Town(taloraan, taloraan.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[taloraan]),
         Town(gerrard, gerrard.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[gerrard]),
         Town(kile, kile.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[kile]),
@@ -374,7 +379,7 @@ def main():
         packed_pages = pool.starmap_async(mips, pages, 1)
         built = {name: m.get() for name, m in made}
         packed_pages = packed_pages.get()
-    heights = {**mos_eisley.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS, **jabba.HEIGHTS}
+    heights = {**mos_eisley_worn.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS, **jabba.HEIGHTS}
     head = 12 + 16 * len(pages) + sum(52 + 16 * len(b[2]) for b in built.values())
     table = struct.pack("<3I", MAGIC, len(pages), len(built))
     body = b""

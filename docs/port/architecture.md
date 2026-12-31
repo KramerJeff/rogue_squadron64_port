@@ -429,11 +429,17 @@ Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, plat
 the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15),
 the four Thyferra buildings (level 14) and Jabba's palace (level 0) from new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 124 ETC1 pictures and,
-  for each building, vertices, indices and groups, for three distances (Taloraan, Gerrard V, Kile II, Calamari, Thyferra and the palace: one). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py`, `thyferra.py` and `jabba.py` (about 4 minutes; it needs `numpy` and `Pillow`, and the palace's paint from `bake.py`, below). It turns every surface towards open air, because
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 130 ETC1 pictures and,
+  for each building, vertices, indices and groups, for one distance (Corellia: three). `tools/port/new_buildings/export.py` makes the file from
+  the designs in `mos_eisley_worn.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py`, `thyferra.py` and `jabba.py` (about 5 minutes; it needs `numpy` and `Pillow`, and the palace's paint from `bake.py`, below). It turns every surface towards open air, because
   the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
   model without one is black), and `test_new_ships` counts them.
+- **Mos Eisley comes from Blender:** `mos_eisley_blender.py` builds each of the ten twice, a worn, detailed one and a plain one with few triangles, and
+  bakes the first onto the second as one picture with its shadows. It writes `mos_eisley_models/`, which `mos_eisley_worn.py` reads. To make one again:
+  `blender -b --factory-startup --python tools/port/new_buildings/mos_eisley_blender.py -- b_me4_hi` (about a minute each, one Blender at a time), then
+  `test_mos_eisley_blender.py` and `export.py` in WSL. Run that test by hand: CTest's Python has no `numpy`. `PAINT` sets each picture's brightness,
+  measured in the game over level 0 from eight sides: 4 to 11% above the originals, the vaporator 4% below. The older set in `mos_eisley.py` is no
+  longer in the game, but its pictures and heights are still used.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
   file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
@@ -462,7 +468,7 @@ the four Thyferra buildings (level 14) and Jabba's palace (level 0) from new mod
   Blender: `tools/port/new_buildings/bake.py jabba b_jab_hi`. They are in `build/`, which git ignores, so run it before `export.py` on a
   fresh checkout. `export.py` stops if the paint is missing or older than the model.
 - **Distance:** the close, most detailed model is drawn at every distance (`WHOLE_LEVEL` in `geometry.c`). The file also
-  holds a middle and a far model for each Mos Eisley and Corellia building, which nothing draws.
+  holds a middle and a far model for each Corellia building, which nothing draws.
 
 ### New ships
 

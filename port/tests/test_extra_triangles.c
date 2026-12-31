@@ -180,9 +180,14 @@ TEST(the_mesh_is_one_stored_model_when_that_path_is_on) {
     rs64_extra_triangles_set(0);
 }
 
-int main(void) {
-    int started = rs64_gles_offscreen_init(SIZE, SIZE);
+int main(int argc, char **argv) {
+    int started;
 
+    if (argc > 0 && rs64_gfx_reexec_if_aliased(argv) != 0) {
+        fprintf(stderr, "FAIL the image still aliases the arena after re-running\n");
+        return 1;
+    }
+    started = rs64_gles_offscreen_init(SIZE, SIZE);
     if (started != 0) {
         return started;
     }
