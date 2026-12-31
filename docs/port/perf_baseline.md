@@ -295,3 +295,16 @@ its inputs changes. The same command, 3 runs each, with the texture change in bo
 | interpret | 8.55, 8.07, 8.63 | 7.53, 7.52, 7.53 |
 
 Two of the "before" runs had a slow spell. Outside it the gain was 0.4 to 0.7 ms.
+
+One flight of level 3 in the app before both changes and one after (205 s), with the same settings (HD textures off,
+colour grading on), from the PERFORMANCE LOG:
+
+| | Before | After |
+|---|---|---|
+| draw list, average ms | 9.8 | 6.9 |
+| draw list, 95% of frames under | 12.1 | 9.0 |
+| draw list, 99% of frames under | 12.6 | 12.2 |
+| frames per second | 59.7 | 59.9 |
+
+The two flights did not follow the same path, so the controlled runs above are the better measure of each change. The
+flights show no saving in power or heat: 3.8 W and 52.8 °C at the hottest before, 4.3 W and 56.0 °C after.
