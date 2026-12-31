@@ -25,6 +25,20 @@ class Pack(unittest.TestCase):
             fade = [through(miss)[3] for miss in np.arange(0.9, 4, 0.05)]
             self.assertLess(max(a - b for a, b in zip(fade, fade[1:])), 0.09)
 
+    def test_the_shuttles_two_engine_bars_glow_apart_and_stay_behind_the_hull(self):
+        for low in (False, True):
+            places, colours, indices = pack.bars(low)
+            faces = places[indices.reshape(-1, 3)]
+            self.assertLess(len(faces), 1300 if low else 4000)
+            out = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+            self.assertGreater(np.einsum("ij,ij->i", faces[:, 0], out).sum(), 0)
+            np.testing.assert_allclose(places[:, 0].min(), -places[:, 0].max(), atol=1e-6)
+            core = places[(colours[:, :3] > 0.98).all(1)]
+            self.assertGreater(len(core), 0)
+            self.assertGreater(np.abs(core[:, 0]).min(), 0.6)
+            self.assertLess(np.abs(core[:, 0]).max(), 3.4)
+            self.assertTrue((colours[0, 2] > 0.95) and colours[0, 0] < 0.4 and colours[0, 3] < 0.15)
+
     def test_cells_never_overlap_and_stay_inside(self):
         spots, scale = pack.cells({"a": (900, 500), "b": (300, 700), "c": (1, 1), "d": (640, 640)}, 1024)
         used = np.zeros((1024, 1024), int)
@@ -128,10 +142,25 @@ class Pack(unittest.TestCase):
     def test_shining_triangles_go_last_in_a_draw_of_their_own(self):
         indices, lit = pack.shining_last(np.arange(9), np.array([1, 1, 1, 0, 0, 0, 1, 1, 1], bool))
         self.assertEqual((indices.tolist(), lit), ([3, 4, 5, 0, 1, 2, 6, 7, 8], 3))
-        data = pack.written([b"12345678"], {"one": (0, np.zeros(9, pack.VERTEX), indices.astype("<u2"), 512, lit)})
+        data = pack.written([b"12345678"], {"one": (0, np.zeros(9, pack.VERTEX), indices.astype("<u2"), 512, lit, 9)})
         entry = 12 + 16
         self.assertEqual(struct.unpack_from("<16s7I", data, entry)[7], 2)
         self.assertEqual(struct.unpack_from("<8I", data, entry + 44), (0, 3, pack.TINTED, 1, 3, 6, pack.GLOWS, 1))
+
+    def test_a_halo_goes_last_in_a_soft_draw_of_its_own(self):
+        data = pack.written([b"12345678"], {"one": (0, np.zeros(9, pack.VERTEX), np.arange(9, dtype="<u2"), 512, 3, 6)})
+        entry = 12 + 16
+        self.assertEqual(struct.unpack_from("<16s7I", data, entry)[7], 3)
+        self.assertEqual(struct.unpack_from("<12I", data, entry + 44),
+                         (0, 3, pack.TINTED, 1, 3, 3, pack.GLOWS, 1, 6, 3, pack.GLOWS | pack.SOFT, 1))
+
+    def test_a_squeezed_model_keeps_its_width_and_true_directions(self):
+        places, ways = pack.squeezed("generator.half", np.array([[1.0, 2.0, 4.0]]), np.array([[0.0, 0.6, 0.8]]))
+        np.testing.assert_allclose(places, [[1.0, 2.0, 4.0 * pack.SQUEEZED["generator.half"]]])
+        steep = 0.8 / pack.SQUEEZED["generator.half"]
+        np.testing.assert_allclose(ways, [[0.0, 0.6 / np.hypot(0.6, steep), steep / np.hypot(0.6, steep)]])
+        places, ways = pack.squeezed("generator", np.ones((1, 3)), np.array([[0.0, 1.0, 0.0]]))
+        np.testing.assert_array_equal(places, np.ones((1, 3)))
 
     def test_every_model_name_fits_and_names_a_known_ship(self):
         for name, (source, parts) in pack.MODELS.items():
@@ -153,7 +182,7 @@ class Pack(unittest.TestCase):
 
     def test_the_file_points_at_its_data(self):
         vertices = np.zeros(3, pack.VERTEX)
-        data = pack.written([b"12345678"], {"one": (0, vertices, np.arange(3, dtype="<u2"), 512, 3)})
+        data = pack.written([b"12345678"], {"one": (0, vertices, np.arange(3, dtype="<u2"), 512, 3, 3)})
         self.assertEqual(struct.unpack_from("<3I", data), (pack.MAGIC, 1, 1))
         at, size = struct.unpack_from("<2I", data, 12 + 8)
         self.assertEqual(data[at:at + size], b"12345678")

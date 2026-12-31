@@ -6,6 +6,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "dome.h"
 #include "glow.h"
 #include "grade.h"
 #include "model.h"
@@ -41,6 +42,7 @@
 #define ALIGNED(size, align) (((u32)(size) + (u32)(align) - 1) / (u32)(align) * (u32)(align))
 #define WATER_STRIDE(align) ALIGNED(sizeof(Rs64WaterConstants), align)
 #define MODEL_STRIDE(align) ALIGNED(sizeof(Rs64ModelConstants), align)
+#define DOME_STRIDE(align) ALIGNED(sizeof(Rs64DomeConstants), align)
 #define DEFAULT_HEIGHT 240
 
 typedef struct {
@@ -98,6 +100,7 @@ typedef struct DrawState {
     u32 constants;
     u32 water;
     u32 model;
+    u32 dome;
     GLenum cull;
     u32 units;
     GLuint texture[2];
@@ -118,6 +121,7 @@ typedef struct {
     u32 constants;
     u32 water;
     u32 model;
+    u32 dome;
     GLuint vao;
     int cull;
     GLenum cull_face;
@@ -964,7 +968,7 @@ static int light_kind(const DrawCache *c, const Rs64GfxDraw *d) {
 }
 
 static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
-                        float fb_h, int out_h, u32 water, u32 models, u32 base, u32 stride) {
+                        float fb_h, int out_h, u32 water, u32 domes, u32 models, u32 base, u32 stride) {
     u32 used = base;
     Placement across = across_display(picture, fb_w);
     u32 i;
@@ -1006,6 +1010,10 @@ static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *pi
         scissor(d, pl, fb_w, s->scissor);
         s->constants = add_constants(c, base, &used, stride, &k);
         s->water = d->water == RS64_WATER_REAL ? water + d->water_view * WATER_STRIDE(ubo_align) : 0;
+        if (d->dome != 0) {
+            s->dome = domes + (d->dome - 1u) * DOME_STRIDE(ubo_align);
+            s->blend_src = GL_ONE;
+        }
         s->model = d->model != 0 ? models + (d->model - 1) * MODEL_STRIDE(ubo_align) : 0;
         s->cull = cull_state(d);
     }
@@ -1047,6 +1055,11 @@ static void apply_state(const DrawCache *c, const DrawState *s) {
         RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_WATER_BLOCK, c->vbo[c->ring], (GLintptr)s->water,
                                    (GLsizeiptr)sizeof(Rs64WaterConstants));
         sh.water = s->water;
+    }
+    if (s->dome != 0 && sh.dome != s->dome) {
+        RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_DOME_BLOCK, c->vbo[c->ring], (GLintptr)s->dome,
+                                   (GLsizeiptr)sizeof(Rs64DomeConstants));
+        sh.dome = s->dome;
     }
     set_enabled(GL_CULL_FACE, &sh.cull, s->cull != 0);
     if (s->cull != 0 && sh.cull_face != s->cull) {
@@ -1363,6 +1376,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     u32 vertex_bytes = f->vertex_count * (u32)sizeof(Rs64GfxVertex);
     u32 cast_bytes;
     u32 water;
+    u32 domes;
     u32 sun;
     u32 models;
     u32 base;
@@ -1396,7 +1410,8 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
     water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
-    sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
+    domes = water + f->water_view_count * WATER_STRIDE(ubo_align);
+    sun = domes + f->dome_count * DOME_STRIDE(ubo_align);
     models = sun + (c->sun || c->sky || c->land || c->lamps || c->film ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
     base = models + f->model_count * MODEL_STRIDE(ubo_align);
     c->frame_number++;
@@ -1429,9 +1444,12 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         !grow((void **)&c->staging, &c->staging_cap, base + f->draw_count * stride, 1)) {
         return;
     }
-    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, water, models, base, stride);
+    used = build_states(c, f, &pl, fb_w, view_w, fb_h, out_h, water, domes, models, base, stride);
     for (i = 0; i < f->water_view_count; i++) {
         rs64_gles_water_constants(&f->water_views[i], (Rs64WaterConstants *)(c->staging + water + i * WATER_STRIDE(ubo_align)));
+    }
+    for (i = 0; i < f->dome_count; i++) {
+        rs64_gles_dome_constants(&f->domes[i], (Rs64DomeConstants *)(c->staging + domes + i * DOME_STRIDE(ubo_align)));
     }
     for (i = 0; i < f->model_count; i++) {
         rs64_gles_model_constants(&f->models[i], (Rs64ModelConstants *)(c->staging + models + i * MODEL_STRIDE(ubo_align)));

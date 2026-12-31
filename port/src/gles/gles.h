@@ -57,6 +57,7 @@ int rs64_gles_warm_sky(void);
 int rs64_gles_warm_land(int sun);
 int rs64_gles_warm_lamps(int sun);
 int rs64_gles_warm_buildings(int sun);
+void rs64_gles_warm_dome(void);
 unsigned int rs64_gles_generation(void);
 void rs64_gles_gpu_timer_begin(void);
 void rs64_gles_gpu_timer_end(void);

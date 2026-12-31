@@ -950,6 +950,21 @@ TEST(an_empty_custom_swaps_like_n64) {
     rs64_settings_reset();
 }
 
+TEST(a_look_is_remastered_unless_it_is_n64) {
+    rs64_settings_reset();
+    check(!rs64_look_remastered(), "N64");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_remastered(), "REMASTER");
+    rs64_look_set(RS64_SET_LOOK_SHIPS, 0);
+    check(rs64_look_remastered(), "REMASTER without new ships");
+    rs64_look_toggle();
+    check(!rs64_look_remastered(), "swapped to N64");
+    rs64_settings_reset();
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_CUSTOM);
+    check(!rs64_look_remastered(), "every effect off");
+    rs64_settings_reset();
+}
+
 TEST(the_preset_row_steps_from_what_is_shown) {
     rs64_settings_reset();
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);

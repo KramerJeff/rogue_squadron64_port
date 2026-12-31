@@ -171,6 +171,8 @@ void rs64_mesh_cover(const void *mesh, const void *faces, const void *ctx);
 void rs64_mesh_uncover(const void *mesh);
 void rs64_mesh_forget(const void *from, unsigned int size);
 void rs64_buildings_latch(void);
+void rs64_dome_show(const void *mesh, float clock, float up);
+void rs64_dome_hit(const short *way, float age, int green);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
 int rs64_new_models_lit(void);
 void rs64_sun_submit(const void *node, int player, const char *name);

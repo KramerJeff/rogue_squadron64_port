@@ -32,6 +32,11 @@ class Shape:
 
 
 SIMPLE = False
+LEAN = False
+
+
+def fine(full, lean):
+    return lean if LEAN else full
 
 
 def round_with(sides):
@@ -112,7 +117,7 @@ def disc(along, radius, sides, material, forward=True):
 
 def block(low, high, material, cut=0.0, top=None):
     (x0, y0, z0), (x1, y1, z1) = low, high
-    if not cut or SIMPLE:
+    if not cut or SIMPLE or (LEAN and cut <= 0.04):
         corners = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
         if top:
             corners = corners[:4] + [((x0 + x1) / 2 + (c[0] - (x0 + x1) / 2) * top, (y0 + y1) / 2 + (c[1] - (y0 + y1) / 2) * top, z1) for c in corners[4:]]

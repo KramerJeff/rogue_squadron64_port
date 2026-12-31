@@ -75,6 +75,7 @@ void rs64_look_set(Rs64Setting effect, int value);
 void rs64_look_step(int dir);
 void rs64_look_toggle(void);
 void rs64_look_restore(void);
+int rs64_look_remastered(void);
 unsigned rs64_settings_generation(void);
 void rs64_settings_reset(void);
 int rs64_settings_load(const char *path);

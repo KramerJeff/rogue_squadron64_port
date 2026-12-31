@@ -541,6 +541,15 @@ GLOW (OFF, SOFT or STRONG) lights the picture around engines, laser bolts, flash
 3. Look for small lights that flicker: far bolts and engines are the likeliest.
 4. Note AVG in FRAME TIMES at OFF and at SOFT.
 
+The shield dome is a round, pale blue dome that moves and never vanishes in REMASTER, and in your own look with any effect on. It has no row, and NEW SHIPS does not
+change it. The N64 look keeps the N64's faint haze (before 2026-12-31 it was solid cyan and green by mistake).
+
+### Owner check (shield dome)
+
+1. Fly levels 5, 9, 11, 13 and 20 and press Y near a dome to compare it with the N64's.
+2. Shoot it: a red or green ring spreads from the hit. Watch it sink when it is shut down.
+3. Fly close to it, and inside it on level 13, and note AVG in FRAME TIMES in both looks.
+
 SUN SHADOWS (OFF, CRAFT or ALL) replaces the flat ground shadows with ones cast from the sun, by your craft or by every object; REMASTER uses ALL.
 
 ### Owner check (sun shadows)
@@ -602,7 +611,7 @@ LAMP LIGHT (OFF or ON) lets explosions, bolts and lamps light ships and building
 2. Fly the Trench Run (level 17): green bolts tint the blocks and your hull.
 3. Note AVG in FRAME TIMES at OFF and at ON on both, with DRAW DISTANCE at MAX.
 
-NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST and the probe droid with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
+NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST, the AT-PT, the Imperial shuttle, the probe droid, the Imperial gun and missile turrets and the Rebel shield generator with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)
 
@@ -614,7 +623,13 @@ NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the 
 6. Set SHIP DETAIL to LOW and HIGH in flight. The ship changes at once; note AVG at both on level 12.
 7. Probe droids on level 0, AT-ATs on level 11, AT-STs on levels 13 and 14, near and far, at SHIP DETAIL HIGH and LOW: joints stay
    together while they walk, and the brightness is close to the original's. Trip an AT-AT with the cable and destroy an AT-ST.
-8. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
+8. Shuttles on levels 3 and 7: the wings fold and open round their hinges, and the engines glow white with a blue halo. AT-PTs on
+   levels 2, 4, 5 and 11: near and far, walking, firing and destroyed.
+9. Drive the AT-ST on level 20, and note AVG in FRAME TIMES on level 11 at OFF and at ON.
+10. Turrets on levels 5, 6 and 13: the heads turn and the guns tilt over their drums (the drums stay still), shots leave the muzzles, a destroyed one leaves the
+    torn stump, and far ones look the same with DRAW DISTANCE at MAX. Note AVG over a group of them at OFF and at ON.
+11. Shield generator (four half-round drums in a row) on levels 5, 9, 11, 18 and 20: it stands on the ground at the size of the original (switch NEW SHIPS
+    OFF and ON beside it), and looks right when shot and destroyed.
 
 ### Owner check (water)
 
