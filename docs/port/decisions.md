@@ -689,7 +689,7 @@ A ruling marked "deferred" below was open when written; what is still open today
 ## Sun shadows
 
 - **Sun shadows (owner ruling, 2026-12-24):** the LOOK page has SUN SHADOWS: OFF, CRAFT (the player's craft) or ALL (every object). REMASTER uses ALL
-- **Sun shadows (what casts):** 3D draws that write depth, from objects the game drew this frame. Hills do not cast, since that added little in the mockup. Bolts, wakes and shock waves are light, so they do not. Hoth's transports (`v_rtr`) do not, because their shadow is painted on the snow. The names are in `never_casts`, `port/src/sun.c` - cost if wrong: an object with two shadows or none
+- **Sun shadows (what casts):** 3D draws that write depth, from objects the game drew this frame. Hills have their own row since 2026-12-30 ("Hill shadows"). Bolts, wakes and shock waves are light, so they do not. Hoth's transports (`v_rtr`) do not, because their shadow is painted on the snow. The names are in `never_casts`, `port/src/sun.c` - cost if wrong: an object with two shadows or none
 - **Sun shadows (flat shadows):** a flat shadow is left out only within 14 world units of the middle of the far map and only if its owner casts. Past that, on a level whose sun is below or near the horizon, and on a device that cannot draw the maps, it stays - why: nothing should lose its shadow
 - **Sun shadows (maps):** two 2048x2048 depth maps, 2.5 and 16 world units each way, ahead of the camera, moved in whole texels (`port/src/gles/sun.c`). A pixel takes 8 samples to find the caster and 16 to soften the edge, and stops after the first 8 when nothing is above it - why: the mockup's 48 were not needed
 - **Sun shadows (how dark):** a shadow takes away the level's own sunlight and nothing else, so its darkness and colour follow the level. `setupCameraMatrices` sends the level's shadow light and sun colour (`rs64_light_words`). On the ground the light of lamps and explosions stays, and ground that was already dark gets no darker. Objects have painted light, so they take 0.76 of the ground's change on flat land (`OBJECT_SHARE`), the share the old fixed colours had. At least a quarter of the light always stays (`LEAST_LIGHT`), or the Jade Moon and Kessel would have black shadows. The first version used one blue-grey for every level - cost if wrong: two numbers in `port/src/gles/sun.c` (guess 199)
@@ -1244,3 +1244,13 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The square pools of light under some floodlights stay on the ground only** - why: the game gives them no height
 - **Lamps that darken** (a few levels use them for shade) are left out - why: they stand for shade on the ground
 - **Bolts take no lamp light** - why: a bolt carries its own lamp and turned white
+
+## Hill shadows (2026-12-30)
+
+- **HILL SHADOWS (owner, 2026-12-30: "Do 1 and 2 on a new branch"):** hills shade the ground, ships and buildings. One row on the LOOK page, OFF or ON. REMASTER uses ON; N64 and a
+  `custom` look without the key keep it off. It replaces the ruling of 2026-12-24 that hills do not cast
+- **Worked out once a level, not drawn every frame** - why: the ground and the sun never move, so each pixel needs one read, and hills far away cast too
+- **As dark as the level's own light**, like every other shadow. The ground's own angle comes from the height grid, not from the drawn triangles - why: flat
+  triangles that face away kept their sunlight and left red streaks on Kile II's canyon floor
+- **The Trench Run is left out** - why: its walls put the whole floor in shade and hid the shadows of its blocks, a look the owner had approved
+- **Levels with the sun on or below the horizon** (Construction Yard, Calamari) have none, as with all sun shadows

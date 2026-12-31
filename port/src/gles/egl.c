@@ -8,6 +8,7 @@
 #include "gles.h"
 #include "glow.h"
 #include "sky.h"
+#include "hills.h"
 #include "land.h"
 #include "sun.h"
 #include "grade.h"
@@ -169,6 +170,7 @@ void rs64_gles_context_lost(void) {
     rs64_gles_sun_forget();
     rs64_gles_sky_forget();
     rs64_gles_land_forget();
+    rs64_gles_hills_forget();
     rs64_gles_shader_forget();
     generation++;
 }

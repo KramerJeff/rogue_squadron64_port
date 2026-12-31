@@ -79,6 +79,9 @@ int rs64_gles_warm_sky(void) {
     return 0;
 }
 
+void rs64_gles_set_hills(int on) {
+}
+
 void rs64_gles_set_land(int on) {
 }
 

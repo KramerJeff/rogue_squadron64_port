@@ -576,6 +576,14 @@ the nearest 16 within 110 units and `setupCameraMatrices` sends them to the rend
 game's own fall-off, and the light goes on after the sun's shadow, so a lamp shows in the shade. The ground is left alone. Bolts (`_laser`, `engybeam`) are
 marked bright by the casts word and take none. With no lamp in reach the picture is the same as at OFF.
 
+### Hill shadows
+
+HILL SHADOWS on the LOOK page (`look_hills`) works with SUN SHADOWS at any setting. Hills are not drawn into the shadow maps, which reach only 16 units. Instead
+`rs64_land_shade` (`port/src/land.c`) walks once over the level's height grid, away from the sun, and notes four things for every quarter unit: how deep the ground is in
+shade, how high the shade reaches, how soft its edge is (softer further from the hill) and how far the ground faces the sun. `gles/hills.c` keeps them in one
+texture, made again when the level or its sun changes. `hill_shade` in `gles/sun.c` reads it once a pixel: the ground by depth, ships and buildings by their
+height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped.
+
 ## Presenting frames
 
 Source: `port/src/present.c`, `port/src/png.c`.
@@ -733,6 +741,7 @@ command line overrides a setting for that run and is not written back.
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
+| `look_hills` | `off`, `on` | Hills cast shadows from the sun; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |

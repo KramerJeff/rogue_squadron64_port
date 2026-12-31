@@ -577,6 +577,14 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
+HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMASTER uses ON. The Trench Run has none.
+
+### Owner check (hill shadows)
+
+1. Fly Kile II (level 7) through the canyon and up out of it: the floor is in shade, and your ship darkens as it goes in and brightens as it comes out.
+2. Look at Barkhesh (level 1), Thyferra (level 14) and Beggar's Canyon (level 16) at OFF and ON.
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether a level starts more slowly.
+
 LAMP LIGHT (OFF or ON) lets explosions, bolts and lamps light ships and buildings; REMASTER uses ON.
 
 ### Owner check (lamp light)

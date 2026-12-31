@@ -6,6 +6,7 @@
 #include "gles.h"
 #include "model.h"
 #include "sky.h"
+#include "hills.h"
 #include "land.h"
 #include "sun.h"
 #include "water.h"
@@ -370,6 +371,7 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     } else if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_map"), RS64_GLES_SUN_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_sun_depth"), RS64_GLES_SUN_DEPTH_UNIT);
+        RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_hills"), RS64_GLES_HILLS_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_map"), RS64_GLES_LAND_UNIT);
         RS64_GL(glUniform1i)(RS64_GL(glGetUniformLocation)(p, "u_land_grain"), RS64_GLES_LAND_GRAIN_UNIT);
     }

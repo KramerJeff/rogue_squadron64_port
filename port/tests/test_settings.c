@@ -587,6 +587,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 0);
     rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 0);
     rs64_look_set_ready(RS64_SET_LOOK_LAMPS, 0);
+    rs64_look_set_ready(RS64_SET_LOOK_HILLS, 0);
     rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
     check(rs64_look_value(RS64_SET_LOOK_GLOW) == 1, "a ready effect is on at REMASTER");
     check(rs64_look_value(RS64_SET_LOOK_HDR) == 0, "an effect that is not ready is off at REMASTER");
@@ -616,6 +617,7 @@ TEST(hidden_effects_are_off_and_never_stored_as_on) {
     rs64_look_set_ready(RS64_SET_LOOK_BUILDINGS, 1);
     rs64_look_set_ready(RS64_SET_LOOK_SHIPS, 1);
     rs64_look_set_ready(RS64_SET_LOOK_LAMPS, 1);
+    rs64_look_set_ready(RS64_SET_LOOK_HILLS, 1);
     rs64_settings_reset();
 }
 
@@ -757,6 +759,20 @@ TEST(lamp_light_row) {
     rs64_look_set(RS64_SET_LOOK_GLOW, RS64_GLOW_OFF);
     saved_text(text, sizeof text);
     check(strstr(text, "look_lamps=on\n") != NULL, "it is saved by name");
+    rs64_settings_reset();
+}
+
+TEST(hill_shadows_row) {
+    char text[4096];
+    rs64_settings_reset();
+    check(strcmp(rs64_settings_label(RS64_SET_LOOK_HILLS), "HILL SHADOWS") == 0, "the row is HILL SHADOWS");
+    check(rs64_settings_values(RS64_SET_LOOK_HILLS) == 2, "it is off or on");
+    check(rs64_look_value(RS64_SET_LOOK_HILLS) == 0, "N64 hills cast none");
+    rs64_settings_set(RS64_SET_LOOK, RS64_LOOK_REMASTER);
+    check(rs64_look_value(RS64_SET_LOOK_HILLS) == 1, "REMASTER hills do");
+    rs64_look_set(RS64_SET_LOOK_GLOW, RS64_GLOW_OFF);
+    saved_text(text, sizeof text);
+    check(strstr(text, "look_hills=on\n") != NULL, "it is saved by name");
     rs64_settings_reset();
 }
 

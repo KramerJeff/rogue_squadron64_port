@@ -10,6 +10,7 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gles/gles.h"
+#include "../src/land.h"
 
 #define SIZE 256
 
@@ -192,6 +193,39 @@ TEST(a_shadow_is_never_black) {
     int least = shaded(4, 245, lit);
 
     checkf(abs(least - 50) < 4, "a quarter of the light stays: %d", least);
+}
+
+static void ridge(float height) {
+    static u8 tiles[60];
+    static const u16 map[16] = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0};
+    int i;
+
+    for (i = 0; i < 25; i++) {
+        tiles[35 + i] = (u8)(s8)(i % 5 % 4 == 0 ? 0 : -height * 16);
+    }
+    rs64_land_load(0, map, tiles, 4, 4, 16.0f, 0.9f, -4.0f, -4.0f);
+}
+
+TEST(a_hill_shades_the_ground_and_what_stands_there) {
+    const u8 *shade;
+
+    ridge(1.5f);
+    scene();
+    frame.cast_count = 0;
+    render(plain);
+    check(at(plain, -0.125f, 0.6f)[0] == 200, "nothing at OFF");
+    rs64_gles_set_hills(1);
+    render(pixels);
+    shade = at(pixels, -0.125f, 0.6f);
+    checkf(abs(shade[0] - 100) < 4, "the ground has the level's own light: %d", shade[0]);
+    check(same_at(-0.95f, 0.6f), "further away it is lit");
+    checkf(at(pixels, 0.4f, 0)[0] < hull[0], "a ship under the crest is shaded: %d", at(pixels, 0.4f, 0)[0]);
+    ridge(0.1f);
+    render(pixels);
+    check(at(pixels, 0.4f, 0)[0] == hull[0], "a ship above it is not");
+    rs64_gles_set_hills(0);
+    render(pixels);
+    check(memcmp(plain, pixels, sizeof(plain)) == 0, "OFF is the same picture");
 }
 
 TEST(a_lamp_shines_into_a_shadow) {

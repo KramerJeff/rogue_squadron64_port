@@ -37,7 +37,7 @@ The code is in `src/main/craft_npc_spawning.c`: `allocateCraftShadow`, `sampleCr
 | Hoth transports | A shadow is already painted into the snow. The new one on top goes nearly black. |
 | Dark levels (such as 6 and 13) | Little visible gain. |
 
-Letting hills cast shadows added little in the frames viewed. Suggest leaving it out.
+Letting hills cast shadows added little in the frames viewed. Suggest leaving it out. (Built after all on 2026-12-30: [`decisions.md`](decisions.md), "Hill shadows".)
 
 Eight levels were looked at briefly. Only Tatooine and Hoth were looked at closely.
 

@@ -665,6 +665,7 @@ static void follow_look(void) {
     int sky = rs64_look_value(RS64_SET_LOOK_SKY);
     int land = rs64_look_value(RS64_SET_LOOK_LAND);
     int lamps = rs64_look_value(RS64_SET_LOOK_LAMPS);
+    int hills = rs64_look_value(RS64_SET_LOOK_HILLS);
 
     rs64_scene_marks_set(grading || glow != RS64_GLOW_OFF || sky);
     rs64_gles_set_grading(grading);
@@ -673,7 +674,8 @@ static void follow_look(void) {
     rs64_gles_set_land(land);
     rs64_gfx_ground = land ? rs64_land_tile : NULL;
     rs64_lamps_set(lamps);
-    rs64_sun_camera_set(land || lamps);
+    rs64_sun_camera_set(land || lamps || hills);
+    rs64_gles_set_hills(hills);
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
@@ -688,7 +690,7 @@ static void warm_shaders(void) {
     static int warmed_land;
     static int warmed_lamps;
     static int warmed_buildings[2];
-    int sun = rs64_gles_sun_works() && rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF;
+    int sun = rs64_gles_sun_works() && (rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF || rs64_look_value(RS64_SET_LOOK_HILLS));
 
     if ((rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
         warmed_buildings[sun] = 1;

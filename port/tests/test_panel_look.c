@@ -53,20 +53,20 @@ static void go(const char *label) {
     }
 }
 
-TEST(ten_rows_follow_the_profile) {
+TEST(eleven_rows_follow_the_profile) {
     static const char *const labels[] = {"Glow", "Colour grading", "Water", "Water shine", "Sun shadows", "Sky",
-                                         "Terrain", "New buildings", "New ships", "Lamp light"};
-    static const char *const n64[] = {"Off", "Off", "N64", "Medium", "Off", "N64", "N64", "Off", "Off", "Off"};
-    static const char *const remaster[] = {"Soft", "On", "Real", "Medium", "All", "Real", "Detail", "On", "On", "On"};
+                                         "Terrain", "New buildings", "New ships", "Lamp light", "Hill shadows"};
+    static const char *const n64[] = {"Off", "Off", "N64", "Medium", "Off", "N64", "N64", "Off", "Off", "Off", "Off"};
+    static const char *const remaster[] = {"Soft", "On", "Real", "Medium", "All", "Real", "Detail", "On", "On", "On", "On"};
     int i;
     open_look();
     rs64_panel_view(&view);
-    check(view.count == 10, "ten rows");
-    for (i = 0; i < 10; i++) {
+    check(view.count == 11, "eleven rows");
+    for (i = 0; i < 11; i++) {
         checkf(row(labels[i]) == i && shows(labels[i], n64[i]), "%s at N64", labels[i]);
     }
     tap(RS64_PAD_DPAD_RIGHT);
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 11; i++) {
         checkf(shows(labels[i], remaster[i]), "%s at Remaster", labels[i]);
     }
 }

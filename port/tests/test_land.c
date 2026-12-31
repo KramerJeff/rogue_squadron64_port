@@ -125,3 +125,64 @@ TEST(near_tiles_are_finer_and_neighbours_agree) {
     }
     rs64_land_look_override = NULL;
 }
+
+static void ridge(void) {
+    static const s8 up[5] = {0, -32, -32, -32, 0};
+    int i;
+
+    memset(tiles, 0, sizeof(tiles));
+    for (i = 0; i < 25; i++) {
+        tiles[TILE + 5 + i] = (u8)up[i % 5];
+    }
+    for (i = 0; i < 12; i++) {
+        map[i] = i % 4 == 2;
+    }
+}
+
+static void shade(const float *towards) {
+    free(land.texels);
+    rs64_land_load(0, map, tiles, 4, 3, 16.0f, 1.0f, 10.0f, -4.0f);
+    check(rs64_land_shade(towards, &land), "there are shades");
+}
+
+TEST(a_ridge_shades_the_ground_behind_it) {
+    static const float east[3] = {0.7071f, -0.7071f, 0};
+    static const float west[3] = {-0.7071f, -0.7071f, 0};
+    static const float high[3] = {0, -1, 0};
+
+    ridge();
+    shade(east);
+    check(land.width == 33 && land.height == 25 && land.x == 10 && land.z == -4, "as large as the other map");
+    checkf(texel(13.5f, -1)[0] > 0.5f, "in the shade: %f", texel(13.5f, -1)[0]);
+    checkf(texel(11.5f, -1)[0] < 0 && texel(17, -1)[0] < 0 && texel(15, -1)[0] < 0, "beyond it, before it and on top: %f %f %f",
+           texel(11.5f, -1)[0], texel(17, -1)[0], texel(15, -1)[0]);
+    checkf(fabsf(texel(13, -1)[1] - texel(13.5f, -1)[1] - 0.5f) < 0.01f, "the shade gets lower by the sun's own slope: %f",
+           texel(13, -1)[1] - texel(13.5f, -1)[1]);
+    checkf(near(texel(13.5f, -1)[1], 1.0f - texel(13.5f, -1)[0]), "its top is a place in the world: %f", texel(13.5f, -1)[1]);
+    checkf(near(texel(12, -1)[3], 0.7071f) && texel(14.25f, -1)[3] < 0.3f && texel(15.75f, -1)[3] > 0.9f, "how far it faces the sun: %f %f %f",
+           texel(12, -1)[3], texel(14.25f, -1)[3], texel(15.75f, -1)[3]);
+    check(texel(12.75f, -1)[2] > texel(13.75f, -1)[2], "softer further away");
+    shade(west);
+    check(texel(16.5f, -1)[0] > 0.5f && texel(13.5f, -1)[0] < 0, "the other way round");
+    shade(high);
+    check(texel(13.75f, -1)[0] < 0 && texel(16.25f, -1)[0] < 0, "a sun overhead makes none");
+}
+
+TEST(the_trench_run_keeps_its_light) {
+    static const float east[3] = {0.7071f, -0.7071f, 0};
+
+    ridge();
+    rs64_land_load(17, map, tiles, 4, 3, 16.0f, 1.0f, 10.0f, -4.0f);
+    free(land.texels);
+    check(!rs64_land_shade(east, &land), "its walls cast nothing");
+}
+
+TEST(a_slanting_sun_shades_along_its_way) {
+    static const float slant[3] = {0.5f, -0.5f, 0.5f};
+
+    ridge();
+    map[2] = 0;
+    shade(slant);
+    checkf(texel(13.75f, 0)[0] > 0.3f, "behind the ridge: %f", texel(13.75f, 0)[0]);
+    checkf(texel(13.5f, -3.75f)[0] < 0, "not where the ridge has ended: %f", texel(13.5f, -3.75f)[0]);
+}

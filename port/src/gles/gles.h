@@ -67,6 +67,7 @@ void rs64_gles_set_sharp_textures(int on);
 void rs64_gles_set_grading(int on);
 void rs64_gles_set_glow(int strength);
 void rs64_gles_set_land(int on);
+void rs64_gles_set_hills(int on);
 int rs64_gles_sun_works(void);
 extern const float *rs64_gles_bar_colour;
 extern void (*rs64_gles_frame_hook)(const Rs64GfxFrame *f, int pass);

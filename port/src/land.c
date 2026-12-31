@@ -140,6 +140,16 @@ static void hollows(float *texels, int wide, int tall, const float *smooth) {
     }
 }
 
+static void describe(Rs64LandMap *out) {
+    out->generation = generation;
+    out->width = columns * 2 - 1;
+    out->height = rows * 2 - 1;
+    out->x = left;
+    out->z = top;
+    out->level = loaded;
+    out->texels = calloc((size_t)out->width * (size_t)out->height * 4, sizeof(float));
+}
+
 int rs64_land_map(Rs64LandMap *out) {
     float *smooth;
     float *spare;
@@ -151,14 +161,8 @@ int rs64_land_map(Rs64LandMap *out) {
         pthread_mutex_unlock(&lock);
         return 0;
     }
-    out->generation = generation;
-    out->width = columns * 2 - 1;
-    out->height = rows * 2 - 1;
-    out->x = left;
-    out->z = top;
-    out->level = loaded;
+    describe(out);
     cells = (size_t)columns * (size_t)rows;
-    out->texels = calloc((size_t)out->width * (size_t)out->height * 4, sizeof(float));
     smooth = malloc(cells * sizeof(*smooth));
     spare = malloc(cells * 2 * sizeof(*spare));
     if (out->texels != NULL && smooth != NULL && spare != NULL) {
@@ -173,6 +177,112 @@ int rs64_land_map(Rs64LandMap *out) {
     }
     pthread_mutex_unlock(&lock);
     free(smooth);
+    free(spare);
+    return out->texels != NULL;
+}
+
+#define TRENCH_RUN 17
+#define SHADE_STEP 0.25f
+#define SHADE_FLOOR 1.0f
+#define SHADE_SOFT 0.06f
+#define SHADE_SHARPEST 0.1f
+#define SHADE_SOFTEST 1.5f
+
+static void shade_from(const float *ground, const float *near_sun, int from, int stride, int lines, float line, float drop,
+                       float step, float *texel, float own) {
+    int first = (int)floorf(line);
+    float part = line - (float)first;
+    float top = 0.0f;
+    float away = 0.0f;
+    int k;
+
+    for (k = 0; k < 2; k++) {
+        int at = from + kept(first + k, lines) * stride;
+        float weight = k ? part : 1.0f - part;
+        int shaded = near_sun[at * 4 + 1] > ground[at];
+
+        top += weight * (shaded ? near_sun[at * 4 + 1] : ground[at]);
+        away += weight * (shaded ? near_sun[at * 4 + 2] : 0.0f);
+    }
+    texel[1] = fmaxf(top - drop, own - SHADE_FLOOR);
+    texel[2] = away + step;
+}
+
+static float faces(const float *ground, int wide, int tall, int at, const float towards[3]) {
+    int i = at % wide;
+    int j = at / wide;
+    float x = (ground[at + (i + 1 < wide)] - ground[at - (i > 0)]) / (2.0f * SHADE_STEP);
+    float z = (ground[at + (j + 1 < tall) * wide] - ground[at - (j > 0) * wide]) / (2.0f * SHADE_STEP);
+
+    return (-x * towards[0] - towards[1] - z * towards[2]) / sqrtf(x * x + z * z + 1.0f);
+}
+
+static void shades(const float *ground, float *texels, int wide, int tall, const float towards[3]) {
+    int across = fabsf(towards[0]) >= fabsf(towards[2]);
+    float lead = across ? towards[0] : towards[2];
+    float side = lead != 0.0f ? (across ? towards[2] : towards[0]) / fabsf(lead) : 0.0f;
+    float step = SHADE_STEP * hypotf(1.0f, side);
+    float flat = hypotf(towards[0], towards[2]);
+    float drop = flat > 0.001f ? step * -towards[1] / flat : 1000.0f;
+    int count = across ? wide : tall;
+    int lines = across ? tall : wide;
+    int along = across ? 1 : wide;
+    int stride = across ? wide : 1;
+    int back = lead > 0.0f;
+    int n;
+    int j;
+
+    for (n = 0; n < count; n++) {
+        int i = back ? count - 1 - n : n;
+        for (j = 0; j < lines; j++) {
+            int at = i * along + j * stride;
+            float *texel = &texels[at * 4];
+
+            if (n == 0) {
+                texel[1] = ground[at] - SHADE_FLOOR;
+                continue;
+            }
+            shade_from(ground, texels, (back ? i + 1 : i - 1) * along, stride, lines, (float)j + side, drop, step, texel, ground[at]);
+        }
+    }
+    for (n = 0; n < wide * tall; n++) {
+        float *texel = &texels[n * 4];
+
+        texel[0] = texel[1] - ground[n];
+        texel[1] = -texel[1];
+        texel[2] = fminf(fmaxf(texel[2] * SHADE_SOFT, SHADE_SHARPEST), SHADE_SOFTEST);
+        texel[3] = faces(ground, wide, tall, n, towards);
+    }
+}
+
+int rs64_land_shade(const float towards[3], Rs64LandMap *out) {
+    float *ground;
+    float *spare;
+    int i;
+
+    memset(out, 0, sizeof(*out));
+    pthread_mutex_lock(&lock);
+    if (heights == NULL || loaded == TRENCH_RUN) {
+        pthread_mutex_unlock(&lock);
+        return 0;
+    }
+    describe(out);
+    ground = malloc((size_t)out->width * (size_t)out->height * sizeof(*ground));
+    spare = malloc((size_t)out->width * (size_t)rows * sizeof(*spare));
+    if (out->texels != NULL && ground != NULL && spare != NULL) {
+        for (i = 0; i < rows; i++) {
+            spline_line(heights + i * columns, spare + i * out->width, columns, 1, 1, 0);
+        }
+        for (i = 0; i < out->width; i++) {
+            spline_line(spare + i, ground + i, rows, out->width, out->width, 0);
+        }
+        shades(ground, out->texels, out->width, out->height, towards);
+    } else {
+        free(out->texels);
+        out->texels = NULL;
+    }
+    pthread_mutex_unlock(&lock);
+    free(ground);
     free(spare);
     return out->texels != NULL;
 }

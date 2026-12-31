@@ -186,6 +186,21 @@ def check_buildings(off, on, most=SMALL_SHARE):
     check_edge(on)
 
 
+def check_hills(off, on):
+    width, height = off[:2]
+    spots = [(x, y) for y in range(0, height, 4) for x in range(0, width, 4)]
+    moved = [(y, sum(pixel(on, x, y)) - sum(pixel(off, x, y))) for x, y in spots]
+    darker = sum(by < -12 for _, by in moved) / len(spots)
+    brighter = sum(by > 12 for _, by in moved)
+    above = sum(abs(by) > 6 for y, by in moved if y < height * 0.4)
+    print(f"hills: darkened {darker:.4f}, brightened {brighter} spots, changed {above} in the sky and the radar")
+    if not 0.02 < darker < 0.4:
+        raise SystemExit("the hills cast no shadow, or it covers the picture")
+    if brighter or above:
+        raise SystemExit("the shadows change more than the ground")
+    check_edge(on)
+
+
 def main(kind, *paths):
     images = [read_png(p) for p in paths]
     if kind == "flight":
@@ -194,6 +209,8 @@ def main(kind, *paths):
         check_night(*images)
     elif kind == "water":
         check_water(*images)
+    elif kind == "hills":
+        check_hills(*images)
     elif kind == "sun":
         check_sun(*images)
     elif kind == "land":

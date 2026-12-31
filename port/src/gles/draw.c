@@ -10,6 +10,7 @@
 #include "grade.h"
 #include "model.h"
 #include "sky.h"
+#include "hills.h"
 #include "land.h"
 #include "sun.h"
 #include "water.h"
@@ -74,6 +75,7 @@ typedef struct {
     int sky;
     int land;
     int lamps;
+    int hills;
     struct DrawState *states;
     u32 state_cap;
     u8 *staging;
@@ -151,6 +153,7 @@ static int sharp_textures_on;
 static int grading_on = 1;
 static int glow_strength;
 static int land_on;
+static int hills_on;
 static GLint ubo_align = 256;
 static GLuint samplers[SAMPLERS];
 static unsigned int sampler_generation;
@@ -170,6 +173,10 @@ void rs64_gles_set_grading(int on) {
 
 void rs64_gles_set_glow(int strength) {
     __atomic_store_n(&glow_strength, strength, __ATOMIC_RELAXED);
+}
+
+void rs64_gles_set_hills(int on) {
+    __atomic_store_n(&hills_on, on, __ATOMIC_RELAXED);
 }
 
 void rs64_gles_set_land(int on) {
@@ -1352,7 +1359,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     setup(c);
     c->sky = mode == RS64_PASS_TOP && rs64_gles_sky_begin(f, out_h);
     c->land = mode == RS64_PASS_TOP && __atomic_load_n(&land_on, __ATOMIC_RELAXED) && f->sun.on && rs64_gles_land_begin();
-    c->sun = mode == RS64_PASS_TOP && f->sun.on == RS64_SUN_FULL && f->cast_count != 0 && rs64_gles_sun_begin();
+    c->hills = mode == RS64_PASS_TOP && __atomic_load_n(&hills_on, __ATOMIC_RELAXED) && f->sun.on == RS64_SUN_FULL &&
+               rs64_gles_hills_begin(f->sun.towards);
+    c->sun = mode == RS64_PASS_TOP && f->sun.on == RS64_SUN_FULL && (f->cast_count != 0 || c->hills) && rs64_gles_sun_begin();
     c->lamps = mode == RS64_PASS_TOP && f->sun.on && f->lamp_count != 0;
     cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
@@ -1407,6 +1416,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         rs64_gles_sun_constants(&f->sun, (Rs64SunConstants *)(c->staging + sun));
         rs64_gles_land_constants((Rs64SunConstants *)(c->staging + sun));
         rs64_gles_lamp_constants(f, (Rs64SunConstants *)(c->staging + sun));
+        if (c->hills) {
+            rs64_gles_hills_constants((Rs64SunConstants *)(c->staging + sun));
+        }
     }
     c->ring = (c->ring + 1) % RING;
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
@@ -1489,6 +1501,9 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     if (c->land) {
         rs64_gles_land_unbind();
+    }
+    if (c->hills) {
+        rs64_gles_hills_unbind();
     }
     if (mode == RS64_PASS_TARGET) {
         drop_depth();
