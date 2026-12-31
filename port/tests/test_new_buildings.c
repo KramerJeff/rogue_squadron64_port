@@ -20,7 +20,8 @@
 #define THYFERRA 60
 #define TANK 63
 #define TURRET_PARTS 3
-#define PLAIN_PICTURE 5
+#define PLAIN_PICTURE 1
+#define VAPORATOR 9
 #define DIM 160
 #define FACE_WORDS 24
 
@@ -124,7 +125,7 @@ TEST(every_building_has_a_model) {
             checkf(((i == BUNKER || i == TANK) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
             checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
         }
-        checkf(seen == (i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
+        checkf(seen == (i >= NIGHT && i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
         for (g = 0; g < s->vertex_count; g++) {
             const Rs64ModelVertex *v = &s->vertices[g];
             float length = v->nx * v->nx + v->ny * v->ny + v->nz * v->nz;
@@ -234,6 +235,54 @@ TEST(the_turret_has_a_model_for_each_moving_part) {
     checkf(b.high[2] < -4.7f && b.low[2] < -9.0f && b.high[1] < -20.9f && b.low[1] > -25.1f, "gun from %f to %f", b.low[2], b.high[2]);
     rs64_buildings_forget(moving, sizeof(moving));
     CHECK(!rs64_building_words(&moving[1], 0, gun) && rs64_building_words(&meshes[TURRET], 0, base));
+}
+
+TEST(mos_eisley_buildings_stand_on_the_footprints_of_the_originals) {
+    static const float sizes[VAPORATOR + 1][3] = {{4.31f, 2.8f, 4.17f}, {5.6f, 4.4f, 3.38f}, {6.0f, 4.6f, 6.79f}, {3.78f, 13.49f, 3.78f},
+                                                  {2.55f, 4.25f, 2.78f}, {9.0f, 3.8f, 8.3f}, {8.8f, 2.2f, 14.4f}, {10.12f, 3.43f, 15.05f},
+                                                  {13.77f, 4.6f, 15.61f}, {1.09f, 3.91f, 0.71f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = 0; i <= VAPORATOR; i++) {
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        b = box_of(words[0]);
+        for (k = 0; k < 3; k++) {
+            float size = b.high[k] - b.low[k];
+            float wanted = sizes[i][k];
+            checkf(size > wanted - 0.05f && size < wanted + 1.95f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+    }
+}
+
+TEST(each_mos_eisley_building_has_one_picture_of_its_own) {
+    u32 words[RS64_BUILDING_WORDS];
+    u32 seen[VAPORATOR + 1];
+    u32 triangles = 0;
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = 0; i <= VAPORATOR; i++) {
+        const Rs64ModelShape *s;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        s = rs64_model_lock(words[0]);
+        CHECK(s != NULL && s->group_count == 1);
+        seen[i] = s != NULL ? s->groups[0].picture : 0;
+        triangles += s != NULL ? s->groups[0].index_count / 3 : 0;
+        rs64_model_unlock();
+        for (k = 0; k < i; k++) {
+            checkf(seen[i] != seen[k], "%s shares a picture with %s", names[i], names[k]);
+        }
+    }
+    checkf(triangles < 10000, "%u triangles", (unsigned)triangles);
 }
 
 TEST(gerrard_buildings_fill_the_space_of_the_originals) {
