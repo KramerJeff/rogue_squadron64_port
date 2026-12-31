@@ -604,18 +604,17 @@ TEST(a_copy_finds_its_source_and_can_hide) {
 }
 
 TEST(off_gives_nothing_and_a_freed_file_is_forgotten) {
-    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    u32 words[RS64_BUILDING_LIGHT_WORDS];
+    u32 words[RS64_BUILDING_WORDS];
 
     turn(0);
     load("t16", 1, 3, 1);
-    CHECK(!rs64_ship_words(&meshes[0][0], 0, words) && !rs64_building_light(camera, NULL, words));
+    CHECK(!rs64_ship_words(&meshes[0][0], 0, words) && !rs64_new_models_lit());
     rs64_ships_set(1);
     CHECK(!rs64_ship_words(&meshes[0][0], 0, words));
     rs64_buildings_latch();
-    CHECK(rs64_building_words(&meshes[0][0], 0, words) && rs64_building_light(camera, NULL, words));
+    CHECK(rs64_building_words(&meshes[0][0], 0, words) && rs64_new_models_lit());
     rs64_buildings_forget(meshes, sizeof(meshes));
-    CHECK(!rs64_building_words(&meshes[0][0], 0, words) && !rs64_building_light(camera, NULL, words));
+    CHECK(!rs64_building_words(&meshes[0][0], 0, words) && !rs64_new_models_lit());
 }
 
 TEST(the_dome_does_not_follow_new_ships) {
@@ -656,98 +655,4 @@ TEST(ships_and_buildings_have_room_for_all_their_pictures) {
     checkf(ship_pictures + building_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
            ship_pictures + building_pictures, RS64_MODEL_PICTURES);
     CHECK(RS64_MODEL_PICTURES <= 255);
-}
-
-static float ship_light[RS64_SHIP_LIGHT_WORDS];
-
-static int light_ships(int scene, const float *shadow, const float *beam, const float *tint) {
-    u32 words[RS64_SHIP_LIGHT_WORDS];
-    int count = rs64_ship_light(scene, shadow, beam, tint, words);
-
-    memcpy(ship_light, words, sizeof(ship_light));
-    return count;
-}
-
-static float mean(const float *rgb) {
-    return 0.30f * rgb[0] + 0.59f * rgb[1] + 0.11f * rgb[2];
-}
-
-TEST(ships_take_the_light_of_the_level) {
-    static const float white[3] = {1, 1, 1};
-    static const float grey[3] = {120, 120, 120};
-    static const float night[3] = {4, 4, 4};
-    static const float blue[3] = {52, 80, 114};
-    static const float dim[3] = {0.53f, 0.53f, 0.53f};
-    static const float lamp[3] = {180, 180, 180};
-    float even;
-    float day_sun;
-
-    load("xwing", 3, 1, 1);
-    turn(1);
-    CHECK(light_ships(1, grey, lamp, white) == RS64_SHIP_LIGHT_WORDS);
-    CHECK(fabsf(ship_light[0] - ship_light[2]) < 0.001f && fabsf(ship_light[3] - ship_light[5]) < 0.001f);
-    CHECK(ship_light[6] == 1.0f);
-    even = mean(ship_light) + mean(&ship_light[3]) / 4;
-    day_sun = mean(&ship_light[3]);
-    checkf(fabsf(even - 0.885f) < 0.005f, "as bright all round as the paint was made for: %f", even);
-    CHECK(light_ships(1, night, blue, dim) == RS64_SHIP_LIGHT_WORDS);
-    checkf(ship_light[5] > ship_light[3] * 1.2f, "a blue sun: %f %f", ship_light[3], ship_light[5]);
-    checkf(mean(&ship_light[3]) > day_sun, "deep shadows, a stronger sun: %f", mean(&ship_light[3]));
-    checkf(ship_light[6] > 0.7f && ship_light[6] < 0.9f, "a dark level dims a ship a little: %f", ship_light[6]);
-    even = mean(ship_light) + mean(&ship_light[3]) / 4;
-    checkf(fabsf(even - 0.885f) < 0.01f, "the colour does not change the brightness: %f", even);
-    checkf(mean(ship_light) > 0.7f, "the shaded side stays easy to see: %f", mean(ship_light));
-    checkf(ship_light[2] > ship_light[0] * 1.2f, "the light all round is blue too: %f %f", ship_light[0], ship_light[2]);
-}
-
-TEST(a_strong_colour_of_the_sun_stays_gentle_on_ships) {
-    static const float grey[3] = {26, 26, 26};
-    static const float red[3] = {40, 8, 8};
-    static const float dim[3] = {0.38f, 0.35f, 0.35f};
-
-    load("xwing", 3, 1, 1);
-    turn(1);
-    CHECK(light_ships(1, grey, red, dim) == RS64_SHIP_LIGHT_WORDS);
-    checkf(ship_light[3] < 2.2f * ship_light[4], "%f %f", ship_light[3], ship_light[4]);
-    CHECK(ship_light[6] > 0.7f);
-}
-
-TEST(ships_outside_a_level_keep_the_white_light) {
-    static const float some[3] = {52, 80, 114};
-    static const float dim[3] = {0.5f, 0.5f, 0.5f};
-    int i;
-
-    load("xwing", 3, 1, 1);
-    turn(1);
-    CHECK(light_ships(0, some, some, dim) == RS64_SHIP_LIGHT_WORDS);
-    for (i = 0; i < RS64_SHIP_LIGHT_WORDS; i++) {
-        CHECK(ship_light[i] == 0.0f);
-    }
-    CHECK(light_ships(1, some, NULL, dim) == RS64_SHIP_LIGHT_WORDS && ship_light[0] == 0.0f);
-    turn(0);
-    CHECK(light_ships(1, some, some, dim) == 0);
-}
-
-TEST(green_never_leads_in_the_light_on_ships) {
-    static const float night[3] = {4, 4, 4};
-    static const float blue[3] = {52, 80, 114};
-    static const float haze[3] = {107, 156, 156};
-    static const float day[3] = {207, 211, 194};
-    static const float forest[3] = {86, 170, 36};
-    static const float white[3] = {1, 1, 1};
-    const float *lights[3][2] = {{night, blue}, {haze, day}, {night, forest}};
-    int i;
-    int k;
-
-    load("xwing", 3, 1, 1);
-    turn(1);
-    for (i = 0; i < 3; i++) {
-        CHECK(light_ships(1, lights[i][0], lights[i][1], white) == RS64_SHIP_LIGHT_WORDS);
-        for (k = 0; k < 6; k += 3) {
-            const float *l = &ship_light[k];
-            float most = l[2] > l[0] ? l[0] + (l[2] - l[0]) * 0.26f : l[0] * 1.001f;
-
-            checkf(l[1] <= most, "light %d: %f %f %f", i, l[0], l[1], l[2]);
-        }
-    }
 }

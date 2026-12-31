@@ -9,6 +9,8 @@
 
 #include "static_model.h"
 #include "dome.h"
+#include "../lamps.h"
+#include "../level_light.h"
 
 typedef struct {
     float x, y, z, w;
@@ -68,6 +70,7 @@ typedef struct Rs64GfxDraw {
     int screen_space;
     u8 st_in_texels;
     u8 terrain;
+    u8 film;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;
@@ -79,6 +82,7 @@ typedef struct Rs64GfxDraw {
     u8 water, water_view;
     float water_mix;
     u8 sunlit;
+    u8 bright;
     u8 wet;
     u32 model;
     u8 dome;
@@ -153,6 +157,7 @@ typedef struct {
     s32 fog_multiplier, fog_offset;
     u8 fogged;
     u8 picture;
+    u8 outward;
     Rs64ModelLighting lighting;
 } Rs64GfxModelView;
 
@@ -183,6 +188,8 @@ typedef struct Rs64GfxFrame {
     Rs64GfxDomeView domes[RS64_GFX_DOMES];
     u32 dome_count;
     Rs64GfxSun sun;
+    Rs64Lamp lamps[RS64_LAMPS];
+    u32 lamp_count;
     u8 sky;
     float sky_time;
     Rs64GfxDraw *casts;
@@ -198,8 +205,7 @@ typedef struct Rs64GfxFrame {
 
 typedef struct {
     u32 model, tint;
-    float light[3];
-    float ship_light[9];
+    Rs64LevelLight light;
     u8 hide, drawn;
 } Rs64GfxWhole;
 
@@ -234,12 +240,15 @@ void rs64_gfx_sun_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
 void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
 void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1);
-void rs64_gfx_ship_light_word(Rs64GfxState *s, u32 at, u32 word);
+void rs64_gfx_light_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
+void rs64_gfx_lamp_word(Rs64GfxFrame *f, u32 at, u32 word);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
 const Rs64GfxTile *rs64_gfx_tile(int tile);
 const u8 *rs64_gfx_tmem(void);
+u32 rs64_gfx_tmem_byte_writes(void);
+u32 rs64_gfx_tmem_tag_clears(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
 const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);

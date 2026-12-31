@@ -959,6 +959,7 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
     gLevelTerrain.origin[0] = originX;
     gLevelTerrain.origin[1] = hmpFile->floats[1];
     gLevelTerrain.origin[2] = originZ;
+    rs64_lamps_clear();
     rs64_land_load(gCurrentLevel, gLevelTerrain.tile_indices, gLevelTerrain.tiles, gLevelTerrain.width,
                    gLevelTerrain.height, gLevelTerrain.heightScale, gLevelTerrain.origin[1], originX, originZ);
     gLevelTerrain.cellListHeads = rs_malloc(gLevelTerrain.width * gLevelTerrain.height * 2, 0);
@@ -1032,6 +1033,9 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
                     objectCount += linkLightToGridCells((struct DebrisData *)&LIGHTS[i], 0);
                 } else {
                     linkLightToGridCells((struct DebrisData *)&LIGHTS[i], 1);
+                    if (!LIGHTS[i].intesity_boost) {
+                        rs64_lamp_lit(&LIGHTS[i], LIGHTS[i].location, LIGHTS[i].size_scale, LIGHTS[i].rgb_intensity, gLevelTerrain.origin);
+                    }
                 }
             }
         }

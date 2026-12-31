@@ -122,7 +122,7 @@ file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
 if(WIN32)
     list(APPEND RS64_OS_SOURCES ${RS64_ROOT}/port/src/windows/posix.c)
 endif()
-add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/perf.c ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/perf.c ${RS64_ROOT}/port/src/fast_cores.c ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
 target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 set_source_files_properties(${RS64_ROOT}/ultralib/src/io/vitbl.c PROPERTIES COMPILE_DEFINITIONS BUILD_VERSION=VERSION_I COMPILE_OPTIONS -Wno-incompatible-library-redeclaration)
@@ -160,7 +160,7 @@ elseif(NOT WIN32)
     set(RS64_GLES_LIBS EGL GLESv2)
 endif()
 file(GLOB RS64_GLES_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gles/*.c)
-list(APPEND RS64_GLES_SOURCES ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/land_grain.c)
+list(APPEND RS64_GLES_SOURCES ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/land_grain.c ${RS64_ROOT}/port/src/trench.c)
 add_library(rs64_gles OBJECT ${RS64_GLES_SOURCES})
 target_compile_options(rs64_gles PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -223,8 +223,8 @@ if(NOT ANDROID AND NOT WIN32)
     rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
     rs64_add_game_test(test_game_pool)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
-    rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/sun.c)
-    rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c)
+    rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
         ${RS64_ROOT}/port/tests/game_actor_pg_view.c
@@ -264,15 +264,15 @@ if(NOT ANDROID AND NOT WIN32)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/src/mission_overlay/npc_actor_helpers.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_far_view ${RS64_ROOT}/port/tests/game_far_at_st_view.c ${RS64_ROOT}/port/tests/game_far_at_pt_view.c ${RS64_ROOT}/port/tests/game_far_at_at_view.c
         ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/object_collision.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
-        ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_far_props ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c
+        ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/collider.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_far_props ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/hand_asm.c
         ${RS64_ROOT}/src/main/mesh_objects.c ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c ${RS64_ROOT}/src/main/npc_slots.c
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
-    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
+    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
         ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/debug/static_models.c)
-    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     target_link_libraries(test_game_mesh_cover PRIVATE rs64_buildings rs64_ships)
     target_link_libraries(test_game_wide_words PRIVATE rs64_buildings rs64_ships)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -366,7 +366,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_mission_cutscene ${RS64_ROOT}/port/src/widescreen.c)
-    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
     rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
         ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
@@ -395,7 +395,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
     ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c)
 
 function(rs64_add_io name with_sdl)
-    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
+    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/device_stats.c ${RS64_ROOT}/port/src/performance.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
@@ -792,6 +792,12 @@ if(NOT ANDROID)
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=13 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_ships_walkers SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=20 -DKIND=buildings -DSETTING=look_ships)
+    rs64_add_rom_test(look_lamps SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=5 -DKIND=buildings -DSETTING=look_lamps)
+    rs64_add_rom_test(look_hills SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=1 -DKIND=hills -DSETTING=look_hills)
+    rs64_add_rom_test(look_trench SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+        ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=17 -DKIND=trench -DSETTING=look_trench)
     rs64_add_rom_test(look_buildings SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=16 -DKIND=buildings)
     rs64_add_rom_test(look_buildings_night SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"

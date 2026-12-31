@@ -586,6 +586,31 @@ NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 
 3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
+FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the film's light; REMASTER uses ON. No other level changes.
+
+### Owner check (film trench)
+
+1. Fly the Trench Run at OFF and ON. One wall is lit at the top with a hard shadow edge, the rest is in shade.
+2. Can you still see the blocks and turrets in time to dodge them?
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether the level starts more slowly.
+4. Watch the walls and their tiny lights when the Falcon arrives, and the small details as you fly past: nothing should blink or pop.
+
+HILL SHADOWS (OFF or ON) lets hills shade the ground, ships and buildings; REMASTER uses ON. The Trench Run has none.
+
+### Owner check (hill shadows)
+
+1. Fly Kile II (level 7) through the canyon and up out of it: the ridges are orange as on the N64, and the canyon is only a little darker at ON than at OFF.
+2. Look at Barkhesh (level 1), Thyferra (level 14) and Beggar's Canyon (level 16) at OFF and ON.
+3. Note AVG in FRAME TIMES at OFF and at ON, with DRAW DISTANCE at MAX, and whether a level starts more slowly.
+
+LAMP LIGHT (OFF or ON) lets explosions, bolts and lamps light ships and buildings; REMASTER uses ON.
+
+### Owner check (lamp light)
+
+1. Fly the Jade Moon (level 5) low between the lamps and shoot things close to your ship and to buildings. They should catch the light for a moment.
+2. Fly the Trench Run (level 17): green bolts tint the blocks and your hull.
+3. Note AVG in FRAME TIMES at OFF and at ON on both, with DRAW DISTANCE at MAX.
+
 NEW SHIPS (OFF or ON) replaces the craft, the wingmen, the TIEs, the AT-AT, the AT-ST, the AT-PT, the Imperial shuttle, the probe droid, the Imperial gun and missile turrets and the Rebel shield generator with new models; REMASTER uses ON. SHIP DETAIL (HIGH or LOW) on the Performance page picks how many triangles they have.
 
 ### Owner check (new ships)

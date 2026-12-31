@@ -161,6 +161,7 @@ void rs64_gles_model_constants(const Rs64GfxModelView *m, Rs64ModelConstants *k)
     k->material[2] = l->specular_part;
     k->material[3] = l->shininess;
     memcpy(k->ambient, l->ambient, sizeof(l->ambient));
+    k->ambient[3] = m->outward;
     for (i = 0; i + 1 < (int)l->lit; i++) {
         memcpy(k->light[i], &l->light[i], sizeof(k->light[i]));
     }

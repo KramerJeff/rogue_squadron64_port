@@ -516,12 +516,11 @@ TEST(the_tint_is_the_brightest_the_level_left) {
 }
 
 TEST(off_gives_nothing_and_waits_for_the_next_frame) {
-    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    u32 words[RS64_BUILDING_LIGHT_WORDS];
+    u32 words[RS64_BUILDING_WORDS];
 
     load();
     turn(0);
-    CHECK(!rs64_building_words(&meshes[0], 0, words) && !rs64_building_light(camera, NULL, words));
+    CHECK(!rs64_building_words(&meshes[0], 0, words) && !rs64_new_models_lit());
     rs64_buildings_set(1);
     CHECK(!rs64_building_words(&meshes[0], 0, words));
     rs64_buildings_latch();
@@ -529,28 +528,14 @@ TEST(off_gives_nothing_and_waits_for_the_next_frame) {
 }
 
 TEST(a_freed_level_takes_its_buildings) {
-    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    u32 words[RS64_BUILDING_LIGHT_WORDS];
+    u32 words[RS64_BUILDING_WORDS];
 
     load();
     turn(1);
-    CHECK(rs64_building_light(camera, NULL, words));
+    CHECK(rs64_new_models_lit());
     rs64_buildings_forget(&meshes[3], sizeof(meshes[3]));
     CHECK(!rs64_building_words(&meshes[3], 0, words) && rs64_building_words(&meshes[4], 0, words));
     rs64_buildings_forget(meshes, sizeof(meshes));
     rs64_buildings_forget(moving, sizeof(moving));
-    CHECK(!rs64_building_words(&meshes[4], 0, words) && !rs64_building_light(camera, NULL, words));
-}
-
-TEST(the_light_is_seen_from_the_camera) {
-    static float camera[4][3] = {{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {5, 6, 7}};
-    static const float light[3] = {3.0f, 4.0f, 0.0f};
-    float seen[RS64_BUILDING_LIGHT_WORDS];
-    u32 words[RS64_BUILDING_LIGHT_WORDS];
-
-    load();
-    turn(1);
-    CHECK(rs64_building_light(camera, light, words));
-    memcpy(seen, words, sizeof(seen));
-    checkf(seen[0] == 0.0f && fabsf(seen[1] + 0.8f) < 0.001f && fabsf(seen[2] - 0.6f) < 0.001f, "%f %f %f", seen[0], seen[1], seen[2]);
+    CHECK(!rs64_building_words(&meshes[4], 0, words) && !rs64_new_models_lit());
 }

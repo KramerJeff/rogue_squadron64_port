@@ -23,6 +23,7 @@ static const Rs64Grade sullust = {0.30f, 1.15f, 0.72f, 0.0f, {1.04f, 0.97f, 0.95
 static const Rs64Grade thyferra = {0.32f, 1.55f, 0.76f, 0.0f, {0.94f, 1.09f, 0.88f}, {1.0f, 1.0f, 0.99f}, 0.0f};
 static const Rs64Grade calamari = {0.35f, 1.15f, 0.82f, 0.9f, {1.02f, 1.0f, 0.97f}, {1.05f, 1.01f, 0.94f}, 0.0f};
 static const Rs64Grade trench = {0.35f, 1.0f, 0.72f, 0.0f, {0.93f, 0.98f, 1.12f}, {1.0f, 1.0f, 1.02f}, 0.0f};
+static const Rs64Grade film = {0.22f, 1.0f, 1.0f, 0.0f, {0.96f, 0.99f, 1.10f}, {1.0f, 1.0f, 1.02f}, 0.0f};
 static const Rs64Grade hoth = {0.28f, 0.72f, 0.98f, 0.0f, {0.90f, 0.99f, 1.06f}, {0.955f, 1.01f, 1.02f}, 0.0f};
 
 static const char *const vertex_source =
@@ -104,6 +105,10 @@ const Rs64Grade *rs64_grade_for(u8 scene_look) {
         default:
             return NULL;
     }
+}
+
+const Rs64Grade *rs64_grade_film(void) {
+    return &film;
 }
 
 void rs64_gles_grade_forget(void) {

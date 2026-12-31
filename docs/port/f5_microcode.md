@@ -278,21 +278,23 @@ while the static model path is on.
 
 `w0` 0x00575410 (whole model) draws a new building in place of all the triangles of the list called next. `w1` is the model's
 number, with the top bit set when the list must draw nothing at all (a second pass over the same mesh); 0 ends it. `w0`
-0x00575411 is its tint, and 0x00575414 to 0x00575416 the direction towards the light as the camera sees it, float bits.
-`beginFrameDLChunk` writes the first two and `setupCameraMatrices` the light, only while NEW BUILDINGS is on.
+0x00575411 is its tint. `beginFrameDLChunk` writes both, only while NEW BUILDINGS or NEW SHIPS is on.
 
-`w0` 0x00575420 to 0x00575428 (ship light) carry the light on new ships as float bits: the light all round (3), the sun (3)
-and how far the level dims them (3). `setupCameraMatrices` writes them for every camera while NEW SHIPS is on; all are 0
-outside the mission camera and level cutscenes, which means plain white light.
+`w0` 0x00575420 to 0x0057542B (level light, `port/src/level_light.h`) are the 12 words of `Rs64LevelLight` as float bits: the level's base light
+(3) and sunlight (3), 0 to 255, how far it dims buildings (3, 0 to 1), and the way the light travels as the camera sees it (3).
+`setupCameraMatrices` writes them for every camera while new buildings or ships are held, and after a sun block that ends in 1.
+The first nine are 0 outside the mission camera and level cutscenes, which means plain white light.
 
 `w0` 0x00575406 (sky) turns the new sky on for the frame; `w1` is its clock in seconds, as float bits.
 `setupCameraMatrices` writes it for every camera, and never while SKY is N64.
 
 Two more words carry the sun shadows (`port/src/sun.h`), and the first is not written while SUN SHADOWS is off. The second is also written while TERRAIN is DETAIL or SKY is REAL. `w0` 0x00575404
-(casts) with `w1` 1 or 0 says whether the draws after it cast a shadow; `beginFrameDLChunk` writes it when the answer
+(casts) says whether the draws after it cast a shadow: `w1` is 1 if they do, 0 if not, and 2 for bolts, which do not and take no lamp light either; `beginFrameDLChunk` writes it when the answer
 changes. `w0` 0x00575500 to 0x0057550F (sun) are 16 words `setupCameraMatrices` writes for the mission camera and level
 cutscenes: the camera's rotation by rows (0 to 8), its position (9 to 11) and the direction towards the sun (12 to 14),
 all float bits, then 1, or 2 when only the terrain or the sky needs the camera or the sun is too low for shadows (its direction is then lifted, and nothing casts). Other cameras write the last word alone, with 0. The first camera of a list owns the shadow; a
 later one takes shadows only if its lens and position are the same, so the HUD and the cockpit take none.
-Right after a sun block that ends in 1, `w0` 0x00575520 (shadow light) and 0x00575521 (sunlight) carry the level's two
-light colours as RGB bytes with 0xFF at the end. They set how dark a shadow is.
+The level light (0x00575420) sets how dark a shadow is.
+
+`w0` 0x00575700 to 0x0057576F (lamps, `port/src/lamps.h`) are up to 16 lamps of 7 words, all float bits: place (3), reach, and colour (3, 1 is full). `setupCameraMatrices` writes them for the
+flight camera while LAMP LIGHT is on and a lamp is near. They need the camera of the sun words, which is then written too.

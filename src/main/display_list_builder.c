@@ -3847,6 +3847,8 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     Gfx *g;
     struct SubtitleNode *n;
     u32 sunWords[RS64_SUN_WORDS];
+    u32 lampWords[RS64_LAMPS * RS64_LAMP_WORDS];
+    s32 lampCount;
     s32 sunWordCount;
     u32 skyTime;
     s32 i;
@@ -3923,22 +3925,17 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = sunWords[i];
         gDisplayListHead++;
     }
-    if (sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) {
-        rs64_sun_shade(gLevelTerrain.shadowColor, gLevelTerrain.lights[0]->rgb_intensity, sunWords);
-        for (i = 0; i < RS64_SHADE_WORDS; i++) {
-            DL_ENSURE_ROOM();
-            gDisplayListHead->words.w0 = RS64_SHADE_MARK + i;
-            gDisplayListHead->words.w1 = sunWords[i];
-            gDisplayListHead++;
-        }
-    }
-    if (rs64_building_light(cam->mtx, gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, sunWords)) {
-        putBuildingWords(RS64_WHOLE_LIGHT_MARK, sunWords, RS64_BUILDING_LIGHT_WORDS);
+    if ((sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) || rs64_new_models_lit()) {
+        rs64_light_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), cam->mtx,
+                         gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, gLevelTerrain.shadowColor,
+                         gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->rgb_intensity : NULL, gWorldLightColor, sunWords);
+        putBuildingWords(RS64_LIGHT_MARK, sunWords, RS64_LIGHT_WORDS);
         sunWordCount = 1;
     }
-    if (rs64_ship_light(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), gLevelTerrain.shadowColor,
-                        gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->rgb_intensity : NULL, gWorldLightColor, sunWords)) {
-        putBuildingWords(RS64_SHIP_LIGHT_MARK, sunWords, RS64_SHIP_LIGHT_WORDS);
+    lampCount = rs64_lamp_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), cam->mtx,
+                                lampWords);
+    if (lampCount != 0) {
+        putBuildingWords(RS64_LAMP_MARK, lampWords, lampCount * RS64_LAMP_WORDS);
         sunWordCount = 1;
     }
     if (sunWordCount != 0) {

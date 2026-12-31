@@ -1,6 +1,5 @@
 #include "new_ships.h"
 
-#include <math.h>
 #include <string.h>
 
 #include "rs64_game_prelude.h"
@@ -11,12 +10,6 @@
 #define LOADED 512
 #define DISTANCES 4
 #define PICTURE_SCALE (1.0f / 16384.0f)
-#define COLOUR_SHARE 0.5f
-#define MOST_GREEN 0.25f
-#define LEVEL_SHARE 0.3f
-#define DEEPER_SUN 0.28f
-#define SUN_ALL_ROUND 0.25f
-#define USUAL_SUN_HEIGHT 0.6f
 #define GENERATOR_WIDE 0.72f
 #define GENERATOR_LONG 2.684f
 
@@ -346,50 +339,3 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
     return 0;
 }
 
-static float brightness(const float *rgb) {
-    return 0.30f * rgb[0] + 0.59f * rgb[1] + 0.11f * rgb[2];
-}
-
-static void coloured(float *out, const float *rgb, float strength) {
-    float all = brightness(rgb);
-    float most;
-    int i;
-
-    for (i = 0; i < 3; i++) {
-        out[i] = all > 0.0f ? 1.0f + (rgb[i] / all - 1.0f) * COLOUR_SHARE : 1.0f;
-    }
-    most = out[0] + fmaxf(out[2] - out[0], 0.0f) * MOST_GREEN;
-    out[1] = fminf(out[1], most);
-    all = strength / brightness(out);
-    for (i = 0; i < 3; i++) {
-        out[i] *= all;
-    }
-}
-
-int rs64_ship_light(int scene, const float *shadow, const float *beam, const float *tint, u32 *out) {
-    float light[RS64_SHIP_LIGHT_WORDS] = {0};
-    float ground[3];
-    float mixed[3];
-    float all;
-    float deep;
-    int i;
-
-    if (!rs64_ships_on() || !rs64_ships_held()) {
-        return 0;
-    }
-    if (scene && beam != NULL) {
-        for (i = 0; i < 3; i++) {
-            ground[i] = shadow[i] + beam[i] * USUAL_SUN_HEIGHT;
-            mixed[i] = ground[i] + beam[i];
-        }
-        all = brightness(ground);
-        deep = all > 0.0f ? 1.0f - brightness(shadow) / all : 0.0f;
-        coloured(light, ground, RS64_SHIP_AMBIENT - DEEPER_SUN * SUN_ALL_ROUND * deep);
-        coloured(&light[3], mixed, RS64_SHIP_SUN + DEEPER_SUN * deep);
-        for (i = 0; i < 3; i++) {
-            light[6 + i] = 1.0f - (1.0f - tint[i]) * LEVEL_SHARE;
-        }
-    }
-    memcpy(out, light, sizeof(light));
-    return RS64_SHIP_LIGHT_WORDS;
-}

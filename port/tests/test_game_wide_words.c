@@ -6,6 +6,7 @@
 #include "levels.h"
 #include "../src/new_buildings.h"
 #include "../src/new_ships.h"
+#include "../src/lamps.h"
 #include "../src/sun.h"
 #include "../src/water.h"
 #include "../src/widescreen.h"
@@ -242,12 +243,32 @@ TEST(the_scene_camera_sends_the_sun) {
     wide_words_in_a_frame(4.0f / 3.0f);
     check(mark_count(RS64_SUN_MARK) == 1 && mark_count(RS64_SUN_MARK + 14) == 1, "sun: the flight camera sends them all");
     check(mark_count(RS64_SUN_MARK + 15) == 2, "sun: the other camera only says off");
-    check(mark_count(RS64_SHADE_MARK) == 1 && mark_count(RS64_SHADE_MARK + 1) == 1, "sun: the level's shadow colours go with it");
+    check(mark_count(RS64_LIGHT_MARK) == 1 && mark_count(RS64_LIGHT_MARK + RS64_LIGHT_WORDS - 1) == 1, "sun: the level's light go with it");
     gLevelTerrain.lights[0] = NULL;
     wide_words_in_a_frame(4.0f / 3.0f);
     check(mark_count(RS64_SUN_MARK) == 0 && mark_count(RS64_SUN_MARK + 15) == 2, "sun: a level without a light says off");
-    check(mark_count(RS64_SHADE_MARK) == 0, "sun: and sends no shadow colours");
+    check(mark_count(RS64_LIGHT_MARK) == 0, "sun: and sends no light");
     sun(RS64_SUN_OFF);
+}
+
+TEST(the_scene_camera_sends_the_lamps) {
+    float (*eye)[3] = ((struct CameraSetup *)&gSceneViewSlots[0].cam)->mtx;
+    static const float grid[3] = {0, 0, 0};
+    static const float white[3] = {255, 255, 255};
+    float place[3];
+    int i;
+
+    wide_words_in_a_frame(4.0f / 3.0f);
+    for (i = 0; i < 3; i++) {
+        place[i] = -(eye[i][0] * eye[3][0] + eye[i][1] * eye[3][1] + eye[i][2] * eye[3][2]);
+    }
+    rs64_lamp_lit(&place, grid, 10, white, place);
+    check(mark_count(RS64_LAMP_MARK) == 0, "lamps: no words at OFF");
+    rs64_lamps_set(1);
+    wide_words_in_a_frame(4.0f / 3.0f);
+    checkf(mark_count(RS64_LAMP_MARK) == 1 && mark_count(RS64_LAMP_MARK + RS64_LAMP_WORDS - 1) == 1, "lamps: %d of the first word", mark_count(RS64_LAMP_MARK));
+    rs64_lamps_set(0);
+    rs64_lamps_clear();
 }
 
 TEST(the_scene_camera_sends_the_sky_time) {
@@ -364,11 +385,11 @@ TEST(new_buildings_wrap_their_faces) {
 
     load_house();
     house_frame(0);
-    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_TINT_MARK) == 0 && mark_count(RS64_WHOLE_LIGHT_MARK) == 0,
+    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_TINT_MARK) == 0 && mark_count(RS64_LIGHT_MARK) == 0,
           "new buildings: no words at OFF");
     house_frame(1);
     check(mark_count(RS64_WHOLE_MARK) == 4, "new buildings: a word before and after each list");
-    check(mark_count(RS64_WHOLE_LIGHT_MARK) == 2 && mark_count(RS64_WHOLE_LIGHT_MARK + 2) == 2, "new buildings: a light for each camera");
+    check(mark_count(RS64_LIGHT_MARK) == 2 && mark_count(RS64_LIGHT_MARK + RS64_LIGHT_WORDS - 1) == 2, "new buildings: a light for each camera");
     for (i = 0; i < CHUNKS; i++) {
         for (j = 0; j < 0x20; j++) {
             const Gfx *g = &chunks[i].displayList[j];
@@ -381,7 +402,7 @@ TEST(new_buildings_wrap_their_faces) {
     check(models == 1 && hides == 1, "new buildings: drawn with the solid faces, not again with the see-through ones");
     rs64_buildings_forget(&house, sizeof(house));
     house_frame(1);
-    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_WHOLE_LIGHT_MARK) == 0, "new buildings: none left after the level is freed");
+    check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_LIGHT_MARK) == 0, "new buildings: none left after the level is freed");
     rs64_buildings_set(0);
     rs64_buildings_latch();
 }
@@ -399,11 +420,11 @@ TEST(new_ships_get_the_light_of_the_level) {
     rs64_ships_loaded(&object, 1);
     gLevelTerrain.lights[0] = &light;
     wide_words_in_a_frame(4.0f / 3.0f);
-    check(mark_count(RS64_SHIP_LIGHT_MARK) == 0, "new ships: no light at OFF");
+    check(mark_count(RS64_LIGHT_MARK) == 0, "new ships: no light at OFF");
     rs64_ships_set(1);
     rs64_buildings_latch();
     wide_words_in_a_frame(4.0f / 3.0f);
-    check(mark_count(RS64_SHIP_LIGHT_MARK) == 2 && mark_count(RS64_SHIP_LIGHT_MARK + RS64_SHIP_LIGHT_WORDS - 1) == 2,
+    check(mark_count(RS64_LIGHT_MARK) == 2 && mark_count(RS64_LIGHT_MARK + RS64_LIGHT_WORDS - 1) == 2,
           "new ships: a light for each camera");
     check(setup_list_ends_in_bounds(gOrderedDrawDl[0].dl), "new ships: the setup list stays inside its chunks");
     rs64_ships_forget(&mesh, sizeof(mesh));

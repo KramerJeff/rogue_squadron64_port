@@ -128,6 +128,7 @@ static void backdrop(Gfx **p, int slot, float half, float x, float z, const u8 r
 }
 
 static void sun(Gfx **p) {
+    static const float light[RS64_LIGHT_WORDS] = {128, 128, 128, 255, 255, 255, 1, 1, 1, 0, -1, 0};
     static const float words[RS64_SUN_WORDS - 1] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.54f, -0.36f, -0.76f};
     int i;
 
@@ -138,8 +139,12 @@ static void sun(Gfx **p) {
         }
         cmd(p, RS64_SUN_MARK + (u32)i, word);
     }
-    cmd(p, RS64_SHADE_MARK, 0x808080FF);
-    cmd(p, RS64_SHADE_MARK + 1, 0xFFFFFFFF);
+    for (i = 0; i < RS64_LIGHT_WORDS; i++) {
+        u32 word;
+
+        memcpy(&word, &light[i], 4);
+        cmd(p, RS64_LIGHT_MARK + (u32)i, word);
+    }
 }
 
 static void draw(const Scene *s, int path) {
@@ -653,6 +658,19 @@ TEST(context_loss_rebuilds_the_model) {
     CHECK(glGetError() == GL_NO_ERROR);
 }
 
+static const Rs64Lamp *lamp_near;
+
+static void lamp_words(Gfx **p) {
+    int i;
+
+    for (i = 0; i < RS64_LAMP_WORDS; i++) {
+        u32 word;
+
+        memcpy(&word, (const u8 *)lamp_near + i * 4, 4);
+        cmd(p, RS64_LAMP_MARK + (u32)i, word);
+    }
+}
+
 static void draw_building(u32 building) {
     Gfx *list = (Gfx *)arena(0);
     Gfx *p = list + 1;
@@ -665,6 +683,10 @@ static void draw_building(u32 building) {
     fill(&p, COLOUR, 0x08430843);
     gDPSetCycleType(p++, G_CYC_1CYCLE);
     matrix(&p, 1, lens_matrix, G_MTX_PROJECTION | G_MTX_LOAD);
+    if (lamp_near != NULL) {
+        sun(&p);
+        lamp_words(&p);
+    }
     matrix(&p, 2, turned, G_MTX_LOAD);
     view(&p, SIZE / 2, SIZE / 2, SIZE / 2, SIZE / 2);
     gSPClearGeometryMode(p++, 0xFFFFFFFF);
@@ -725,6 +747,52 @@ TEST(a_building_is_drawn_with_its_own_picture) {
     draw_building(building);
     CHECK(links_since() == 0);
     rs64_perf_enable(0);
+}
+
+static long brightness(int channel) {
+    long sum = 0;
+    int i;
+
+    for (i = 0; i < PIXELS * PIXELS; i++) {
+        sum += drawn[MODEL][i * 4 + channel];
+    }
+    return sum;
+}
+
+TEST(a_lamp_lights_the_outside_of_a_new_model) {
+    static const Rs64Lamp dark = {{0, 0, 0}, 0.001f, {1, 1, 1}};
+    Rs64Lamp by_the_eye = {{0, 0, 0}, 200, {0.5f, 0.5f, 0.5f}};
+    Rs64Lamp inside = {{0, 0, 0}, 200, {0.5f, 0.5f, 0.5f}};
+    static Rs64ModelVertex red[24];
+    const Rs64ModelGroup group = {0, 36, 0, 0, .painted = 1};
+    const Rs64ModelShape shape = {red, 24, outward, 36, &group, 1};
+    static u8 unlit[sizeof(drawn[0])];
+    long before[2];
+    u32 building;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        inside.place[i] = turned[3][i] / 256.0f;
+    }
+    memcpy(red, corners, sizeof(red));
+    for (i = 0; i < 24; i++) {
+        red[i].r = 100;
+        red[i].g = red[i].b = 0;
+    }
+    building = rs64_model_add(&shape);
+    lamp_near = &dark;
+    draw_building(building);
+    before[0] = brightness(0);
+    before[1] = brightness(1);
+    memcpy(unlit, drawn[MODEL], sizeof(unlit));
+    lamp_near = &by_the_eye;
+    draw_building(building);
+    checkf(brightness(0) > before[0] + PIXELS * PIXELS, "red from %ld to %ld", before[0], brightness(0));
+    checkf(labs(brightness(1) - before[1]) < PIXELS, "a white lamp on red paint shows red: %ld, %ld", before[1], brightness(1));
+    lamp_near = &inside;
+    draw_building(building);
+    checkf(differing(unlit, drawn[MODEL]) == 0, "%d pixels lit through the wall", differing(unlit, drawn[MODEL]));
+    lamp_near = NULL;
 }
 
 int main(void) {
