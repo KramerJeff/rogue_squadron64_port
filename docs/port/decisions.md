@@ -1270,3 +1270,12 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Ships are not darkened by the walls' shade** - why: a black ship cannot be flown, and the film lights its ships evenly
 - **No motion blur** - the film blurs the walls heavily; left out because it hides what you have to dodge
 - **No film stills in the repository**
+
+## HD flight HUD (2026-12-31)
+
+- **Only files under `ov/` are named:** the same loaders read explosions, clouds and particles - why: the owner wants the original explosions
+- **The crosshair and lock marks take their alpha from red:** the pack stores them opaque, and the N64 reads these intensity textures as clear where they are
+  dark - why: without it a dark box sits behind the crosshair. Limited to `ov/` so no other pack picture changes
+- **The pack's crosshair is drawn at 81% strength (owner, 2026-12-31):** the owner wanted it darker, like the original - why: along the middle of its lines the N64
+  picture averages 81% of the pack's. Only the crosshair; the lock marks have not been compared
+- **The bottom screen leaves out the last N64 row of a pack digit:** the upscaler smeared the next digit's top edge into it, which showed as a faint line

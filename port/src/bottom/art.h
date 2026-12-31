@@ -8,6 +8,11 @@ typedef struct {
     const u32 *rgba;
 } Rs64BottomImage;
 
+typedef struct {
+    char key[128];
+    u16 y, sheet_height;
+} Rs64BottomPackPart;
+
 enum { RS64_FONT_ITALIC35, RS64_FONT_SUBTITLE, RS64_FONT_HATTEN, RS64_FONT_COUNT };
 
 enum {
@@ -26,6 +31,7 @@ void rs64_bottom_art_reset(void);
 u32 rs64_bottom_art_version(void);
 
 u32 *rs64_bottom_game_image_copy(u16 texture_id, u16 *width, u16 *height);
+int rs64_bottom_game_image_pack(u16 texture_id, Rs64BottomPackPart *out);
 int rs64_bottom_glyph(int font, unsigned char c, Rs64BottomImage *out, int *advance);
 int rs64_bottom_text_width(int font, const char *s, int scale);
 int rs64_bottom_wrap(int font, const char *s, int scale, int max_width, int *line_starts, int max_lines);

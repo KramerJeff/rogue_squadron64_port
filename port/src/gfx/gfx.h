@@ -1,6 +1,7 @@
 #ifndef RS64_GFX_H
 #define RS64_GFX_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <PR/ultratypes.h>
 #include <PR/sptask.h>
@@ -28,11 +29,15 @@ typedef struct {
     u16 uls, ult, lrs, lrt;
 } Rs64GfxTile;
 
+#define RS64_CROSSHAIR_STRENGTH 206
+
 typedef struct {
     u16 width, height;
     u16 n64_width, n64_height;
     u8 clamp_s, clamp_t, mirror_s, mirror_t;
     u8 nearest;
+    u8 alpha_is_red;
+    u8 strength;
     u32 *rgba;
     u8 *ktx2;
     u32 ktx2_size;
@@ -44,6 +49,7 @@ typedef struct {
 typedef struct {
     u16 x, y;
     u16 width, height;
+    u8 strip;
 } Rs64GfxPicturePart;
 
 typedef struct {
@@ -252,6 +258,7 @@ u32 rs64_gfx_tmem_tag_clears(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
 const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);
+int rs64_gfx_texture_addr_key(u32 rdram_addr, char *key, size_t size, Rs64GfxPicturePart *part);
 void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height);
 void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_end);

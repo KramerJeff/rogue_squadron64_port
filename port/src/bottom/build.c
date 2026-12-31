@@ -6,6 +6,8 @@
 
 #include "../quads.h"
 #include "../settings.h"
+#include "../gfx/hd_pack.h"
+#include "../hash.h"
 #include "art.h"
 #include "build.h"
 #include "draw.h"
@@ -119,8 +121,35 @@ static int wrapped_text(Rs64Quads *b, int font, const char *s, int scale, float 
     return n;
 }
 
+static void use_pack(Rs64GfxFrame *f, int texture, u16 id) {
+    Rs64GfxTexture *t = &f->textures[texture];
+    Rs64BottomPackPart part;
+    Rs64HdPackMeta meta;
+    u32 found;
+
+    if (rs64_hd_pack_wide_art_only() || !rs64_bottom_game_image_pack(id, &part)) {
+        return;
+    }
+    found = rs64_hd_pack_find(part.key);
+    if (found == 0 || !rs64_hd_pack_meta(found, &meta) || !rs64_hd_pack_format_supported(meta.vk_format)) {
+        return;
+    }
+    t->key = rs64_hash_combine(t->key, ((u64)rs64_hd_pack_generation() << 32) | found);
+    t->nearest = 0;
+    t->n64_width = t->width;
+    t->n64_height = part.sheet_height != 0 ? part.sheet_height : t->height;
+    snprintf(t->hd_key, sizeof(t->hd_key), "%s", part.key);
+}
+
+static float strip_place(const Rs64GfxFrame *f, int texture, u16 id) {
+    Rs64BottomPackPart part;
+
+    return f->textures[texture].hd_key[0] != '\0' && rs64_bottom_game_image_pack(id, &part) ? part.y : 0.0f;
+}
+
 static int game_image(Rs64Quads *b, u16 id) {
     u16 w = 0, h = 0;
+    int texture;
     u32 *rgba;
 
     if (id == 0xFFFF) {
@@ -134,7 +163,9 @@ static int game_image(Rs64Quads *b, u16 id) {
         free(rgba);
         return -1;
     }
-    return add_texture(b->f, rgba, w, h, 0);
+    texture = add_texture(b->f, rgba, w, h, 0);
+    use_pack(b->f, texture, id);
+    return texture;
 }
 
 static void image_fit(Rs64Quads *b, int texture, float cx, float cy, float size, u32 c) {
@@ -157,15 +188,20 @@ static float number(Rs64Quads *b, const Rs64BottomState *s, int value, float x, 
     }
     snprintf(digits, sizeof(digits), "%d", value);
     for (i = 0; digits[i]; i++) {
-        int texture = game_image(b, s->image_ids[RS64_IMAGE_DIGIT0 + digits[i] - '0']);
+        u16 id = s->image_ids[RS64_IMAGE_DIGIT0 + digits[i] - '0'];
+        int texture = game_image(b, id);
         const Rs64GfxTexture *t;
-        float w;
+        Rs64GfxDraw *draw;
+        float w, rows;
         if (texture < 0) {
             continue;
         }
         t = &b->f->textures[texture];
         w = t->width * height / t->height;
-        rs64_quads_image(b, texture, x, y, x + w, y + height, WHITE);
+        draw = rs64_quads_draw(b, texture);
+        rows = t->hd_key[0] != '\0' ? t->height - 1.0f : t->height;
+        rs64_quads_quad(b, draw, x, y, x + w, y + height * rows / t->height, 0, 0, t->width, rows, WHITE);
+        draw->picture_t[0] = strip_place(b->f, texture, id);
         x += w + height / 16;
     }
     return x;

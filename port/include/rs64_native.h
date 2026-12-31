@@ -90,6 +90,9 @@ void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
 void rs64_gfx_tag_texture_addr_sized(unsigned int rdram_addr, const char *asset_key, unsigned short width, unsigned short height);
 void rs64_gfx_set_pending_asset_key(const char *asset_key);
 void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
+void rs64_gfx_set_pending_hud_key(const char *asset, unsigned int index, const char *tex_name);
+void rs64_gfx_set_pending_hud_frame(const char *asset, const char *tex_name, unsigned int frame, unsigned short width,
+                                    unsigned short frame_height, unsigned short sheet_height);
 void rs64_gfx_set_pending_backdrop_tile(const char *name, unsigned int index, unsigned short tile_width,
                                         unsigned short tile_height, unsigned short width, unsigned short height);
 void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);

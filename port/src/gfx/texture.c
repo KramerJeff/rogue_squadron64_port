@@ -288,14 +288,22 @@ static u16 side_to_cut(const Rs64HdPackMeta *m, u16 width) {
     return sides % (2 * unit) == 0 ? (u16)(sides / 2) : 0;
 }
 
+static u8 strength_of(const char *key) {
+    return strncmp(key, "data/ov/ov_target/", 18) == 0 || strncmp(key, "data/ov/ov_track/", 17) == 0 ? RS64_CROSSHAIR_STRENGTH
+                                                                                              : 0;
+}
+
 static int hd_texture(Rs64GfxFrame *f, u32 id, const Rs64HdPackMeta *meta, const u8 wrap_flags[4],
-                      const u16 logical_dims[2], u16 crop_x) {
+                      const u16 logical_dims[2], u16 crop_x, u8 alpha_is_red) {
     u64 key = rs64_hash_combine(0x9E3779B97F4A7C15ull, ((u64)rs64_hd_pack_generation() << 32) | id);
     Rs64GfxTexture *tex;
     u32 i;
 
     key = rs64_hash_bytes(key, wrap_flags, 4 * sizeof(wrap_flags[0]));
     key = rs64_hash_bytes(key, logical_dims, 2 * sizeof(logical_dims[0]));
+    if (alpha_is_red) {
+        key = rs64_hash_combine(key, alpha_is_red);
+    }
     for (i = 0; i < f->texture_count; i++) {
         if (f->textures[i].key == key) {
             return (int)i;
@@ -309,6 +317,8 @@ static int hd_texture(Rs64GfxFrame *f, u32 id, const Rs64HdPackMeta *meta, const
     tex->key = key;
     tex->width = meta->gpu_width - 2 * crop_x;
     tex->crop_x = crop_x;
+    tex->alpha_is_red = alpha_is_red;
+    tex->strength = strength_of(meta->key);
     tex->height = meta->gpu_height;
     tex->n64_width = logical_dims[0];
     tex->n64_height = logical_dims[1];
@@ -353,7 +363,8 @@ static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32
         logical_dims[0] = crop_x != 0 ? part->width : meta.n64_width;
         logical_dims[1] = meta.n64_height;
     }
-    return hd_texture(f, id, &meta, wrap_flags, logical_dims, crop_x);
+    return hd_texture(f, id, &meta, wrap_flags, logical_dims, crop_x,
+                      t->fmt == G_IM_FMT_I && strncmp(meta.key, "data/ov/", 8) == 0);
 }
 
 static int spans_of(const Rs64GfxTile *t, u32 tt, u32 w, u32 h, Span *s) {
@@ -498,7 +509,7 @@ int rs64_gfx_picture_view(const Rs64GfxFrame *f, int tile, int texture, Rs64GfxP
         return 0;
     }
     part = rs64_gfx_tmem_tag_part(rs64_gfx_tile(tile)->tmem, &tile_width);
-    if (part == NULL) {
+    if (part == NULL || part->strip) {
         return 0;
     }
     t = &f->textures[texture];
@@ -531,6 +542,9 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
         t = &f->textures[d->texture[unit]];
         d->picture_s[unit] = part->x + (t->n64_width - part->width) / 2.0f;
         d->picture_t[unit] = part->y;
+        if (part->strip) {
+            return;
+        }
         rs64_gfx_tmem_tag_info(d->tile[unit].tmem, &width, &height);
         d->picture_fit_s[unit] = whole_tile(width);
         d->picture_fit_t[unit] = whole_tile(height);
@@ -553,7 +567,7 @@ static int water_picture(Rs64GfxFrame *f, int like, int number) {
         if (id == 0 || !rs64_hd_pack_meta(id, &meta) || !rs64_hd_pack_format_supported(meta.vk_format)) {
             return -1;
         }
-        return hd_texture(f, id, &meta, wrap_flags, logical_dims, 0);
+        return hd_texture(f, id, &meta, wrap_flags, logical_dims, 0, 0);
     }
     e = water_seen[number] != 0 ? find(water_seen[number]) : NULL;
     if (e == NULL || e->bytes != t.width * t.height * sizeof(u32)) {
