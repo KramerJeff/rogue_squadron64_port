@@ -14,7 +14,11 @@
 #define FINE_REACH 14
 #define PART_SIZE 12.0f
 #define BEHIND 0.9f
-#define SMALL 0.8f
+#define RIM 0.3f
+#define LAP 0.02f
+#define PROUD 0.014f
+#define INSET 0.06f
+#define MOST_STUDS 12
 #define SIDE 1024
 #define WRAP(at) ((at) & (SIDE - 1))
 
@@ -24,6 +28,7 @@ typedef struct {
     u32 seed;
     u8 hidden;
     u8 wall;
+    u8 small;
 } Box;
 
 typedef struct {
@@ -122,6 +127,7 @@ static void put(Yard *y, const float low[3], const float high[3], u8 hidden, u8 
         b->seed = next(&y->random);
         b->hidden = hidden;
         b->wall = wall;
+        b->small = 0;
     }
 }
 
@@ -131,27 +137,54 @@ static void wall_box(const Wall *w, float u, float v, float wide, float tall, fl
     int along = 2 - w->axis;
     float a = w->line + (w->outward ? from : -to);
     float b = w->line + (w->outward ? to : -from);
+    float top = w->g->surface + v + (w->axis ? PROUD : 0.0f);
 
     low[w->axis] = a;
     high[w->axis] = b;
     low[along] = w->start + u;
     high[along] = w->start + u + wide;
-    low[1] = w->g->surface + v;
-    high[1] = w->g->surface + v + tall;
+    low[1] = top;
+    high[1] = top + tall;
     put(w->g->yard, low, high, (u8)(w->axis * 2 + w->outward), 1);
+}
+
+static void mark_small(Yard *y) {
+    if (y->count != 0) {
+        y->boxes[y->count - 1].small = 1;
+    }
 }
 
 static void studs(const Wall *w, float u, float v, float wide, float tall, float recess) {
     u32 *r = &w->g->yard->random;
     int count = (int)(wide * tall * among(r, 0.3f, 2.4f));
+    float room = fminf(recess - 0.09f, 0.14f);
+    float placed[MOST_STUDS][4];
+    int have = 0;
+    int k;
 
-    while (count-- > 0 && recess > 0.04f) {
+    for (k = 0; k < count && have < MOST_STUDS && room > 0.03f; k++) {
         int flat = chance(r, 0.5f);
         float a = fminf(among(r, 0.08f, flat ? 0.7f : 0.24f), wide * 0.7f);
         float b = fminf(among(r, 0.07f, flat ? 0.2f : 0.55f), tall * 0.7f);
-        float out = fminf(among(r, 0.04f, 0.14f), recess);
+        float x = 0.02f + some(r) * (wide - a - 0.04f);
+        float y = 0.02f + some(r) * (tall - b - 0.04f);
+        float out = among(r, room * 0.4f, room);
+        int i;
 
-        wall_box(w, u + some(r) * (wide - a), v + some(r) * (tall - b), a, b, recess - out, recess + 0.02f);
+        for (i = 0; i < have; i++) {
+            if (x < placed[i][2] && x + a > placed[i][0] && y < placed[i][3] && y + b > placed[i][1]) {
+                break;
+            }
+        }
+        if (i < have) {
+            continue;
+        }
+        placed[have][0] = x;
+        placed[have][1] = y;
+        placed[have][2] = x + a;
+        placed[have++][3] = y + b;
+        wall_box(w, u + x, v + y, a, b, recess - out, recess + 0.02f);
+        mark_small(w->g->yard);
     }
 }
 
@@ -190,28 +223,29 @@ static void build_wall(const Wall *w, float length) {
 
     while (u < length - 0.001f) {
         float wide = among(r, 1.8f, 4.2f);
-        float recess = among(r, 0.02f, 0.2f);
+        float recess = among(r, 0.13f, 0.27f);
+        float from = fmaxf(u - 0.02f, 0.0f);
         float v = 0.0f;
 
         if (length - u - wide < 1.4f) {
             wide = length - u;
         }
-        wall_box(w, u, deep + among(r, -0.12f, 0.16f), wide * 0.5f, 0.7f, among(r, 0.0f, 0.1f), BEHIND);
-        wall_box(w, u + wide * 0.5f, deep + among(r, -0.2f, 0.16f), wide * 0.5f, 0.7f, among(r, 0.0f, 0.1f), BEHIND);
+        wall_box(w, from, deep + among(r, -0.12f, 0.16f), u + wide * 0.5f - 0.02f - from, 0.7f, 0.041f, BEHIND);
+        wall_box(w, u + wide * 0.5f - 0.02f, deep + among(r, -0.2f, 0.16f), wide * 0.5f, 0.7f, 0.041f, BEHIND);
         while (v < deep - 0.001f) {
             float tall = among(r, 1.1f, 3.4f);
             if (deep - v - tall < 0.9f) {
                 tall = deep - v;
             }
             panel(w, u, v, wide, tall, recess + among(r, 0.0f, 0.14f));
-            if (chance(r, 0.3f)) {
-                wall_box(w, u, v, wide, among(r, 0.07f, 0.16f), 0.0f, BEHIND);
+            if (v > RIM && chance(r, 0.3f)) {
+                wall_box(w, from + 0.035f, v - 0.02f, u + wide - 0.075f - from, among(r, 0.09f, 0.18f), 0.014f, BEHIND);
             }
             v += tall;
         }
         if (chance(r, 0.45f)) {
             float rib = among(r, 0.14f, 0.36f);
-            wall_box(w, u, 0.0f, fminf(rib, wide), deep, 0.0f, BEHIND);
+            wall_box(w, from + 0.055f, RIM + 0.01f, fminf(rib, wide - 0.1f), deep - RIM, 0.027f, BEHIND);
         }
         u += wide;
     }
@@ -260,7 +294,8 @@ static void tiles(const Ground *g, float x, float z, float wide, float tall, flo
     if (chance(r, 0.5f)) {
         float a = wide * among(r, 0.15f, 0.6f);
         float b = tall * among(r, 0.15f, 0.6f);
-        flat_box(g, x + some(r) * (wide - a), z + some(r) * (tall - b), a, b, top - among(r, 0.05f, 0.12f + rise * 0.2f), top + 0.02f);
+        flat_box(g, x + some(r) * (wide - a), z + some(r) * (tall - b), a, b, top - among(r, 0.05f, 0.12f + rise * 0.2f), top + 0.015f);
+        mark_small(g->yard);
     }
 }
 
@@ -293,7 +328,7 @@ static void lay_floor(const Ground *g, int i, int j, float wide, float tall) {
 }
 
 static void lay_top(const Ground *g, int i, int j, float wide, float tall) {
-    tiles(g, (float)i, (float)j, wide, tall, g->surface, g->surface + 0.3f, 0.75f, 0);
+    tiles(g, (float)i, (float)j, wide, tall, g->surface - PROUD, g->surface + 0.3f, 0.75f, 0);
 }
 
 static void lay_modules(const Ground *g) {
@@ -321,10 +356,10 @@ static void lay_modules(const Ground *g) {
                 lay_top(g, i, j, MODULE, MODULE);
             } else if (i % COARSE == 0 && j % COARSE == 0 && count_floor(g, i, j, COARSE) == 0 &&
                        !nearest_edge(g, i + COARSE / 2, j + COARSE / 2)) {
-                float up = g->surface - 0.5f * some(&g->yard->random);
+                float up = g->surface - PROUD - 0.5f * some(&g->yard->random);
                 flat_box(g, (float)i, (float)j, COARSE, COARSE, up, g->surface + 0.3f);
             } else {
-                flat_box(g, (float)i, (float)j, MODULE, MODULE, g->surface - 0.4f * some(&g->yard->random), g->surface + 0.3f);
+                flat_box(g, (float)i, (float)j, MODULE, MODULE, g->surface - PROUD - 0.4f * some(&g->yard->random), g->surface + 0.3f);
             }
         }
     }
@@ -333,12 +368,20 @@ static void lay_modules(const Ground *g) {
 static void close_sides(const Ground *g) {
     float wide = (float)g->wide;
     float tall = (float)g->tall;
-    float under = g->bottom + 0.8f;
+    float top = g->surface + 0.05f;
+    float under = g->bottom + 0.75f;
 
-    flat_box(g, 0.0f, 0.0f, 0.2f, tall, g->surface, under);
-    flat_box(g, wide - 0.2f, 0.0f, 0.2f, tall, g->surface, under);
-    flat_box(g, 0.0f, 0.0f, wide, 0.2f, g->surface, under);
-    flat_box(g, 0.0f, tall - 0.2f, wide, 0.2f, g->surface, under);
+    flat_box(g, 0.2f, 0.2f, 0.2f, tall - 0.4f, top, under);
+    flat_box(g, wide - 0.4f, 0.2f, 0.2f, tall - 0.4f, top, under);
+    flat_box(g, 0.45f, 0.2f, wide - 0.9f, 0.2f, top, under);
+    flat_box(g, 0.45f, tall - 0.4f, wide - 0.9f, 0.2f, top, under);
+}
+
+static float end_gap(const Ground *g, int axis, int line, int at) {
+    int x = axis == 0 ? line : at;
+    int z = axis == 0 ? at : line;
+
+    return x < 0 || z < 0 || x >= g->wide || z >= g->tall || is_floor(g, x, z) ? INSET : -0.03f;
 }
 
 static void raise_walls(Ground *g) {
@@ -362,11 +405,36 @@ static void raise_walls(Ground *g) {
                         run++;
                     } else if (run > 0) {
                         Wall w = {g, axis, side, 0, 0};
+                        float before = end_gap(g, axis, i, j - run - 1);
+                        float after = end_gap(g, axis, i, j);
                         w.line = (axis == 0 ? g->left : g->top) + (float)(i + side) * CELL;
-                        w.start = (axis == 0 ? g->top : g->left) + (float)(j - run) * CELL;
-                        build_wall(&w, (float)run * CELL);
+                        w.start = (axis == 0 ? g->top : g->left) + (float)(j - run) * CELL + before;
+                        build_wall(&w, (float)run * CELL - before - after);
                         run = 0;
                     }
+                }
+            }
+        }
+    }
+}
+
+static void close_corners(const Ground *g) {
+    int i;
+    int j;
+    int k;
+
+    for (j = 0; j < g->tall; j++) {
+        for (i = 0; i < g->wide; i++) {
+            for (k = 0; k < 4 && is_floor(g, i, j); k++) {
+                int right = k & 1;
+                int down = k >> 1;
+                float x = g->left + (float)(i + right) * CELL;
+                float z = g->top + (float)(j + down) * CELL;
+                float low[3] = {right ? x - LAP : x - BEHIND, g->surface + 0.2f, down ? z - LAP : z - BEHIND};
+                float high[3] = {right ? x + BEHIND : x + LAP, g->bottom + 0.7f, down ? z + BEHIND : z + LAP};
+
+                if (!is_floor(g, i + right * 2 - 1, j) && !is_floor(g, i, j + down * 2 - 1)) {
+                    put(g->yard, low, high, 3, 1);
                 }
             }
         }
@@ -391,6 +459,8 @@ static u8 openness(const Box *b, int axis, const float place[3]) {
 }
 
 static void emit(Rs64TrenchShell *s, Rs64TrenchPart *part, const Box *b) {
+    int back = b->hidden / 2;
+    float ground = (b->hidden & 1 ? b->high : b->low)[back];
     int axis;
     int far;
     int k;
@@ -413,6 +483,10 @@ static void emit(Rs64TrenchShell *s, Rs64TrenchPart *part, const Box *b) {
                 c->place[axis] = far ? b->high[axis] : b->low[axis];
                 c->place[u] = (k & 1) ? b->high[u] : b->low[u];
                 c->place[v] = (k & 2) ? b->high[v] : b->low[v];
+                memset(c->sink, 0, sizeof(c->sink));
+                if (b->small && c->place[back] != ground) {
+                    c->sink[back] = (s8)lroundf((ground - c->place[back]) / RS64_TRENCH_SINK);
+                }
                 memset(c->normal, 0, sizeof(c->normal));
                 c->normal[axis] = far ? 127 : -127;
                 c->shift = (s8)(b->seed >> 24);
@@ -425,20 +499,6 @@ static void emit(Rs64TrenchShell *s, Rs64TrenchPart *part, const Box *b) {
             }
         }
     }
-}
-
-static int is_small(const Box *b) {
-    float size[3] = {b->high[0] - b->low[0], b->high[1] - b->low[1], b->high[2] - b->low[2]};
-    int k;
-    int thin = 0;
-
-    for (k = 0; k < 3; k++) {
-        if (size[k] > SMALL) {
-            return 0;
-        }
-        thin += size[k] < 0.3f;
-    }
-    return thin != 0;
 }
 
 static int gather(const Ground *g, Rs64TrenchShell *out) {
@@ -481,7 +541,7 @@ static int gather(const Ground *g, Rs64TrenchShell *out) {
         p->high[0] = p->high[1] = p->high[2] = -INFINITY;
         for (small = 0; small < 2; small++) {
             for (n = k; n < start[i]; n++) {
-                if (is_small(&y->boxes[order[n]]) == small) {
+                if (y->boxes[order[n]].small == small) {
                     emit(out, p, &y->boxes[order[n]]);
                 }
             }
@@ -545,6 +605,7 @@ int rs64_trench_shell(Rs64TrenchShell *out) {
     if (floor != NULL) {
         g.floor = floor;
         raise_walls(&g);
+        close_corners(&g);
         close_sides(&g);
         lay_modules(&g);
         made = !yard.failed && gather(&g, out);

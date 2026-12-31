@@ -6,6 +6,7 @@
 #define RS64_TRENCH_PICTURE 1024
 #define RS64_TRENCH_PICTURE_SPAN 4.0f
 #define RS64_TRENCH_LIT_SCALE 1.6f
+#define RS64_TRENCH_SINK 0.005f
 
 typedef struct {
     float place[3];
@@ -13,6 +14,7 @@ typedef struct {
     s8 shift;
     u8 tone[3];
     u8 open;
+    s8 sink[4];
 } Rs64TrenchCorner;
 
 typedef struct {

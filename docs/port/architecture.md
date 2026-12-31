@@ -591,8 +591,10 @@ about 600,000 triangles in 289 parts, always the same. No panel stands where a s
 wide, 1024 texels) that holds how the sun lights fine detail on the floor, on walls along x and on walls along z, and makes panelled models for the blocks `i_mod5`,
 `i_mod6` and `i_bld2`.
 
-`gles/trench.c` draws the shell where the game's first ground triangle would be and leaves the game's ground out. Parts out of view are skipped, and small pieces
-past 45 units. Parts past the game's far limit are drawn a second time into a thin band of depth behind everything else. The shadows of the walls come from one
+`gles/trench.c` draws the shell where the game's first ground triangle would be and leaves the game's ground out. Parts out of view are skipped. Small
+pieces stand out in full up to 16 units and sink into their panel by 32, where they are no longer drawn; `w` in that shader is 256 per unit. Parts past the game's
+far limit are drawn first with a depth range of their own, which is then cleared, or into a thin band of depth if the game has already drawn something nearer than
+its stars. No two visible faces may share a plane, and every inner corner has a post behind it: without them the walls blink (`test_trench`). The shadows of the walls come from one
 4096 x 4096 depth map of the whole level, drawn once; ships and blocks still use the sun's own maps. The sun itself moves: `rs64_light_towards` asks
 `rs64_light_film` first, so ships and shadows follow it. The colour grade is `rs64_grade_film`.
 

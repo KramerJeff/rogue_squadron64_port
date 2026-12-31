@@ -11,7 +11,7 @@ void rs64_gles_trench_constants(Rs64SunConstants *k);
 void rs64_gles_trench_source(char *out, size_t size, int sun, int model);
 void rs64_gles_trench_units(unsigned int program);
 int rs64_gles_trench_program(int sun);
-void rs64_gles_trench_draw(void);
+void rs64_gles_trench_draw(int alone);
 void rs64_gles_trench_unbind(void);
 void rs64_gles_trench_forget(void);
 

@@ -1121,7 +1121,7 @@ static void submit_model(const DrawCache *c, const DrawState *s, const Rs64GfxMo
     rs64_perf_count(RS64_PERF_VERTICES, m->index_count);
 }
 
-static void draw_shell(const DrawCache *c, const DrawState *ground) {
+static void draw_shell(const DrawCache *c, const DrawState *ground, int alone) {
     DrawState s = *ground;
 
     s.program = sh.program;
@@ -1134,7 +1134,8 @@ static void draw_shell(const DrawCache *c, const DrawState *ground) {
     s.depth_mask = 1;
     s.offset = 0;
     apply_state(c, &s);
-    rs64_gles_trench_draw();
+    rs64_gles_trench_draw(alone);
+    sh.clear_depth_one = 1;
     sh.program = (GLuint)-1;
     sh.vao = (GLuint)-1;
 }
@@ -1370,6 +1371,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     float view_w;
     float zoom;
     int shell;
+    int wrote = 0;
     int wide;
     int marked = mode == RS64_PASS_TOP && f->scene_end != 0;
     const Rs64Grade *grade =
@@ -1497,6 +1499,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         if (d->model != 0) {
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
+            wrote |= s->depth_mask && !rs64_gfx_at_far_plane(d);
             submit_model(c, s, &f->models[d->model - 1]);
             continue;
         }
@@ -1507,7 +1510,7 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
             if (shell) {
-                draw_shell(c, s);
+                draw_shell(c, s, !wrote);
                 shell = 0;
             }
             continue;
@@ -1516,8 +1519,10 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
             depth_fill(f, d, &pl);
+            wrote = 0;
             continue;
         }
+        wrote |= s->depth_mask && !rs64_gfx_at_far_plane(d);
         if (pending != NULL && d->first_vertex == pending_first + pending_count &&
             memcmp(pending, s, sizeof(*s)) == 0) {
             pending_count += d->vertex_count;

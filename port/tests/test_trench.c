@@ -29,6 +29,17 @@ static void level(int number, int trench) {
     rs64_land_load(number, map, tiles, ACROSS, ACROSS, 16.0f, 0.9f, -8.0f, -8.0f);
 }
 
+static void bent_level(void) {
+    int i;
+
+    level(LEVEL, 1);
+    for (i = 0; i < ACROSS * ACROSS; i++) {
+        int shift = i / ACROSS >= 4;
+        map[i] = (u16)(i % ACROSS >= 3 - shift && i % ACROSS <= 5 - shift);
+    }
+    rs64_land_load(LEVEL, map, tiles, ACROSS, ACROSS, 16.0f, 0.9f, -8.0f, -8.0f);
+}
+
 TEST(only_the_trench_run_has_one) {
     float sun[3];
 
@@ -157,4 +168,204 @@ TEST(only_the_blocks_get_new_models) {
     check(one != 0 && rs64_trench_block("i_mod5") == one, "made once");
     check(rs64_trench_block("i_bld2") != 0 && rs64_trench_block("i_bld2") != one, "each its own");
     check(rs64_trench_block("i_mod") == 0 && rs64_trench_block("xwing") == 0, "nothing else");
+}
+
+TEST(only_small_pieces_sink_into_their_panel) {
+    Rs64TrenchShell s;
+    u32 moving = 0;
+    u32 wrong = 0;
+    u32 i;
+    u32 k;
+
+    level(LEVEL, 1);
+    check(rs64_trench_shell(&s), "a shell");
+    for (i = 0; i < s.part_count; i++) {
+        const Rs64TrenchPart *p = &s.parts[i];
+        for (k = 0; k < p->index_count; k++) {
+            const Rs64TrenchCorner *c = &s.corners[s.indices[p->first_index + k]];
+            int sinks = c->sink[0] != 0 || c->sink[1] != 0 || c->sink[2] != 0;
+            moving += sinks;
+            wrong += k < p->large_count && sinks;
+        }
+    }
+    check(moving > 1000, "the small pieces sink");
+    checkf(wrong == 0, "whole panels stay: %u", wrong);
+    rs64_trench_free(&s);
+}
+
+TEST(a_sunken_piece_is_flat) {
+    Rs64TrenchShell s;
+    u32 wrong = 0;
+    u32 i;
+    u32 k;
+    int a;
+
+    level(LEVEL, 1);
+    check(rs64_trench_shell(&s), "a shell");
+    for (i = 0; i < s.part_count; i++) {
+        const Rs64TrenchPart *p = &s.parts[i];
+        for (k = p->first_index + p->large_count; k < p->first_index + p->index_count; k += 30) {
+            float low[3] = {INFINITY, INFINITY, INFINITY};
+            float high[3] = {-INFINITY, -INFINITY, -INFINITY};
+            float thin = INFINITY;
+            u32 n;
+            for (n = k; n < k + 30; n++) {
+                const Rs64TrenchCorner *c = &s.corners[s.indices[n]];
+                for (a = 0; a < 3; a++) {
+                    float at = c->place[a] + c->sink[a] * RS64_TRENCH_SINK;
+                    low[a] = fminf(low[a], at);
+                    high[a] = fmaxf(high[a], at);
+                }
+            }
+            for (a = 0; a < 3; a++) {
+                thin = fminf(thin, high[a] - low[a]);
+            }
+            wrong += thin > 0.01f;
+        }
+    }
+    checkf(wrong == 0, "nothing is left standing: %u", wrong);
+    rs64_trench_free(&s);
+}
+
+typedef struct {
+    int way;
+    float plane, low[2], high[2];
+} Face;
+
+static int by_plane(const void *a, const void *b) {
+    const Face *x = a;
+    const Face *y = b;
+
+    return x->way != y->way ? x->way - y->way : (x->plane > y->plane) - (x->plane < y->plane);
+}
+
+static void look_for_fights(void) {
+    Rs64TrenchShell s;
+    Face *faces;
+    u32 count;
+    u32 fights = 0;
+    u32 i;
+    u32 k;
+
+    check(rs64_trench_shell(&s), "a shell");
+    count = s.corner_count / 4;
+    faces = calloc(count, sizeof(*faces));
+    for (i = 0; i < count; i++) {
+        const Rs64TrenchCorner *c = &s.corners[i * 4];
+        int axis = c->normal[0] ? 0 : c->normal[1] ? 1 : 2;
+        int a;
+        faces[i].way = axis * 2 + (c->normal[axis] > 0);
+        faces[i].plane = c->place[axis];
+        for (a = 0; a < 2; a++) {
+            faces[i].low[a] = c[0].place[(axis + 1 + a) % 3];
+            faces[i].high[a] = c[3].place[(axis + 1 + a) % 3];
+        }
+    }
+    qsort(faces, count, sizeof(*faces), by_plane);
+    for (i = 0; i < count; i++) {
+        for (k = i + 1; faces[i].way != 3 && k < count && faces[k].way == faces[i].way && faces[k].plane - faces[i].plane < 0.012f; k++) {
+            float wide = fminf(faces[i].high[0], faces[k].high[0]) - fmaxf(faces[i].low[0], faces[k].low[0]);
+            float tall = fminf(faces[i].high[1], faces[k].high[1]) - fmaxf(faces[i].low[1], faces[k].low[1]);
+            if (wide > 0.02f && tall > 0.02f) {
+                fights++;
+                if (fights < 12) {
+                    printf("way %d plane %.3f: %.2f %.2f to %.2f %.2f and %.2f %.2f to %.2f %.2f\n", faces[i].way, faces[i].plane,
+                           faces[i].low[0], faces[i].low[1], faces[i].high[0], faces[i].high[1], faces[k].low[0], faces[k].low[1],
+                           faces[k].high[0], faces[k].high[1]);
+                }
+            }
+        }
+    }
+    checkf(fights * 300 < count, "%u of %u faces fight", fights, count);
+    free(faces);
+    rs64_trench_free(&s);
+}
+
+TEST(no_two_faces_fight_for_the_same_plane) {
+    level(LEVEL, 1);
+    look_for_fights();
+}
+
+TEST(no_two_faces_fight_where_the_trench_steps) {
+    bent_level();
+    look_for_fights();
+}
+
+static int stops(const Rs64TrenchShell *s, const float from[3], const float way[3], float reach) {
+    u32 i;
+
+    for (i = 0; i < s->corner_count; i += 4) {
+        const Rs64TrenchCorner *c = &s->corners[i];
+        int axis = c->normal[0] ? 0 : c->normal[1] ? 1 : 2;
+        int inside = 1;
+        float t;
+        int a;
+
+        if (way[axis] == 0.0f) {
+            continue;
+        }
+        t = (c->place[axis] - from[axis]) / way[axis];
+        if (t < 0.0f || t > reach) {
+            continue;
+        }
+        for (a = 1; a < 3; a++) {
+            int k = (axis + a) % 3;
+            float at = from[k] + t * way[k];
+            inside &= at >= fminf(c[0].place[k], c[3].place[k]) && at <= fmaxf(c[0].place[k], c[3].place[k]);
+        }
+        if (inside) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int deep_cell(const float *heights, int across, int i, int j) {
+    const float *at = &heights[j * across + i];
+
+    return fmaxf(fmaxf(at[0], at[1]), fmaxf(at[across], at[across + 1])) < -4.0f;
+}
+
+TEST(no_light_shows_through_an_inner_corner) {
+    Rs64TrenchShell s;
+    int across;
+    int down;
+    float left;
+    float top;
+    u32 made;
+    float *heights;
+    u32 corners = 0;
+    u32 gaps = 0;
+    int i;
+    int j;
+    int k;
+    int n;
+
+    bent_level();
+    heights = rs64_land_heights(&across, &down, &left, &top, &made);
+    check(heights != NULL && rs64_trench_shell(&s), "a shell");
+    for (j = 1; j < down - 2; j++) {
+        for (i = 1; i < across - 2; i++) {
+            for (k = 0; k < 4; k++) {
+                int dx = k & 1 ? 1 : -1;
+                int dz = k & 2 ? 1 : -1;
+                float x = left + (float)(i + (dx > 0)) * 0.5f;
+                float z = top + (float)(j + (dz > 0)) * 0.5f;
+                if (!deep_cell(heights, across, i, j) || deep_cell(heights, across, i + dx, j) || deep_cell(heights, across, i, j + dz)) {
+                    continue;
+                }
+                corners++;
+                for (n = 0; n < 60; n++) {
+                    float slope = 0.2f + (float)(n % 6) * 0.3f;
+                    float way[3] = {(float)dx, 0.0f, (float)dz * slope};
+                    float from[3] = {x - way[0] * 0.3f, 1.2f + (float)(n / 6) * 0.7f, z - way[2] * 0.3f};
+                    gaps += !stops(&s, from, way, 3.0f);
+                }
+            }
+        }
+    }
+    check(corners >= 2, "the trench has inner corners");
+    checkf(gaps == 0, "%u of %u lines get through %u corners", gaps, corners * 60, corners);
+    free(heights);
+    rs64_trench_free(&s);
 }

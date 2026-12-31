@@ -17,8 +17,11 @@
 #define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
 #endif
 
-#define DETAIL_REACH 45.0f
+#define SINK_FROM 4096.0f
+#define SINK_TO 8192.0f
 #define FAR_BAND 0.9999f
+#define NAME(x) #x
+#define TEXT(x) NAME(x)
 #define SUN_WIDE 4096
 #define SUN_TALL 4096
 
@@ -74,19 +77,21 @@ static const char shell_vertex[] =
     "layout(location = 0) in vec3 a_place;\n"
     "layout(location = 1) in vec4 a_normal;\n"
     "layout(location = 2) in vec4 a_tone;\n"
+    "layout(location = 3) in vec3 a_sink;\n"
     "uniform highp mat4 u_film_clip;\n"
-    "uniform highp vec2 u_film_band;\n"
+    "uniform highp vec3 u_film_far;\n"
     "out vec3 v_world;\n"
     "flat out vec4 v_normal;\n"
     "out vec4 v_tone;\n"
     "void main() {\n"
-    "    vec4 a_pos = u_film_clip * vec4(a_place, 1.0);\n"
-    "    v_world = a_place;\n"
+    "    float sunk = smoothstep(" TEXT(SINK_FROM) ", " TEXT(SINK_TO) ", (u_film_clip * vec4(a_place, 1.0)).w);\n"
+    "    v_world = a_place + a_sink * " TEXT(RS64_TRENCH_SINK) " * sunk;\n"
+    "    vec4 a_pos = u_film_clip * vec4(v_world, 1.0);\n"
     "    v_normal = a_normal;\n"
     "    v_tone = a_tone;\n"
     "    float w = a_pos.w;\n"
     "    vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
-    "    gl_Position = vec4((sw.x + u_xoff * w) / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, w * u_film_band.x + (a_pos.z - w * u_film_band.x) * u_film_band.y, w);\n"
+    "    gl_Position = vec4((sw.x + u_xoff * w) / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, a_pos.z * u_film_far.x + w * u_film_far.y + u_film_far.z, w);\n"
     "}\n";
 
 static const char sun_vertex[] =
@@ -95,7 +100,7 @@ static const char sun_vertex[] =
 
 typedef struct {
     GLuint program;
-    GLint clip, band;
+    GLint clip, far;
 } Shell;
 
 static struct {
@@ -183,7 +188,7 @@ int rs64_gles_trench_program(int sun) {
         return 0;
     }
     s->clip = RS64_GL(glGetUniformLocation)(s->program, "u_film_clip");
-    s->band = RS64_GL(glGetUniformLocation)(s->program, "u_film_band");
+    s->far = RS64_GL(glGetUniformLocation)(s->program, "u_film_far");
     RS64_GL(glUseProgram)(s->program);
     rs64_gles_trench_units(s->program);
     if (sun) {
@@ -338,6 +343,7 @@ static int make_shell(const float towards[3]) {
     attribute(0, 3, GL_FLOAT, GL_FALSE, offsetof(Rs64TrenchCorner, place));
     attribute(1, 4, GL_BYTE, GL_TRUE, offsetof(Rs64TrenchCorner, normal));
     attribute(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Rs64TrenchCorner, tone));
+    attribute(3, 3, GL_BYTE, GL_FALSE, offsetof(Rs64TrenchCorner, sink));
     sun_matrix(low, high, towards, held.light);
     held.surface = high[1] - 10.0f;
     ready = draw_sun(s.index_count);
@@ -479,12 +485,12 @@ static void draw_parts(int far) {
             first = p->first_index;
             count = 0;
         }
-        count += nearest < DETAIL_REACH ? p->index_count : p->large_count;
+        count += nearest < SINK_TO ? p->index_count : p->large_count;
     }
     draw_run(first, count);
 }
 
-void rs64_gles_trench_draw(void) {
+void rs64_gles_trench_draw(int alone) {
     const Shell *s = &held.shell[held.current];
     const float *m = held.clip;
     float limit = (m[2] * m[3] + m[6] * m[7] + m[10] * m[11]) / (m[3] * m[3] + m[7] * m[7] + m[11] * m[11]);
@@ -492,12 +498,17 @@ void rs64_gles_trench_draw(void) {
     RS64_GL(glUseProgram)(s->program);
     RS64_GL(glUniformMatrix4fv)(s->clip, 1, GL_FALSE, held.clip);
     RS64_GL(glBindVertexArray)(held.vao);
-    RS64_GL(glUniform2f)(s->band, 0.0f, 1.0f);
-    draw_parts(0);
     if (limit > 1.0f) {
-        RS64_GL(glUniform2f)(s->band, FAR_BAND, (0.999998f - FAR_BAND) / (limit - FAR_BAND));
+        float end = (limit * m[15] - m[14]) / (limit - 1.0f);
+        RS64_GL(glUniform3f)(s->far, 0.0f, 1.0f, alone ? -end : (FAR_BAND - 1.0f) * end);
         draw_parts(1);
+        if (alone) {
+            RS64_GL(glClearDepthf)(1.0f);
+            RS64_GL(glClear)(GL_DEPTH_BUFFER_BIT);
+        }
     }
+    RS64_GL(glUniform3f)(s->far, 1.0f, 0.0f, 0.0f);
+    draw_parts(0);
 }
 
 void rs64_gles_trench_unbind(void) {
