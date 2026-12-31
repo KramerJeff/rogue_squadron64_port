@@ -5,8 +5,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import atat_paint
+import atpt_paint
 import atst_paint
 import probedroid_paint
+import shuttle_paint
+import turret_paint
 
 
 def average(sheet):
@@ -15,10 +18,15 @@ def average(sheet):
 
 class FilmColours(unittest.TestCase):
     def test_walkers_are_neutral_grey(self):
-        for made in (atat_paint.side, atat_paint.cheek, atat_paint.skin, atst_paint.flank, atst_paint.face, atst_paint.skin):
+        for made in (atat_paint.side, atat_paint.cheek, atat_paint.skin, atst_paint.flank, atst_paint.face, atst_paint.skin, atpt_paint.SHEETS["side"], atpt_paint.SHEETS["skin"],
+                     shuttle_paint.SHEETS["flank"], shuttle_paint.SHEETS["wing_out"], shuttle_paint.SHEETS["deck"], turret_paint.skin, turret_paint.head, turret_paint.gun, lambda: turret_paint.wall(11), lambda: turret_paint.wall(13)):
             red, green, blue = average(made())
             self.assertLess(abs(red / blue - 1.0), 0.05, made)
             self.assertLess(abs(green / blue - 1.0), 0.05, made)
+
+    def test_upper_legs_of_the_personal_walker_are_darker_than_its_feet(self):
+        share = average(atpt_paint.limb()).mean() / average(atpt_paint.skin()).mean()
+        self.assertTrue(0.42 < share < 0.65, share)
 
     def test_no_black_squares_above_the_neck(self):
         sheet = atat_paint.SHEETS["bow"]()

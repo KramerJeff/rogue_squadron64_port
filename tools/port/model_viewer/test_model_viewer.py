@@ -30,8 +30,8 @@ def mark(**more):
 class Models(unittest.TestCase):
     def test_every_model_has_its_maker_and_a_place_in_the_game(self):
         listed = server.models()
-        self.assertEqual(len(listed), 14)
-        self.assertEqual(len({m["id"] for m in listed}), 14)
+        self.assertEqual(len(listed), 19)
+        self.assertEqual(len({m["id"] for m in listed}), 19)
         for m in listed:
             self.assertTrue((HERE.parent / "ships" / m["source"]).is_file(), m["source"])
             self.assertIn(m["level"], set(range(21)) - {19})
@@ -147,7 +147,7 @@ class Server(unittest.TestCase):
     def test_the_page_and_the_list(self):
         self.assertIn(b"<canvas", self.ask("GET", "/")[1])
         listed = json.loads(self.ask("GET", "/models")[1])
-        self.assertEqual((len(listed["models"]), listed["marks"]), (14, []))
+        self.assertEqual((len(listed["models"]), listed["marks"]), (19, []))
 
     def test_a_frame_comes_from_the_game(self):
         self.assertEqual(self.ask("POST", "/frame", {"model": "atst", "detail": "low", "look": LOOK}), (200, b"atst low"))

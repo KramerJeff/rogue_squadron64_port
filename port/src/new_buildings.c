@@ -9,6 +9,7 @@
 #include "hob.h"
 #include "model_book.h"
 #include "new_ships.h"
+#include "gfx/dome.h"
 
 #define NAME 16
 #define BUILDINGS 128
@@ -151,7 +152,7 @@ static int building_words(const void *node, int hide, u32 *out) {
 }
 
 int rs64_building_words(const void *node, int hide, u32 *out) {
-    return building_words(node, hide, out) || rs64_ship_words(node, hide, out);
+    return building_words(node, hide, out) || rs64_dome_words(node, hide, out) || rs64_ship_words(node, hide, out);
 }
 
 int rs64_building_light(float (*camera)[3], const float *light, u32 *out) {

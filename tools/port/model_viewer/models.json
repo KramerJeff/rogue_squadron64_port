@@ -1,6 +1,11 @@
 [
     {"id": "atat", "name": "AT-AT", "source": "atat.py", "object": "atat", "level": 11, "away": 5.5, "up": 2.6},
     {"id": "atst", "name": "AT-ST", "source": "atst.py", "object": "atst", "level": 14, "away": 1.5, "up": 0.7},
+    {"id": "atpt", "name": "AT-PT", "source": "atpt.py", "object": "atpt_imp", "level": 5, "away": 0.8, "up": 0.6},
+    {"id": "shuttle", "name": "Imperial shuttle", "source": "shuttle.py", "object": "imp_shuttle", "level": 5, "away": 1.6, "up": 0.25},
+    {"id": "gunturret", "name": "Gun turret", "source": "gunturret.py", "object": "i_gtu_hi", "level": 5, "away": 0.9, "up": 0.45},
+    {"id": "misturret", "name": "Missile turret", "source": "misturret.py", "object": "i_mtu_hi", "level": 5, "away": 0.8, "up": 0.45},
+    {"id": "generator", "name": "Shield generator", "source": "generator.py", "object": "r_pgn_hi", "level": 20, "away": 1.1, "up": 0.4},
     {"id": "probedroid", "name": "Probe droid", "source": "probedroid.py", "object": "probe_droid", "level": 0, "away": 0.38, "up": 0.05},
     {"id": "tiefighter", "name": "TIE fighter", "source": "tiefighter.py", "object": "tie_fighter", "level": 10, "away": 0.62, "up": 0},
     {"id": "tiebomber", "name": "TIE bomber", "source": "tiebomber.py", "object": "tie_bomber", "level": 12, "away": 0.55, "up": 0},

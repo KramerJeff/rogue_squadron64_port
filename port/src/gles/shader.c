@@ -3,6 +3,7 @@
 
 #include <GLES3/gl3.h>
 
+#include "dome.h"
 #include "gles.h"
 #include "model.h"
 #include "sky.h"
@@ -19,7 +20,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model;
+    u8 cycle, alpha_compare, textures, fog, sharp, smooth, water, sunlit, land, model, dome;
 } Key;
 
 typedef struct {
@@ -60,7 +61,7 @@ static const char vertex_head[] = "#version 300 es\n";
     "out vec2 v_uv1;\n"
 
 #define VERTEX_WORK \
-    "#ifdef WATER\n" \
+    "#if defined(WATER) || defined(DOME)\n" \
     "    v_place = (u_inverse * a_pos).xyz;\n" \
     "#endif\n" \
     "#ifdef SUN\n" \
@@ -305,8 +306,9 @@ unsigned int rs64_gles_link(const char *const *vertex, int count, const char *fr
     return p;
 }
 
-static GLuint link(const char *fragment, int real, int sunlit, int model) {
-    const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : "", real ? rs64_gles_water_vertex : "",
+static GLuint link(const char *fragment, int real, int sunlit, int model, int dome) {
+    const char *vertex[] = {vertex_head, draw_block, real ? rs64_gles_water_block : dome ? rs64_gles_dome_block : "",
+                            real ? rs64_gles_water_vertex : dome ? rs64_gles_dome_vertex : "",
                             sunlit ? "#define SUN\nout vec3 v_world;\n" : "", sunlit ? rs64_gles_sun_block : "",
                             model ? rs64_gles_model_block : "", model ? model_body : vertex_body};
 
@@ -330,6 +332,10 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     block = RS64_GL(glGetUniformBlockIndex)(p, "Model");
     if (block != GL_INVALID_INDEX) {
         RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_MODEL_BLOCK);
+    }
+    block = RS64_GL(glGetUniformBlockIndex)(p, "Dome");
+    if (block != GL_INVALID_INDEX) {
+        RS64_GL(glUniformBlockBinding)(p, block, RS64_GLES_DOME_BLOCK);
     }
     block = RS64_GL(glGetUniformBlockIndex)(p, "Sun");
     if (block != GL_INVALID_INDEX) {
@@ -380,7 +386,10 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
     GLuint p;
 
     memset(&k, 0, sizeof(k));
-    if (light % RS64_SUNLIT_KINDS != RS64_SUNLIT_SKY) {
+    if (d->dome) {
+        light = 0;
+        k.dome = 1;
+    } else if (light % RS64_SUNLIT_KINDS != RS64_SUNLIT_SKY) {
         k.combine_hi = d->combine_hi;
         k.combine_lo = d->combine_lo;
         k.cycle = (u8)field(d->othermode_h, G_MDSFT_CYCLETYPE, 2);
@@ -404,12 +413,14 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp, int sm
             return &e->program;
         }
     }
-    fragment_source(source, sizeof(source), &k);
+    if (!k.dome) {
+        fragment_source(source, sizeof(source), &k);
+    }
     rs64_perf_count(RS64_PERF_SHADER_LINKS, 1);
-    p = link(source, k.water == RS64_WATER_REAL, light, k.model);
+    p = link(k.dome ? rs64_gles_dome_fragment : source, k.water == RS64_WATER_REAL, light, k.model, k.dome);
     if (p == 0) {
         fprintf(stderr, "gles: combine %06x %08x falls back to vertex colour\n", k.combine_hi, k.combine_lo);
-        p = link(fallback_source, 0, 0, k.model);
+        p = link(fallback_source, 0, 0, k.model, 0);
     }
     if (probe == CACHE_SIZE) {
         if (overflow.program != 0) {

@@ -17,12 +17,15 @@
 #define DEEPER_SUN 0.28f
 #define SUN_ALL_ROUND 0.25f
 #define USUAL_SUN_HEIGHT 0.6f
+#define GENERATOR_WIDE 0.72f
+#define GENERATOR_LONG 2.684f
 
 typedef struct {
     const char *object;
     u8 nodes, mesh, hide;
     const char *model;
     u8 lacks;
+    u8 fits;
 } ShipPart;
 
 typedef struct {
@@ -30,6 +33,8 @@ typedef struct {
     const struct object_entry *object;
     const ShipPart *part;
     u32 tint;
+    const char *model;
+    float scale;
 } Loaded;
 
 static const ShipPart parts[] = {
@@ -92,6 +97,18 @@ static const ShipPart parts[] = {
     {"tie_bomber", 1, 0, 0, "tie_bomber"},
     {"tie_inter", 1, 0, 0, "tie_inter"},
     {"probe_droid", 1, 0, 0, "probe_droid"},
+    {"imp_shuttle", 3, 0, 0, "shuttle.body"},
+    {"imp_shuttle", 3, 1, 0, "shuttle.wing_l"},
+    {"imp_shuttle", 3, 2, 0, "shuttle.wing_r"},
+    {"i_gtu_hi", 4, 0, 0, "turret.base"},
+    {"i_gtu_hi", 4, 1, 0, "turret.head"},
+    {"i_gtu_hi", 4, 2, 0, "turret.mount"},
+    {"i_gtu_hi", 4, 3, 0, "turret.barrels"},
+    {"i_gtu_hi_dst", 2, 0, 0, "turret.wreck"},
+    {"i_mtu_hi", 6, 0, 0, "missile.arms"},
+    {"i_mtu_hi", 6, 1, 0, "missile.head"},
+    {"i_mtu_hi", 6, 2, 0, "missile.base"},
+    {"r_pgn_hi", 1, 0, 0, "generator", 0, 1},
 };
 
 static const ShipPart walkers[] = {
@@ -143,6 +160,19 @@ static const ShipPart walkers[] = {
     {"atst", 24, 21, 0, "atst.heel_l", 0},
     {"atst", 24, 22, 0, "atst.foot_l", 0},
     {"atst", 24, 23, 0, "atst.bar", 0},
+    {"atpt_imp", 17, 2, 0, "atpt.body", 0},
+    {"atpt_imp", 17, 3, 0, "atpt.mount", 0},
+    {"atpt_imp", 17, 4, 0, "atpt.guns", 0},
+    {"atpt_imp", 17, 5, 0, "atpt.arm_l", 0},
+    {"atpt_imp", 17, 6, 0, "atpt.thigh_l", 0},
+    {"atpt_imp", 17, 7, 0, "atpt.shin_l", 0},
+    {"atpt_imp", 17, 9, 0, "atpt.toe_l", 0},
+    {"atpt_imp", 17, 10, 0, "atpt.foot_l", 0},
+    {"atpt_imp", 17, 11, 0, "atpt.arm_r", 0},
+    {"atpt_imp", 17, 12, 0, "atpt.thigh_r", 0},
+    {"atpt_imp", 17, 13, 0, "atpt.shin_r", 0},
+    {"atpt_imp", 17, 15, 0, "atpt.toe_r", 0},
+    {"atpt_imp", 17, 16, 0, "atpt.foot_r", 0},
 };
 
 extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
@@ -208,7 +238,7 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
                 part = part_of(objects[i].object_name, whole->meshdef0_count, at++);
                 part = part != NULL ? part : walker_part(objects[i].object_name, list, list->meshdef0_count - nodes);
                 if (part != NULL && loaded_count < LOADED) {
-                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0};
+                    loaded[loaded_count] = (Loaded){*mesh, &objects[i], part, 0, NULL, 1.0f};
                     loaded_count++;
                 }
             }
@@ -250,7 +280,29 @@ static u32 tint_of(const struct object_entry *object) {
     return tint;
 }
 
-static u32 model_of(const char *part) {
+static void fit(Loaded *l) {
+    const struct vertex *v = l->mesh->vertex_pointers[0];
+    float wide = 0.0f;
+    float deep = 0.0f;
+    float share;
+    u32 i;
+
+    l->model = l->part->model;
+    if (!l->part->fits || v == NULL) {
+        return;
+    }
+    for (i = 0; i < l->mesh->vertex_counts[0]; i++) {
+        wide = fmaxf(wide, fabsf(v[i].x / 256.0f));
+        deep = fmaxf(deep, fabsf(v[i].z / 256.0f));
+    }
+    if (wide > 0.0f) {
+        l->scale = wide / GENERATOR_WIDE;
+        share = deep / l->scale / GENERATOR_LONG;
+        l->model = share < 0.7f ? "generator.half" : share < 0.95f ? "generator.mid" : l->model;
+    }
+}
+
+static u32 model_of(const char *part, float scale) {
     static const char marks[] = "\0l";
     char name[RS64_BOOK_NAME] = {0};
     size_t end = strlen(part);
@@ -259,7 +311,7 @@ static u32 model_of(const char *part) {
     if (end < sizeof(name)) {
         name[end] = marks[rs64_ships_on() - 1];
     }
-    return rs64_book_model(&book, rs64_book_find(&book, name), 1.0f);
+    return rs64_book_model(&book, rs64_book_find(&book, name), scale);
 }
 
 const char *rs64_ships_name(u32 model) {
@@ -280,7 +332,10 @@ int rs64_ship_words(const void *node, int hide, u32 *out) {
             continue;
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->object);
-        out[0] = model_of(l->part->model);
+        if (l->model == NULL) {
+            fit(l);
+        }
+        out[0] = model_of(l->model, l->scale);
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;

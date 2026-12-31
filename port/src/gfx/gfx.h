@@ -8,6 +8,7 @@
 #include <PR/os_vi.h>
 
 #include "static_model.h"
+#include "dome.h"
 
 typedef struct {
     float x, y, z, w;
@@ -80,6 +81,7 @@ typedef struct Rs64GfxDraw {
     u8 sunlit;
     u8 wet;
     u32 model;
+    u8 dome;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -119,6 +121,15 @@ typedef struct {
 } Rs64ViOutput;
 
 #define RS64_GFX_WATER_VIEWS 4
+#define RS64_GFX_DOMES 8
+
+enum { RS64_DOME_FRONT, RS64_DOME_BACK = 128, RS64_DOME_HALO = 255 };
+
+typedef struct {
+    float inverse[16];
+    float eye[3];
+    Rs64Dome dome;
+} Rs64GfxDomeView;
 
 typedef struct {
     float inverse[16];
@@ -169,6 +180,8 @@ typedef struct Rs64GfxFrame {
     u32 scene_end;
     Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
     u32 water_view_count;
+    Rs64GfxDomeView domes[RS64_GFX_DOMES];
+    u32 dome_count;
     Rs64GfxSun sun;
     u8 sky;
     float sky_time;

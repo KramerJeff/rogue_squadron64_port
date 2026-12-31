@@ -56,6 +56,9 @@ int rs64_gles_window_bind(void) {
     return 0;
 }
 
+void rs64_gles_warm_dome(void) {
+}
+
 int rs64_gles_warm_buildings(int sun) {
     gl_used();
     return 0;

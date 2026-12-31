@@ -220,6 +220,12 @@ void rs64_look_toggle(void) {
     rs64_settings_override(RS64_SET_LOOK, preset);
 }
 
+int rs64_look_remastered(void) {
+    int look = rs64_settings_get(RS64_SET_LOOK);
+
+    return look == RS64_LOOK_REMASTER || (look == RS64_LOOK_CUSTOM && !custom_is_empty());
+}
+
 void rs64_look_restore(void) {
     rs64_settings_override(RS64_SET_LOOK, rs64_settings_stored(RS64_SET_LOOK));
 }

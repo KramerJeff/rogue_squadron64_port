@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdint.h>
 
 #include "model_list.h"
@@ -572,6 +573,65 @@ TEST(a_whole_model_casts_a_shadow) {
     if (frame.cast_count == 2) {
         CHECK(frame.casts[0].model == 1 && frame.casts[1].model == 2 && frame.casts[0].texture_count == 0);
     }
+}
+
+static int dome_mesh;
+
+static void dome(float away, float up, int hide) {
+    static const short way[3] = {256, 0, 0};
+    u32 words[2];
+
+    rs64_domes_set(1);
+    rs64_domes_latch();
+    rs64_dome_show(&dome_mesh, 2.0f, up);
+    rs64_dome_hit(way, 0.5f, 0);
+    CHECK(rs64_dome_words(&dome_mesh, hide, words));
+    whole(words[0], away);
+}
+
+TEST(a_dome_takes_the_place_of_its_faces) {
+    const Rs64GfxDraw *d = &frame.draws[0];
+
+    dome(4.0f, 1.0f, 0);
+    d = &frame.draws[0];
+    CHECK(frame.draw_count == 1 && frame.dome_count == 1 && frame.model_count == 0 && frame.vertex_count > 1000);
+    CHECK(d->dome == 1 && d->vertex_count == frame.vertex_count && d->texture_count == 0 && !d->sunlit);
+    CHECK((d->othermode_l & FORCE_BL) && (d->othermode_l & Z_CMP) && !(d->othermode_l & Z_UPD));
+    CHECK(frame.domes[0].dome.clock == 2.0f && frame.domes[0].dome.hits == 1);
+    checkf(fabsf(frame.domes[0].eye[2] - 4.0f) < 0.02f && fabsf(frame.domes[0].eye[1]) < 0.02f, "the eye is at %f %f %f",
+           frame.domes[0].eye[0], frame.domes[0].eye[1], frame.domes[0].eye[2]);
+}
+
+TEST(a_dome_draws_its_far_side_first) {
+    int order[256] = {0};
+    int last = 0;
+    u32 i;
+
+    order[RS64_DOME_BACK] = 1;
+    order[RS64_DOME_FRONT] = 2;
+    dome(4.0f, 1.0f, 0);
+    for (i = 0; i < frame.vertex_count; i++) {
+        CHECK(order[frame.vertices[i].r] >= last);
+        last = order[frame.vertices[i].r];
+    }
+    CHECK(frame.vertices[0].r == RS64_DOME_HALO && last == 2);
+}
+
+TEST(a_dome_seen_from_inside_has_only_a_far_side) {
+    u32 i;
+
+    dome(0.2f, 1.0f, 0);
+    CHECK(frame.vertex_count > 0);
+    for (i = 0; i < frame.vertex_count; i++) {
+        CHECK(frame.vertices[i].r == RS64_DOME_BACK);
+    }
+}
+
+TEST(a_dome_that_is_hidden_or_down_draws_nothing) {
+    dome(4.0f, 1.0f, 1);
+    CHECK(frame.draw_count == 0 && frame.vertex_count == 0);
+    dome(4.0f, 0.0f, 0);
+    CHECK(frame.draw_count == 0 && frame.vertex_count == 0);
 }
 
 TEST(a_reset_frame_has_no_models) {

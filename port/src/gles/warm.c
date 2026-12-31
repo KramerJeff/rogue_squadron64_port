@@ -134,3 +134,17 @@ int rs64_gles_warm_buildings(int sun) {
     }
     return sun ? warmed + rs64_gles_sun_warm_models() : warmed;
 }
+
+void rs64_gles_warm_dome(void) {
+    static const u32 cycles[2] = {G_CYC_1CYCLE, G_CYC_2CYCLE};
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        Rs64GfxDraw d;
+
+        memset(&d, 0, sizeof(d));
+        d.othermode_h = cycles[i];
+        d.dome = 1;
+        rs64_gles_program(&d, 0, 0, RS64_SUNLIT_NONE);
+    }
+}

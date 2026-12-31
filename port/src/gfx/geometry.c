@@ -18,6 +18,11 @@
 #define TRIGEN_FLAT 0x200
 #define WORLD_UNIT 256.0f
 #define WHOLE_LEVEL 0
+#define DOME_SIDES 64
+#define DOME_RINGS 20
+#define DOME_LOWEST -0.35f
+#define DOME_HALO 1.07f
+#define DOME_ROOM 1.3f
 static const float whole_ambient[3] = {0.56f, 0.54f, 0.50f};
 static const float whole_sun[3] = {0.66f, 0.58f, 0.46f};
 #define PAINTED_AMBIENT 0.64f
@@ -689,12 +694,129 @@ static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGro
     }
 }
 
+static void dome_corner(int side, int ring, float size, float out[3]) {
+    static float turn[DOME_SIDES][2];
+    static float tilt[DOME_RINGS + 1][2];
+    int i;
+
+    if (tilt[0][1] == 0.0f) {
+        for (i = 0; i < DOME_SIDES; i++) {
+            turn[i][0] = cosf((float)i * 6.2831853f / DOME_SIDES);
+            turn[i][1] = sinf((float)i * 6.2831853f / DOME_SIDES);
+        }
+        for (i = DOME_RINGS; i >= 0; i--) {
+            float at = (float)i * acosf(DOME_LOWEST) / DOME_RINGS;
+
+            tilt[i][0] = sinf(at);
+            tilt[i][1] = cosf(at);
+        }
+    }
+    side %= DOME_SIDES;
+    out[0] = tilt[ring][0] * turn[side][0] * size;
+    out[1] = tilt[ring][1] * size;
+    out[2] = tilt[ring][0] * turn[side][1] * size;
+}
+
+static int faces_eye(float p[3][3], const float *eye) {
+    float out = 0.0f;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        int j = (i + 1) % 3;
+        int k = (i + 2) % 3;
+        float normal = (p[1][j] - p[0][j]) * (p[2][k] - p[0][k]) - (p[1][k] - p[0][k]) * (p[2][j] - p[0][j]);
+
+        out += normal * (eye[i] - p[0][i]);
+    }
+    return out > 0.0f;
+}
+
+static u32 dome_faces(Rs64GfxFrame *f, const float *eye, float size, int front, u8 kind) {
+    static const u8 corners[2][3][2] = {{{0, 0}, {1, 0}, {1, 1}}, {{0, 0}, {1, 1}, {0, 1}}};
+    u32 count = 0;
+    int at;
+    int i;
+
+    for (at = 0; at < DOME_SIDES * DOME_RINGS * 2; at++) {
+        float p[3][3];
+        Rs64GfxVertex *v;
+
+        if (at < DOME_SIDES * 2 && (at & 1) == 0) {
+            continue;
+        }
+        for (i = 0; i < 3; i++) {
+            const u8 *c = corners[at & 1][i];
+
+            dome_corner(at / 2 % DOME_SIDES + c[0], at / 2 / DOME_SIDES + c[1], size, p[i]);
+        }
+        if (faces_eye(p, eye) != front) {
+            continue;
+        }
+        v = rs64_gfx_frame_add_vertices(f, 3);
+        memset(v, 0, 3 * sizeof(*v));
+        for (i = 0; i < 3; i++) {
+            transform(p[i][0] * WORLD_UNIT, -p[i][1] * WORLD_UNIT, p[i][2] * WORLD_UNIT, &v[i].x);
+            v[i].r = kind;
+        }
+        count += 3;
+    }
+    return count;
+}
+
+static void add_dome(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64Dome *dome) {
+    Rs64GfxDomeView *view = &f->domes[f->dome_count];
+    float here[4];
+    float away;
+    u32 first = f->vertex_count;
+    u32 count = 0;
+    Rs64GfxDraw *d;
+    int i;
+
+    if (dome == NULL || dome->up <= 0.0f || f->dome_count == RS64_GFX_DOMES) {
+        return;
+    }
+    transform(0.0f, 0.0f, 0.0f, here);
+    if (!invert(combined, view->inverse) || view->inverse[11] == 0.0f) {
+        return;
+    }
+    for (i = 0; i < 3; i++) {
+        view->eye[i] = view->inverse[8 + i] / view->inverse[11] / (i == 1 ? -WORLD_UNIT : WORLD_UNIT);
+    }
+    view->dome = *dome;
+    f->dome_count++;
+    away = row_length(view->eye);
+    if (away > DOME_ROOM) {
+        count = dome_faces(f, view->eye, DOME_HALO, 0, RS64_DOME_HALO);
+    }
+    count += dome_faces(f, view->eye, 1.0f, 0, RS64_DOME_BACK);
+    count += dome_faces(f, view->eye, 1.0f, 1, RS64_DOME_FRONT);
+    d = rs64_gfx_frame_add_draw(f);
+    *d = s->draw;
+    d->texture_count = 0;
+    d->sunlit = d->water = 0;
+    d->othermode_h &= ~(3u << G_MDSFT_CYCLETYPE);
+    d->othermode_l &= ~(0xFFFF0000u | ZMODE_DEC | Z_UPD | 3u);
+    d->othermode_l |= Z_CMP | FORCE_BL | ZMODE_XLU | GBL_c1(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA) |
+                      GBL_c2(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_1MA);
+    d->dome = (u8)f->dome_count;
+    d->first_vertex = first;
+    d->vertex_count = count;
+    s->draw_clean = 0;
+}
+
 static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
     const Rs64ModelShape *shape;
     u32 i;
 
     if (s->whole.model == 0 || s->whole.drawn) {
         return s->whole.model != 0;
+    }
+    if (s->whole.model & RS64_DOME_FLAG) {
+        s->whole.drawn = 1;
+        if (!s->whole.hide) {
+            add_dome(f, s, rs64_dome_view(s->whole.model));
+        }
+        return 1;
     }
     shape = rs64_model_lock(s->whole.model);
     if (shape == NULL) {

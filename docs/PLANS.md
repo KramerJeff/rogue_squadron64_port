@@ -15,7 +15,7 @@ Written 2026-12-23 from the plans and specs that this file replaces. Dates are t
 4. [Wider art for the title, menu and results backdrops](#wider-art-for-the-title-menu-and-results-backdrops)
 5. [Remaster look](#remaster-look)
 6. [One light for each level](#one-light-for-each-level)
-7. [Replacement ship models](#replacement-ship-models)
+7. [Replacement ship models](#replacement-ship-models), and [other assets to redraw](#other-assets-to-redraw)
 8. [Drawing models on the GPU](#drawing-models-on-the-gpu)
 9. [Enhancement ideas](#enhancement-ideas)
 10. [Simplify and speed-up plan: what is left](#simplify-and-speed-up-plan-what-is-left)
@@ -375,7 +375,7 @@ end-of-level swipe covers the display. It follows WIDESCREEN, not the LOOK page.
 - **Player sees:** laser bolts, engine glows, explosions and flashes light up the picture around them, in their own
   colour. Night levels gain the most.
 - **Setting:** a GLOW row on the LOOK page: OFF, SOFT or STRONG. It changes during play. REMASTER uses SOFT.
-- **What stays as it was:** shield domes, searchlights, shockwaves, grey smoke, the HUD and menus.
+- **What stays as it was:** shield domes (they glow from their own shader since 2026-12-31), searchlights, shockwaves, grey smoke, the HUD and menus.
 - **How:** the glowing draws are drawn again into a small picture with the scene's solid shapes as a mask, blurred, and
   added before colour grading. The survey found no additive draws on six levels, so glowing things are found by picture
   name and combiner setting instead.
@@ -726,7 +726,8 @@ Each is a decision of its own, and easier once the light is in one place:
 ## Replacement ship models
 
 **Status: all nine player ships, the TIE fighter, the TIE bomber, the AT-AT, the AT-ST and the probe droid are modelled
-and in the game behind NEW SHIPS since 2026-12-29: see
+and in the game behind NEW SHIPS since 2026-12-29, the Imperial shuttle, the AT-PT, the Imperial gun and missile turrets and the shield generator
+since 2026-12-30: see
 [`port/architecture.md`](port/architecture.md), "New ships".** The
 Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 
@@ -754,6 +755,11 @@ props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a
 | AT-AT | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 25,140 |
 | AT-ST | a [studio-scale copy](https://modelermagic.com/studio-scale-at-st-by-code-3) of the Return of the Jedi model | 16,022 |
 | Probe droid | ILM's [Empire Strikes Back model](https://starshipmodeler.com/starwars/smith_sw2.cfm) | 19,342 |
+| Imperial shuttle | ILM's [Return of the Jedi model](https://www.theforce.net/swtc/Pix/books/taosw/lambda1.jpg) (photos and film stills); it fits the game's sizes, hinges and gun tips | 15,332, and 2,560 for the engine glow |
+| AT-PT | not in the films: the game's own model and paint | 12,073 |
+| Imperial gun turret and its wreck | the Death Star gun towers of [A New Hope](https://propstore.com/product/star-wars-a-new-hope-1977/lot-401-lorne-peterson-collection-lorne-peterson-autographed-death-star-gun-tower-model-miniature-with-attached-film-sticker) and [Return of the Jedi](https://propstore.com/product/star-wars-return-of-the-jedi-1983/lot-378-screen-matched-death-star-turbolaser-tower-model-miniature) (photos of the models), at the game's sizes; the wreck from the game's own | 4,278; wreck 1,128 |
+| Imperial missile turret | not in the films: the game's own model and paint, on the gun turret's tower | 2,620 |
+| Shield generator | the Echo Base generator of The Empire Strikes Back: [Veers' view of it](https://starwars.fandom.com/wiki/DSS-02_shield_generator) and [the wide shots](https://www.youtube.com/watch?v=I3nxTinOT5s); the slots on the rim are from the game's own picture | 6,714 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |
 
 - **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
@@ -774,6 +780,38 @@ props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a
   and changes only how they are lit and textured. Loading new models would need its own design: where the files
   live (a local pack, like textures), how a model replaces a HOB mesh without changing collision or game logic, and
   a setting that goes back to the N64 models.
+
+## Other assets to redraw
+
+**Status: a list to work through (owner asked for it, 2026-12-30). Nothing is designed.** Things drawn in many places that still
+use the original art, and the ones already redrawn. "Placed" is counted from the levels' `dat` files (levels 0-18 and 20), and includes what only appears during a
+mission. Triangles come from the models. How close the player gets was not measured.
+
+| # | What | Object | Levels | Placed | Original |
+|---|---|---|---|---|---|
+| 1 | Done 2026-12-30: Imperial gun turret and its wreck | `i_gtu_hi`, `i_gtu_hi_dst` | 12: 1, 4-9, 11, 13, 14, 17, 20 | 123 | 38 triangles, moves |
+| 2 | Done 2026-12-30: Imperial missile turret | `i_mtu_hi` | 9: 4-9, 11, 13, 14 | 50 | 44, moves |
+| 3 | Rubble of destroyed buildings; new buildings fall into it too | `bld_a_dst`, `bld_b_dst`, `bld_c_dst`, `fueltnk_dst` | 18: all but 2 and 17 | 739 can turn into it | 8 each, tank 20 |
+| 4 | Ground people: stormtrooper, civilian, Rebel pilot | `gt_strun`, `gt_stsht`, `gt_civrun`, `gt_rprun` | 13 | 415 | flat cards, 10-picture run |
+| 5 | Imperial bunker, the stretched copies NEW BUILDINGS leaves alone | `i_bun_hi` | 8: 1, 5, 6, 8, 9, 11, 13, 18 | 46 | 26 |
+| 6 | Searchlight tower | `i_ltsrc_hi` | 6: 5, 6, 9, 11, 13, 14 | 58 | 44 |
+| 7 | Lattice radio mast | `b_sc2_hi` | 7: 1, 6-9, 11, 18 | 74 | 16 |
+| 8 | Power-up | `r_pow` | 9: 3, 5, 6, 9-14 | 9 | 120 |
+| 9 | Done 2026-12-31: Shield dome | `shield`, `shield_h` | 5: 5, 9, 11, 13, 20 | 8 | 400, no picture |
+| 10 | Done 2026-12-30: Rebel shield generator (four half-round drums on a pipe) | `r_pgn_hi` | 5: 5, 9, 11, 18, 20 | 5 | 80 |
+| 11 | Mega turret | `megaturret` | 3: 1, 4, 17 | 21 | 90, moves |
+| 12 | Cargo container | `b_co2_hi`, `container2` | 3: 1, 5, 13 | 18 | 10 |
+| 13 | Radar dish | `b_lrsp` | 3: 6, 7, 20 | 12 | 108, moves |
+| 14 | Rebel transport and Imperial cargo truck, near twins | `reb_transport`, `cargo_v01` | 3: 1, 8, 20 | 11 | 76 each |
+| 15 | Rebel turret; Rebel combat vehicle | `r_tur_hi`; `r_combat` | 3: 3, 18, 20; 3: 1, 5, 20 | 9; 9 | 92; 95 |
+| 16 | Landing platform | `i_lnd_hi` | 3: 6, 9, 13 | 7 | 260 |
+| 17 | Heavy shuttle; Moff Seerdon's shuttle looks like a repaint | `v_hls_hi`; `mshuttle` | 3: 2, 3, 9; 14 | 6; 1 | 186 |
+| 18 | Tank droid | `tankdroid` | 2: 2, 11 | 34 | 108, moves |
+
+- **Only on one level, but many:** the Death Star trench blocks `i_mod5` and `i_mod6`, 497 on level 17, 12 triangles each.
+- **Effects,** by the levels they were seen in during scripted flights of 19 levels (all but 16): glow halo 19, smoke and flame puffs 16,
+  explosion frames 16, engine trails 16, sparks 14, shockwave ring 8. Most were matched by picture size, not by name. Open: the owner
+  keeps the smoke, broken pieces and lava drops of explosions; whether that covers the puffs is not settled.
 
 ## Drawing models on the GPU
 
