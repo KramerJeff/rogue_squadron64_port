@@ -3847,6 +3847,8 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     Gfx *g;
     struct SubtitleNode *n;
     u32 sunWords[RS64_SUN_WORDS];
+    u32 lampWords[RS64_LAMPS * RS64_LAMP_WORDS];
+    s32 lampCount;
     s32 sunWordCount;
     u32 skyTime;
     s32 i;
@@ -3928,6 +3930,12 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
                          gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, gLevelTerrain.shadowColor,
                          gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->rgb_intensity : NULL, gWorldLightColor, sunWords);
         putBuildingWords(RS64_LIGHT_MARK, sunWords, RS64_LIGHT_WORDS);
+        sunWordCount = 1;
+    }
+    lampCount = rs64_lamp_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), cam->mtx,
+                                lampWords);
+    if (lampCount != 0) {
+        putBuildingWords(RS64_LAMP_MARK, lampWords, lampCount * RS64_LAMP_WORDS);
         sunWordCount = 1;
     }
     if (sunWordCount != 0) {

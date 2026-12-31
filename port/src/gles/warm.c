@@ -134,3 +134,35 @@ int rs64_gles_warm_buildings(int sun) {
     }
     return sun ? warmed + rs64_gles_sun_warm_models() : warmed;
 }
+
+int rs64_gles_warm_lamps(int sun) {
+    static const u32 modes[2][2] = {{G_CYC_1CYCLE, 0}, {G_CYC_2CYCLE, FOG_SHADE}};
+    int count = (int)(sizeof(known) / sizeof(known[0]));
+    int kind = RS64_LAMPLIT + (sun ? RS64_SUNLIT_OBJECT : RS64_SUNLIT_NONE);
+    int warmed = 0;
+    Rs64GfxDraw d;
+    int i;
+
+    memset(&d, 0, sizeof(d));
+    for (i = 0; i < count; i++) {
+        if (known[i].sunlit & OBJECT) {
+            d.combine_hi = known[i].combine_hi;
+            d.combine_lo = known[i].combine_lo;
+            d.othermode_h = known[i].cycle;
+            d.othermode_l = known[i].othermode_l;
+            d.texture_count = known[i].textures;
+            rs64_gles_program(&d, 0, rs64_gles_msaa_on() && (d.othermode_l & 3) == G_AC_THRESHOLD, kind);
+            warmed++;
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        memset(&d, 0, sizeof(d));
+        d.othermode_h = modes[i][0];
+        d.othermode_l = modes[i][1];
+        rs64_gfx_solid_picture(&d);
+        d.model = 1;
+        rs64_gles_program(&d, 0, 0, kind);
+        warmed++;
+    }
+    return warmed;
+}

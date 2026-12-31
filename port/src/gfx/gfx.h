@@ -8,6 +8,7 @@
 #include <PR/os_vi.h>
 
 #include "static_model.h"
+#include "../lamps.h"
 #include "../level_light.h"
 
 typedef struct {
@@ -68,6 +69,7 @@ typedef struct Rs64GfxDraw {
     int screen_space;
     u8 st_in_texels;
     u8 terrain;
+    u8 film;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u8 wide;
@@ -79,6 +81,7 @@ typedef struct Rs64GfxDraw {
     u8 water, water_view;
     float water_mix;
     u8 sunlit;
+    u8 bright;
     u8 wet;
     u32 model;
     u32 first_vertex, vertex_count;
@@ -143,6 +146,7 @@ typedef struct {
     s32 fog_multiplier, fog_offset;
     u8 fogged;
     u8 picture;
+    u8 outward;
     Rs64ModelLighting lighting;
 } Rs64GfxModelView;
 
@@ -171,6 +175,8 @@ typedef struct Rs64GfxFrame {
     Rs64GfxWaterView water_views[RS64_GFX_WATER_VIEWS];
     u32 water_view_count;
     Rs64GfxSun sun;
+    Rs64Lamp lamps[RS64_LAMPS];
+    u32 lamp_count;
     u8 sky;
     float sky_time;
     Rs64GfxDraw *casts;
@@ -222,6 +228,7 @@ void rs64_gfx_model_light_word(Rs64GfxState *s, u32 at, u32 word);
 int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark);
 void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1);
 void rs64_gfx_light_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word);
+void rs64_gfx_lamp_word(Rs64GfxFrame *f, u32 at, u32 word);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);

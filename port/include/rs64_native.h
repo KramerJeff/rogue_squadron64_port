@@ -115,6 +115,9 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_SUN_MARK 0x00575500u
 #define RS64_SUN_WORDS 16
 #define RS64_SUN_FULL 1
+#define RS64_LAMP_MARK 0x00575700u
+#define RS64_LAMPS 16
+#define RS64_LAMP_WORDS 7
 #define RS64_CUTSCENE_FOV 49.330357f
 #define RS64_CUTSCENE_FULL_FOV 62.354587f
 static inline int rs64_cutscene_height(int full) {
@@ -159,6 +162,10 @@ void rs64_sun_latch(void);
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, unsigned int *out);
 void rs64_light_words(int scene, float (*camera)[3], const float *location, const float *base, const float *sun,
                       const float *level, unsigned int *out);
+void rs64_lamps_clear(void);
+void rs64_lamp_lit(const void *key, const float *grid_place, float grid_range, const float *rgb, const float *origin);
+void rs64_lamp_out(const void *key);
+int rs64_lamp_words(int scene, float (*camera)[3], unsigned int *out);
 int rs64_sun_hides_flat(int player, const float *pos);
 void rs64_mesh_cover(const void *mesh, const void *faces, const void *ctx);
 void rs64_mesh_uncover(const void *mesh);

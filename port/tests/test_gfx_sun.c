@@ -7,6 +7,7 @@
 
 #include "../src/gfx/gfx.h"
 #include "../src/gfx/ground.h"
+#include "../src/lamps.h"
 #include "../src/sun.h"
 
 #define RS64_TEST_OWN_MAIN
@@ -149,6 +150,34 @@ TEST(the_shadow_colours_reach_the_picture) {
     check(at(frame.sun.beam, 1, 0, 0.2f), "the light of the sun");
 }
 
+static Gfx *lamp_words(Gfx *p, int count) {
+    int i;
+
+    for (i = 0; i < count * RS64_LAMP_WORDS; i++) {
+        float value = (float)i;
+        u32 word;
+
+        memcpy(&word, &value, sizeof(word));
+        cmd(&p, RS64_LAMP_MARK + (u32)i, word);
+    }
+    return p;
+}
+
+TEST(the_lamps_reach_the_picture) {
+    Gfx *p;
+    Gfx *list = begin(&p, lens);
+
+    run(list, lamp_words(p, 2));
+    check(frame.lamp_count == 2, "two lamps");
+    check(at(frame.lamps[1].place, 7, 8, 9) && frame.lamps[1].range == 10 && at(frame.lamps[1].colour, 11, 12, 13), "in the order they were sent");
+    list = begin(&p, lens);
+    run(list, lamp_words(p, RS64_LAMPS));
+    check(frame.lamp_count == RS64_LAMPS, "as many as it takes");
+    list = begin(&p, lens);
+    run(list, p);
+    check(frame.lamp_count == 0, "the next picture starts without them");
+}
+
 TEST(off_keeps_nothing) {
     draw(RS64_SUN_OFF, 1, G_RM_ZB_OPA_SURF);
     check(!frame.sun.on && frame.cast_count == 0, "no sun and no casters");
@@ -179,6 +208,13 @@ TEST(only_marked_solid_draws_cast) {
     check(frame.cast_count == 0, "a see-through draw");
     draw(RS64_SUN_ALL, 1, G_RM_ZB_OPA_DECAL);
     check(frame.cast_count == 0, "a decal");
+}
+
+TEST(a_bolt_is_marked_as_bright) {
+    draw(RS64_SUN_ALL, RS64_SHINES, G_RM_ZB_OPA_SURF);
+    check(frame.draws[0].bright && frame.cast_count == 0, "bright and no caster");
+    draw(RS64_SUN_ALL, RS64_CASTS, G_RM_ZB_OPA_SURF);
+    check(!frame.draws[0].bright && frame.cast_count == 1, "an object is not");
 }
 
 TEST(a_camera_without_a_sun_places_draws_but_casts_nothing) {

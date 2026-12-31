@@ -13,6 +13,8 @@ typedef struct {
 
 enum { RS64_LIT_PLAIN, RS64_LIT_PAINTED, RS64_LIT_SHIP };
 
+extern int (*rs64_light_film)(float out[3]);
+
 int rs64_light_towards(const float *location, float out[3]);
 void rs64_light_words(int scene, float (*camera)[3], const float *location, const float *base, const float *sun,
                       const float *level, u32 *out);

@@ -24,6 +24,8 @@ void rs64_water_set(int mode, int shine);
 int rs64_water_tile_heights(const s8 *heights, s16 out[25]);
 u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
+void rs64t_point_light_run(int msg, f32 x, f32 seconds);
+void rs64_lamps_set(int on);
 const void *rs64t_swipe_node(void);
 int rs64t_draw_swipe(u32 *words, int max);
 const void *rs64t_water_heights(int tile, int shore);
@@ -229,6 +231,22 @@ TEST(point_light_colour_is_the_word_s_top_three_bytes) {
     f32 c[3];
     rs64t_point_light_colour(0x11223344u, c);
     check(c[0] == 0x11 && c[1] == 0x22 && c[2] == 0x33, "point light colour from the word's first three bytes");
+}
+
+TEST(a_moving_light_of_the_ground_is_a_lamp_until_it_goes_out) {
+    static float camera[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, 0}};
+    u32 words[RS64_LAMPS * RS64_LAMP_WORDS];
+    float place[4];
+
+    rs64_lamps_set(1);
+    rs64t_point_light_run(0x1000, 3.0f, 0);
+    rs64t_point_light_run(3, 0, 0.1f);
+    check(rs64_lamp_words(1, camera, words) == 1, "one lamp");
+    memcpy(place, words, sizeof(place));
+    check(place[0] == 3.0f && place[3] == 6.0f, "where the light is and as wide");
+    rs64t_point_light_run(2, 0, 0);
+    check(rs64_lamp_words(1, camera, words) == 0, "it goes out with the light");
+    rs64_lamps_set(0);
 }
 
 TEST(depth_image_is_the_depth_buffer_s_own_address) {

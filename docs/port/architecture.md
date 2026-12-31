@@ -568,6 +568,37 @@ horizon").
 
 ---
 
+### Lamp light
+
+LAMP LIGHT on the LOOK page (`look_lamps`) lets the game's lamps light ships and buildings; the game itself uses them for the ground only. `port/src/lamps.c` holds a copy of every
+lamp: `load_level_hmp` puts in the level's own, and `terrainPointLightNpcHandler` puts in, moves and takes out those of explosions and bolts. For the flight camera it picks
+the nearest 16 within 110 units and `setupCameraMatrices` sends them to the renderer. `lamp_light` in `gles/sun.c` adds them up for every pixel of an object, with the
+game's own fall-off, and the light goes on after the sun's shadow, so a lamp shows in the shade. The ground is left alone. Bolts (`_laser`, `engybeam`) are
+marked bright by the casts word and take none. With no lamp in reach the picture is the same as at OFF.
+
+### Hill shadows
+
+HILL SHADOWS on the LOOK page (`look_hills`) works with SUN SHADOWS at any setting. Hills are not drawn into the shadow maps, which reach only 16 units. Instead
+`rs64_land_shade` (`port/src/land.c`) walks once over the level's height grid, away from the sun, and notes four things for every quarter unit: how deep the ground is in
+shade, how high the shade reaches, how soft its edge is (softer further from the hill) and how far the ground faces the sun. `gles/hills.c` keeps them in one
+texture, made again when the level or its sun changes. `hill_shade` in `gles/sun.c` reads it once a pixel: the ground by depth, ships and buildings by their
+height. Where a hill hides the sun completely, the 24 reads of the shadow map are skipped. `strength` in
+`Rs64LandMap` says how much of the shade a level takes: all of it, or a quarter on Kile II.
+
+### Film trench
+
+FILM TRENCH on the LOOK page (`look_trench`) works on level 17 only. `port/src/trench.c` builds it once from the level's height grid: walls, floor and surface out of panels,
+about 600,000 triangles in 289 parts, always the same. No panel stands where a ship can fly, so what you hit does not change. It also draws one relief picture (4 units
+wide, 1024 texels) that holds how the sun lights fine detail on the floor, on walls along x and on walls along z, and makes panelled models for the blocks `i_mod5`,
+`i_mod6` and `i_bld2`.
+
+`gles/trench.c` draws the shell where the game's first ground triangle would be and leaves the game's ground out. Parts out of view are skipped. Small
+pieces stand out in full up to 16 units and sink into their panel by 32, where they are no longer drawn; `w` in that shader is 256 per unit. Parts past the game's
+far limit are drawn first with a depth range of their own, which is then cleared, or into a thin band of depth if the game has already drawn something nearer than
+its stars. No two visible faces may share a plane, and every inner corner has a post behind it: without them the walls blink (`test_trench`). The tiny wall lights have a picture of their own, so they dim with distance; sharing the shading's channel behind a cutoff made them blink (`test_gles_trench`). The shadows of the walls come from one
+4096 x 4096 depth map of the whole level, drawn once; ships and blocks still use the sun's own maps. The sun itself moves: `rs64_light_towards` asks
+`rs64_light_film` first, so ships and shadows follow it. The colour grade is `rs64_grade_film`.
+
 ## Presenting frames
 
 Source: `port/src/present.c`, `port/src/png.c`.
@@ -724,6 +755,9 @@ command line overrides a setting for that run and is not written back.
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
 | `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
+| `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
+| `look_hills` | `off`, `on` | Hills cast shadows from the sun; read at `custom` |
+| `look_trench` | `off`, `on` | The Trench Run built from panels and lit like the film; read at `custom` |
 | `look_hdr`, `look_fog` | `off`, `on` | Rows hidden in the panel; nothing reads them yet |
 | `bottom_logo` | `on`, `off` | |
 | `performance_page` | `on`, `off` | |

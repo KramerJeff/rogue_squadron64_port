@@ -10,7 +10,9 @@
 #include "grade.h"
 #include "model.h"
 #include "sky.h"
+#include "hills.h"
 #include "land.h"
+#include "trench.h"
 #include "sun.h"
 #include "water.h"
 #include "../gfx/hd_pack.h"
@@ -73,6 +75,9 @@ typedef struct {
     int sun;
     int sky;
     int land;
+    int lamps;
+    int hills;
+    int film;
     struct DrawState *states;
     u32 state_cap;
     u8 *staging;
@@ -150,6 +155,7 @@ static int sharp_textures_on;
 static int grading_on = 1;
 static int glow_strength;
 static int land_on;
+static int hills_on;
 static GLint ubo_align = 256;
 static GLuint samplers[SAMPLERS];
 static unsigned int sampler_generation;
@@ -169,6 +175,10 @@ void rs64_gles_set_grading(int on) {
 
 void rs64_gles_set_glow(int strength) {
     __atomic_store_n(&glow_strength, strength, __ATOMIC_RELAXED);
+}
+
+void rs64_gles_set_hills(int on) {
+    __atomic_store_n(&hills_on, on, __ATOMIC_RELAXED);
 }
 
 void rs64_gles_set_land(int on) {
@@ -936,15 +946,21 @@ static GLenum cull_state(const Rs64GfxDraw *d) {
 }
 
 static int light_kind(const DrawCache *c, const Rs64GfxDraw *d) {
-    int kind = c->sky ? rs64_gles_sky_kind(d) : RS64_SUNLIT_NONE;
+    int kind;
     int land;
+    int lamps;
 
+    if (c->film && d->film) {
+        return RS64_FILMED + (c->sun ? RS64_SUNLIT_OBJECT : RS64_SUNLIT_NONE);
+    }
+    kind = c->sky ? rs64_gles_sky_kind(d) : RS64_SUNLIT_NONE;
     if (kind != RS64_SUNLIT_NONE) {
         return kind;
     }
-    kind = c->sun || c->land ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE;
+    kind = c->sun || c->land || c->lamps ? rs64_gles_sunlit(d) : RS64_SUNLIT_NONE;
+    lamps = c->lamps && kind == RS64_SUNLIT_OBJECT ? RS64_LAMPLIT : 0;
     land = c->land && kind == RS64_SUNLIT_GROUND ? d->wet ? RS64_LAND_WET : RS64_LAND_DRY : RS64_LAND_NONE;
-    return (c->sun ? kind : RS64_SUNLIT_NONE) + land * RS64_SUNLIT_KINDS;
+    return (c->sun ? kind : RS64_SUNLIT_NONE) + land * RS64_SUNLIT_KINDS + lamps;
 }
 
 static u32 build_states(DrawCache *c, const Rs64GfxFrame *f, const Placement *picture, float fb_w, float view_w,
@@ -1103,6 +1119,25 @@ static void submit_model(const DrawCache *c, const DrawState *s, const Rs64GfxMo
                             (void *)(m->first_index * sizeof(u16)));
     rs64_perf_count(RS64_PERF_DRAWS, 1);
     rs64_perf_count(RS64_PERF_VERTICES, m->index_count);
+}
+
+static void draw_shell(const DrawCache *c, const DrawState *ground, int alone) {
+    DrawState s = *ground;
+
+    s.program = sh.program;
+    s.units = 0;
+    s.cull = 0;
+    s.blend = 0;
+    s.smooth = 0;
+    s.depth = 1;
+    s.depth_func = GL_LEQUAL;
+    s.depth_mask = 1;
+    s.offset = 0;
+    apply_state(c, &s);
+    rs64_gles_trench_draw(alone);
+    sh.clear_depth_one = 1;
+    sh.program = (GLuint)-1;
+    sh.vao = (GLuint)-1;
 }
 
 static void finish_frame(const DrawCache *c) {
@@ -1335,6 +1370,8 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     Placement pl;
     float view_w;
     float zoom;
+    int shell;
+    int wrote = 0;
     int wide;
     int marked = mode == RS64_PASS_TOP && f->scene_end != 0;
     const Rs64Grade *grade =
@@ -1349,12 +1386,18 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     setup(c);
     c->sky = mode == RS64_PASS_TOP && rs64_gles_sky_begin(f, out_h);
     c->land = mode == RS64_PASS_TOP && __atomic_load_n(&land_on, __ATOMIC_RELAXED) && f->sun.on && rs64_gles_land_begin();
-    c->sun = mode == RS64_PASS_TOP && f->sun.on == RS64_SUN_FULL && f->cast_count != 0 && rs64_gles_sun_begin();
+    c->hills = mode == RS64_PASS_TOP && __atomic_load_n(&hills_on, __ATOMIC_RELAXED) && f->sun.on == RS64_SUN_FULL &&
+               rs64_gles_hills_begin(f->sun.towards);
+    c->sun = mode == RS64_PASS_TOP && f->sun.on == RS64_SUN_FULL && (f->cast_count != 0 || c->hills) && rs64_gles_sun_begin();
+    c->lamps = mode == RS64_PASS_TOP && f->sun.on && f->lamp_count != 0;
+    c->film = mode == RS64_PASS_TOP && rs64_gles_trench_begin(f, max_aniso) && rs64_gles_trench_program(c->sun);
+    shell = c->film;
+    grade = grade != NULL && c->film ? rs64_grade_film() : grade;
     cast_bytes = c->sun ? f->cast_vertex_count * (u32)sizeof(Rs64GfxVertex) : 0;
     stride = ALIGNED(sizeof(DrawConstants), ubo_align);
     water = ALIGNED(vertex_bytes + cast_bytes, ubo_align);
     sun = water + f->water_view_count * WATER_STRIDE(ubo_align);
-    models = sun + (c->sun || c->sky || c->land ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
+    models = sun + (c->sun || c->sky || c->land || c->lamps || c->film ? ALIGNED(sizeof(Rs64SunConstants), ubo_align) : 0);
     base = models + f->model_count * MODEL_STRIDE(ubo_align);
     c->frame_number++;
     wide = mode == RS64_PASS_TOP ? __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED) : 0;
@@ -1399,15 +1442,22 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     if (c->sun) {
         memcpy(c->staging + vertex_bytes, f->cast_vertices, cast_bytes);
     }
-    if (c->sun || c->sky || c->land) {
+    if (c->sun || c->sky || c->land || c->lamps || c->film) {
         rs64_gles_sun_constants(&f->sun, (Rs64SunConstants *)(c->staging + sun));
         rs64_gles_land_constants((Rs64SunConstants *)(c->staging + sun));
+        rs64_gles_lamp_constants(f, (Rs64SunConstants *)(c->staging + sun));
+        if (c->hills) {
+            rs64_gles_hills_constants((Rs64SunConstants *)(c->staging + sun));
+        }
+        if (c->film) {
+            rs64_gles_trench_constants((Rs64SunConstants *)(c->staging + sun));
+        }
     }
     c->ring = (c->ring + 1) % RING;
     RS64_GL(glBindVertexArray)(c->vao[c->ring]);
     RS64_GL(glBindBuffer)(GL_ARRAY_BUFFER, c->vbo[c->ring]);
     RS64_GL(glBufferData)(GL_ARRAY_BUFFER, (GLsizeiptr)used, c->staging, GL_STREAM_DRAW);
-    if (c->sky || c->land) {
+    if (c->sky || c->land || c->lamps || c->film) {
         RS64_GL(glBindBufferRange)(GL_UNIFORM_BUFFER, RS64_GLES_SUN_BLOCK, c->vbo[c->ring], (GLintptr)sun,
                                    (GLsizeiptr)sizeof(Rs64SunConstants));
     }
@@ -1449,18 +1499,30 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
         if (d->model != 0) {
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
+            wrote |= s->depth_mask && !rs64_gfx_at_far_plane(d);
             submit_model(c, s, &f->models[d->model - 1]);
             continue;
         }
         if (d->vertex_count == 0) {
             continue;
         }
+        if (c->film && d->terrain) {
+            submit(c, pending, pending_first, pending_count);
+            pending = NULL;
+            if (shell) {
+                draw_shell(c, s, !wrote);
+                shell = 0;
+            }
+            continue;
+        }
         if (is_depth_fill(d)) {
             submit(c, pending, pending_first, pending_count);
             pending = NULL;
             depth_fill(f, d, &pl);
+            wrote = 0;
             continue;
         }
+        wrote |= s->depth_mask && !rs64_gfx_at_far_plane(d);
         if (pending != NULL && d->first_vertex == pending_first + pending_count &&
             memcmp(pending, s, sizeof(*s)) == 0) {
             pending_count += d->vertex_count;
@@ -1484,6 +1546,12 @@ static void draw_into(DrawCache *c, const Rs64GfxFrame *f, GLuint fbo, int out_w
     }
     if (c->land) {
         rs64_gles_land_unbind();
+    }
+    if (c->hills) {
+        rs64_gles_hills_unbind();
+    }
+    if (c->film) {
+        rs64_gles_trench_unbind();
     }
     if (mode == RS64_PASS_TARGET) {
         drop_depth();

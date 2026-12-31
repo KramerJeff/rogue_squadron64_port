@@ -163,19 +163,34 @@ TEST(painted_shadows_and_lights_do_not_cast) {
     look(RS64_SUN_ALL, 1, down);
     for (i = 0; i < sizeof(never) / sizeof(never[0]); i++) {
         rs64_sun_submit(&object, 0, never[i]);
-        checkf(!casts(&object), "%s casts", never[i]);
+        checkf(casts(&object) != RS64_CASTS, "%s casts", never[i]);
     }
     {
         static int bolts[200];
         for (i = 0; i < 200; i++) {
             rs64_sun_submit(&bolts[i], 0, "red_laser");
         }
-        check(!casts(&bolts[0]) && !casts(&bolts[199]), "a sky full of bolts casts nothing");
+        check(casts(&bolts[0]) != RS64_CASTS && casts(&bolts[199]) != RS64_CASTS, "a sky full of bolts casts nothing");
     }
     rs64_sun_submit(&object, 0, "atat");
     check(casts(&object), "the memory used again for a walker casts");
     rs64_sun_submit(&object, 0, NULL);
     check(casts(&object), "an object without a name casts");
+}
+
+TEST(a_bolt_gives_light_and_takes_none) {
+    static int bolt, wake;
+    look(RS64_SUN_ALL, 1, down);
+    rs64_sun_submit(&bolt, 0, "red_laser");
+    rs64_sun_submit(&wake, 0, "wake");
+    check(casts(&bolt) == RS64_SHINES && casts(&wake) == RS64_NO_CAST, "a bolt is marked, a wake is not");
+    look(RS64_SUN_OFF, 1, down);
+    check(casts(&bolt) == RS64_NO_CAST, "nothing is marked with every effect off");
+    rs64_sun_camera_set(1);
+    look(RS64_SUN_OFF, 1, down);
+    check(casts(&bolt) == RS64_SHINES, "lamps alone need the mark too");
+    rs64_sun_camera_set(0);
+    look(RS64_SUN_OFF, 1, down);
 }
 
 TEST(the_list_ends_are_safe) {
