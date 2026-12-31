@@ -7,7 +7,6 @@
 #include "solid_picture.h"
 #include "static_model.h"
 #include "../sun.h"
-#include "../new_ships.h"
 #include "../water.h"
 
 #define MAX_SLOTS 32
@@ -18,10 +17,6 @@
 #define TRIGEN_FLAT 0x200
 #define WORLD_UNIT 256.0f
 #define WHOLE_LEVEL 0
-static const float whole_ambient[3] = {0.56f, 0.54f, 0.50f};
-static const float whole_sun[3] = {0.66f, 0.58f, 0.46f};
-#define PAINTED_AMBIENT 0.64f
-#define PAINTED_SUN 0.74f
 
 typedef struct {
     float x, y, z, w;
@@ -639,7 +634,9 @@ int rs64_gfx_model(Rs64GfxFrame *f, Rs64GfxState *s, u32 mark) {
 
 static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     Rs64ModelLighting *l = &s->lighting;
-    const float *ship = s->whole.ship_light;
+    float ambient[3];
+    float sun[3];
+    float most[3];
     u8 tint[4];
     int i;
     int j;
@@ -647,19 +644,16 @@ static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     memcpy(tint, &s->whole.tint, sizeof(tint));
     memset(l, 0, sizeof(*l));
     l->ambient_part = l->diffuse_part = 1.0f;
+    rs64_light_on(group->tinted ? RS64_LIT_SHIP : group->painted ? RS64_LIT_PAINTED : RS64_LIT_PLAIN, &s->whole.light, ambient, sun, most);
     for (i = 0; i < 3; i++) {
         const float *row = &modelview[i][0];
         float size = row_length(row);
-        float level = group->painted ? 1.0f : tint[i] / 255.0f;
-        int coloured = group->tinted && ship[0] > 0.0f;
+        float level = fminf(group->painted ? 1.0f : tint[i] / 255.0f, most[i]);
 
-        if (coloured) {
-            level = fminf(level, ship[6 + i]);
-        }
-        l->ambient[i] = (coloured ? ship[i] : group->tinted ? RS64_SHIP_AMBIENT : group->painted ? PAINTED_AMBIENT : whole_ambient[i]) * level;
-        l->light[0].colour[i] = (coloured ? ship[3 + i] : group->tinted ? RS64_SHIP_SUN : group->painted ? PAINTED_SUN : whole_sun[i]) * level;
+        l->ambient[i] = ambient[i] * level;
+        l->light[0].colour[i] = sun[i] * level;
         for (j = 0; j < 3 && size > 0.0f; j++) {
-            l->light[0].place[i] += row[j] * s->whole.light[j] / size;
+            l->light[0].place[i] += row[j] * s->whole.light.towards[j] / size;
         }
     }
 }
@@ -720,14 +714,20 @@ void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1) {
         s->covered = 0;
     } else if (w0 == RS64_WHOLE_TINT_MARK) {
         s->whole.tint = w1;
-    } else if (w0 - RS64_WHOLE_LIGHT_MARK < 3) {
-        memcpy(&s->whole.light[w0 - RS64_WHOLE_LIGHT_MARK], &w1, sizeof(w1));
     }
 }
 
-void rs64_gfx_ship_light_word(Rs64GfxState *s, u32 at, u32 word) {
-    if (at < RS64_SHIP_LIGHT_WORDS) {
-        memcpy(&s->whole.ship_light[at], &word, sizeof(word));
+void rs64_gfx_light_word(Rs64GfxFrame *f, Rs64GfxState *s, u32 at, u32 word) {
+    const Rs64LevelLight *l = &s->whole.light;
+    int i;
+
+    if (at >= RS64_LIGHT_WORDS) {
+        return;
+    }
+    memcpy((u8 *)&s->whole.light + at * sizeof(word), &word, sizeof(word));
+    for (i = 0; i < 3 && at == RS64_LIGHT_WORDS - 1 && rs64_light_known(l); i++) {
+        f->sun.shadow[i] = l->base[i] / 255.0f;
+        f->sun.beam[i] = l->sun[i] / 255.0f;
     }
 }
 

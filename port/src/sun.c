@@ -1,11 +1,11 @@
 #include "sun.h"
+#include "level_light.h"
 
 #include <math.h>
 #include <string.h>
 
 #define ENTRIES 0x200
 #define LEFT_OUT 256
-#define LOWEST_SUN 0.15f
 #define FLAT_REACH (RS64_SUN_REACH - 2.0f)
 
 static int wanted;
@@ -52,27 +52,6 @@ void rs64_sun_latch(void) {
     in_view = in_view && mode != RS64_SUN_OFF;
 }
 
-static int towards_sun(const float *light, float out[3]) {
-    float length = light == NULL ? 0.0f : sqrtf(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
-    int i;
-
-    if (!(length > 0.0f) || light[1] / length < LOWEST_SUN) {
-        return 0;
-    }
-    for (i = 0; i < 3; i++) {
-        out[i] = -light[i] / length;
-    }
-    return 1;
-}
-
-static void lifted_light(const float *light, float out[3]) {
-    float flat = light == NULL ? 0.0f : sqrtf(light[0] * light[0] + light[2] * light[2]);
-
-    out[0] = flat > 0.0f ? -light[0] / flat * 0.94f : 0.55f;
-    out[1] = flat > 0.0f ? -0.342f : -0.64f;
-    out[2] = flat > 0.0f ? -light[2] / flat * 0.94f : 0.54f;
-}
-
 int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) {
     float f[RS64_SUN_WORDS - 1];
     float middle[3];
@@ -87,15 +66,12 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     if (!scene) {
         return 1;
     }
-    lit = towards_sun(light, &f[12]);
+    lit = rs64_light_towards(light, &f[12]);
     if (!placed) {
         in_view = lit && mode != RS64_SUN_OFF;
     }
-    if (!lit) {
-        if (!sky && !camera_on) {
-            return 1;
-        }
-        lifted_light(light, &f[12]);
+    if (!lit && !sky && !camera_on) {
+        return 1;
     }
     for (i = 0; i < 3; i++) {
         middle[i] = camera[2][i] * RS64_SUN_AHEAD;
@@ -112,23 +88,6 @@ int rs64_sun_words(int scene, float (*camera)[3], const float *light, u32 *out) 
     memcpy(out, f, sizeof(f));
     out[RS64_SUN_WORDS - 1] = lit ? RS64_SUN_FULL : RS64_SUN_CAMERA_ONLY;
     return RS64_SUN_WORDS;
-}
-
-static u32 packed(const float *rgb) {
-    u32 word = 0xFF;
-    int i;
-
-    for (i = 0; i < 3; i++) {
-        float c = rgb[i] < 0.0f ? 0.0f : rgb[i] > 255.0f ? 255.0f : rgb[i];
-
-        word |= (u32)c << (24 - 8 * i);
-    }
-    return word;
-}
-
-void rs64_sun_shade(const float *shadow, const float *beam, u32 *out) {
-    out[0] = packed(shadow);
-    out[1] = packed(beam);
 }
 
 int rs64_sun_hides_flat(int player, const float *pos) {
