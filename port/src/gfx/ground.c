@@ -1,8 +1,22 @@
 #include "ground.h"
 
 #include <stddef.h>
+#include <string.h>
+
+#include "../hash.h"
+
+#define POINTS ((RS64_GROUND_SEGMENTS + 1) * (RS64_GROUND_SEGMENTS + 1))
+#define KEPT_SHAPES 2048u
 
 int (*rs64_gfx_ground)(float x, float z, float eye_x, float eye_z, Rs64GfxGround *out);
+
+typedef struct {
+    Rs64GfxGround ground;
+    float heights[POINTS];
+} KeptShape;
+
+static KeptShape kept[KEPT_SHAPES];
+static u32 shapes_made;
 
 static float slope(float before, float here, float after) {
     float a = here - before;
@@ -86,4 +100,19 @@ void rs64_gfx_ground_shape(const float around[7][7], float round, int segments, 
                                   : edge_height(around, round, side < 2 ? j : i, segments, edges[side], side);
         }
     }
+}
+
+const float *rs64_gfx_ground_heights(const Rs64GfxGround *g) {
+    KeptShape *k = &kept[rs64_hash_bytes(0, g, sizeof(*g)) & (KEPT_SHAPES - 1)];
+
+    if (memcmp(&k->ground, g, sizeof(*g)) != 0) {
+        shapes_made++;
+        k->ground = *g;
+        rs64_gfx_ground_shape(g->around, g->round, g->segments, g->edge, k->heights);
+    }
+    return k->heights;
+}
+
+u32 rs64_gfx_ground_shapes_made(void) {
+    return shapes_made;
 }

@@ -234,6 +234,8 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
 const Rs64GfxTile *rs64_gfx_tile(int tile);
 const u8 *rs64_gfx_tmem(void);
+u32 rs64_gfx_tmem_byte_writes(void);
+u32 rs64_gfx_tmem_tag_clears(void);
 const char *rs64_gfx_tmem_tag(u16 tmem_word);
 const Rs64GfxPicturePart *rs64_gfx_tmem_tag_part(u16 tmem_word, u16 *out_w);
 const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h);
