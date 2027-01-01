@@ -534,6 +534,9 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
     d->tile[unit] = tile >= 0 ? *rs64_gfx_tile(tile) : (Rs64GfxTile){0};
     d->picture_s[unit] = d->picture_t[unit] = 0.0f;
     d->picture_fit_s[unit] = d->picture_fit_t[unit] = 0.0f;
+    if (unit == 0) {
+        d->picture_side = 0.0f;
+    }
     if (d->texture[unit] < 0 || f->textures[d->texture[unit]].hd_key[0] == '\0') {
         return;
     }
@@ -546,6 +549,9 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
             return;
         }
         rs64_gfx_tmem_tag_info(d->tile[unit].tmem, &width, &height);
+        if (unit == 0 && !f->original_art) {
+            d->picture_side = (t->n64_width - part->width) / 2.0f;
+        }
         d->picture_fit_s[unit] = whole_tile(width);
         d->picture_fit_t[unit] = whole_tile(height);
     }

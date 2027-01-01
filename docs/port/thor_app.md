@@ -387,8 +387,9 @@ Performance pages, and PRESET for the row that profiles replaced. TEXTURE FILTER
 Smooth.
 
 The top row is the profile. Left and right switch it at once. N64 and Remaster are built in; changing a setting on them
-makes a copy, `Profile 1`, and leaves them as they are. X opens the profile menu: copy, rename, delete. There is room for
-six profiles of your own. Settings from an older build become `Profile 1`.
+makes a copy, `Profile 1`, and leaves them as they are. X opens the profile menu: copy, rename, delete. Rename
+brings up the on-screen keyboard: type a name and press Enter, or close the keyboard and pick letters with the pad. There is
+room for six profiles of your own. Settings from an older build become `Profile 1`.
 
 After each change the game moves on by about a tenth of a second without sound, so the picture beside the drawer shows
 the change.
@@ -400,7 +401,7 @@ the change.
 3. In flight, open the drawer and switch between N64 and Remaster a few times. The picture should follow, with no sound
    and no jump in the flight worth minding.
 4. On Remaster, change Glow. The drawer should say that Remaster stays as it is.
-5. Press X, rename your profile and delete a copy.
+5. Press X, rename your profile with the on-screen keyboard, then again with the pad, and delete a copy.
 6. Open the drawer from Options and from the pause menu (ENHANCEMENTS), and close it with B.
 7. Close the app and start it again: the profile should be the one you left.
 

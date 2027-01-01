@@ -342,3 +342,22 @@ TEST(the_wipe_lies_on_the_backdrop_tiles) {
     check_wipe_on_tiles("fill");
     rs64_widescreen_set_current(4.0f / 3.0f);
 }
+
+TEST(the_wipe_covers_the_side_art_that_shows) {
+    pack_open = 1;
+    wide_art_only = 0;
+    rs64_widescreen_set_current(4.0f / 3.0f);
+    check(rs64_wipe_side_columns(8) == 0, "4:3 has no sides");
+    rs64_widescreen_set_current(16.0f / 9.0f);
+    check(rs64_wipe_side_columns(8) == 2, "16:9 shows up to two columns on each side");
+    rs64_widescreen_set_current(2400.0f / 1080.0f);
+    check(rs64_wipe_side_columns(8) == 3, "20:9 shows three");
+    rs64_widescreen_set_current(32.0f / 9.0f);
+    check(rs64_wipe_side_columns(8) == 4, "never more than four");
+    rs64_widescreen_set_original_art(1);
+    check(rs64_wipe_side_columns(8) == 0, "original art has none");
+    rs64_widescreen_set_original_art(0);
+    pack_open = 0;
+    check(rs64_wipe_side_columns(8) == 0, "nor does the game without a pack");
+    rs64_widescreen_set_current(4.0f / 3.0f);
+}

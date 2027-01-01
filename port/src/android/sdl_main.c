@@ -15,6 +15,7 @@
 #include "perf_log.h"
 #include "run_log.h"
 #include "rs64_native.h"
+#include "text_entry.h"
 
 #ifdef RS64_PACING_LOG
 #include <android/log.h>
@@ -49,6 +50,7 @@ static int choose_cores(int tid, unsigned cores) {
 static void pump(void) {
     SDL_Event e;
 
+    rs64_text_entry_follow();
     if (!SDL_WaitEventTimeout(&e, 100)) {
         return;
     }
@@ -56,6 +58,7 @@ static void pump(void) {
         if (e.type == SDL_QUIT) {
             rs64_exit(0);
         }
+        rs64_text_entry_event(&e);
         rs64_present_app_event(e.type);
     } while (SDL_PollEvent(&e));
 }

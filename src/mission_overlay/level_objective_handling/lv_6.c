@@ -30,7 +30,7 @@ s32 lv6_checkComplexObjectives(f32 dt UNUSED) {
         if (getObjectiveBoolean(0x28) == 1) {
             activateObjectiveCompleteFlag(2);
         }
-        if (getObjectiveBoolean(0x7D) == 1) {
+        if (getObjectiveCount(0x5A) >= 3) {
             activateObjectiveCompleteFlag(3);
         }
         if ((getObjectiveCount(0x63) == 2) && (getObjectiveBoolean(0xB) == 0)) {

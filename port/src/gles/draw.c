@@ -845,8 +845,11 @@ static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w, GLint
         x0 = -pl->ox;
         x1 = fb_w + pl->ox;
     } else if (wide && whole && picture_triangles(d, 0)) {
-        x0 = (float)(0.5 / pl->px_scale);
-        x1 = fb_w + x0;
+        float half = (float)(0.5 / pl->px_scale);
+        float side = d->picture_side < pl->ox ? d->picture_side : pl->ox;
+
+        x0 = half - side;
+        x1 = fb_w + half + side;
     } else if (full) {
         x0 = 0;
         x1 = fb_w;

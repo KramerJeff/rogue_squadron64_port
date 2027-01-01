@@ -98,15 +98,22 @@ def picture_place(x, y, width, height, wide):
     return column, (y - height / 2) * 480 / (height * zoom) + HEIGHT / 2
 
 
-def line_columns(image, wide):
-    width, height, pixels = image
+def shown_part(wide, black_sides):
+    if wide and not black_sides:
+        return 1, WIPE_WIDTH - 1
     side = (WIPE_WIDTH - ORIGINAL) / 2
-    last = side + ORIGINAL - (0 if wide else 2)
+    return side, side + ORIGINAL
+
+
+def line_columns(image, wide, black_sides):
+    width, height, pixels = image
+    first, last = shown_part(wide, black_sides)
+    last -= 0 if wide else 2
     rows = range(height // 8, height * 7 // 8, max(height // 40, 1))
     step = LINE_STEP + 255 * 6 / height
     middle = []
     for x in range(width):
-        if side < picture_place(x, 0, width, height, wide)[0] < last:
+        if first < picture_place(x, 0, width, height, wide)[0] < last:
             reds = sorted(pixels[(y * width + x) * 4] for y in rows)
             middle.append((x, reds[len(reds) // 2]))
     return [x for (_, before), (x, red) in zip(middle, middle[1:]) if abs(red - before) > step]
@@ -124,12 +131,12 @@ def lit_sides(image, wide):
 
 def wipe_faults(image, wide, black_sides=False):
     width, height, pixels = image
-    side = (WIPE_WIDTH - ORIGINAL) / 2
+    first, last = shown_part(wide, black_sides)
     bad = blended = total = 0
     for y in range(height // 8, height * 7 // 8, max(height // 120, 1)):
         for x in range(0, width, max(width // 160, 1)):
             column, row = picture_place(x, y, width, height, wide)
-            if not side <= column < side + ORIGINAL:
+            if not first <= column < last:
                 continue
             red, green, blue = pixels[(y * width + x) * 4:(y * width + x) * 4 + 3]
             total += 1
@@ -141,7 +148,7 @@ def wipe_faults(image, wide, black_sides=False):
         faults.append("part")
     if blended < total * BLEND_SHARE:
         faults.append("band")
-    lines = line_columns(image, wide)
+    lines = line_columns(image, wide, black_sides)
     if lines:
         print(f"lines of the other picture at x {lines}")
         faults.append("line")
