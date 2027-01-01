@@ -40,6 +40,20 @@ TEST(a_dome_travels_from_the_game_to_the_picture) {
     }
 }
 
+TEST(a_viewer_can_run_the_clock_on_and_hide_the_domes) {
+    const Rs64Dome *d;
+
+    start();
+    rs64_domes_view(1, 2.5f);
+    rs64_dome_show(&one, 3.0f, 1.0f);
+    d = shown(&one, 0);
+    check(d != NULL && d->clock == 5.5f, "the clock runs on");
+    rs64_domes_view(0, 0.0f);
+    check(shown(&one, 0) == NULL, "the game's own dome is drawn");
+    rs64_domes_view(1, 0.0f);
+    check(shown(&one, 0) != NULL, "and the new one comes back");
+}
+
 TEST(two_domes_stay_apart) {
     const Rs64Dome *a;
     const Rs64Dome *b;

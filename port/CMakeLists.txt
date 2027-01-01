@@ -272,9 +272,9 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
-    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
+    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
         ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/debug/static_models.c)
-    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     target_link_libraries(test_game_mesh_cover PRIVATE rs64_buildings rs64_ships)
     target_link_libraries(test_game_wide_words PRIVATE rs64_buildings rs64_ships)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -531,6 +531,9 @@ add_test(NAME model_viewer_tool
 add_test(NAME model_viewer_in_game
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_in_game.py)
 set_tests_properties(model_viewer_in_game PROPERTIES LABELS boot SKIP_RETURN_CODE 77 TIMEOUT 60)
+add_test(NAME model_viewer_every_model
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_every_model.py)
+set_tests_properties(model_viewer_every_model PROPERTIES LABELS boot PROCESSORS 4 SKIP_RETURN_CODE 77 TIMEOUT 300)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool

@@ -22,6 +22,8 @@
 #define WIDEST_CORNER 1.3f
 #define WIDEST_MODEL 16.0f
 #define NO_WRECK 5
+#define MOST_ROOM 1e9f
+#define LEAST_WRECK 0.15f
 
 struct LevelItem {
     u16 type;
@@ -120,10 +122,10 @@ static const char *turret_name(int type, int dead) {
     }
 }
 
-static const char *wreck_name(const struct LevelItem *item) {
-    static const char *const names[] = {"bld_a_dst", "bld_b_dst", "bld_c_dst", "fueltnk_dst"};
+static const char *const wreck_names[] = {"bld_a_dst", "bld_b_dst", "bld_c_dst", "fueltnk_dst"};
 
-    return item->wreck >= 1 && item->wreck <= 4 ? names[item->wreck - 1] : RS64_P32(item->name);
+static const char *wreck_name(const struct LevelItem *item) {
+    return item->wreck >= 1 && item->wreck <= 4 ? wreck_names[item->wreck - 1] : RS64_P32(item->name);
 }
 
 static struct MeshInstance *new_mesh(const char *name) {
@@ -358,6 +360,85 @@ void rs64_far_props(void *view, const float *eye) {
         selectMeshLodAndSubmitForRender(view, copy->mesh, copy->frame, copy->size, 0.0f);
         __builtin_memcpy(copy->mesh->meshdef0[0].mtx, copy->root, sizeof(copy->root));
     }
+}
+
+static f32 room_around(const struct LevelItem *me) {
+    f32 least = MOST_ROOM;
+    int cell;
+    u16 node;
+
+    for (cell = 0; cell < gLevelDat.width * gLevelDat.depth; cell++) {
+        for (node = gLevelDat.cellHeads[cell]; node != NO_NODE; node = gDoublyLinkedNodePool12[node].next) {
+            const struct LevelItem *item = RS64_P32(gDoublyLinkedNodePool12[node].payload);
+            f32 dx;
+            f32 dz;
+
+            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || item == me || !stands_still(item)) {
+                continue;
+            }
+            dx = item->pos[0] - me->pos[0];
+            dz = item->pos[2] - me->pos[2];
+            least = dx * dx + dz * dz < least ? dx * dx + dz * dz : least;
+        }
+    }
+    return least;
+}
+
+static int is_wreck_name(const char *name) {
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        if (__builtin_strcmp(wreck_names[i], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int leaves_wreck(const struct LevelItem *item) {
+    const f32 *size = item->wreck_scale;
+
+    return item->type == DAT_TYPE_0_GENERIC_BUILDING && item->wreck >= 1 && item->wreck <= 4 &&
+           (size[0] == 0.0f || size[0] > LEAST_WRECK) && (size[1] == 0.0f || size[1] > LEAST_WRECK) &&
+           (size[2] == 0.0f || size[2] > LEAST_WRECK);
+}
+
+int rs64_far_props_place(const char *name, float place[4][3]) {
+    struct LevelItem *best = NULL;
+    int wreck = is_wreck_name(name);
+    f32 most = -1.0f;
+    int cell;
+    u16 node;
+
+    for (cell = 0; gLevelDat.cellHeads != NULL && cell < gLevelDat.width * gLevelDat.depth; cell++) {
+        for (node = gLevelDat.cellHeads[cell]; node != NO_NODE; node = gDoublyLinkedNodePool12[node].next) {
+            struct LevelItem *item = RS64_P32(gDoublyLinkedNodePool12[node].payload);
+            const char *model;
+            f32 room;
+
+            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || !stands_still(item) || is_dead(item) || !isDatItemConditionMet((u8 *)item)) {
+                continue;
+            }
+            model = !wreck ? model_name(item, 0) : leaves_wreck(item) ? wreck_name(item) : NULL;
+            if (model == NULL || __builtin_strcmp(model, name) != 0) {
+                continue;
+            }
+            room = room_around(item);
+            if (room > most) {
+                most = room;
+                best = item;
+            }
+        }
+    }
+    if (best == NULL) {
+        return 0;
+    }
+    if (wreck) {
+        best->health[gMissionDifficulty] = 0;
+    }
+    buildRotationMatrixY(place, best->rot[1]);
+    __builtin_memcpy(place[3], best->pos, sizeof(best->pos));
+    return 1;
 }
 
 int rs64_far_props_shown(void) {

@@ -4,12 +4,13 @@
 #include "common.h"
 #include "hob.h"
 
+#include "../src/gfx/rubble.h"
 #include "../src/gfx/static_model.h"
 #include "../src/new_buildings.h"
 
 #include "rs64_test.h"
 
-#define NAMES 65
+#define NAMES 69
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
@@ -20,6 +21,7 @@
 #define THYFERRA 60
 #define TANK 63
 #define PALACE 64
+#define RUBBLE 65
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 1
 #define VAPORATOR 9
@@ -37,7 +39,8 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
                                          "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi",
                                          "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05",
-                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi", "b_jab_hi"};
+                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi", "b_jab_hi",
+                                         "bld_a_dst", "bld_b_dst", "bld_c_dst", "fueltnk_dst"};
 
 static struct object_entry objects[NAMES + 1];
 static struct meshdef1_prelude preludes[NAMES + 1];
@@ -115,7 +118,7 @@ TEST(every_building_has_a_model) {
         u32 g;
 
         checkf(rs64_building_words(&meshes[i], 0, words), "%s has no model", names[i]);
-        s = rs64_model_lock(words[0]);
+        s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
         checkf(s != NULL, "%s is not a model", names[i]);
         if (s == NULL) {
             continue;
@@ -123,7 +126,8 @@ TEST(every_building_has_a_model) {
         for (g = 0; g < s->group_count; g++) {
             seen |= 1u << s->groups[g].level;
             checkf(i == BUNKER || i == TANK || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
-            checkf(((i == BUNKER || i == TANK) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(((i == BUNKER || i == TANK) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END && i < RUBBLE), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(s->groups[g].tinted == (i >= RUBBLE), "%s group %u tinted %d", names[i], (unsigned)g, s->groups[g].tinted);
             checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
         }
         checkf(seen == (i >= NIGHT && i < NIGHT_END ? 7u : 1u), "%s has levels %x", names[i], (unsigned)seen);
@@ -153,7 +157,7 @@ TEST(night_strips_stay_dim) {
         u32 k;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        s = rs64_model_lock(words[0]);
+        s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
         for (g = 0; s != NULL && g < s->group_count; g++) {
             for (k = 0; s->groups[g].picture == PLAIN_PICTURE && k < s->groups[g].index_count; k++) {
                 const Rs64ModelVertex *v = &s->vertices[s->indices[s->groups[g].first_index + k]];
@@ -252,11 +256,59 @@ TEST(mos_eisley_buildings_stand_on_the_footprints_of_the_originals) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        b = box_of(words[0]);
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
         for (k = 0; k < 3; k++) {
             float size = b.high[k] - b.low[k];
             float wanted = sizes[i][k];
             checkf(size > wanted - 0.05f && size < wanted + 1.95f, "%s is %f across axis %d, the original %f", names[i], size, k, wanted);
+        }
+    }
+}
+
+TEST(rubble_says_which_wreck_it_is_and_hands_over_the_field) {
+    const float flat[3] = {1.0f, 0.2f, 1.0f};
+    u32 words[RS64_BUILDING_WORDS];
+    float fit[3];
+    u32 i;
+
+    load();
+    turn(1);
+    for (i = RUBBLE; i < NAMES; i++) {
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        checkf((words[0] & RS64_RUBBLE_BITS) >> RS64_RUBBLE_SHIFT == i - RUBBLE + 1, "%s sends %x", names[i], (unsigned)words[0]);
+    }
+    CHECK(rs64_building_words(&meshes[0], 0, words));
+    check((words[0] & RS64_RUBBLE_BITS) == 0, "a house is no wreck");
+    i = rs64_rubble_fit(3, flat, fit);
+    check(i != 0 && strcmp(rs64_buildings_name(i), "bld_c_dst") == 0, "a flat wreck is cropped from the field");
+    {
+        const Rs64ModelShape *s = rs64_model_lock(i);
+        CHECK(s != NULL && s->groups[0].picture != s->groups[1].picture);
+        check(rs64_model_picture(s->groups[0].picture)->width == 1024 && rs64_model_picture(s->groups[1].picture)->width == 1024, "both pictures exist");
+        rs64_model_unlock();
+    }
+}
+
+TEST(rubble_covers_the_ground_of_the_originals_with_few_triangles) {
+    static const float sizes[NAMES - RUBBLE][3] = {{11.79f, 4.0f, 8.0f}, {4.0f, 2.81f, 4.0f}, {12.0f, 2.84f, 6.0f}, {6.91f, 2.0f, 6.91f}};
+    u32 words[RS64_BUILDING_WORDS];
+    int i;
+    int k;
+
+    load();
+    turn(1);
+    for (i = RUBBLE; i < NAMES; i++) {
+        const Rs64ModelShape *s;
+        Box b;
+
+        CHECK(rs64_building_words(&meshes[i], 0, words));
+        s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
+        CHECK(s != NULL && s->group_count == 1 && s->index_count / 3 < 900);
+        rs64_model_unlock();
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
+        for (k = 0; k < 3; k++) {
+            float share = (k == 1 ? -b.low[k] : b.high[k] - b.low[k]) / sizes[i - RUBBLE][k];
+            checkf(share > 0.88f && share < 1.15f, "%s is %f of the original across axis %d", names[i], share, k);
         }
     }
 }
@@ -274,7 +326,7 @@ TEST(each_mos_eisley_building_has_one_picture_of_its_own) {
         const Rs64ModelShape *s;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        s = rs64_model_lock(words[0]);
+        s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
         CHECK(s != NULL && s->group_count == 1);
         seen[i] = s != NULL ? s->groups[0].picture : 0;
         triangles += s != NULL ? s->groups[0].index_count / 3 : 0;
@@ -300,7 +352,7 @@ TEST(gerrard_buildings_fill_the_space_of_the_originals) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        b = box_of(words[0]);
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
         for (k = 0; k < 3; k++) {
             float size = b.high[k] - b.low[k];
             float wanted = sizes[i - GERRARD][k];
@@ -325,7 +377,7 @@ TEST(kile_buildings_fill_the_space_of_the_originals) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        b = box_of(words[0]);
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
         for (k = 0; k < 3; k++) {
             float size = b.high[k] - b.low[k];
             float wanted = sizes[i - KILE][k];
@@ -347,7 +399,7 @@ TEST(calamari_buildings_fill_the_space_of_the_originals) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        b = box_of(words[0]);
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
         for (k = 0; k < 3; k++) {
             float size = b.high[k] - b.low[k];
             float wanted = sizes[i - CALAMARI][k];
@@ -375,7 +427,7 @@ TEST(the_foot_of_the_shell_dome_is_darker) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[CALAMARI + 2], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     CHECK(s != NULL);
     if (s != NULL) {
         float foot = brightest(s, -0.1f, 0.1f);
@@ -392,7 +444,7 @@ TEST(the_space_under_the_spire_roof_is_dark) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[CALAMARI + 1], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     CHECK(s != NULL);
     if (s != NULL) {
         float fins = brightest(s, 11.85f, 11.95f);
@@ -411,7 +463,7 @@ TEST(the_porthole_tower_has_a_dark_side) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[CALAMARI + 4], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     for (i = 0; s != NULL && i < s->vertex_count; i++) {
         const Rs64ModelVertex *v = &s->vertices[i];
         if (v->nx < -0.95f || (v->nx > 0.75f && v->nx < 0.85f)) {
@@ -436,7 +488,7 @@ TEST(thyferra_buildings_fill_the_space_of_the_originals) {
         Box b;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        b = box_of(words[0]);
+        b = box_of(words[0] & ~RS64_RUBBLE_BITS);
         for (k = 0; k < 3; k++) {
             float size = b.high[k] - b.low[k];
             float wanted = sizes[i - THYFERRA][k];
@@ -455,7 +507,7 @@ TEST(the_palace_fills_the_space_of_the_original) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[PALACE], 0, words));
-    b = box_of(words[0]);
+    b = box_of(words[0] & ~RS64_RUBBLE_BITS);
     for (k = 0; k < 3; k++) {
         checkf(fabsf(b.low[k] - low[k]) < 0.5f && fabsf(b.high[k] - high[k]) < 0.5f, "axis %d goes from %f to %f, the original from %f to %f",
                k, b.low[k], b.high[k], low[k], high[k]);
@@ -472,7 +524,7 @@ TEST(the_palace_is_lighter_where_the_level_leaves_it_dark) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[PALACE], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     for (i = 0; s != NULL && i < s->vertex_count; i++) {
         const Rs64ModelVertex *v = &s->vertices[i];
         checkf(v->b < v->r, "corner %u is not warm: %d %d %d", (unsigned)i, v->r, v->g, v->b);
@@ -500,7 +552,7 @@ TEST(only_the_bacta_windows_glow_on_thyferra) {
         u32 g;
 
         CHECK(rs64_building_words(&meshes[i], 0, words));
-        s = rs64_model_lock(words[0]);
+        s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
         for (g = 0; s != NULL && g < s->group_count; g++) {
             glowing += s->groups[g].glows ? s->groups[g].index_count / 3 : 0;
         }
@@ -519,7 +571,7 @@ TEST(the_stone_hall_has_a_dark_side) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[THYFERRA + 1], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     for (i = 0; s != NULL && i < s->vertex_count; i++) {
         const Rs64ModelVertex *v = &s->vertices[i];
         if (fabsf(v->nx) > 0.95f) {
@@ -542,7 +594,7 @@ TEST(the_bunker_light_strips_glow) {
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[BUNKER], 0, words));
-    s = rs64_model_lock(words[0]);
+    s = rs64_model_lock(words[0] & ~RS64_RUBBLE_BITS);
     for (g = 0; s != NULL && g < s->group_count; g++) {
         for (k = 0; s->groups[g].glows && k < s->groups[g].index_count; k++) {
             const Rs64ModelVertex *v = &s->vertices[s->indices[s->groups[g].first_index + k]];

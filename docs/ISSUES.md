@@ -100,6 +100,7 @@ One more wrong picture is listed as a guess because the cause is only half known
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 | At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
 | `wide_flight_fill` failed once in a full `-j4` run, after 1.5 s, so `rs64` stopped long before mission frame 5. The failure text was lost. 12 repeats under load and 68 runs six at a time all passed. Not traced. | `port/tests/wide_bars.cmake` | test | 2026-12-25 |
+| `test_lifecycle` failed once in a full `-j4` run. The failure text was lost. 72 runs under load and 150 runs beside level and golden tests with 20 busy loops all passed. Not traced. The test compares wall time with fixed sleeps. | `port/tests/test_lifecycle.c` | test | 2027-01-01 |
 
 ### Game code not converted yet
 
@@ -442,7 +443,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | SKY at N64 and REAL on levels 0, 1, 2, 8 and 9, in flight, the pause menu and the opening | "Look" | 182 |
 | SUN SHADOWS at OFF, CRAFT and ALL, on levels 11, 12 and 18 | "Look" | 175, 176 |
 | TERRAIN at N64 and DETAIL, on levels 2, 4, 11 and 18, with frame times | "Look" | 183 |
-| NEW BUILDINGS at OFF and ON, over Mos Eisley and round Jabba's palace in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15 | "Look" | 185, 186, 187, 188, 192, 193, 194, 207 |
+| NEW BUILDINGS at OFF and ON, over Mos Eisley and round Jabba's palace in level 0, Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, and the rubble on levels 3, 7, 9, 14 and 15 with frame times | "Look" | 185, 186, 187, 188, 192, 193, 194, 207 |
 | LAMP LIGHT at OFF and ON, on levels 5 and 17, with frame times | "Look" | 200 |
 | HILL SHADOWS at OFF and ON, on levels 1, 7, 14 and 16, with frame times | "Look" | 201 |
 | FILM TRENCH at OFF and ON, on level 17, with frame times | "Look" | 202 |

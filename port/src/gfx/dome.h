@@ -22,6 +22,7 @@ typedef struct {
 
 void rs64_domes_set(int on);
 void rs64_domes_latch(void);
+void rs64_domes_view(int on, float later);
 int rs64_dome_words(const void *mesh, int hide, u32 *out);
 const Rs64Dome *rs64_dome_view(u32 word);
 
