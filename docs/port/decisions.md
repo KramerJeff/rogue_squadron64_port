@@ -1289,4 +1289,4 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **A name keeps the capitals that were typed; only its first letter is always a capital** - why: "TV" should stay "TV". The rename page now shows the name as it
   will be saved, not in capitals
 - **Only letters, digits and spaces are taken, 13 at most** - why: `settings.ini` and the drawer's font allow no more
-- Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Not yet seen on the Thor
+- Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Confirmed by the owner on the Thor (2027-01-01)
