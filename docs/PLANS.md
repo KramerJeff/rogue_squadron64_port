@@ -927,15 +927,9 @@ A5, B1, B2, B3, B4, B5, C1, C2, C3, C4, D1, D2, D3, D4, D5, E1, E2, E3, E4, E5. 
 One code base; each system gets its own small files behind `port/src/host_memory.h`. The Windows program plays in a
 window with sound, keyboard and gamepad (`port/building.md`, "Windows build").
 
-Left for Windows, in order:
+Players get `RogueSquadron64.exe` in a release ([`port/releasing.md`](port/releasing.md)).
 
-1. **Ship ANGLE:** choose where `libEGL.dll` and `libGLESv2.dll` come from, and add their licence. With VS Code's copy
-   (2026-12-25) the title matches the Linux reference with no bad pixels.
-2. **Automatic build** on every push, without tests that need the ROM.
-3. **Release zip**, tried on a PC without the build tools. It needs a default save folder, a way to pick the ROM, and no
-   console window.
-4. **Dragging or resizing the window** stops the picture until the mouse is let go, because Windows holds the thread that
-   owns the window.
+Left for Windows: an **automatic build** on every push, without tests that need the ROM.
 
 macOS comes after Windows. Apple Silicon does not reliably let a program use addresses below 4 GB, so the arena has to
 move up and 32-bit addresses need a base added wherever game code turns them into pointers. macOS also wants window work
@@ -948,8 +942,6 @@ app's design (2026-12-17).
 
 - **A licence.** The repository has no `LICENSE` file. The port design says the owner should pick one before others
   build the port; `port/` code follows it.
-- **Prebuilt APKs.** Whether they are published "is decided later". They hold no game data, so nothing rules it out.
-  An app-store release was a non-goal of milestone 5.
 - **An HD pack picker in the app.** Today a pack is copied into the app's save folder with `adb`
   (`texture_packs/*.zip`); "a picker is not in scope" (settings design, 2026-12-19).
 - **Switching HD TEXTURES without a restart.** A non-goal by owner choice (2026-12-19). The remaster toggle needs it

@@ -77,18 +77,22 @@ The Windows program is built on Linux or in WSL, with clang and the MinGW-w64 to
 
 ```sh
 sudo apt install gcc-mingw-w64-x86-64-posix
-tools/port/fetch_sdl2.sh
-cmake -S port -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/windows.toolchain.cmake \
-    "-DRS64_ANGLE_DIR=/path/to/angle"
+bash tools/port/fetch_sdl2.sh
+bash tools/port/fetch_angle.sh
+cmake -S port -B build/windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/windows.toolchain.cmake
 cmake --build build/windows
 ctest --test-dir build/windows
 ```
 
 SDL2 is built into `rs64.exe`. Without its source the program has no window, sound or gamepad.
 
-Drawing needs ANGLE's `libEGL.dll` and `libGLESv2.dll` next to `rs64.exe`; the build copies them from `RS64_ANGLE_DIR`.
-Any 64-bit copy will do for development, such as the one in VS Code's program folder. The repository does not ship them
-yet. Without them the program says why there is no window and runs headless.
+Drawing needs ANGLE's `libEGL.dll` and `libGLESv2.dll` next to the program; the build copies them from `RS64_ANGLE_DIR`.
+`fetch_angle.sh` downloads Electron 43.10.1, checks its sha256 and unpacks the DLLs and their licences into
+`build/angle/files/`. Electron 44 and later no longer have them as separate files. Without them `rs64.exe` says why there
+is no window and runs headless.
+
+The build also makes `RogueSquadron64.exe`, the program for players ([`releasing.md`](releasing.md)). It has no console
+window and none of the debug code.
 
 To play, start `rs64.exe` on Windows with `--rom` and `--save-dir`, as on Linux ([`running.md`](running.md)). From WSL,
 `ctest` starts the `.exe` files on Windows itself. How the Windows code is laid out is in
@@ -126,7 +130,7 @@ command-line `rs64` keeps `--mission` and `--fixed-step`, to time a level on the
 | `RS64_OPTIMIZE` | `ON` | Game code at `-O2`, port code at `-O3`. `OFF` builds both at `-O0`, for debugging |
 | `RS64_PACING_LOG` | `OFF` | Android only: a `librs64.so` that logs when each frame reaches the screen. Never ship it |
 | `RS64_SDL2_ANDROID_DIR` | `build/sdl2/SDL2-2.30.12` | The SDL2 source tree that `librs64.so` is built against |
-| `RS64_ANGLE_DIR` | empty | Windows only: the folder with ANGLE's two DLLs |
+| `RS64_ANGLE_DIR` | `build/angle/files` | Windows only: the folder with ANGLE's two DLLs |
 | `RS64_SDL2_DIR` | `build/sdl2/SDL2-2.30.12` | Windows only: the SDL2 source tree |
 | `RS64_GL_HEADERS` | `/usr/include` | Windows only: the folder with the Khronos `EGL`, `GLES2`, `GLES3` and `KHR` headers |
 | `RS64_N64RECOMP`, `RS64_N64RECOMP_INCLUDE` | `~/ppl-tools/N64Recomp-build/N64Recomp` | Where the difftests find N64Recomp |

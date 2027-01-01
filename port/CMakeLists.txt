@@ -403,6 +403,9 @@ function(rs64_add_io name with_sdl)
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
+    if(WIN32)
+        target_sources(${name} PRIVATE ${RS64_ROOT}/port/src/windows/drag.c)
+    endif()
     if(with_sdl)
         target_compile_definitions(${name} PRIVATE RS64_HAVE_SDL2)
         target_link_libraries(${name} PRIVATE SDL2::SDL2)
@@ -449,6 +452,8 @@ if(SDL2_FOUND)
     target_link_libraries(rs64 PRIVATE SDL2::SDL2)
 endif()
 if(WIN32)
+    target_link_libraries(rs64 PRIVATE comctl32)
+    include(cmake/windows_play.cmake)
     include(tests/windows.cmake)
     return()
 endif()
@@ -571,6 +576,9 @@ set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no RO
 add_test(NAME build_flags
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_build_flags.py ${CMAKE_BINARY_DIR} $<IF:$<BOOL:${RS64_OPTIMIZE}>,ON,OFF>)
 set_tests_properties(build_flags PROPERTIES SKIP_RETURN_CODE 77 LABELS unit)
+add_test(NAME release_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_release.py)
+set_tests_properties(release_tool PROPERTIES LABELS unit)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
 add_test(NAME performance_table_tool

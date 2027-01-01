@@ -38,6 +38,11 @@
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <SDL.h>
+#ifdef _WIN32
+#include <SDL_syswm.h>
+
+#include "windows/drag.h"
+#endif
 #endif
 
 #define SLOTS 2
@@ -1055,6 +1060,83 @@ static void finish(const Item *item, int result) {
     pthread_mutex_unlock(&lock);
 }
 
+static int work_one(void) {
+    Item item;
+    int released;
+
+    pthread_mutex_lock(&lock);
+    if (queue_count == 0) {
+        pthread_mutex_unlock(&lock);
+        return 0;
+    }
+    item = queue[queue_head];
+    queue_head = (queue_head + 1) % QUEUE;
+    queue_count--;
+    released = surface_released;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+
+    if (released) {
+        if (item.kind == ITEM_SHOW) {
+            tell(RS64_SHOW_LOST);
+        }
+        finish(&item, -1);
+    } else if (item.kind == ITEM_DRAW) {
+        long long draw_start;
+        follow_size();
+        warm_shaders();
+        draw_start = now_ns();
+        rs64_gles_draw_frame(&slots[item.slot]);
+        render_ns += now_ns() - draw_start;
+        if (item.ends_run) {
+            shown();
+            end_run();
+        }
+        finish(&item, 0);
+    } else if (item.kind == ITEM_SHOW) {
+        shown();
+    } else {
+        finish(&item, item.run->fn(item.run->arg));
+    }
+    return 1;
+}
+
+#if defined(RS64_HAVE_SDL2) && defined(_WIN32)
+static void draw_while_held(void) {
+    static int drawing;
+    int worked = 0;
+
+    if (drawing) {
+        return;
+    }
+    drawing = 1;
+    while (worked < QUEUE && work_one()) {
+        worked++;
+    }
+    if (worked == 0) {
+        pthread_mutex_lock(&lock);
+        worked = idle_kind(rs64_game_pause_requested() || rs64_game_paused()) != RS64_IDLE_SWAP;
+        pthread_mutex_unlock(&lock);
+        if (worked) {
+            panel_tick();
+        } else {
+            idle_frame();
+        }
+        bottom_follow_settings();
+    }
+    drawing = 0;
+}
+
+static void keep_drawing(SDL_Window *w) {
+    SDL_SysWMinfo info;
+
+    SDL_VERSION(&info.version);
+    if (w != NULL && (!SDL_GetWindowWMInfo(w, &info) || rs64_windows_draw_while_held(info.info.win.window, draw_while_held) != 0)) {
+        fprintf(stderr, "rs64: the picture will stop while the window is dragged\n");
+    }
+}
+#endif
+
 static void *present_main(void *unused) {
     int mode = open_context(requested_mode);
     const Rs64BottomSurfaceOps *ops;
@@ -1074,12 +1156,14 @@ static void *present_main(void *unused) {
 #ifdef RS64_HAVE_SDL2
     rs64_performance_gpu_name((const char *)glGetString(GL_RENDERER));
 #endif
+#if defined(RS64_HAVE_SDL2) && defined(_WIN32)
+    keep_drawing(window);
+    keep_drawing(bottom_window);
+#endif
     if (ops != NULL && ops->ready != NULL) {
         ops->ready();
     }
     for (;;) {
-        Item item;
-        int released;
         int idle = RS64_IDLE_POLL;
 #ifdef RS64_HAVE_SDL2
         int pausing = rs64_game_pause_requested() || rs64_game_paused();
@@ -1112,35 +1196,8 @@ static void *present_main(void *unused) {
             bottom_follow_settings();
             continue;
         }
-        item = queue[queue_head];
-        queue_head = (queue_head + 1) % QUEUE;
-        queue_count--;
-        released = surface_released;
-        pthread_cond_broadcast(&changed);
         pthread_mutex_unlock(&lock);
-
-        if (released) {
-            if (item.kind == ITEM_SHOW) {
-                tell(RS64_SHOW_LOST);
-            }
-            finish(&item, -1);
-        } else if (item.kind == ITEM_DRAW) {
-            long long draw_start;
-            follow_size();
-            warm_shaders();
-            draw_start = now_ns();
-            rs64_gles_draw_frame(&slots[item.slot]);
-            render_ns += now_ns() - draw_start;
-            if (item.ends_run) {
-                shown();
-                end_run();
-            }
-            finish(&item, 0);
-        } else if (item.kind == ITEM_SHOW) {
-            shown();
-        } else {
-            finish(&item, item.run->fn(item.run->arg));
-        }
+        work_one();
 #ifdef RS64_HAVE_SDL2
         window_events();
 #endif

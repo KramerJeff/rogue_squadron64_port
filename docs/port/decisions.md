@@ -1293,3 +1293,15 @@ A ruling marked "deferred" below was open when written; what is still open today
   will be saved, not in capitals
 - **Only letters, digits and spaces are taken, 13 at most** - why: `settings.ini` and the drawer's font allow no more
 - Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Confirmed by the owner on the Thor (2027-01-01)
+
+## GitHub releases (2027-01-01)
+
+- **Releases are made by a script on the owner's PC, not by GitHub** - why: the tests need the ROM, and the signing key stays at home - cost if wrong: a release
+  needs that PC
+- **The script uploads a draft; the owner publishes** - why: the last look is a person's
+- **The release app keeps the key the Thor's app has always had** - why: another key would delete the owner's save - cost if wrong: its password is in the
+  repository, so only the key file's secrecy protects it
+- **The version is in `port/version.txt`, and the everyday app has it too** - why: Android refuses an app with a lower number than the installed one
+- **ANGLE comes from Electron 43.10.1** - why: an official build with its licences, pinned by sha256. Later ones build ANGLE into the program
+- **Players get their own Windows program without a console or debug code** - why: `rs64.exe` has to keep printing for the tests
+- **On Windows the data is in `%APPDATA%`, not beside the program** - why: an update is then a new folder, and the save stays

@@ -30,7 +30,11 @@ int rs64_run_log_open(const char *dir) {
         close(fd);
         return -1;
     }
-    if (fd != 2) {
+    if (fileno(stderr) != 2 && fileno(stderr) != fd && dup2(fd, fileno(stderr)) < 0) {
+        close(fd);
+        return -1;
+    }
+    if (fd != 2 && fd != fileno(stderr)) {
         close(fd);
     }
     return 0;

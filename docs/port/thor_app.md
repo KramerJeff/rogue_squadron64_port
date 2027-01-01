@@ -127,11 +127,14 @@ powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1
 
 It builds `build/android` in WSL (configuring it the first time), strips `librs64.so` and `libSDL2.so` into
 `build/rs64_app/lib/arm64-v8a/`, compiles SDL's Java with ours, packs, aligns and signs, and prints
-`built ...\build\rs64_app\rs64.apk` (about 2.6 MB). `-SkipNative` reuses the last libraries. The signing key is
+`built ...\build\rs64_app\rs64.apk` (about 118 MB). `-SkipNative` reuses the last libraries. The signing key is
 `build/rs64_app/debug.keystore`, made on the first build: keep it. With a new key Android refuses to update the
 installed app until it is uninstalled, and uninstalling deletes the save and the ROM copy. If
 `build/local_icon/icon.png` exists (git-ignored), the build uses it as the launcher icon instead of the helmet icon
 and says so; an APK built with it is for the owner's Thor only and must not be shared.
+
+The version comes from `port/version.txt`. `-Release` builds `rs64-release.apk`, which is not debuggable; releases are
+made with [`releasing.md`](releasing.md).
 
 ### Install and first run (owner)
 

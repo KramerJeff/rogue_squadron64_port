@@ -171,10 +171,11 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 ### Windows tests (`port/tests/windows.cmake`)
 
 `ctest --test-dir build/windows` runs the `.exe` files on Windows. Unit tests: `test_windows_posix`,
-`test_windows_memory`, `test_overlay_state`, `test_host_clock`, `test_windows_input` (a virtual gamepad) and
+`test_windows_memory`, `test_windows_play` (picking and keeping the ROM), `test_windows_drag` (drawing while the
+window is held), `test_overlay_state`, `test_host_clock`, `test_windows_input` (a virtual gamepad) and
 `test_audio_sink_sdl`. Boot tests, which need the ROM: `windows_boot_title` and `windows_boot_mission` run headless;
 `windows_window_title` opens both windows with sound and takes their pictures, and is only added when ANGLE's DLLs are
-in the build folder. The other tests are not built for Windows.
+in the build folder, as is `windows_play_title`, which starts the players' program. The other tests are not built for Windows.
 
 ### Menu tests (label `menus`)
 

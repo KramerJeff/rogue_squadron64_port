@@ -38,6 +38,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | Run or write tests | [`testing.md`](testing.md) |
 | Understand how it works | [`architecture.md`](architecture.md) |
 | Build or install the Android app | [`thor_app.md`](thor_app.md) |
+| Put a new version on GitHub | [`releasing.md`](releasing.md) |
 | Merge new decomp work | [`decomp_merge.md`](decomp_merge.md) |
 
 ## Every file in this folder
@@ -51,6 +52,7 @@ What is broken or unconfirmed is in [`../ISSUES.md`](../ISSUES.md). What is plan
 | [`building.md`](building.md) | Requirements, setup, the native and Android builds, build options and flags, WSL notes |
 | [`running.md`](running.md) | Every `rs64` option, environment variable and milestone; windows, keys, saves, HD packs, the Thor over `adb` |
 | [`testing.md`](testing.md) | Test labels, which tests to run, the kinds of test, input scripts, golden images, the tools in `tools/port/` |
+| [`releasing.md`](releasing.md) | How to make a GitHub release for Android and Windows |
 | [`decomp_merge.md`](decomp_merge.md) | How to merge from the decomp, and what happens to its documentation |
 
 **Reference**

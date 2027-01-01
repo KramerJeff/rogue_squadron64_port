@@ -1,7 +1,7 @@
 # Star Wars: Rogue Squadron (N64): native port
 
 A native port of **Star Wars: Rogue Squadron** for the Nintendo 64 (USA, version 1.0) to the AYN Thor (Android,
-arm64, two screens) and desktop Linux. The game code is the C of the
+arm64, two screens), Windows and desktop Linux. The game code is the C of the
 [matching decompilation](https://github.com/KramerJeff/rogue_squadron64), compiled with clang; code in `port/`
 stands in for libultra and the N64 hardware, and draws with OpenGL ES 3.
 
@@ -11,6 +11,11 @@ changes come in with `git merge` (see [`docs/port/decomp_merge.md`](docs/port/de
 
 This repository contains no game code or assets from the ROM. You need your own legally obtained copy of the game;
 `rs64` reads its assets from the ROM at run time.
+
+## Download
+
+Android and Windows versions are on the [releases page](https://github.com/KramerJeff/rogue_squadron64_port/releases)
+once one is published. They hold no ROM: you pick your own the first time.
 
 ## Quick start
 

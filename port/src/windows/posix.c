@@ -20,6 +20,7 @@ __attribute__((constructor)) static void binary_files(void) {
     _fmode = _O_BINARY;
     _setmode(1, _O_BINARY);
     _setmode(2, _O_BINARY);
+    setvbuf(stderr, NULL, _IONBF, 0);
 }
 
 int rs64_windows_rename(const char *from, const char *to) {

@@ -1,0 +1,28 @@
+#include <winver.h>
+#include <winuser.h>
+
+1 ICON "@RS64_PLAY_ICON@"
+1 RT_MANIFEST "@RS64_ROOT@/port/src/windows/play.manifest"
+
+1 VERSIONINFO
+FILEVERSION @RS64_VERSION_COMMAS@,0
+PRODUCTVERSION @RS64_VERSION_COMMAS@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Rogue Squadron 64"
+            VALUE "FileVersion", "@RS64_VERSION@"
+            VALUE "OriginalFilename", "RogueSquadron64.exe"
+            VALUE "ProductName", "Rogue Squadron 64"
+            VALUE "ProductVersion", "@RS64_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
