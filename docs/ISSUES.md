@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (198 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (209 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -47,7 +47,7 @@ Known and not fixed. Line numbers drift; search by function name.
 | **Fixed in the pack `a_rogue_hd_tatooine_wide_sky.zip` (2026-12-23), waiting for the owner's look on the Thor. Older packs still show it.** With the HD pack on, the edges of the sky's tiles show as seams and steps. The owner saw it on Rendezvous on Barkhesh (level 1). Mission frame 120 of each level, looking up, shows it on levels 1 to 4, 6 to 12, 14 and 18; 13 and 15 are too dark or too hazy there to tell. Clean: 0 and 16 (the Tatooine sky) and the star skies of 5 and 17. With the pack off, levels 1, 6, 8, 11 and 14 have no seams (the others were not checked), so the pack's pictures cause it: neighbouring tiles do not match at their shared edges. Level 14 also has a stray dark bar in one tile. | the HD pack's sky pictures, not the code | game | 2026-12-23 |
 | Now and then, broad dark bars run across the whole picture on level 2 (2 of 14 equal runs, one of them of the build before this change; N64 draw distance, widescreen off, `port/tests/scripts/fire.txt`, mission frame 900, `--fixed-step`). The mission state is the same with and without them. Cause unknown. | level 2 | game | 2026-12-23 |
 | With no HD pack, and widescreen off or on a display that is 4:3 or narrower, the menu wipe shows a line of the old picture one or two pixels wide behind the moving band when it moves from right to left. With widescreen on a wider display, or with a pack, it is fixed (`port/boot_fixes.md`, "Lines in the menu wipe"); this case was left because nothing may change there. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
-| With a wide HD pack, the side art changes in one step during the menu wipe, when the first or last column changes: the wipe covers only the 4:3 picture. With MENU ART at ORIGINAL there is no side art, so no step. | the wipe after START on the title, main menu page change | game | 2026-12-22 |
+| CTest `model_viewer_in_game` fails now and then under load (about 1 run in 8 with five at once): in `test_it_stands_still_and_the_view_is_exact` the same view asked for twice differs in some pixels. It failed as often before the change that found it. Cause unknown. | `tools/port/model_viewer/test_in_game.py` | test | 2027-01-01 |
 | With widescreen on and no HD pack, the menu wipe's moving band shows 63 of each tile's 64 texels, so a step of up to half a texel can show at tile edges while it moves. It is not the old picture. | the same wipe | code | 2026-12-22 |
 | With anti-aliasing and widescreen on, the column at each edge of the 4:3 picture can keep some of the old picture until its tile changes, when the edge falls inside a pixel. Not at 1920x1080 or 2400x1080. | the same wipe, `scissor` in `port/src/gles/draw.c` | code | 2026-12-22 |
 | Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
@@ -408,6 +408,7 @@ Kept as a record, because other documents cite the numbers. One line each; the f
 | 178 | On the Thor's Adreno the static model shader compiles, and culling drops the same faces as on the CPU | Confirmed on the Thor 2026-12-24: `test_gles_model` passes (at most 3 pixels of 65,536 differ, by 1 step), and levels 0, 5 and 18 match with the N64, REMASTER, sun and glow looks |
 | 179 | A replacement building can be split by the original's materials, so the original's state and texture commands are enough to draw it | Overtaken 2026-12-24 (New buildings): the first ones needed pictures of their own, so each group names its picture and the renderer sets the state |
 | 197 | With RADAR at TOP the large objectives, and the N64-size radar, shields and weapon on the top screen, read well on the Thor (HUD placement) | Confirmed by the owner on the Thor (2026-12-30): "Looks great" |
+| 208 | The on-screen keyboard opens when a profile is renamed, leaves the name in view and its keys reach the drawer (Typing profile names) | Confirmed 2027-01-01: the owner renamed a profile with it on the Thor |
 
 ## Port: checks still to run
 

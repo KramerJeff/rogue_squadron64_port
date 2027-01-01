@@ -49,6 +49,17 @@ int rs64_wipe_direction(int picked) {
     return picked;
 }
 
+static int sides;
+
+int rs64_wipe_side_columns(int columns) {
+    (void)columns;
+    return sides;
+}
+
+void rs64_milestone(const char *name) {
+    (void)name;
+}
+
 static int guard_intact(const u8 *p, u32 size) {
     u32 i;
     for (i = 0; i < GUARD; i++) {
@@ -222,4 +233,95 @@ TEST(wipe_swaps_the_first_column) {
     check(h->mesh->mesh.vertex_counts[0] == ROWS * 3 * 4, "wipe_swaps_the_first_column: four vertices per quad");
     check(guard_intact(handle_mem, handle_size), "wipe_swaps_the_first_column: handle guard");
     check(guard_intact(mesh_mem, mesh_size), "wipe_swaps_the_first_column: mesh guard");
+}
+
+static const struct ScreenWipeQuad *quad_over(const struct ScreenWipeMeshBlob *b, float x, float *alpha, float *s) {
+    const struct ScreenWipeQuad *found = NULL;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        const struct ScreenWipeQuad *q = &b->quads[i];
+        float x0 = b->verts[i * 4].x;
+        float x1 = b->verts[i * 4 + 1].x;
+        float at = (x - x0) / (x1 - x0);
+
+        if (x0 < x1 && at > 0.0f && at < 1.0f) {
+            found = q;
+            *alpha = q->color0.a + (q->color1.a - q->color0.a) * at;
+            *s = q->texS0 + (q->texS1 - q->texS0) * at;
+        }
+    }
+    return found;
+}
+
+static void sweep(int direction, int side_columns) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    int wrong_order = 0;
+    int old_again = 0;
+    int wrong_part = 0;
+    int steps = 0;
+    int done = 0;
+    int c;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    arena_used = 0;
+    sides = side_columns;
+    h = allocScreenWipe();
+    next_rand = direction;
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    while (!done && steps < 1000) {
+        u16 shown[COLS];
+        float before = 255.0f;
+        int i;
+
+        for (c = 0; c < COLS; c++) {
+            shown[c] = oldImg.elemIds[c];
+        }
+        done = stepScreenWipe((struct ScreenWipe *)h, 1.0f / 60.0f) & 0xFF;
+        steps++;
+        for (i = 0; i < (COLS + 2 * side_columns) * 8; i++) {
+            float along = (i + 0.37f) / 8.0f - side_columns;
+            float column = direction == 0 ? along : COLS - along;
+            int tile = column < 0.0f ? 0 : column >= COLS ? COLS - 1 : (int)column;
+            float alpha = 0.0f;
+            float s = 0.0f;
+            const struct ScreenWipeQuad *q = quad_over(h->mesh, column - COLS / 2.0f, &alpha, &s);
+            float under = shown[tile] >= 0x40 ? 255.0f : 0.0f;
+            float over = q != NULL && q->material >> 16 >= 0x40 ? 255.0f : 0.0f;
+            float now = under + (over - under) * alpha / 255.0f;
+
+            wrong_order += now > before + 2.0f;
+            old_again += shown[tile] >= 0x40 && now < 253.0f;
+            before = now;
+            if (q != NULL && shown[tile] < 0x40) {
+                float off = s - (column - tile) * 4096.0f;
+
+                wrong_part += q->material >> 16 != (u32)0x40 + tile || off < -8.0f || off > 8.0f;
+            }
+        }
+    }
+    checkf(done && wrong_order == 0, "direction %d, %d side columns: %d spots show the new picture ahead of the band",
+           direction, side_columns, wrong_order);
+    checkf(old_again == 0, "direction %d, %d side columns: %d spots show the old picture again", direction, side_columns, old_again);
+    checkf(wrong_part == 0, "direction %d, %d side columns: %d spots show another part", direction, side_columns, wrong_part);
+    for (c = 0; c < COLS * ROWS; c++) {
+        checkf(oldImg.elemIds[c] == 0x40 + c, "direction %d, %d side columns: tile %d is the new one", direction, side_columns, c);
+    }
+    checkf(steps > 30 && steps < 40, "direction %d, %d side columns: %d steps, want about 35", direction, side_columns, steps);
+    sides = 0;
+}
+
+TEST(the_band_passes_over_the_side_art) {
+    int direction;
+    int side_columns;
+
+    for (direction = 0; direction < 2; direction++) {
+        for (side_columns = 0; side_columns <= 4; side_columns++) {
+            sweep(direction, side_columns);
+        }
+    }
 }

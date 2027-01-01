@@ -19,6 +19,8 @@ enum {
 
 enum { RS64_PANEL_LIST, RS64_PANEL_MENU, RS64_PANEL_RENAME, RS64_PANEL_DELETE };
 
+enum { RS64_PANEL_KEY_ERASE, RS64_PANEL_KEY_SAVE, RS64_PANEL_KEY_CANCEL };
+
 typedef struct {
     char label[24];
     char value[16];
@@ -47,6 +49,9 @@ void rs64_panel_request_open(void);
 int rs64_panel_open(void);
 int rs64_panel_swallowing(void);
 int rs64_panel_capturing(void);
+int rs64_panel_typing(void);
+void rs64_panel_type(const char *text);
+void rs64_panel_type_key(int key);
 int rs64_panel_page(void);
 const char *rs64_panel_page_name(int page);
 void rs64_panel_view(Rs64PanelView *out);

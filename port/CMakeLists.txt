@@ -238,6 +238,7 @@ if(NOT ANDROID AND NOT WIN32)
     set_target_properties(test_game_cutscene_debris test_game_cutscene_debris_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_options(test_game_cutscene_debris PRIVATE -pie)
     rs64_add_game_test(test_game_letter_wheel)
+    rs64_add_game_test(test_game_objective_ticks)
     rs64_add_game_test(test_game_controller_labels)
     target_compile_options(test_game_controller_labels_objects PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_controller_labels PRIVATE -fsanitize=address)
@@ -397,7 +398,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
-        ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
+        ${RS64_ROOT}/port/src/text_entry.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/window_text.c ${RS64_ROOT}/port/src/look_toggle.c ${RS64_ROOT}/port/src/quads.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/perf_log.c ${RS64_ROOT}/port/src/device_stats.c ${RS64_ROOT}/port/src/performance.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/profiles.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_rows.c ${RS64_ROOT}/port/src/drawer.c ${RS64_ROOT}/port/src/ui_font.c ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/page.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})

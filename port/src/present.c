@@ -24,6 +24,7 @@
 #include "present.h"
 #include "rs64_native.h"
 #include "settings.h"
+#include "text_entry.h"
 #include "sun.h"
 #include "trench.h"
 #include "lamps.h"
@@ -493,6 +494,7 @@ static void window_events(void) {
         return;
     }
     while (SDL_PollEvent(&e)) {
+        rs64_text_entry_event(&e);
         switch (rs64_present_event_goes_to(e.type, e.window.event, e.window.windowID, SDL_GetWindowID(window),
                                            bottom_window != NULL ? SDL_GetWindowID(bottom_window) : 0)) {
             case RS64_EVENT_QUIT:
@@ -509,6 +511,7 @@ static void window_events(void) {
                 break;
         }
     }
+    rs64_text_entry_follow();
 #endif
 }
 

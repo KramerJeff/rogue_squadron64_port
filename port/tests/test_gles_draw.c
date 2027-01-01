@@ -1785,6 +1785,8 @@ TEST(a_wide_draw_reaches_the_last_column) {
     }
 }
 
+static float picture_side;
+
 static void picture_quad(u8 area, int picture, float lines, int rectangle) {
     static u8 blue[4 * 4] = {0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255};
     Rs64GfxDraw *d;
@@ -1805,6 +1807,7 @@ static void picture_quad(u8 area, int picture, float lines, int rectangle) {
     d->texture_count = 1;
     d->texture[0] = 0;
     d->picture_fit_s[0] = d->picture_fit_t[0] = picture;
+    d->picture_side = picture_side;
     d->viewport_scale[0] = 640;
     d->viewport_trans[0] = 320;
     d->viewport_scale[1] = d->viewport_trans[1] = 85;
@@ -1834,6 +1837,14 @@ TEST(picture_triangles_stay_off_the_sides) {
     check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles with sides: the middle is drawn");
     check(near_rgb(zoom_pixel(4, 54), 0, 0, 0, 0), "picture triangles with sides: the left side is black");
     check(near_rgb(zoom_pixel(ZOOM_W - 5, 54), 0, 0, 0, 0), "picture triangles with sides: the right side is black");
+}
+
+TEST(picture_triangles_reach_over_their_own_sides) {
+    picture_side = 1000.0f;
+    picture_quad(0, 1, 170.0f, 0);
+    picture_side = 0.0f;
+    check(near_rgb(zoom_pixel(4, 54), 0, 0, 255, 0), "picture triangles with side art: the left side is drawn");
+    check(near_rgb(zoom_pixel(ZOOM_W - 5, 54), 0, 0, 255, 0), "picture triangles with side art: the right side is drawn");
 }
 
 TEST(picture_triangles_cover_the_columns_of_the_rectangles) {

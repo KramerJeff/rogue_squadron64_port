@@ -421,7 +421,7 @@ TEST(rename_with_the_pad) {
     tap(RS64_PAD_DPAD_DOWN, 0);
     tap(RS64_PAD_A, 0);
     see();
-    check(view.mode == RS64_PANEL_RENAME && strcmp(view.name, "PROFILE 1    ") == 0 && view.cursor == 0, "the name to edit");
+    check(view.mode == RS64_PANEL_RENAME && strcmp(view.name, "Profile 1    ") == 0 && view.cursor == 0, "the name to edit");
     tap(RS64_PAD_DPAD_DOWN, 0);
     check(see()->name[0] == 'Q', "down is the next letter");
     tap(RS64_PAD_DPAD_UP, 0);
@@ -442,6 +442,106 @@ TEST(rename_with_the_pad) {
     tap(RS64_PAD_DPAD_DOWN, 0);
     tap(RS64_PAD_B, 0);
     check(profile_is("Orofile 1") && rs64_panel_open(), "B leaves it as it was");
+}
+
+static void start_rename(void) {
+    start();
+    rs64_profile_copy();
+    open_panel();
+    tap(RS64_PAD_X, 0);
+    tap(RS64_PAD_DPAD_DOWN, 0);
+    check(!rs64_panel_typing(), "no typing in the profile menu");
+    tap(RS64_PAD_A, 0);
+    check(rs64_panel_typing(), "a rename takes typing");
+}
+
+TEST(typing_replaces_the_name) {
+    start_rename();
+    rs64_panel_type("M");
+    check(strcmp(see()->name, "M            ") == 0 && view.cursor == 1, "the first letter starts a new name");
+    rs64_panel_type("y TV-\xC3\xA9 2");
+    check(strcmp(see()->name, "My TV 2      ") == 0 && view.cursor == 7, "letters, digits and spaces go in");
+    rs64_panel_type_key(RS64_PANEL_KEY_ERASE);
+    check(strcmp(see()->name, "My TV        ") == 0 && view.cursor == 6, "Backspace takes the last one out");
+    rs64_panel_type_key(RS64_PANEL_KEY_SAVE);
+    check(profile_is("My TV") && see()->mode == RS64_PANEL_LIST, "Enter saves it with its capitals");
+    check(!rs64_panel_typing(), "and typing ends");
+    rs64_panel_type("x");
+    rs64_panel_type_key(RS64_PANEL_KEY_ERASE);
+    check(profile_is("My TV"), "typing outside a rename does nothing");
+}
+
+TEST(backspace_first_edits_the_end_of_the_name) {
+    start_rename();
+    rs64_panel_type_key(RS64_PANEL_KEY_ERASE);
+    rs64_panel_type("7");
+    rs64_panel_type_key(RS64_PANEL_KEY_SAVE);
+    check(profile_is("Profile 7"), "only the last letter changed");
+}
+
+TEST(typing_goes_in_at_the_cursor) {
+    start_rename();
+    tap(RS64_PAD_DPAD_RIGHT, 0);
+    rs64_panel_type("x");
+    check(strcmp(see()->name, "Pxrofile 1   ") == 0 && view.cursor == 2, "typed between two letters");
+    rs64_panel_type_key(RS64_PANEL_KEY_CANCEL);
+    check(profile_is("Profile 1") && see()->mode == RS64_PANEL_LIST && rs64_panel_open(), "Escape leaves the name");
+}
+
+TEST(a_full_name_takes_no_more_letters) {
+    start_rename();
+    rs64_panel_type("abcdefghijklmnop");
+    check(strcmp(see()->name, "abcdefghijklm") == 0 && view.cursor == 12, "thirteen letters fit");
+    rs64_panel_type_key(RS64_PANEL_KEY_ERASE);
+    check(strcmp(see()->name, "abcdefghijkl ") == 0 && view.cursor == 12, "Backspace takes the thirteenth out");
+    rs64_panel_type_key(RS64_PANEL_KEY_SAVE);
+    check(profile_is("Abcdefghijkl"), "a name starts with a capital");
+}
+
+TEST(an_empty_name_is_not_saved) {
+    int i;
+    start_rename();
+    for (i = 0; i < 20; i++) {
+        rs64_panel_type_key(RS64_PANEL_KEY_ERASE);
+    }
+    check(strcmp(see()->name, "             ") == 0 && view.cursor == 0, "all of it erased");
+    rs64_panel_type_key(RS64_PANEL_KEY_SAVE);
+    check(profile_is("Profile 1") && see()->mode == RS64_PANEL_LIST, "the old name stays");
+}
+
+TEST(typed_keys_are_not_buttons) {
+    start_rename();
+    feed(0, RS64_KEY_X);
+    feed(0, 0);
+    feed(0, RS64_KEY_C);
+    feed(0, 0);
+    feed(0, RS64_KEY_A | RS64_KEY_S);
+    feed(0, 0);
+    check(see()->mode == RS64_PANEL_RENAME, "X, C, A and S are only letters here");
+    tap(0, RS64_KEY_RIGHT);
+    check(see()->cursor == 1, "the arrows still move");
+    rs64_panel_type_key(RS64_PANEL_KEY_SAVE);
+    feed(0, RS64_KEY_ENTER);
+    check(see()->mode == RS64_PANEL_LIST, "the Enter that saved does not open the profile menu");
+    feed(0, 0);
+    tap(0, RS64_KEY_ENTER);
+    check(see()->mode == RS64_PANEL_MENU, "the next one does");
+}
+
+TEST(the_key_that_chose_rename_is_not_typed) {
+    start();
+    rs64_profile_copy();
+    open_panel();
+    tap(RS64_PAD_X, 0);
+    tap(RS64_PAD_DPAD_DOWN, 0);
+    feed(0, RS64_KEY_X);
+    rs64_panel_type("x");
+    feed(0, RS64_KEY_X);
+    rs64_panel_type("x");
+    check(strcmp(see()->name, "Profile 1    ") == 0, "the held X types nothing");
+    feed(0, 0);
+    rs64_panel_type("x");
+    check(see()->name[0] == 'x' && view.name[1] == ' ', "after it is let go X is a letter");
 }
 
 TEST(holding_down_runs_through_the_letters) {

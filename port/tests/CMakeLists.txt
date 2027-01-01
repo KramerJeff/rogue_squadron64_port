@@ -190,8 +190,9 @@ rs64_add_test(test_present ${PRESENT} ${GFX} gfx/vi_place.c DEFS F3DEX_GBI LIBS 
 rs64_add_test(test_present_bottom ${PRESENT} ${GFX} gfx/vi_place.c DEFS F3DEX_GBI LIBS rs64_debug rs64_os GL)
 rs64_add_test(test_present_lifecycle perf.c fast_cores.c land.c land_look.c gfx/ground.c ${PRESENT} DEFS F3DEX_GBI)
 if(SDL2_FOUND)
-    rs64_add_test(test_present_window ${PRESENT} window_text.c drawer.c ui_font.c look_toggle.c quads.c panel.c panel_rows.c bottom/page.c ${GFX} gfx/vi_place.c
+    rs64_add_test(test_present_window ${PRESENT} text_entry.c window_text.c drawer.c ui_font.c look_toggle.c quads.c panel.c panel_rows.c bottom/page.c ${GFX} gfx/vi_place.c
         DEFS F3DEX_GBI RS64_HAVE_SDL2 LIBS rs64_ui_font rs64_gles rs64_os SDL2::SDL2)
+    rs64_add_test(test_text_entry text_entry.c DEFS RS64_HAVE_SDL2 LIBS SDL2::SDL2)
     rs64_add_test(test_audio_sink_sdl audio/sink.c audio/wav.c DEFS RS64_HAVE_SDL2 LIBS SDL2::SDL2
         PROPERTIES SKIP_RETURN_CODE 77)
 endif()

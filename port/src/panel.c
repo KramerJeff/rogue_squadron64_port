@@ -53,6 +53,8 @@ static int mode;
 static int choice;
 static char name[RS64_PROFILE_NAME_MAX + 1];
 static int cursor;
+static int untouched;
+static int key_let_go;
 static char message[112];
 static int capturing;
 static int capture_button;
@@ -315,22 +317,22 @@ static void start_rename(void) {
     rs64_profile_name(rs64_profile_current(), name);
     n = strlen(name);
     for (i = 0; i < RS64_PROFILE_NAME_MAX; i++) {
-        name[i] = i < n ? (char)toupper((unsigned char)name[i]) : ' ';
+        name[i] = i < n ? name[i] : ' ';
     }
     name[RS64_PROFILE_NAME_MAX] = '\0';
     cursor = 0;
+    untouched = 1;
+    key_let_go = 0;
     mode = RS64_PANEL_RENAME;
 }
 
+static int letters_start(void) {
+    return (int)strspn(name, " ");
+}
+
 static void finish_rename(void) {
-    int i;
-    int first = 1;
-    for (i = 0; i < RS64_PROFILE_NAME_MAX; i++) {
-        if (!first) {
-            name[i] = (char)tolower((unsigned char)name[i]);
-        }
-        first = first && name[i] == ' ';
-    }
+    int first = letters_start();
+    name[first] = (char)toupper((unsigned char)name[first]);
     if (rs64_profile_rename(name)) {
         changed = 1;
     }
@@ -391,18 +393,67 @@ static unsigned repeats(unsigned now, unsigned pressed) {
     return pressed;
 }
 
+static void put_letter(int letter) {
+    name[cursor] = letters[letter];
+    if (cursor > letters_start()) {
+        name[cursor] = (char)tolower((unsigned char)name[cursor]);
+    }
+}
+
+static void type_letter(char c) {
+    if (untouched) {
+        memset(name, ' ', RS64_PROFILE_NAME_MAX);
+        cursor = 0;
+        untouched = 0;
+    }
+    if (name[RS64_PROFILE_NAME_MAX - 1] != ' ') {
+        return;
+    }
+    memmove(name + cursor + 1, name + cursor, (size_t)(RS64_PROFILE_NAME_MAX - 1 - cursor));
+    name[cursor] = c;
+    if (cursor < RS64_PROFILE_NAME_MAX - 1) {
+        cursor++;
+    }
+}
+
+static void erase_letter(void) {
+    if (untouched) {
+        cursor = (int)strlen(name);
+        while (cursor > 0 && name[cursor - 1] == ' ') {
+            cursor--;
+        }
+        untouched = 0;
+    } else if (cursor == RS64_PROFILE_NAME_MAX - 1 && name[cursor] != ' ') {
+        cursor++;
+    }
+    if (cursor > 0) {
+        cursor--;
+        memmove(name + cursor, name + cursor + 1, (size_t)(RS64_PROFILE_NAME_MAX - 1 - cursor));
+        name[RS64_PROFILE_NAME_MAX - 1] = ' ';
+    }
+}
+
+static unsigned rename_actions(const RS64InputState *in) {
+    RS64InputState s = *in;
+    s.keys &= RS64_KEY_UP | RS64_KEY_DOWN | RS64_KEY_LEFT | RS64_KEY_RIGHT | RS64_KEY_F3;
+    return actions(&s);
+}
+
 static void rename_input(unsigned pressed) {
     int n = (int)sizeof(letters) - 1;
-    const char *at = strchr(letters, name[cursor]);
+    const char *at = strchr(letters, toupper((unsigned char)name[cursor]));
     int letter = at != NULL ? (int)(at - letters) : 0;
+    if (pressed & (ACT_UP | ACT_DOWN | ACT_LEFT | ACT_RIGHT)) {
+        untouched = 0;
+    }
     if (pressed & ACT_CLOSE) {
         mode = RS64_PANEL_LIST;
     } else if (pressed & ACT_ACCEPT) {
         finish_rename();
     } else if (pressed & ACT_UP) {
-        name[cursor] = letters[(letter + n - 1) % n];
+        put_letter((letter + n - 1) % n);
     } else if (pressed & ACT_DOWN) {
-        name[cursor] = letters[(letter + 1) % n];
+        put_letter((letter + 1) % n);
     } else if ((pressed & ACT_LEFT) && cursor > 0) {
         cursor--;
     } else if ((pressed & ACT_RIGHT) && cursor < RS64_PROFILE_NAME_MAX - 1) {
@@ -444,6 +495,11 @@ void rs64_panel_input(const RS64InputState *in) {
     now = actions(in);
     pressed = now & ~held;
     held = now;
+    if (mode == RS64_PANEL_RENAME) {
+        now = rename_actions(in);
+        pressed &= now;
+        key_let_go |= in->keys == 0;
+    }
     if (!is_open) {
         if (pressed & ACT_MENU) {
             after = open_panel();
@@ -486,6 +542,46 @@ int rs64_panel_open(void) {
 
 int rs64_panel_swallowing(void) {
     return __atomic_load_n(&swallow, __ATOMIC_SEQ_CST);
+}
+
+static int typing(void) {
+    return is_open && mode == RS64_PANEL_RENAME;
+}
+
+int rs64_panel_typing(void) {
+    int t;
+    pthread_mutex_lock(&lock);
+    t = typing();
+    pthread_mutex_unlock(&lock);
+    return t;
+}
+
+void rs64_panel_type(const char *text) {
+    pthread_mutex_lock(&lock);
+    for (; typing() && key_let_go && *text != '\0'; text++) {
+        if (*text == ' ' || ((unsigned char)*text < 0x80 && isalnum((unsigned char)*text))) {
+            type_letter(*text);
+        }
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_panel_type_key(int key) {
+    pthread_mutex_lock(&lock);
+    if (!typing() || !key_let_go) {
+        pthread_mutex_unlock(&lock);
+        return;
+    }
+    if (key == RS64_PANEL_KEY_ERASE) {
+        erase_letter();
+    } else {
+        if (key == RS64_PANEL_KEY_SAVE) {
+            finish_rename();
+        }
+        mode = RS64_PANEL_LIST;
+        held = ~0u;
+    }
+    pthread_mutex_unlock(&lock);
 }
 
 int rs64_panel_page(void) {
@@ -630,7 +726,7 @@ void rs64_panel_view(Rs64PanelView *out) {
     } else if (mode == RS64_PANEL_RENAME) {
         memcpy(out->name, name, sizeof(name));
         out->cursor = cursor;
-        snprintf(out->help, sizeof(out->help), "Up and down change the letter. Left and right move.");
+        snprintf(out->help, sizeof(out->help), "Type a name. Or use the pad: up and down change the letter, left and right move.");
     } else {
         menu_view(out);
     }

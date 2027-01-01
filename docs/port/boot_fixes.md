@@ -1056,3 +1056,24 @@ wrote to numbers. A search of `src/` for pointers read or written at a number fo
 | File | What | Why | Test |
 |---|---|---|---|
 | `src/main/shield_ripple_npcs.c` | `transformMeshVerticesForNpc` puts each corner's colour together with red in the lowest byte | the renderer reads the bytes as red, green, blue, opacity; the number in PC byte order gave them backwards, so the faint pale blue haze was solid cyan and green | `test_game_shield` (`shield_colours_are_stored_red_first`) |
+
+## Menu wipe over the side art (2027-01-01)
+
+With backdrop pictures wider than the N64's, the wipe moved over the 4:3 picture only, and each side changed in one
+step when the first or last column did. The owner saw the fixed wipe on the Thor the same day, and found a
+flicker of the old picture on the last side to change, which is fixed too: the band went on drawing that side after its
+tile had changed.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c`, `port/src/screen_area.c` | with wide art showing, the wipe starts and ends up to four columns outside the picture (`rs64_wipe_side_columns`). The columns outside belong to the first or last tile, which changes only once the band has passed all of its side. The wipe takes as long as before | the sides are drawn by the first and last tile's rectangles, so they can only change together with those tiles | `test_game_screen_wipe` (`the_band_passes_over_the_side_art`), `test_game_screen_area`, `backdrop_pack_wipe` (shots `entering` and `leaving`) |
+| `port/src/gfx/texture.c`, `port/src/gles/draw.c` | triangles that draw a pack picture may reach over that picture's own side art (`picture_side`) | the scissor cut them off at the 4:3 picture | `test_gles_draw` (`picture_triangles_reach_over_their_own_sides`) |
+
+## Objective ticks (2027-01-01)
+
+These are faults of the original game. Every level script was compared with its `level.dat`.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/mission_overlay/level_objective_handling/lv_6.c` | LOCATE AND DESTROY THE AT-AT FACTORY is ticked when count 0x5A reaches 3 | it was ticked by boolean 0x7D, which the factory building alone sets; the hangar and the barracks of the same site are needed for the win too | `test_game_objective_ticks` |
+| `src/mission_overlay/level_objective_handling/lv_f.c` | DESTROY THE WORLD DEVASTATORS is ticked when the third one is down | it was never ticked, also not while the last fighters kept the mission going | `test_game_objective_ticks` |

@@ -3612,23 +3612,51 @@ struct ScreenWipe {
 struct ScreenWipeState;
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
+static s32 rs64WipeSwapColumn(s32 column, s32 columns, s32 sides, u8 direction) {
+    s32 last = direction == 0 ? columns - 1 : 0;
+    s32 past = direction == 0 ? column - last : last - column;
+
+    if (sides == 0 || past < 0) {
+        return column;
+    }
+    return past == sides ? last : -1;
+}
+
+static void rs64WipeMilestone(f32 progress, f32 step, s32 columns) {
+    if (progress < 1.5f && progress + step >= 1.5f) {
+        rs64_milestone("wipe_entering");
+    }
+    if (progress < 3.625f && progress + step >= 3.625f) {
+        rs64_milestone("wipe_moving");
+    }
+    if (progress < columns + 1.5f && progress + step >= columns + 1.5f) {
+        rs64_milestone("wipe_leaving");
+    }
+}
+
 s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
     s32 columns;
     u8 finished;
     s32 column;
+    s32 sides;
+    f32 step;
     u16 i;
     u16 t;
 
     columns = wipe->oldImage->uiElement->tileCols;
     finished = 0;
     updateScreenWipeMesh((struct ScreenWipeState *)wipe);
-    if (wipe->progress < 3.625f && wipe->progress + dt * 10.5f >= 3.625f) {
-        rs64_milestone("wipe_moving");
+    sides = rs64_wipe_side_columns(columns);
+    step = dt * 10.5f;
+    if (sides != 0) {
+        step *= (f32)(columns + 2 + 2 * sides) / (f32)(columns + 2);
+        step = step > 1.0f ? 1.0f : step;
     }
-    wipe->progress += dt * 10.5f;
+    rs64WipeMilestone(wipe->progress - sides, step, columns);
+    wipe->progress += step;
     switch (wipe->direction) {
     case 0:
-        column = (s32)wipe->progress - 2;
+        column = rs64WipeSwapColumn((s32)wipe->progress - 2 - sides, columns, sides, 0);
         if (column != wipe->lastColumn && column >= 0 && column < columns) {
             for (i = 0; i < wipe->oldImage->uiElement->tileRows; i++) {
                 t = wipe->oldImage->uiElement->tileTextureIds[i * columns + column];
@@ -3640,12 +3668,12 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
             }
             wipe->lastColumn = column;
         }
-        if (column >= wipe->oldImage->uiElement->tileCols) {
+        if ((s32)wipe->progress - 2 >= columns + 2 * sides) {
             finished = 1;
         }
         break;
     case 1:
-        { s32 m = columns + 1; column = m - (s32)wipe->progress; }
+        { s32 m = columns + 1; column = rs64WipeSwapColumn(m + sides - (s32)wipe->progress, columns, sides, 1); }
         if (column != wipe->lastColumn && column >= 0 && column < columns) {
             for (i = 0; i < wipe->oldImage->uiElement->tileRows; i++) {
                 t = wipe->oldImage->uiElement->tileTextureIds[i * columns + column];
@@ -3657,7 +3685,7 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
             }
             wipe->lastColumn = column;
         }
-        if (column < 0) {
+        if ((s32)wipe->progress - 2 >= columns + 2 * sides) {
             finished = 1;
         }
         break;
@@ -3698,6 +3726,38 @@ struct ScreenWipeMeshBlob *allocScreenWipeMesh(void) {
     return obj;
 }
 
+static void rs64WipeSides(struct ScreenWipeQuad *rec, struct ScreenWipeVec3 *v, s32 part, s32 column, s32 columns, s32 sides, u8 direction) {
+    s32 tile = column < 0 ? 0 : column >= columns ? columns - 1 : column;
+    s16 s = (column - tile) * 0x1000;
+    s32 from = column;
+    s32 to = column + 1;
+
+    rec->texS0 += s;
+    rec->texS1 += s;
+    rec->texS2 += s;
+    rec->texS3 += s;
+    if (part != 2) {
+        return;
+    }
+    if (direction == 0) {
+        if (column <= 0) {
+            from = column < -sides ? column : -sides;
+        } else if (column >= columns && column < columns + sides) {
+            from = columns - 1;
+        }
+        v[0].x = v[2].x = from - columns * 0.5f;
+        rec->texS0 = rec->texS3 = (from - tile) * 0x1000;
+    } else {
+        if (column >= columns - 1) {
+            to = column >= columns + sides ? column + 1 : columns + sides;
+        } else if (column < 0 && column >= -sides) {
+            to = 1;
+        }
+        v[1].x = v[3].x = to - columns * 0.5f;
+        rec->texS1 = rec->texS2 = (to - tile) * 0x1000;
+    }
+}
+
 void updateScreenWipeMesh(struct ScreenWipeState *state) {
     struct ScreenWipeHandle *obj = (struct ScreenWipeHandle *)state;
     u32 start;
@@ -3711,6 +3771,8 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
     u32 n;
     s32 vi;
     s32 mode;
+    s32 sides;
+    f32 progress;
 
     start = 0;
     rowY = 0.0f;
@@ -3721,6 +3783,8 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
     colX = rowY;
     src = ((struct TextureContext *)obj->newImage)->uiElement;
     mode = obj->direction;
+    sides = rs64_wipe_side_columns(grid->texture_count);
+    progress = obj->progress - sides;
     if (mode != 1) {
         if (mode < 2) {
             if (mode == 0) {
@@ -3728,9 +3792,9 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                 rowY = -(f32)h * 0.5f;
                 step = 1;
                 count = h * 3;
-                start = (s32)obj->progress;
+                start = (s32)obj->progress - sides;
                 start -= 1;
-                colX = ((-(f32)grid->texture_count * 0.5f) + obj->progress) - 1.0f;
+                colX = ((-(f32)grid->texture_count * 0.5f) + progress) - 1.0f;
             }
         }
     } else {
@@ -3738,9 +3802,9 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
         u16 w = grid->texture_count;
         rowY = -(f32)h * 0.5f;
         step = -1;
-        colX = ((f32)w * 0.5f) - obj->progress;
+        colX = ((f32)w * 0.5f) - progress;
         count = h * 3;
-        start = (s32)obj->progress;
+        start = (s32)obj->progress - sides;
         start = w - start;
     }
     vi = 0;
@@ -3753,6 +3817,7 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
         do {
             u32 idx = start;
             u32 q = n / 3;
+            s32 column;
             u16 w;
             s32 i;
             s32 k;
@@ -3765,7 +3830,10 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                 idx += step;
             }
             w = grid->texture_count;
-            if (idx >= w) {
+            column = idx;
+            if (sides != 0 && column < 0) {
+                idx = 0;
+            } else if (idx >= w) {
                 idx = w - 1;
             }
             idx += q * w;
@@ -3872,6 +3940,9 @@ void updateScreenWipeMesh(struct ScreenWipeState *state) {
                     break;
                 }
                 break;
+            }
+            if (sides != 0) {
+                rs64WipeSides(rec, &mesh->verts[vi], n % 3, column, w, sides, obj->direction);
             }
             if (n % 3 == 2) {
                 colX += 0.0f; // matching artifact: no effect, but the target has the add

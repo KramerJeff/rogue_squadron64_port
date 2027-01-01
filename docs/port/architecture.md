@@ -828,6 +828,7 @@ helper that gives a save folder also passes `--no-settings`.
 | File | Job |
 |---|---|
 | `port/src/panel.c` | Input and state: the page, the row, the profile menu, renaming, the preview |
+| `port/src/text_entry.c` | The keyboard while a profile is renamed |
 | `port/src/panel_rows.c` | One entry per setting: its page, label, values and help line |
 | `port/src/profiles.c` | The profiles (see [Saves and settings](#saves-and-settings)) |
 | `port/src/drawer.c` | Draws what `rs64_panel_view` returns, in 1280x720 units scaled to the window |
@@ -843,6 +844,10 @@ Its pages are Picture, Performance, Look, Controls and Second screen, with the p
 is open the game sees no input, and input stays swallowed after it closes until everything is released, so the closing
 press never reaches the game. How the drawer and the game's own pause menu interact is ruled in `decisions.md`
 ("Settings panel and the pause menu").
+
+**Typing a name.** `port/src/text_entry.c` starts SDL text input while a profile is being renamed, which brings up the
+on-screen keyboard on Android, and passes typed text, Backspace, Enter and Escape to `panel.c`. Until the rename ends, the
+keys that stand for pad buttons are only letters; the pad and the arrow keys still pick letters one by one.
 
 **Preview.** After a change the game runs for four frames, or half a second at most, with an empty pad and no sound or
 rumble, and stops again (`rs64_game_request_preview` in `lifecycle.c`). The picture beside the drawer then shows the
