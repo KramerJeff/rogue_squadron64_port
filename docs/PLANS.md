@@ -746,7 +746,7 @@ mission. Triangles come from the models. How close the player gets was not measu
 | 1 | Done 2026-12-30: Imperial gun turret and its wreck | `i_gtu_hi`, `i_gtu_hi_dst` | 12: 1, 4-9, 11, 13, 14, 17, 20 | 123 | 38 triangles, moves |
 | 2 | Done 2026-12-30: Imperial missile turret | `i_mtu_hi` | 9: 4-9, 11, 13, 14 | 50 | 44, moves |
 | 3 | Done 2027-01-01: rubble of destroyed buildings | `bld_a_dst`, `bld_b_dst`, `bld_c_dst`, `fueltnk_dst` | 18: all but 2 and 17 | 739 can turn into it | 8 each, tank 20 |
-| 4 | Ground people: stormtrooper, civilian, Rebel pilot | `gt_strun`, `gt_stsht`, `gt_civrun`, `gt_rprun` | 13 | 415 | flat cards, 10-picture run |
+| 4 | Mockup made 2027-01-01, not in the game (`tools/port/people`, see `docs/port/decisions.md`): ground people: stormtrooper, civilian, Rebel pilot | `gt_strun`, `gt_stsht`, `gt_civrun`, `gt_rprun` | 13 | 415 | flat cards, 10-picture run |
 | 5 | Imperial bunker, the stretched copies NEW BUILDINGS leaves alone | `i_bun_hi` | 8: 1, 5, 6, 8, 9, 11, 13, 18 | 46 | 26 |
 | 6 | Searchlight tower | `i_ltsrc_hi` | 6: 5, 6, 9, 11, 13, 14 | 58 | 44 |
 | 7 | Lattice radio mast | `b_sc2_hi` | 7: 1, 6-9, 11, 18 | 74 | 16 |

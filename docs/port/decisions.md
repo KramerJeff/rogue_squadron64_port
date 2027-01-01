@@ -1293,3 +1293,14 @@ A ruling marked "deferred" below was open when written; what is still open today
   will be saved, not in capitals
 - **Only letters, digits and spaces are taken, 13 at most** - why: `settings.ini` and the drawer's font allow no more
 - Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Confirmed by the owner on the Thor (2027-01-01)
+
+## Ground people (2027-01-01)
+
+A mockup in `tools/port/people`; nothing is in the game. `mock.py` (Blender) builds the people, `page.py` makes the before/after page and `check.py` checks them. The output is in
+`build/people/`, which git ignores: the page shows original art, so never publish it.
+
+- **Heads come from MakeHuman (CC0), not from our own sculpting** - why: the owner rejected the sculpted faces. Its parts are in `build/people/makehuman/`, and a fresh checkout needs them again
+- **Bodies and runs come from the Quaternius Universal Animation Library (CC0);** clothes, flight suit and armour are our own
+- **The helmet is measured from photos of its front, side and back** - why: from the front alone its eyes, jaw and back were wrong
+- **Six civilians and five Rebel pilots (owner, 2027-01-01):** they should not all look the same. No robed elder: "that's just a Jedi"
+- **The black Navy trooper (type 0x50) is left out** - why: no level places it
