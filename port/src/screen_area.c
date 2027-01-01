@@ -14,6 +14,7 @@
 #define LOGO_NO_GROUND 0.1f
 #define WIPE_COLUMN (5.0f / 14.0f)
 #define WIPE_ROW (1.0f / 7.0f)
+#define WIPE_MOST_SIDES 4
 
 enum {
     HANGAR = 0,
@@ -103,6 +104,18 @@ void rs64_fit_screen_wipe(float m[4][3]) {
     m[0][0] = WIPE_COLUMN;
     m[1][1] = WIPE_ROW;
     m[3][0] = m[3][1] = 0.0f;
+}
+
+int rs64_wipe_side_columns(int columns) {
+    float reach = (rs64_widescreen_wide_scale() - 1.0f) * (float)columns / 2.0f;
+    int sides;
+
+    if (!rs64_widescreen_wide_art() || !rs64_hd_pack_is_open() || reach <= 0.0f) {
+        return 0;
+    }
+    sides = (int)reach;
+    sides += (float)sides < reach;
+    return sides < WIPE_MOST_SIDES ? sides : WIPE_MOST_SIDES;
 }
 
 int rs64_boot_logos_showing(void) {

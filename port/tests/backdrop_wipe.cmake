@@ -4,8 +4,8 @@ set(ENV{EGL_PLATFORM} surfaceless)
 unset(ENV{DISPLAY})
 unset(ENV{WAYLAND_DISPLAY})
 
-function(shoot mode size width art direction)
-    string(REPLACE ":" "_" tag "${mode}_${width}_${art}_${direction}")
+function(shoot mode size width art direction moment)
+    string(REPLACE ":" "_" tag "${mode}_${width}_${art}_${direction}_${moment}")
     set(save "${WORK}/${NAME}_${tag}")
     set(sides open)
     if(art STREQUAL "original" OR width EQUAL 512)
@@ -20,7 +20,7 @@ function(shoot mode size width art direction)
     execute_process(
         COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --screen menu
             --input "${CMAKE_CURRENT_LIST_DIR}/scripts/to_account_select.txt"
-            --exit-at wipe_moving --render-size ${size} --timeout 120 --screenshot "${save}/shot.png"
+            --exit-at wipe_${moment} --render-size ${size} --timeout 120 --screenshot "${save}/shot.png"
         RESULT_VARIABLE result
         OUTPUT_VARIABLE out
         ERROR_VARIABLE err)
@@ -46,11 +46,15 @@ function(shoot mode size width art direction)
 endfunction()
 
 if(ORIGINAL)
-    shoot(16:9 854x480 800 original right_to_left)
-    shoot(fill 1200x540 800 original left_to_right)
-    shoot(16:9 854x480 512 wide right_to_left)
+    shoot(16:9 854x480 800 original right_to_left moving)
+    shoot(fill 1200x540 800 original left_to_right moving)
+    shoot(16:9 854x480 512 wide right_to_left moving)
 else()
-    shoot(off 640x480 800 wide right_to_left)
-    shoot(16:9 854x480 800 wide right_to_left)
-    shoot(16:9 854x480 800 wide left_to_right)
+    shoot(off 640x480 800 wide right_to_left moving)
+    shoot(16:9 854x480 800 wide right_to_left moving)
+    shoot(16:9 854x480 800 wide left_to_right moving)
+    shoot(16:9 854x480 800 wide right_to_left entering)
+    shoot(fill 1200x540 800 wide left_to_right entering)
+    shoot(16:9 854x480 800 wide left_to_right leaving)
+    shoot(fill 1200x540 800 wide right_to_left leaving)
 endif()

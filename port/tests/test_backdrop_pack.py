@@ -24,9 +24,10 @@ def wipe(width, height, wide, progress, direction, corner=False, gap=0.0, black_
                 continue
             place = (column - (bp.WIPE_WIDTH - bp.ORIGINAL) / 2) / COLUMN
             along = place if direction == 0 else COLUMNS - place
-            if progress - 2 < along < 0 and progress < 1:
-                column += (COLUMNS - 1) * COLUMN * (1 if direction == 0 else -1)
-            along = min(max(along, 0.0), COLUMNS - 0.001)
+            if not wide or black_sides:
+                if progress - 2 < along < 0 and progress < 1:
+                    column += (COLUMNS - 1) * COLUMN * (1 if direction == 0 else -1)
+                along = min(max(along, 0.0), COLUMNS - 0.001)
             new = min(max(progress - along, 0.0), 1.0)
             tile = math.floor(progress - 1)
             if tile - gap <= along < tile:
@@ -60,6 +61,17 @@ class WipeFaultsTest(unittest.TestCase):
             for direction in (0, 1):
                 with self.subTest(shape=shape, direction=direction):
                     self.assertIn("line", bp.wipe_faults(wipe(*shape, LAST, direction, gap=4 / COLUMN), shape[2]))
+
+    def test_a_side_that_changes_in_one_step_fails(self):
+        for direction in (0, 1):
+            with self.subTest(direction=direction):
+                width, height, pixels = wipe(213, 120, True, 1.5, direction)
+                pixels = bytearray(pixels)
+                for i in range(width * height):
+                    column = bp.picture_place(i % width, 0, width, height, True)[0]
+                    if not (bp.WIPE_WIDTH - bp.ORIGINAL) / 2 <= column < (bp.WIPE_WIDTH + bp.ORIGINAL) / 2:
+                        pixels[i * 4] = 0
+                self.assertEqual(bp.wipe_faults((width, height, bytes(pixels)), True), ["line"])
 
     def test_a_still_page_fails(self):
         for progress in (0.0, 9.0):

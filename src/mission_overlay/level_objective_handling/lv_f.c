@@ -63,6 +63,9 @@ s32 lvf_checkComplexObjectives(f32 dt) {
             requestMissionFailed();
             playObjectiveVoiceLine1(0x250U);
         }
+        if (getObjectiveCount(2) >= 3) {
+            activateObjectiveCompleteFlag(1);
+        }
         if ((getObjectiveCount(2) >= 3) && (countSum0AToC == 0x14)) {
             gLvFMissionEnded = 1;
             requestMissionComplete();

@@ -1281,3 +1281,12 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **The pack's crosshair is drawn at 81% strength (owner, 2026-12-31):** the owner wanted it darker, like the original - why: along the middle of its lines the N64
   picture averages 81% of the pack's. Only the crosshair; the lock marks have not been compared
 - **The bottom screen leaves out the last N64 row of a pack digit:** the upscaler smeared the next digit's top edge into it, which showed as a faint line
+
+## Typing profile names (2027-01-01)
+
+- **The first typed letter replaces the old name, and Backspace first edits its end** - why: most renames are new names, and the pad starts at the first letter
+  - cost if wrong: one more key press
+- **A name keeps the capitals that were typed; only its first letter is always a capital** - why: "TV" should stay "TV". The rename page now shows the name as it
+  will be saved, not in capitals
+- **Only letters, digits and spaces are taken, 13 at most** - why: `settings.ini` and the drawer's font allow no more
+- Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Not yet seen on the Thor

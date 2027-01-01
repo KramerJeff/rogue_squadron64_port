@@ -73,6 +73,7 @@ typedef struct Rs64GfxDraw {
     Rs64GfxTile tile[2];
     float picture_s[2], picture_t[2];
     float picture_fit_s[2], picture_fit_t[2];
+    float picture_side;
     int screen_space;
     u8 st_in_texels;
     u8 terrain;
