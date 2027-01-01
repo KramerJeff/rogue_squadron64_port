@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "model_list.h"
+#include "../src/gfx/rubble.h"
 #include "../src/sun.h"
 
 #define RS64_TEST_OWN_MAIN
@@ -364,6 +365,35 @@ TEST(a_whole_model_is_lit_from_the_level) {
            "light from %f %f %f", l->light[0].place[0], l->light[0].place[1], l->light[0].place[2]);
     CHECK(near(l->ambient[1], 0.54 * 0.4, 0.001) && near(l->ambient[2], 0.50 * 0.2, 0.001));
     CHECK(near(l->light[0].colour[1], 0.58 * 0.4, 0.001) && near(l->light[0].colour[0], 0.66, 0.001));
+}
+
+TEST(a_stretched_wreck_is_cropped_to_its_size) {
+    float place[4][4] = {{0.5f, 0, 0, 0}, {0, 0.05f, 0, 0}, {0, 0, 0.5f, 0}, {0, 0, -1280.0f, 1}};
+    u32 i;
+
+    rs64_rubble_pictures(1, 1);
+    begin();
+    matrix(&at, 3, place, G_MTX_LOAD);
+    cmd(&at, RS64_WHOLE_MARK, building | 3u << RS64_RUBBLE_SHIFT);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 6);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    mark(0);
+    triangle_list(&at, 12, &shape, 0, 3);
+    end();
+    CHECK(frame.errors == 0 && frame.unknown == 0);
+    checkf(frame.model_count == 3, "%u models", (unsigned)frame.model_count);
+    for (i = 0; i < 2 && frame.model_count == 3; i++) {
+        const float *m = frame.models[i].modelview;
+        check(strcmp(rs64_rubble_name(frame.models[i].model), "bld_c_dst") == 0, "the cropped one");
+        checkf(fabsf(m[0] / m[5] - 1.0f) < 0.06f && fabsf(m[10] / m[5] - 1.0f) < 0.06f, "scaled %f %f %f", m[0], m[5], m[10]);
+    }
+    checkf(frame.models[2].modelview[5] < 0.051f && frame.models[2].modelview[0] > 0.49f, "the next one keeps its own place");
+}
+
+TEST(a_wreck_of_the_usual_shape_keeps_its_model) {
+    whole(building | 3u << RS64_RUBBLE_SHIFT, 10.0f);
+    check(frame.model_count == 2 && frame.models[0].model == building, "its own model");
 }
 
 TEST(a_glowing_model_brings_its_own_light) {

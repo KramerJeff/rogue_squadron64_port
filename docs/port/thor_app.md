@@ -577,13 +577,13 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15), the four of Thyferra (level 14) and Jabba's palace (level 0) with new models; REMASTER uses ON.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15), the four of Thyferra (level 14), Jabba's palace (level 0) and the rubble of destroyed buildings (18 levels) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
 1. Fly over Mos Eisley and round Jabba's palace in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
-3. Shoot a building: the damage and wreck are still the original's. In level 10 let a turret aim at you: its dome and gun turn.
+3. Shoot buildings on levels 3, 7, 9, 14 and 15: the damage is still the original's, and the new rubble is left. Note AVG with much of it in view. In level 10 let a turret aim at you: its dome and gun turn.
 4. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
 FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the film's light; REMASTER uses ON. No other level changes.

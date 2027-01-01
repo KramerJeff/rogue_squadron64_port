@@ -4,6 +4,7 @@
 
 #include "gfx.h"
 #include "ground.h"
+#include "rubble.h"
 #include "solid_picture.h"
 #include "static_model.h"
 #include "../sun.h"
@@ -801,8 +802,32 @@ static void add_dome(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64Dome *dome) {
     s->draw_clean = 0;
 }
 
+static void crop_rubble(Rs64GfxState *s) {
+    float stretch[3];
+    float fit[3];
+    u32 model;
+    int i;
+    int k;
+
+    for (i = 0; i < 3; i++) {
+        stretch[i] = row_length(modelview[i]);
+    }
+    model = rs64_rubble_fit(s->whole.rubble, stretch, fit);
+    if (model == 0) {
+        return;
+    }
+    s->whole.model = model;
+    for (i = 0; i < 3; i++) {
+        for (k = 0; k < 4; k++) {
+            modelview[i][k] *= fit[i];
+        }
+    }
+    combined_dirty = 1;
+}
+
 static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
     const Rs64ModelShape *shape;
+    float before[4][4];
     u32 i;
 
     if (s->whole.model == 0 || s->whole.drawn) {
@@ -815,8 +840,12 @@ static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
         }
         return 1;
     }
+    memcpy(before, modelview, sizeof(before));
+    crop_rubble(s);
     shape = rs64_model_lock(s->whole.model);
     if (shape == NULL) {
+        memcpy(modelview, before, sizeof(before));
+        combined_dirty = 1;
         s->whole.model = 0;
         return 0;
     }
@@ -827,13 +856,16 @@ static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
         }
     }
     rs64_model_unlock();
+    memcpy(modelview, before, sizeof(before));
+    combined_dirty = 1;
     s->lighting.lit = 0;
     return 1;
 }
 
 void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1) {
     if (w0 == RS64_WHOLE_MARK) {
-        s->whole.model = w1 & ~RS64_WHOLE_HIDE;
+        s->whole.rubble = (w1 & RS64_DOME_FLAG) ? 0 : (u8)((w1 & RS64_RUBBLE_BITS) >> RS64_RUBBLE_SHIFT);
+        s->whole.model = w1 & ~(RS64_WHOLE_HIDE | (s->whole.rubble != 0 ? RS64_RUBBLE_BITS : 0));
         s->whole.hide = (w1 & RS64_WHOLE_HIDE) != 0;
         s->whole.drawn = 0;
         s->covered = 0;

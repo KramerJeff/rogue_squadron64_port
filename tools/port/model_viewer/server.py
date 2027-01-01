@@ -1,7 +1,9 @@
 import argparse
+import errno
 import json
 import re
 import signal
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -12,11 +14,25 @@ HERE = Path(__file__).resolve().parent
 OUT = game.ROOT / "build/model_viewer"
 PORT = 8137
 BIGGEST = 32 << 20
+LEVELS = {0: "Mos Eisley", 1: "Barkhesh", 2: "Nonnah", 3: "Corellia", 4: "Gerrard V", 5: "Jade Moon", 6: "Construction Yards", 7: "Kile II",
+          8: "Kessel Rescue", 9: "Kessel Prison", 10: "Taloraan", 11: "Fest", 12: "Chandrila", 13: "Sullust", 14: "Thyferra", 15: "Calamari",
+          16: "Beggar's Canyon", 17: "Trench Run", 18: "Hoth", 20: "AT-ST"}
 LOCAL = re.compile(r"^(https?://)?(localhost|127\.0\.0\.1)(:\d+)?$")
+WALKER_LEVEL = 20
 
 
 def models():
     return json.loads((HERE / "models.json").read_text())
+
+
+def levels_of(model):
+    flown = [level for level in LEVELS if level != WALKER_LEVEL]
+    return flown if model["object"] == "player" else model.get("levels", [model["level"]])
+
+
+def listed():
+    kept = [c for c in game.CHOICES if c["key"] != "hd_textures" or game.hd_pack()]
+    return {"models": [{**m, "levels": levels_of(m)} for m in models()], "levels": LEVELS, "settings": kept, "profiles": game.PROFILES}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,7 +67,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def frame(self):
         asked = self.body()
-        self.reply(200, self.server.games.frame(self.model(asked), asked["detail"], asked["look"]), "application/octet-stream")
+        model = self.model(asked)
+        level = asked.get("level", model["level"])
+        if level not in levels_of(model):
+            raise ValueError("not in that level")
+        picture = self.server.games.frame({**model, "level": level}, asked["detail"], asked["look"], asked.get("settings", {}))
+        self.reply(200, picture, "application/octet-stream")
 
     def new_mark(self):
         asked = self.body()
@@ -70,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
         if way == "GET" and self.path == "/":
             self.reply(200, (HERE / "page.html").read_bytes(), "text/html; charset=utf-8")
         elif way == "GET" and self.path == "/models":
-            self.reply_json({"models": models(), "marks": self.server.marks.all()})
+            self.reply_json({**listed(), "marks": self.server.marks.all()})
         elif way == "GET" and picture and (self.server.folder / self.path[1:]).is_file():
             self.reply(200, (self.server.folder / self.path[1:]).read_bytes(), "image/png")
         elif way == "POST" and self.path == "/frame":
@@ -113,15 +134,35 @@ def make(port, folder, games):
     return made
 
 
+def start(port, folder, games, opens):
+    try:
+        made = make(port, folder, games)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        made = None
+    opens(f"http://localhost:{made.server_port if made else port}")
+    return made
+
+
+def open_page(address):
+    subprocess.run(["cmd.exe", "/c", "start", "", address], cwd="/mnt/c", check=False, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
 def main():
     words = argparse.ArgumentParser()
     words.add_argument("--port", type=int, default=PORT)
-    port = words.parse_args().port
+    words.add_argument("--open", action="store_true")
+    asked = words.parse_args()
+    port = asked.port
     for needed in (game.ROOT / "build/native/rs64", game.ROOT / "rogue_squadron.z64"):
         if not needed.is_file():
             raise SystemExit(f"{needed} is missing")
     games = game.Games(OUT / "running")
-    made = make(port, OUT, games)
+    made = start(port, OUT, games, open_page if asked.open else lambda _: None)
+    if made is None:
+        print("The model viewer is already running.", flush=True)
+        return
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
     print(f"Open http://localhost:{port} in a browser. Ctrl+C stops it.", flush=True)
     try:

@@ -10,6 +10,7 @@
 #include "model_book.h"
 #include "new_ships.h"
 #include "gfx/dome.h"
+#include "gfx/rubble.h"
 #include "trench.h"
 
 #define NAME 16
@@ -24,6 +25,7 @@ typedef struct {
     float scale;
     u32 tint;
     u32 block;
+    u32 rubble;
 } Loaded;
 
 typedef struct {
@@ -76,14 +78,14 @@ static void part_loaded(const char *object, u32 part, const struct meshdef1 *mes
 
     snprintf(name, sizeof(name), part == 0 ? "%.16s" : "%.16s/%u", object, part);
     if (rs64_trench_block(name) != 0 && loaded_count < BUILDINGS) {
-        loaded[loaded_count++] = (Loaded){mesh, 0, 1.0f, 0, rs64_trench_block(name)};
+        loaded[loaded_count++] = (Loaded){mesh, 0, 1.0f, 0, rs64_trench_block(name), 0};
         return;
     }
     number = number_of(name);
     if (number < rs64_book_size(&book) && loaded_count < BUILDINGS) {
         float scale = scale_of(mesh, number);
         if (scale > 0.0f) {
-            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0, 0};
+            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0, 0, rs64_rubble_kind(name)};
         }
     }
 }
@@ -121,6 +123,12 @@ void rs64_buildings_forget(const void *from, unsigned int size) {
     }
 }
 
+const char *rs64_buildings_name(u32 model) {
+    const char *cropped = rs64_rubble_name(model);
+
+    return cropped != NULL ? cropped : rs64_book_name(&book, model);
+}
+
 static u32 tint_of(const struct meshdef1 *mesh) {
     u8 most[4] = {0, 0, 0, 255};
     u32 tint;
@@ -128,6 +136,22 @@ static u32 tint_of(const struct meshdef1 *mesh) {
     rs64_mesh_brightest(mesh, most);
     memcpy(&tint, most, sizeof(tint));
     return tint;
+}
+
+static void send_rubble_pictures(void) {
+    static int sent;
+    u32 number = number_of("rubble_kit");
+    const Rs64ModelShape *kit;
+
+    if (sent || number == rs64_book_size(&book)) {
+        return;
+    }
+    kit = rs64_model_lock(rs64_book_model(&book, number, 1.0f));
+    if (kit != NULL && kit->group_count == 2) {
+        rs64_rubble_pictures(kit->groups[0].picture, kit->groups[1].picture);
+        sent = 1;
+    }
+    rs64_model_unlock();
 }
 
 static int building_words(const void *node, int hide, u32 *out) {
@@ -151,6 +175,10 @@ static int building_words(const void *node, int hide, u32 *out) {
         out[1] = l->tint;
         if (out[0] == 0) {
             return 0;
+        }
+        if (l->rubble != 0) {
+            send_rubble_pictures();
+            out[0] |= l->rubble << RS64_RUBBLE_SHIFT;
         }
         out[0] |= hide ? RS64_WHOLE_HIDE : 0;
         return 1;

@@ -8,8 +8,10 @@ UNIT = 256
 PICTURE = "data:image/png;base64,"
 
 
-def built(place):
+def built(place, source):
     x, y, z = place
+    if "/new_buildings/" in source:
+        return -x / UNIT, -y / UNIT, z / UNIT
     return x / UNIT, z / UNIT, -y / UNIT
 
 
@@ -21,10 +23,10 @@ def checked(point):
     return {"part": point["part"][:16], "place": place, "size": size}
 
 
-def sections(points):
+def sections(points, source):
     found = {}
     for p in points:
-        found.setdefault(p["part"], []).append(built(p["place"]))
+        found.setdefault(p["part"], []).append(built(p["place"], source))
     out = []
     for part, places in found.items():
         axes = list(zip(*places))
@@ -56,13 +58,13 @@ class Marks:
             if not points or not isinstance(asked["note"], str) or not picture.startswith(PICTURE):
                 raise ValueError("a mark needs a place, a note and a picture")
             pixels = base64.b64decode(picture[len(PICTURE):], validate=True)
-            mark = {"model": asked["model"], "source": "tools/port/ships/" + source, "detail": asked["detail"], "note": asked["note"],
-                    "look": asked["look"]}
+            mark = {"model": asked["model"], "source": source, "detail": asked["detail"], "note": asked["note"],
+                    "look": asked["look"], **{k: asked[k] for k in ("level", "settings") if k in asked}}
         except (KeyError, TypeError, AttributeError, binascii.Error) as e:
             raise ValueError("not a mark") from e
         with self.lock:
             number = self.kept["next"]
-            mark = {"id": number, **mark, "picture": f"pictures/{number}.png", "sections": sections(points), "points": points}
+            mark = {"id": number, **mark, "picture": f"pictures/{number}.png", "sections": sections(points, source), "points": points}
             (self.folder / "pictures").mkdir(parents=True, exist_ok=True)
             (self.folder / mark["picture"]).write_bytes(pixels)
             self.kept["next"] = number + 1

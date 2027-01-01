@@ -21,7 +21,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:14px;ove
 #brush{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #000;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
 #said{position:absolute;left:50%;top:24px;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:4px;max-width:90%}
 .tag{position:absolute;transform:translate(-50%,-50%);background:var(--mark);color:#000;font-weight:700;font-size:13px;min-width:22px;padding:1px 6px;border-radius:11px;text-align:center;pointer-events:none}
-button,select,textarea{font:inherit;color:var(--text);background:#333;border:1px solid #5a5a5a;border-radius:4px;padding:6px 11px}
+button,select,textarea,#model{font:inherit;color:var(--text);background:#333;border:1px solid #5a5a5a;border-radius:4px;padding:6px 11px}
 button{cursor:pointer}
 button:hover:not(:disabled){border-color:#aaa}
 button:disabled{opacity:.45;cursor:default}
@@ -46,12 +46,31 @@ li .words{margin:4px 0 8px;overflow-wrap:anywhere;white-space:pre-wrap}
 li button{padding:3px 9px;font-size:14px}
 details{margin-top:18px;color:var(--soft)}
 summary{cursor:pointer}
+#pick{position:relative}
+#model{width:270px;max-width:60vw}
+#choices{position:absolute;z-index:5;left:0;top:calc(100% + 4px);width:330px;max-width:90vw;max-height:65vh;overflow:auto;margin:0;padding:4px 0;background:#2b2b2b;border:1px solid #5a5a5a;border-radius:4px;box-shadow:0 8px 24px #000a}
+#choices li{border:0;padding:5px 12px;cursor:pointer}
+#choices li[role=presentation]{color:var(--soft);font-size:13px;padding-top:9px;cursor:default}
+#choices li[aria-selected=true]{background:#e6e6e6;color:#111}
+#level{width:150px}
+#size{width:110px}
+#kinds{display:flex;flex-wrap:wrap;gap:4px 16px;border:0;margin:0;padding:0}
+#kinds small{color:var(--soft)}
+#settings{margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line);color:var(--text)}
+#settings summary{font-weight:600;margin-bottom:10px}
+#settings .set{margin-bottom:10px}
+#settings .set button{flex:1;padding:5px 6px}
+#choose label{justify-content:space-between;padding:2px 0}
+#choose select{width:130px;padding:3px 6px}
+#choose select:disabled{opacity:.45}
 @media(max-width:820px){body{grid-template:auto 60vh auto/1fr}aside{border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
 <header>
-<label>Model <select id="model"></select></label>
+<fieldset id="kinds" aria-label="Show these kinds"></fieldset>
+<div class="row"><label for="model">Model</label><div id="pick"><input id="model" type="text" role="combobox" aria-expanded="false" aria-controls="choices" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Type a name or a town"><ul id="choices" role="listbox" aria-label="Models" hidden></ul></div><button id="before" aria-label="Previous model">‹</button><button id="after" aria-label="Next model">›</button></div>
+<label>Level <select id="level"></select></label>
 <div class="set" id="detail" role="group" aria-label="Detail">
 <button data-v="high" aria-pressed="true">High</button><button data-v="low" aria-pressed="false">Low</button><button data-v="original" aria-pressed="false">Original</button>
 </div>
@@ -73,19 +92,23 @@ summary{cursor:pointer}
 <textarea id="note" placeholder="What should change here?" aria-label="What should change here?"></textarea>
 <div class="row"><button class="main" id="save">Save mark</button><button id="undo">Undo stroke</button><button id="drop">Discard</button></div>
 </section>
+<details id="settings" open><summary>Settings: <span id="profile"></span></summary>
+<div class="set" id="profiles" role="group" aria-label="Profile"></div>
+<div id="choose"></div>
+</details>
 <h2 id="title">Marks</h2>
 <p id="none">Choose Mark, then paint over the part you want changed.</p>
 <ol id="list"></ol>
 <details><summary>Controls</summary>
 <p>Drag to turn. Scroll to zoom. Hold Shift and drag to move sideways or up. While marking, the right mouse button turns the view.</p>
-<p>Keys: L look, M mark, H hide marks, 1 high, 2 low, 3 original, R reset view.</p>
+<p>Keys: L look, M mark, H hide marks, 1 high, 2 low, 3 original, R reset view, / find a model, [ and ] the model before and after.</p>
 </details>
 </aside>
 <script>
 const $ = id => document.getElementById(id);
 const stage = $("stage"), game = $("game"), paint = $("paint");
 const gameInk = game.getContext("2d"), paintInk = paint.getContext("2d");
-let models = [], marks = [], model, look, detail = "high", tool = "look";
+let models = [], marks = [], levels = {}, choices = [], profiles = [], settings = {}, kinds = {}, level, wantedLevel = null, active = null, model, look, detail = "high", tool = "look";
 let frame = null, busy = false, wanted = false, strokes = [], chosen = 0, started = {};
 
 const say = text => { $("said").textContent = text; $("said").hidden = !text; };
@@ -131,17 +154,19 @@ async function draw() {
     busy = true;
     while (wanted) {
         wanted = false;
-        const asked = {model: model.id, detail, look};
-        if (!started[model.id]) say("Starting the game…");
+        const asked = {model: model.id, level, detail, look, settings}, name = [model.id, level, settings.hd_textures].join();
+        if (!started[name]) say("Starting the game…");
         try {
             const answer = await fetch("/frame", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(asked)});
             if (!answer.ok) throw new Error(await answer.text());
             const got = read(await answer.arrayBuffer());
-            if (asked.model !== model.id) continue;
-            started[model.id] = true;
+            if (asked.model !== model.id || asked.level !== level) continue;
+            started[name] = true;
             frame = got;
+            show_far();
             show();
             say("");
+            if (model.moves) setTimeout(draw, 30);
         } catch (e) {
             say(e.message === "Failed to fetch" ? "The viewer has stopped. Start it again, then reload this page." : e.message);
         }
@@ -276,7 +301,7 @@ stage.addEventListener("pointercancel", letGo);
 stage.addEventListener("pointerleave", () => $("brush").hidden = true);
 stage.addEventListener("wheel", e => {
     e.preventDefault();
-    look.away = Math.max(model.away / 12, Math.min(model.away * 6, look.away * Math.exp(e.deltaY * .001)));
+    look.away = Math.max(usual_away() / 12, Math.min(usual_away() * 6, look.away * Math.exp(e.deltaY * .001)));
     draw();
 }, {passive: false});
 
@@ -285,6 +310,7 @@ function press(group, value) {
 }
 
 function use_tool(value) {
+    if (value === "mark" && model.moves) return;
     if (value === "mark" && detail === "original") use_detail("high");
     tool = value;
     stage.classList.toggle("mark", tool === "mark");
@@ -294,21 +320,135 @@ function use_tool(value) {
 }
 
 function use_detail(value) {
+    if (!has(value)) return;
     detail = value;
     if (value === "original" && tool === "mark") use_tool("look");
     press("detail", value);
     draw();
 }
 
-const first_look = () => ({turn: 30, tilt: 12, away: model.away, middle: [0, model.up, 0]});
+const usual_away = () => (model.away_in || {})[level] || model.away;
+const first_look = () => ({turn: model.turn ?? 30, tilt: model.tilt ?? 12, away: usual_away(), middle: [0, model.up, 0]});
 
 function drafts() {
     $("draft").hidden = !strokes.length;
 }
 
+const has = value => (model.details || ["high", "low", "original"]).includes(value);
+
+const keep = (name, value) => { try { localStorage.setItem(name, JSON.stringify(value)); } catch (e) {} };
+const kept = name => { try { return JSON.parse(localStorage.getItem(name)) || {}; } catch (e) { return {}; } };
+const ticked = () => models.filter(m => kinds[m.kind]);
+
+function step_model(by) {
+    const all = ticked(), at = all.indexOf(model);
+    if (!all.length) return;
+    change_model(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length].id);
+}
+
+function change_model(id) {
+    if (id !== model.id && (!strokes.length || confirm("Discard the mark you have not saved?"))) use_model(id);
+    $("model").value = model.name;
+}
+
+function found(text) {
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    return ticked().filter(m => words.every(w => [m.name, m.kind, m.group, m.id].join(" ").toLowerCase().includes(w)));
+}
+
+function open_choices(text) {
+    const list = found(text), lines = [];
+    let group = "";
+    for (const m of list) {
+        if (m.group !== group) {
+            const head = document.createElement("li");
+            head.setAttribute("role", "presentation");
+            head.textContent = group = m.group;
+            lines.push(head);
+        }
+        const line = document.createElement("li"), n = marks.filter(k => k.model === m.id).length;
+        line.id = "choice-" + m.id;
+        line.dataset.id = m.id;
+        line.setAttribute("role", "option");
+        line.textContent = m.name + (n ? ` (${n})` : "");
+        lines.push(line);
+    }
+    if (!list.length) {
+        const none = document.createElement("li");
+        none.setAttribute("role", "presentation");
+        none.textContent = ticked().length ? "No model has that name" : "Tick a kind above to see its models";
+        lines.push(none);
+    }
+    $("choices").replaceChildren(...lines);
+    $("choices").hidden = false;
+    $("model").setAttribute("aria-expanded", "true");
+    const start = text.trim().toLowerCase();
+    point_at(start ? list.find(m => m.name.toLowerCase().startsWith(start)) || list[0] : list.includes(model) ? model : list[0]);
+}
+
+function point_at(m) {
+    active = m || null;
+    $("choices").querySelectorAll("[role=option]").forEach(o => o.setAttribute("aria-selected", String(!!m && o.dataset.id === m.id)));
+    if (m) {
+        $("model").setAttribute("aria-activedescendant", "choice-" + m.id);
+        $("choice-" + m.id).scrollIntoView({block: "nearest"});
+    } else $("model").removeAttribute("aria-activedescendant");
+}
+
+function close_choices() {
+    $("choices").hidden = true;
+    $("model").setAttribute("aria-expanded", "false");
+    $("model").removeAttribute("aria-activedescendant");
+    $("model").value = model.name;
+}
+
+function use_level(id) {
+    level = id;
+    $("level").value = id;
+    if (model.away_in) look = first_look();
+    draw();
+}
+
+function show_far() {
+    const box = document.querySelector("[data-key=draw_distance]");
+    box.disabled = !!frame.far;
+    box.title = frame.far ? "Stays at Max here: the game measures it from your craft, and this model stands too far away." : "";
+    box.value = frame.far ? "max" : settings.draw_distance;
+}
+
+function show_settings() {
+    const now = profiles.find(p => choices.every(c => settings[c.key] === c.profiles[p.id]));
+    $("profile").textContent = now ? now.name : "Custom";
+    press("profiles", now ? now.id : "");
+    $("choose").querySelectorAll("select").forEach(s => s.value = settings[s.dataset.key]);
+    if (frame) show_far();
+}
+
+function use_settings(wanted) {
+    settings = Object.fromEntries(choices.map(c => [c.key, c.values.some(v => v[0] === wanted[c.key]) ? wanted[c.key] : c.profiles.plain]));
+    keep("settings", settings);
+    show_settings();
+}
+
+function use_profile(id) {
+    use_settings(Object.fromEntries(choices.map(c => [c.key, c.profiles[id]])));
+    if (id === "n64") use_detail("original");
+    else if (detail === "original") use_detail("high");
+    else draw();
+}
+
 function use_model(id) {
     model = models.find(m => m.id === id);
-    $("model").value = id;
+    $("detail").querySelectorAll("button").forEach(b => b.hidden = !has(b.dataset.v));
+    $("detail").querySelector("[data-v=high]").textContent = has("low") ? "High" : "New";
+    $("tool").querySelector("[data-v=mark]").disabled = !!model.moves;
+    if (!has(detail)) { detail = "high"; press("detail", detail); }
+    if (model.moves) use_tool("look");
+    $("model").value = model.name;
+    $("level").replaceChildren(...model.levels.map(n => new Option(levels[n], n)));
+    $("level").disabled = model.levels.length < 2;
+    level = model.levels.includes(wantedLevel) ? wantedLevel : model.level;
+    $("level").value = level;
     look = first_look();
     strokes = [];
     chosen = 0;
@@ -320,12 +460,9 @@ function use_model(id) {
 
 function listed() {
     const mine = marks.filter(m => m.model === model.id);
-    $("title").textContent = "Marks on the " + model.name;
+    $("title").textContent = "Marks: " + model.name;
     $("none").hidden = mine.length > 0;
-    [...$("model").options].forEach(o => {
-        const n = marks.filter(m => m.model === o.value).length;
-        o.textContent = models.find(m => m.id === o.value).name + (n ? ` (${n})` : "");
-    });
+    $("none").textContent = model.moves ? "This one moves, so it cannot be painted. Say in the chat what should change." : "Choose Mark, then paint over the part you want changed.";
     $("list").replaceChildren(...mine.map(m => {
         const item = document.createElement("li"), head = document.createElement("div"), words = document.createElement("div"), row = document.createElement("div");
         const number = document.createElement("b"), parts = document.createElement("small");
@@ -345,6 +482,8 @@ function listed() {
             look = structuredClone(m.look);
             chosen = m.id;
             $("shown").checked = true;
+            if (model.levels.includes(m.level)) use_level(m.level);
+            if (m.settings) use_settings(m.settings);
             use_detail(m.detail);
         });
         add("Edit note", () => {
@@ -401,7 +540,7 @@ function picture() {
 
 $("save").addEventListener("click", async () => {
     $("save").disabled = true;
-    const answer = await send("POST", "/marks", {model: model.id, detail, look, note: $("note").value.trim(), points: strokes.flat(), picture: picture()});
+    const answer = await send("POST", "/marks", {model: model.id, level, settings, detail, look, note: $("note").value.trim(), points: strokes.flat(), picture: picture()});
     $("save").disabled = false;
     if (!answer) return;
     marks.push(await answer.json());
@@ -418,16 +557,42 @@ $("reset").addEventListener("click", () => { look = first_look(); draw(); });
 $("shown").addEventListener("change", cover);
 $("tool").addEventListener("click", e => e.target.dataset.v && use_tool(e.target.dataset.v));
 $("detail").addEventListener("click", e => e.target.dataset.v && use_detail(e.target.dataset.v));
-$("model").addEventListener("change", e => {
-    if (strokes.length && !confirm("Discard the mark you have not saved?")) { e.target.value = model.id; return; }
-    use_model(e.target.value);
+$("model").addEventListener("focus", () => { $("model").select(); open_choices(""); });
+$("model").addEventListener("click", () => { if ($("choices").hidden) open_choices(""); });
+$("model").addEventListener("input", () => open_choices($("model").value));
+$("model").addEventListener("blur", close_choices);
+$("model").addEventListener("keydown", e => {
+    const by = {ArrowDown: 1, ArrowUp: -1}[e.key];
+    if (by) {
+        e.preventDefault();
+        if ($("choices").hidden) return open_choices("");
+        const list = [...$("choices").querySelectorAll("[role=option]")].map(o => o.dataset.id);
+        if (list.length) point_at(models.find(m => m.id === list[(list.indexOf(active && active.id) + by + list.length) % list.length]));
+    } else if (e.key === "Enter" && !$("choices").hidden && active) {
+        const id = active.id;
+        $("model").blur();
+        change_model(id);
+    } else if (e.key === "Escape") $("model").blur();
 });
+$("choices").addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const line = e.target.closest("[role=option]");
+    if (!line || e.button) return;
+    $("model").blur();
+    change_model(line.dataset.id);
+});
+$("level").addEventListener("change", e => { wantedLevel = Number(e.target.value); use_level(wantedLevel); });
+$("profiles").addEventListener("click", e => e.target.dataset.v && use_profile(e.target.dataset.v));
+$("choose").addEventListener("change", e => { use_settings({...settings, [e.target.dataset.key]: e.target.value}); draw(); });
+$("before").addEventListener("click", () => step_model(-1));
+$("after").addEventListener("click", () => step_model(1));
 addEventListener("resize", fit);
 addEventListener("beforeunload", e => { if (strokes.length) e.preventDefault(); });
 addEventListener("keydown", e => {
-    if (/^(TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.id === "model" || e.ctrlKey || e.metaKey || e.altKey) return;
     const act = {l: () => use_tool("look"), m: () => use_tool("mark"), h: () => $("shown").click(), r: () => $("reset").click(),
-        1: () => use_detail("high"), 2: () => use_detail("low"), 3: () => use_detail("original")}[e.key.toLowerCase()];
+        1: () => use_detail("high"), 2: () => use_detail("low"), 3: () => use_detail("original"), "[": () => step_model(-1), "]": () => step_model(1)}[e.key.toLowerCase()];
+    if (e.key === "/") { e.preventDefault(); $("model").focus(); }
     if (act) act();
 });
 
@@ -436,7 +601,34 @@ fit();
     const all = await (await fetch("/models")).json();
     models = all.models;
     marks = all.marks;
-    $("model").append(...models.map(m => new Option(m.name, m.id)));
+    ({levels, settings: choices, profiles} = all);
+    const off = kept("hidden");
+    for (const name of new Set(models.map(m => m.kind))) {
+        const line = document.createElement("label"), box = document.createElement("input"), count = document.createElement("small");
+        box.type = "checkbox";
+        box.checked = kinds[name] = !off[name];
+        box.addEventListener("change", () => {
+            kinds[name] = box.checked;
+            keep("hidden", Object.fromEntries(Object.entries(kinds).map(([k, on]) => [k, !on])));
+        });
+        count.textContent = models.filter(m => m.kind === name).length;
+        line.append(box, name, count);
+        $("kinds").append(line);
+    }
+    $("profiles").append(...profiles.map(p => {
+        const b = document.createElement("button");
+        b.textContent = p.name;
+        b.dataset.v = p.id;
+        return b;
+    }));
+    $("choose").append(...choices.map(c => {
+        const line = document.createElement("label"), box = document.createElement("select");
+        box.dataset.key = c.key;
+        box.append(...c.values.map(([value, label]) => new Option(label, value)));
+        line.append(c.label, box);
+        return line;
+    }));
+    use_settings(kept("settings"));
     use_model(models.some(m => m.id === location.hash.slice(1)) ? location.hash.slice(1) : models[0].id);
 })();
 </script>

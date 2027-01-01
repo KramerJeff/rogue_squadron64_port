@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "rs64_game_prelude.h"
@@ -14,10 +15,13 @@
 #include "mission_overlay/mission_flow.h"
 #include "player.h"
 
+#include "../far_props.h"
+#include "../gfx/dome.h"
 #include "../gles/gles.h"
 #include "../gles/model.h"
 #include "../mission_hooks.h"
 #include "../model_book.h"
+#include "../new_buildings.h"
 #include "../new_ships.h"
 #include "../settings.h"
 #include "model_map.h"
@@ -27,6 +31,7 @@
 #define FROZEN 1
 #define STALE_FRAMES 4
 #define STALE_AFTER_SWAP 6
+#define STALE_AT_FIRST 16
 #define PARTS 255
 #define MAP_SHARE 2
 #define FAILED 5
@@ -47,7 +52,10 @@ static float object[4][3];
 static Rs64ModelLook look = {30.0f, 10.0f, 1.0f, {0.0f, 0.0f, 0.0f}, 0};
 static int ready;
 static int stale;
+static int settled;
 static int asked;
+static int graded;
+static int far_off;
 static int drawing;
 static Part parts[PARTS];
 static int part_count;
@@ -57,7 +65,19 @@ static void fail(const char *why) {
     _exit(FAILED);
 }
 
+static float now(void) {
+    static struct timespec first;
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    if (first.tv_sec == 0) {
+        first = t;
+    }
+    return (float)(t.tv_sec - first.tv_sec) + (float)(t.tv_nsec - first.tv_nsec) * 1e-9f;
+}
+
 static const float *object_place(void) {
+    static float building[4][3];
     static u8 is_free[NPC_POOL];
     const float *me = &gPlayers[0].inner.craftMatrix.m[0][0];
     const float *found = NULL;
@@ -66,6 +86,10 @@ static const float *object_place(void) {
 
     if (strcmp(object_name, "player") == 0) {
         return me;
+    }
+    if (object_name[0] == '@') {
+        far_off = 1;
+        return rs64_far_props_place(object_name + 1, building) ? building[0] : NULL;
     }
     memset(is_free, 0, sizeof(is_free));
     for (i = 0; i <= gNpcNextOpenSlot; i++) {
@@ -94,6 +118,10 @@ static const float *object_place(void) {
             found = m;
         }
     }
+    if (found == NULL && rs64_far_props_place(object_name, building)) {
+        far_off = 1;
+        return building[0];
+    }
     return found;
 }
 
@@ -101,6 +129,7 @@ static void step(int frame) {
     struct SceneViewSlot *slot = &gSceneViewSlots[0];
     const float *at;
 
+    rs64_domes_view(__atomic_load_n(&look.detail, __ATOMIC_RELAXED) != 2, now());
     if (frame < START_FRAME || slot->camera == NULL) {
         return;
     }
@@ -212,15 +241,16 @@ static void map_models(const Rs64GfxFrame *f, Rs64ModelMap *map) {
 
 static void send_facts(const Rs64ModelMap *map, int w, int h) {
     char text[512];
-    int size = snprintf(text, sizeof(text), "{\"width\":%d,\"height\":%d,\"map_width\":%d,\"map_height\":%d,\"parts\":[", w, h,
+    int size = snprintf(text, sizeof(text), "{\"far\":%d,\"width\":%d,\"height\":%d,\"map_width\":%d,\"map_height\":%d,\"parts\":[", far_off, w, h,
                         map->width, map->height);
     int i;
 
     send(text, (size_t)size);
     for (i = 0; i < part_count; i++) {
         const float *p = parts[i].place[0];
-        const char *name = rs64_ships_name(parts[i].model);
-        int length = name != NULL ? (int)strnlen(name, RS64_BOOK_NAME) - (look.detail == 1) : 0;
+        const char *ship = rs64_ships_name(parts[i].model);
+        const char *name = ship != NULL ? ship : rs64_buildings_name(parts[i].model);
+        int length = name != NULL ? (int)strnlen(name, RS64_BOOK_NAME) - (ship != NULL && look.detail == 1) : 0;
 
         size = snprintf(text, sizeof(text),
                         "%s{\"name\":\"%.*s\",\"place\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g]}",
@@ -249,8 +279,7 @@ static void answer(const Rs64GfxFrame *f) {
         map.part = room((size_t)map.width * map.height);
     }
     scene.draw_count = f->scene_end != 0 ? f->scene_end : f->draw_count;
-    rs64_gles_set_grading(0);
-    rs64_gles_set_glow(0);
+    rs64_gles_set_grading(graded);
     drawing = 1;
     rs64_gles_draw_frame(&scene);
     drawing = 0;
@@ -262,8 +291,45 @@ static void answer(const Rs64GfxFrame *f) {
     send(map.part, (size_t)map.width * map.height);
 }
 
+static void use_setting(const char *key, const char *value) {
+    int s;
+    int v;
+
+    for (s = 0; s < RS64_SET_COUNT; s++) {
+        if (strcmp(rs64_settings_key((Rs64Setting)s), key) != 0) {
+            continue;
+        }
+        for (v = 0; v < rs64_settings_values((Rs64Setting)s); v++) {
+            if (strcmp(rs64_settings_value_name((Rs64Setting)s, v), value) == 0) {
+                if (s == RS64_SET_LOOK_GRADING) {
+                    graded = v;
+                } else if (s != RS64_SET_DRAW_DISTANCE || !far_off) {
+                    rs64_settings_override((Rs64Setting)s, v);
+                }
+                return;
+            }
+        }
+    }
+    fail("a setting it does not know");
+}
+
+static void use_settings(char *text) {
+    char *at = NULL;
+    char *word;
+
+    for (word = strtok_r(text, " \n", &at); word != NULL; word = strtok_r(NULL, " \n", &at)) {
+        char *value = strchr(word, '=');
+
+        if (value != NULL) {
+            *value = 0;
+            use_setting(word, value + 1);
+        }
+    }
+}
+
 static void next_request(void) {
-    char text[160];
+    char text[1024];
+    unsigned kept;
     size_t at = 0;
     int before = look.detail;
 
@@ -274,9 +340,13 @@ static void next_request(void) {
                 fail("a request it cannot read");
             }
             rs64_settings_override(RS64_SET_LOOK_SHIPS, look.detail != 2);
+            rs64_settings_override(RS64_SET_LOOK_BUILDINGS, look.detail != 2);
             rs64_settings_override(RS64_SET_SHIP_DETAIL, look.detail == 1);
+            kept = rs64_settings_generation();
+            use_settings(text);
             asked = 1;
-            stale = look.detail == before ? STALE_FRAMES : STALE_AFTER_SWAP;
+            stale = !settled || rs64_settings_generation() != kept ? STALE_AT_FIRST : look.detail == before ? STALE_FRAMES : STALE_AFTER_SWAP;
+            settled = 1;
             return;
         }
     }

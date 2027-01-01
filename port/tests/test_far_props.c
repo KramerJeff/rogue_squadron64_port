@@ -559,3 +559,41 @@ TEST(a_crowd_keeps_to_its_share_of_the_tables) {
         checkf(at->mtx[3][2] < CROWD_START + (256 / PARTS) * CROWD_STEP - CROWD_STEP * 0.5f, "the nearest are kept, not the one at %f", at->mtx[3][2]);
     }
 }
+
+TEST(the_most_open_prop_of_a_name_is_found) {
+    float place[4][3];
+
+    mission(RS64_DIST_MAX);
+    add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, 40.0f);
+    add_item(1, DAT_TYPE_0_GENERIC_BUILDING, 1.0f, 40.0f);
+    add_item(2, DAT_TYPE_0_GENERIC_BUILDING, 9.0f, 30.0f);
+    add_item(3, DAT_TYPE_0_GUN_TURRET, 1.0f, 41.0f);
+    check(rs64_far_props_place("prop", place), "found");
+    check(place[3][0] == 9.0f && place[3][2] == 30.0f, "the one with the most room around it");
+    check(rs64_far_props_place("i_gtu_hi", place) && place[3][2] == 41.0f, "a turret by its model's name");
+    check(!rs64_far_props_place("nothing", place), "an unknown name is not found");
+}
+
+TEST(a_wreck_is_shown_by_destroying_a_building_that_leaves_it) {
+    float place[4][3];
+    u32 *other;
+    u32 *flat;
+    u32 *item;
+    int i;
+
+    mission(RS64_DIST_FAR);
+    other = add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, 40.0f);
+    other[0x90 / 4] = 1;
+    flat = add_item(1, DAT_TYPE_0_GENERIC_BUILDING, 9.0f, 30.0f);
+    flat[0x90 / 4] = 2;
+    item = add_item(2, DAT_TYPE_0_GENERIC_BUILDING, 1.0f, 41.0f);
+    item[0x90 / 4] = 2;
+    for (i = 0; i < 3; i++) {
+        ((f32 *)flat)[0x94 / 4 + i] = 0.01f;
+        ((f32 *)item)[0x94 / 4 + i] = 4.0f;
+    }
+    check(rs64_far_props_place("bld_b_dst", place) && place[3][0] == 1.0f, "the one that leaves a wreck big enough to see");
+    check((s32)item[0x6C / 4 + 1] == 0, "it is destroyed");
+    check(other[0x6C / 4 + 1] == 10 && flat[0x6C / 4 + 1] == 10, "the others still stand");
+    check(!rs64_far_props_place("fueltnk_dst", place), "no building leaves that wreck");
+}
