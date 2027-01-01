@@ -3742,7 +3742,7 @@ static void rs64WipeSides(struct ScreenWipeQuad *rec, struct ScreenWipeVec3 *v, 
     if (direction == 0) {
         if (column <= 0) {
             from = column < -sides ? column : -sides;
-        } else if (column >= columns) {
+        } else if (column >= columns && column < columns + sides) {
             from = columns - 1;
         }
         v[0].x = v[2].x = from - columns * 0.5f;
@@ -3750,7 +3750,7 @@ static void rs64WipeSides(struct ScreenWipeQuad *rec, struct ScreenWipeVec3 *v, 
     } else {
         if (column >= columns - 1) {
             to = column >= columns + sides ? column + 1 : columns + sides;
-        } else if (column < 0) {
+        } else if (column < 0 && column >= -sides) {
             to = 1;
         }
         v[1].x = v[3].x = to - columns * 0.5f;

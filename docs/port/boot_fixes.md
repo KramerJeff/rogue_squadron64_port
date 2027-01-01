@@ -1060,7 +1060,9 @@ wrote to numbers. A search of `src/` for pointers read or written at a number fo
 ## Menu wipe over the side art (2027-01-01)
 
 With backdrop pictures wider than the N64's, the wipe moved over the 4:3 picture only, and each side changed in one
-step when the first or last column did.
+step when the first or last column did. The owner saw the fixed wipe on the Thor the same day, and found a
+flicker of the old picture on the last side to change, which is fixed too: the band went on drawing that side after its
+tile had changed.
 
 | File | What | Why | Test |
 |---|---|---|---|

@@ -259,6 +259,7 @@ static void sweep(int direction, int side_columns) {
     static struct WipeImage newImg;
     struct ScreenWipeHandle *h;
     int wrong_order = 0;
+    int old_again = 0;
     int wrong_part = 0;
     int steps = 0;
     int done = 0;
@@ -289,9 +290,12 @@ static void sweep(int direction, int side_columns) {
             float alpha = 0.0f;
             float s = 0.0f;
             const struct ScreenWipeQuad *q = quad_over(h->mesh, column - COLS / 2.0f, &alpha, &s);
-            float now = shown[tile] >= 0x40 ? 255.0f : alpha;
+            float under = shown[tile] >= 0x40 ? 255.0f : 0.0f;
+            float over = q != NULL && q->material >> 16 >= 0x40 ? 255.0f : 0.0f;
+            float now = under + (over - under) * alpha / 255.0f;
 
             wrong_order += now > before + 2.0f;
+            old_again += shown[tile] >= 0x40 && now < 253.0f;
             before = now;
             if (q != NULL && shown[tile] < 0x40) {
                 float off = s - (column - tile) * 4096.0f;
@@ -302,6 +306,7 @@ static void sweep(int direction, int side_columns) {
     }
     checkf(done && wrong_order == 0, "direction %d, %d side columns: %d spots show the new picture ahead of the band",
            direction, side_columns, wrong_order);
+    checkf(old_again == 0, "direction %d, %d side columns: %d spots show the old picture again", direction, side_columns, old_again);
     checkf(wrong_part == 0, "direction %d, %d side columns: %d spots show another part", direction, side_columns, wrong_part);
     for (c = 0; c < COLS * ROWS; c++) {
         checkf(oldImg.elemIds[c] == 0x40 + c, "direction %d, %d side columns: tile %d is the new one", direction, side_columns, c);
