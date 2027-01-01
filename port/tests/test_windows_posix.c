@@ -56,6 +56,21 @@ TEST(files_keep_their_bytes) {
     remove("win_c.tmp");
 }
 
+TEST(messages_are_written_at_once) {
+    char text[16];
+    int saved = dup(2);
+    int fd = open("win_log.tmp", O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    dup2(fd, 2);
+    close(fd);
+    fprintf(stderr, "said %d", 7);
+    get("win_log.tmp", text, sizeof(text));
+    fflush(stderr);
+    dup2(saved, 2);
+    close(saved);
+    CHECK(strcmp(text, "said 7") == 0);
+    remove("win_log.tmp");
+}
+
 TEST(pread_reads_at_an_offset_and_stops_at_the_end) {
     char text[8] = "";
     int fd;

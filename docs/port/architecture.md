@@ -202,6 +202,9 @@ program image, the low-memory guard and the crash handler. `port/src/host_memory
 MinGW lacks (`pread`, `fsync`, a `rename` that replaces the target, an exact sleep), so the other port files stay the
 same. The program is linked at a fixed address clear of the arena, so it never has to restart itself. Overlay data is
 grouped by section name with a marker at each end (`overlay_state.c`), because Windows has no `__start_` symbols.
+Windows holds the thread that owns a window while it is dragged, resized or its menu is open; `windows/drag.c` runs the
+present thread's work from a timer then. `windows/play_exe.c` is the players' program: it finds the data folder, asks for
+the ROM (`windows/play.c`), starts itself again so the file picker leaves nothing in low memory, and calls `rs64_main`.
 
 **Where the program sits.** Display lists hold 32-bit addresses of game globals, so the program image must not cross
 a 4 GiB boundary and must not overlap the arena. On the desktop `rs64` checks this at start and re-executes itself

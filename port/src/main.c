@@ -299,7 +299,7 @@ int rs64_main(int argc, char **argv) {
     uintptr_t image_first;
     uintptr_t image_last;
     rs64_controls_action_fn = rs64_controls_game_action;
-    if (app != NULL) {
+    if (app != NULL && app->relaunch != NULL) {
         uintptr_t first;
         uintptr_t last;
         if (rs64_image_bounds(&first, &last) != 0) {

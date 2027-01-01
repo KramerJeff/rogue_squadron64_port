@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="rs64.app"
-    android:versionCode="1"
-    android:versionName="0.5">
+    package="rs64.app">
 
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -14,7 +12,6 @@
         android:label="Rogue Squadron 64"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
-        android:debuggable="true"
         android:allowBackup="false"
         android:extractNativeLibs="false"
         android:isGame="true">

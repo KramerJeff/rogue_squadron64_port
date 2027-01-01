@@ -56,7 +56,12 @@ def data_offset(apk_bytes, info):
     return info.header_offset + 30 + name_len + extra_len
 
 
-def check(apk_path, rom_path):
+def rom_hits(data, rom):
+    offsets = [varied_run(rom, o) for o in PROBE_OFFSETS]
+    return [hex(o) for o in offsets if rom[o:o + 64] in data]
+
+
+def check(apk_path, rom_path, release=False):
     problems = []
     raw = apk_path.read_bytes()
     z = zipfile.ZipFile(apk_path)
@@ -74,19 +79,20 @@ def check(apk_path, rom_path):
         problems.append("no AndroidManifest.xml")
     else:
         strings = string_pool(z.read("AndroidManifest.xml"))
-        for want in ("rs64.app", "android.permission.VIBRATE", "debuggable"):
+        for want in ("rs64.app", "android.permission.VIBRATE"):
             if want not in strings:
                 problems.append(f"manifest lacks {want}")
+        if release == ("debuggable" in strings):
+            problems.append("a release must not be debuggable" if release else "manifest lacks debuggable")
         if "android.permission.INTERNET" in strings:
             problems.append("manifest asks for INTERNET")
+    if "assets/licences.txt" not in z.namelist():
+        problems.append("no assets/licences.txt")
     skipped = False
     if rom_path.is_file():
         rom = rom_path.read_bytes()
-        offsets = [varied_run(rom, o) for o in PROBE_OFFSETS]
-        probes = [rom[o:o + 64] for o in offsets]
         for i in infos:
-            data = z.read(i.filename)
-            hits = [hex(o) for o, p in zip(offsets, probes) if p in data]
+            hits = rom_hits(z.read(i.filename), rom)
             if hits:
                 problems.append(f"{i.filename} holds ROM bytes from {', '.join(hits)}")
     else:
@@ -100,7 +106,7 @@ def main():
     if not apk.is_file():
         print(f"SKIP: no APK at {apk}")
         return 77
-    problems, skipped = check(apk, rom)
+    problems, skipped = check(apk, rom, "--release" in sys.argv[3:])
     for p in problems:
         print(f"FAIL: {p}")
     if problems:
