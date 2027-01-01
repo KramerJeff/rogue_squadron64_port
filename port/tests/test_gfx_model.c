@@ -596,6 +596,21 @@ TEST(a_whole_model_is_solid_over_a_see_through_card) {
     }
 }
 
+TEST(a_whole_model_can_take_another_pose) {
+    begin();
+    cmd(&at, RS64_WHOLE_MARK, building);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFFFFFFFF);
+    cmd(&at, RS64_WHOLE_POSE_MARK, 2);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, building);
+    triangle_list(&at, 10, &shape, 0, 3);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.errors == 0 && frame.unknown == 0 && frame.model_count == 3);
+    CHECK(frame.models[0].first_index == 9 && frame.models[1].first_index == 0);
+    CHECK((frame.draws[0].geometry_mode & G_CULL_BACK) && !(frame.draws[1].geometry_mode & G_CULL_BACK));
+}
+
 TEST(a_whole_model_casts_a_shadow) {
     begin();
     sun();
@@ -677,7 +692,7 @@ TEST(a_reset_frame_has_no_models) {
 
 int main(void) {
     static const u16 many[12] = {0, 1, 2, 0, 2, 1, 0, 1, 2, 0, 2, 1};
-    static const Rs64ModelGroup levels[4] = {{0, 3, 0, 1}, {3, 3, 0, 2}, {6, 3, 1, 1}, {9, 3, 2, 1}};
+    static const Rs64ModelGroup levels[4] = {{0, 3, 0, 1}, {3, 3, 0, 2}, {6, 3, 1, 1}, {9, 3, 2, 1, .closed = 1}};
     static const Rs64ModelShape detailed = {corners, 3, many, 12, levels, 4};
 
     rs64_models_set(1);

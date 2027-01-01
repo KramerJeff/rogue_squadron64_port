@@ -5,7 +5,7 @@ import numpy as np
 
 import page
 
-LIMIT = 3100
+LIMIT = 620
 GAME_SPEED = 0.4 / 0.075
 
 

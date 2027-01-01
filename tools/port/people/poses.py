@@ -4,7 +4,7 @@ import numpy as np
 
 from figure import soft, unit
 
-CARRY = ((-0.14, -0.20, 1.13), (0.50, -0.84, 0.16))
+CARRY = ((-0.13, -0.24, 1.16), (0.64, -0.62, 0.36))
 AIMED = ((-0.055, -0.33, 1.515), (0.0, -1.0, 0.0))
 FOREGRIP = 0.20
 
@@ -112,7 +112,7 @@ def relaxed(body, pose, tuck=0.20):
     return pose
 
 
-def hold(body, pose, gun):
+def hold(body, pose, gun, flare):
     pose = np.array(pose)
     forward, left, up = -gun[:3, 1], gun[:3, 0], gun[:3, 2]
     grip = gun[:3, 3]
@@ -124,7 +124,7 @@ def hold(body, pose, gun):
             wrist = grip - way * 0.075 - palm * 0.030 - up * 0.01
         else:
             way, palm = unit(forward * 0.75 - left * 0.55 + up * 0.25), unit(up - 0.25 * left)
-            wrist = grip + forward * FOREGRIP - way * 0.085 - palm * 0.045
+            wrist = grip + forward * FOREGRIP - way * 0.085 + palm * 0.004
         shoulder = pose[arm][:3, 3]
         one, two = np.linalg.norm(rest[1] - rest[0]), np.linalg.norm(rest[2] - rest[1])
         gap = wrist - shoulder
@@ -133,6 +133,8 @@ def hold(body, pose, gun):
         wrist = shoulder + d * far
         along = (one * one - two * two + far * far) / (2 * far)
         out = np.array([side * 0.75, 0.35, -0.9])
+        if side > 0:
+            out += flare * (np.array([1.0, 0.10, -0.60]) - out)
         out = unit(out - d * (d @ out))
         elbow = shoulder + d * along + out * math.sqrt(max(0, one * one - along * along))
         flex = np.cross(elbow - shoulder, wrist - elbow)
@@ -167,7 +169,7 @@ def trooper_run(body):
     out = []
     for pose in body.clips["run"]:
         gun = carrying(body, pose)
-        out.append((hold(body, pose, gun), gun, 0.0))
+        out.append((hold(body, pose, gun, 1.0), gun, 0.0))
     return out
 
 
@@ -186,7 +188,7 @@ def trooper_shot(body, frames=30):
         raised = float(soft(share, 0.25, 0.95))
         up = back @ gun_frame((AIMED[0][0], AIMED[0][1], AIMED[0][2]), (0.0, -1.0, 0.10 * kick))
         gun = mixed(carrying(body, pose)[None], up[None], raised)[0]
-        out.append((hold(body, pose, gun), gun, float(4.0 <= t < 4.7)))
+        out.append((hold(body, pose, gun, 1 - raised), gun, float(4.0 <= t < 4.7)))
     return out
 
 

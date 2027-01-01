@@ -539,6 +539,20 @@ generator.
 - **Not replaced:** the TIE droid, the cockpits, the Buick, the wrecked Y-wing of the cutscenes, the AT-ST's wreck (`atstdest`), the other turrets and the
   other shuttles (`v_hls_hi`, `mshuttle`, `raptor`).
 
+### Ground people
+
+The stormtroopers, civilians and Rebel pilots on foot are 3D models in place of the original's two crossed picture cards (`gt_strun`, `gt_stsht`,
+`gt_civrun`, `gt_rprun`), in missions and in the hangar. Like the shield dome they are part of the remaster with no row of their own (`rs64_look_remastered`).
+
+- **The models** are in `port/data/new_people.bin` (7 MB, the format of the new ships): one trooper, six civilians and five pilots, 480 to 552 triangles each, with a 768x512 picture each.
+  `tools/port/people/mock.py` makes them in Blender (see [`decisions.md`](decisions.md), "Ground people") and `export.py` writes the file in WSL (15 seconds).
+- **Poses, not bones:** each pose is a full copy of the corners, and its group's level is the pose's number: 20 for a run, then 30 for the trooper's shot. So one person is one
+  model in the table, and the word `RS64_WHOLE_POSE_MARK` picks the group to draw. In the file the entry's height is the length of a stride.
+- **Who is who:** `new_people.c` knows the cards' meshes from the file that loaded them. `traverseSceneGraphRecursive` tells it each object before it is drawn (`rs64_people_object`) and which lists
+  that object got (`rs64_people_drawn`); `beginFrameDLChunk` asks for the words of each list. Each new object gets the next look of its kind, so a crowd is an even mix and nobody changes while they live.
+- **Running** follows the ground they cover, so feet do not slide. **Shooting** follows the game's own picture clock (`getPoolEntryPhase`), so the flash comes when the game fires.
+- **Light:** the ships' light and the level's tint (`TINTED`), and only outer faces are drawn (0x1000 in the file, `closed`), because the cape's two sides lie close together. The flash is a `GLOWS` and `SOFT` group.
+
 ### Making another new model
 
 What went wrong before, so it does not happen again:

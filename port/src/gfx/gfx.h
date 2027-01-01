@@ -213,7 +213,7 @@ typedef struct Rs64GfxFrame {
 typedef struct {
     u32 model, tint;
     Rs64LevelLight light;
-    u8 hide, drawn, rubble;
+    u8 hide, drawn, rubble, pose;
 } Rs64GfxWhole;
 
 typedef struct {

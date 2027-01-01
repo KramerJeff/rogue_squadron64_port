@@ -92,6 +92,11 @@ def grid_ways(grid, back):
     return n if back == (n[..., 1].mean() > 0) else -n
 
 
+def smaller(picture, by):
+    high, wide = picture.shape[:2]
+    return picture.reshape(high // by, by, wide // by, by, 3).mean((1, 3))
+
+
 def moved(body, made, capes, pose, gun, phase):
     moves = pose @ np.linalg.inv(body.rest)
     if gun is not None:
@@ -128,7 +133,7 @@ def finished(body, name, kind, spec, whole):
         if clip == "shoot":
             flash = [[lit, *((np.append(gun[:3, :3] @ (0, -0.30, 0.045) + gun[:3, 3], 1)[:3] - (0, 0, d))[[0, 2, 1]] * (1, 1, -1) * SIZE)] for (_, gun, lit), d in zip(frames, drop)]
     speed = stance_speed(body, whole, RUN_SECONDS)
-    np.savez_compressed(OUT / f"{kind}.{name}.npz", index=index, sheet=sheet, picture=(made["picture"] * 255 + 0.5).astype(np.uint8), facts=json.dumps(dict(kind=kind, name=name, label=spec["label"], triangles=len(index), stride=speed * RUN_SECONDS * spec["tall"] * SIZE, flash=flash)),
+    np.savez_compressed(OUT / f"{kind}.{name}.npz", index=index, sheet=sheet, picture=(smaller(made["picture"], cast.SHRINK) * 255 + 0.5).astype(np.uint8), facts=json.dumps(dict(kind=kind, name=name, label=spec["label"], triangles=len(index), stride=speed * RUN_SECONDS * spec["tall"] * SIZE, flash=flash)),
                         **{f"{c}.{k}": (np.clip(v * SIZE * 8192, -32767, 32767).astype(np.int16) if k == "places" else (v * 127).astype(np.int8)) for c, d in out.items() for k, v in d.items()})
     print("##", kind, name, len(index), "triangles", len(sheet), "points", flush=True)
 
@@ -143,7 +148,7 @@ def main():
             continue
         for name, spec in people().items():
             if not wanted or kind in wanted or f"{kind}.{name}" in wanted:
-                finished(body, name, kind, spec, whole)
+                finished(body, name, kind, spec(), whole)
 
 
 if __name__ == "__main__":

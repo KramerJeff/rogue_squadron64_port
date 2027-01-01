@@ -21,6 +21,11 @@ void rs64_ships_loaded(const struct object_entry *objects, u32 count) {
     (void)count;
 }
 
+void rs64_people_loaded(const struct object_entry *objects, u32 count) {
+    (void)objects;
+    (void)count;
+}
+
 void rs64_buildings_loaded(const struct object_entry *objects, u32 count) {
     registered = objects;
     registered_count = count;

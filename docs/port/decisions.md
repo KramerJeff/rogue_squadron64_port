@@ -1296,7 +1296,8 @@ A ruling marked "deferred" below was open when written; what is still open today
 
 ## Ground people (2027-01-01)
 
-A mockup in `tools/port/people`; nothing is in the game. `mock.py` (Blender) builds the people, `page.py` makes the before/after page and `check.py` checks them. The output is in
+In the game since 2027-01-01, in the light version the owner approved ([`architecture.md`](architecture.md), "Ground people"). `mock.py` in `tools/port/people` (Blender) builds them, `export.py` writes the game's file,
+`page.py` makes the before/after page and `check.py` checks them. The output is in
 `build/people/`, which git ignores: the page shows original art, so never publish it.
 
 - **Heads come from MakeHuman (CC0), not from our own sculpting** - why: the owner rejected the sculpted faces. Its parts are in `build/people/makehuman/`, and a fresh checkout needs them again
@@ -1304,3 +1305,7 @@ A mockup in `tools/port/people`; nothing is in the game. `mock.py` (Blender) bui
 - **The helmet is measured from photos of its front, side and back** - why: from the front alone its eyes, jaw and back were wrong
 - **Six civilians and five Rebel pilots (owner, 2027-01-01):** they should not all look the same. No robed elder: "that's just a Jedi"
 - **The black Navy trooper (type 0x50) is left out** - why: no level places it
+- **No row in the settings:** the people show in REMASTER and in a player's own look with any effect on, whatever NEW SHIPS says - why: the owner ruled the same for the shield dome
+- **About 500 triangles each (owner, 2027-01-01):** the owner asked for lighter people that look decent from a close ship and good from afar. The first version, about 2,600 to 3,100 each,
+  is in commit `f551ce95`. `closed` in `sculpt.py` first fills seams and narrow gaps and drops hidden insides; cutting the detailed shape directly tore the bodies apart. The folds and
+  faces are in the paint

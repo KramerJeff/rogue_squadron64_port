@@ -29,6 +29,7 @@
 #include "trench.h"
 #include "lamps.h"
 #include "new_buildings.h"
+#include "new_people.h"
 #include "new_ships.h"
 #include "water.h"
 #include "widescreen.h"
@@ -687,6 +688,7 @@ static void follow_look(void) {
     rs64_water_mark_always(land);
     rs64_sun_set(rs64_gles_sun_works() ? rs64_look_value(RS64_SET_LOOK_SUN) : RS64_SUN_OFF);
     rs64_domes_set(rs64_look_remastered());
+    rs64_people_set(rs64_look_remastered());
     rs64_buildings_set(rs64_look_value(RS64_SET_LOOK_BUILDINGS));
     rs64_ships_set(rs64_look_value(RS64_SET_LOOK_SHIPS) ? 1 + rs64_settings_get(RS64_SET_SHIP_DETAIL) : 0);
     rs64_water_set(rs64_look_value(RS64_SET_LOOK_WATER), rs64_look_value(RS64_SET_LOOK_SHINE));
@@ -702,7 +704,7 @@ static void warm_shaders(void) {
     static int warmed_dome;
     int sun = rs64_gles_sun_works() && (rs64_look_value(RS64_SET_LOOK_SUN) != RS64_SUN_OFF || rs64_look_value(RS64_SET_LOOK_HILLS));
 
-    if ((rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
+    if ((rs64_look_remastered() || rs64_look_value(RS64_SET_LOOK_BUILDINGS) || rs64_look_value(RS64_SET_LOOK_SHIPS)) && !warmed_buildings[sun]) {
         warmed_buildings[sun] = 1;
         rs64_gles_warm_buildings(sun);
     }

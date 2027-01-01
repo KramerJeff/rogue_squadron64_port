@@ -72,6 +72,7 @@ def main():
     for name, facts in PEOPLE.items():
         person = {k: facts[k] for k in ("speed", "ground", "sky", "note")}
         person["looks"] = [packed(OUT / f"{name}.{k}.npz") for k in facts["looks"]]
+        person["heavy"] = [packed(OUT / f"heavy/{name}.{k}.npz") for k in facts["looks"] if (OUT / f"heavy/{name}.{k}.npz").exists()]
         person["oldRun"] = original(assets, facts["hob"], facts["run"])
         if "shoot" in facts:
             person["oldShoot"] = original(assets, facts["hob"], facts["shoot"], 1)

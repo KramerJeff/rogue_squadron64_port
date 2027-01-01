@@ -200,6 +200,63 @@ def owner(pieces, p, body=None):
     return who
 
 
+def outermost(points, quads):
+    first = np.arange(len(points))
+    while True:
+        low = first[quads].min(1)
+        fresh = first.copy()
+        for k in range(4):
+            np.minimum.at(fresh, quads[:, k], low)
+        fresh = fresh[fresh]
+        if (fresh == first).all():
+            break
+        first = fresh
+    group = first[quads[:, 0]]
+    t = points[quads]
+    volume = np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2]) + np.cross(t[:, 2], t[:, 3])) / 6
+    names, where = np.unique(group, return_inverse=True)
+    total = np.bincount(where, volume)
+    keep = total[where] > 0.002 * total.max()
+    used, index = np.unique(quads[keep], return_inverse=True)
+    return points[used], index.reshape(-1, 4)
+
+
+def distance(grid, points, quads, away):
+    made = openvdb.FloatGrid.createLevelSetFromPolygons(points.astype(np.float32), quads=quads.astype(np.uint32), transform=openvdb.createLinearTransform(grid.step), halfWidth=away / grid.step + 3)
+    out = Grid(grid.low * grid.step, (grid.low + grid.size - 1) * grid.step, grid.step)
+    made.copyToArray(out.values, ijk=tuple(int(i) for i in out.low))
+    return out
+
+
+def closed(grid, gap):
+    grown = distance(grid, *outermost(*grid.mesh()), gap)
+    grown.values -= gap
+    out = distance(grid, *outermost(*grown.mesh()), gap)
+    out.values += gap
+    return out
+
+
+def parted(grid, high):
+    x, z = ((np.arange(n) + l) * grid.step for n, l in zip(grid.size[[0, 2]], grid.low[[0, 2]]))
+    below = z < high
+    grid.values[:, :, below] = np.maximum(grid.values[:, :, below], (0.006 - np.abs(x))[:, None, None])
+    return grid
+
+
+def fisted(grid, wrist, middle, half):
+    for side in (-1, 1):
+        centre = np.array(middle) * (side, 1, 1)
+        reach = np.array(half) + 0.06
+        cut = grid.part(centre - reach, centre + reach)
+        p = grid.points(cut)
+        fist = block(p, centre, half, 0.024)
+        arm = np.maximum(grid.values[cut], side * p[..., 0] - wrist)
+        grid.values[cut] = np.minimum(arm, fist)
+    far = np.abs((np.arange(grid.size[0]) + grid.low[0]) * grid.step) > middle[0] + half[0] + 0.03
+    grid.values[far] = FAR
+    return grid
+
+
 def lowered(points, quads, count, care=None, sharp=78):
     mesh = bpy.data.meshes.new("low")
     mesh.from_pydata(points.tolist(), [], quads.tolist())
@@ -281,6 +338,9 @@ def baked(grid, pieces, corners, faces, sheet, wide, high, body=None, depth=1.0,
     p = (corners[faces[f]] * w[..., None]).sum(1)
     flat = smooth_ways(grid, corners)
     low = unit((flat[faces[f]] * w[..., None]).sum(1))
+    p = p + low * 0.012
+    for _ in range(10):
+        p = p - low * np.clip(grid.at(p), -0.01, 0.01)[:, None]
     for _ in range(3):
         d = grid.at(p)
         p = p - grid.slope(p, grid.step) * np.clip(d, -0.02, 0.02)[:, None]

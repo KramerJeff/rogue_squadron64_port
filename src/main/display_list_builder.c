@@ -956,13 +956,14 @@ static void putBuildingWords(u32 first, const u32 *words, s32 count) {
     DL_ENSURE_ROOM();
 }
 
-static void callMeshList(u32 dl, void *node, s32 hide) {
+static void callMeshList(u32 dl, void *node, s32 hide, s32 sorted, s32 index) {
     static const u32 end[1] = {0};
-    u32 words[RS64_BUILDING_WORDS];
-    s32 building = rs64_building_words(node, hide, words);
+    u32 words[RS64_PERSON_WORDS];
+    s32 person = rs64_people_words(sorted, index, hide, words);
+    s32 building = person || rs64_building_words(node, hide, words);
 
     if (building) {
-        putBuildingWords(RS64_WHOLE_MARK, words, RS64_BUILDING_WORDS);
+        putBuildingWords(RS64_WHOLE_MARK, words, person ? RS64_PERSON_WORDS : RS64_BUILDING_WORDS);
     }
     gSPDisplayList(gDisplayListHead++, dl);
     if (building) {
@@ -1002,7 +1003,7 @@ s32 beginFrameDLChunk(void) {
             }
             DL_ENSURE_ROOM();
             casting = putCastMark(casting, rs64_sun_casts(0, st));
-            callMeshList(gOrderedDrawDl[st].dl - 8, (void *)gOrderedDrawDl[st].node, 0);
+            callMeshList(gOrderedDrawDl[st].dl - 8, (void *)gOrderedDrawDl[st].node, 0, 0, st);
         }
         for (i = 0x3F; i >= 0; i--) {
             for (n = gRenderPassBuckets[k].meshBuckets[i]; n != NULL; n = n->next) {
@@ -1012,7 +1013,7 @@ s32 beginFrameDLChunk(void) {
                 }
                 DL_ENSURE_ROOM();
                 casting = putCastMark(casting, rs64_sun_casts(1, n - gDepthDrawEntries));
-                callMeshList((u32)n->dl - 8, n->node, !n->depthOnly);
+                callMeshList((u32)n->dl - 8, n->node, !n->depthOnly, 1, n - gDepthDrawEntries);
             }
         }
         casting = putCastMark(casting, 0);
@@ -3493,6 +3494,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
     do {
         if (parentInv == NULL) {
             rs64_sun_object(node);
+            rs64_people_object(node);
         }
         firstOrdered = gOrderedDrawCount;
         firstSorted = gDepthDrawEntryCount;
@@ -3513,6 +3515,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
             }
             gMtxBufferHead += 8;
             rs64_sun_drawn(firstOrdered, gOrderedDrawCount, firstSorted, gDepthDrawEntryCount);
+            rs64_people_drawn(firstOrdered, gOrderedDrawCount, firstSorted, gDepthDrawEntryCount);
         }
         if (node->child != NULL && ok) {
             ok = traverseSceneGraphRecursive(node->child, world, inv, ctx);
@@ -3925,7 +3928,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
         gDisplayListHead->words.w1 = sunWords[i];
         gDisplayListHead++;
     }
-    if ((sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) || rs64_new_models_lit()) {
+    if ((sunWordCount == RS64_SUN_WORDS && sunWords[RS64_SUN_WORDS - 1] == RS64_SUN_FULL) || rs64_new_models_lit() || rs64_people_lit()) {
         rs64_light_words(rs64_far_sky(gSceneViewSlots[0].active && (void *)cam == (void *)&gSceneViewSlots[0].cam), cam->mtx,
                          gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->location : NULL, gLevelTerrain.shadowColor,
                          gLevelTerrain.lights[0] != NULL ? gLevelTerrain.lights[0]->rgb_intensity : NULL, gWorldLightColor, sunWords);

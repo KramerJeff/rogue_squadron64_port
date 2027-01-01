@@ -32,15 +32,15 @@ def gun(body, size=(40, 24)):
     parts = []
     dark = lambda w, h: np.full((h, w, 3), 0.085) * np.linspace(1.25, 0.75, h)[:, None, None]
     black = lambda w, h: np.full((h, w, 3), 0.045) * np.linspace(1.2, 0.8, h)[:, None, None]
-    parts.append(f.tube(body, "barrel", (0, 0.10, 0.045), (0, -0.265, 0.045), 0.0185, 7, "hand.R", (48, 32), flat(grip)))
-    for name, low, high, paint in (("receiver", (-0.021, -0.07, 0.020), (0.021, 0.09, 0.060), dark), ("grip", (-0.014, -0.02, -0.075), (0.014, 0.025, 0.03), black),
-                                   ("sight", (-0.012, -0.075, 0.056), (0.012, 0.07, 0.096), black), ("magazine", (0.018, -0.115, 0.030), (0.075, -0.075, 0.058), dark)):
+    parts.append(f.tube(body, "barrel", (0, 0.10, 0.045), (0, -0.265, 0.045), 0.0185, 4, "hand.R", (48, 32), flat(grip)))
+    for name, low, high, paint in (("receiver", (-0.021, -0.07, 0.020), (0.021, 0.09, 0.085), dark), ("grip", (-0.014, -0.02, -0.075), (0.014, 0.025, 0.03), black),
+                                   ("magazine", (0.018, -0.115, 0.030), (0.075, -0.075, 0.058), dark)):
         parts.append(f.box(body, name, low, high, "hand.R", size, paint))
     return parts
 
 
 def cape(body, swing):
-    wide, long = 11, 9
+    wide, long = 5, 5
     u = np.linspace(-1, 1, wide)
     rows = []
     for j in range(long):

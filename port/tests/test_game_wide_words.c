@@ -5,6 +5,7 @@
 
 #include "levels.h"
 #include "../src/new_buildings.h"
+#include "../src/new_people.h"
 #include "../src/new_ships.h"
 #include "../src/lamps.h"
 #include "../src/sun.h"
@@ -29,6 +30,13 @@ u8 gCinematicActive;
 enum Level gCurrentLevel;
 struct hmp_context gLevelTerrain;
 Vec3f gWorldLightColor;
+
+u16 gGroundTroopAnimSlots[8];
+
+f32 getPoolEntryPhase(u16 idx) {
+    (void)idx;
+    return 0.5f;
+}
 
 RS64_ZERO_STUB(guPerspective);
 RS64_ZERO_STUB(guScale);
@@ -405,6 +413,54 @@ TEST(new_buildings_wrap_their_faces) {
     check(mark_count(RS64_WHOLE_MARK) == 0 && mark_count(RS64_LIGHT_MARK) == 0, "new buildings: none left after the level is freed");
     rs64_buildings_set(0);
     rs64_buildings_latch();
+}
+
+TEST(people_wrap_their_cards_with_a_pose) {
+    static struct light_object light = { .location = { 0.0f, 1.0f, 0.0f } };
+    static struct DisplayListBuffer faces;
+    static struct object_entry object;
+    static struct meshdef1_prelude prelude;
+    static struct meshdef1 card;
+    static struct meshdef0_inner trooper;
+    int pass;
+
+    strcpy(object.object_name, "gt_stsht");
+    prelude.meshdef0_count = 1;
+    prelude.meshdef1_offsets_mostly[0] = &card;
+    object.offs.hdr.meshdef1_prelude_offsets[0] = &prelude;
+    rs64_people_loaded(&object, 1);
+    trooper.meshdef1_pointer = &card;
+    trooper.mtx[0][0] = trooper.mtx[1][1] = trooper.mtx[2][2] = 1.0f;
+    gLevelTerrain.lights[0] = &light;
+    for (pass = 1; pass >= 0; pass--) {
+        u32 poses = 0;
+        u16 last;
+        int i;
+        int j;
+
+        rs64_people_set(pass);
+        rs64_buildings_latch();
+        wide_words_in_a_frame(4.0f / 3.0f);
+        last = gPassOrderedDrawStart[1].orderedEnd++;
+        gOrderedDrawDl[last].dl = (u32)(uintptr_t)(faces.displayList + 1);
+        gOrderedDrawDl[last].mtx = 0;
+        gOrderedDrawDl[last].node = (uintptr_t)&card;
+        rs64_people_object(&trooper);
+        rs64_people_drawn(last, last + 1, 0, 0);
+        beginFrameDLChunk();
+        for (i = 0; i < CHUNKS; i++) {
+            for (j = 0; j < 0x20; j++) {
+                const Gfx *g = &chunks[i].displayList[j];
+
+                poses += g->words.w0 == RS64_WHOLE_POSE_MARK && g->words.w1 == 35;
+            }
+        }
+        check(poses == (u32)pass, "people: one pose, halfway through the shot, only when on");
+        check(mark_count(RS64_WHOLE_MARK) == (u32)pass * 2, "people: a word before and after the cards");
+        check(mark_count(RS64_LIGHT_MARK) == (u32)pass * 2, "people: a light for each camera");
+    }
+    rs64_people_forget(&card, sizeof(card));
+    gLevelTerrain.lights[0] = NULL;
 }
 
 TEST(new_ships_get_the_light_of_the_level) {
