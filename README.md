@@ -20,7 +20,7 @@ The build runs on Linux, or WSL on Windows (Ubuntu 24.04). A native Windows prog
 ```
 git submodule update --init
 CC=clang cmake -S port -B build/native -G Ninja && cmake --build build/native
-ctest --test-dir build/native -L unit -j4
+ctest --test-dir build/native -L unit -j12
 build/native/rs64 --rom rogue_squadron.z64
 ```
 

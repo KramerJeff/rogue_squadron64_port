@@ -19,11 +19,11 @@ def rejected(label, args):
         failures += 1
 
 
-for speed in ("0", "17", "x", ""):
+for name, value in [("RS64_CLOCK_SPEED", v) for v in ("0", "17", "x", "")] + [("RS64_DRAW_EVERY", v) for v in ("0", "1001", "x", "")]:
     r = subprocess.run([rs64, "--rom", missing_rom], capture_output=True, text=True, timeout=60,
-                       env={**os.environ, "RS64_CLOCK_SPEED": speed})
-    if r.returncode != 1 or "RS64_CLOCK_SPEED must be" not in r.stderr:
-        print(f"RS64_CLOCK_SPEED={speed!r}: exit {r.returncode}: {r.stderr}")
+                       env={**os.environ, name: value})
+    if r.returncode != 1 or f"{name} must be" not in r.stderr:
+        print(f"{name}={value!r}: exit {r.returncode}: {r.stderr}")
         failures += 1
 
 help_text = run(["--help"]).stdout

@@ -36,6 +36,7 @@ rs64_add_run(mission_cmake_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
         -DREPEAT_SCRIPT=${RS64_ROOT}/port/tests/mission_repeat.cmake
         -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
+rs64_add_run(check_labels_cases COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/test_check_labels.py)
 rs64_add_run(trailer_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/trailer/test_trailer.py)
 rs64_add_run(compare_off_tool COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_off.py)
 rs64_add_run(wide_bars_cases
@@ -306,5 +307,5 @@ rs64_add_run(decomp_renames
 rs64_add_run(decomp_renames_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_decomp_renames.py)
 if(NOT ANDROID)
-    rs64_speed_up_game_tests(8)
+    rs64_speed_up_game_tests(8 DRAW_EVERY 10)
 endif()

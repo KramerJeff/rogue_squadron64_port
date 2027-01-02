@@ -295,6 +295,7 @@ int rs64_main(int argc, char **argv) {
     const char *frame_stats = getenv("RS64_FRAME_STATS");
 #ifndef __ANDROID__
     const char *clock_speed = getenv("RS64_CLOCK_SPEED");
+    const char *draw_every = getenv("RS64_DRAW_EVERY");
 #endif
     uintptr_t image_first;
     uintptr_t image_last;
@@ -446,6 +447,10 @@ int rs64_main(int argc, char **argv) {
     }
     if (clock_speed != NULL && !rs64_host_clock_set_speed(clock_speed)) {
         fprintf(stderr, "rs64: RS64_CLOCK_SPEED must be a whole number from 1 to 16, not '%s'\n", clock_speed);
+        return 1;
+    }
+    if (draw_every != NULL && !rs64_present_draw_every(draw_every)) {
+        fprintf(stderr, "rs64: RS64_DRAW_EVERY must be a whole number from 1 to 1000, not '%s'\n", draw_every);
         return 1;
     }
 #endif

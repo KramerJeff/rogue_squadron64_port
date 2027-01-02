@@ -6,13 +6,22 @@ in `port/CMakeLists.txt` and `port/tests/CMakeLists.txt`; the helpers are in `po
 ## Running the tests
 
 ```sh
-ctest --test-dir build/native -j4             # everything
-ctest --test-dir build/native -L unit -j4     # the fast set, about 16 s
+ctest --test-dir build/native -j12            # everything, one job per CPU thread
+ctest --test-dir build/native -L unit -j12    # the fast set, about 16 s
 ctest --test-dir build/native -R menus_bridge # one test by name
 ```
 
 Tests that boot the game need `rogue_squadron.z64` at the repository root (or its path in `RS64_ROM`) and skip
 without it. Tests that draw need an EGL display and skip without one.
+
+In WSL, keep the build on the Linux disk. Thousands of small files go through the slow Windows mount otherwise. Make
+`build/native` a link before the first configure (rename an older folder first), and every command stays the same:
+
+```sh
+mkdir -p ~/rs64_build/native && ln -s ~/rs64_build/native build/native
+```
+
+Each worktree needs a folder of its own there.
 
 ## Labels
 
@@ -34,15 +43,15 @@ Owner decisions of 2026-12-17 and 2026-12-19. Every port plan and agent brief ci
   or menu test nearest the change.
 
   ```sh
-  ctest --test-dir build/native -L unit -j4
+  ctest --test-dir build/native -L unit -j12
   ctest --test-dir build/native -R menus_bridge
   ```
 
 - **An agent ending a task or a fix**: the unit tests, the boot, menu or golden tests nearest every part it changed,
   and `cmake --build build/android`. It lists them in its report.
-- **Before every commit**: the orchestrating session runs the full `ctest --test-dir build/native -j4` and
+- **Before every commit**: the orchestrating session runs the full `ctest --test-dir build/native -j12` and
   `cmake --build build/android`, once. One full run per commit, not two.
-- A failure seen only under `-j4` is a bug, not a flaky test. To confirm a fix for an intermittent failure, repeat
+- A failure seen only under `-j` is a bug, not a flaky test. To confirm a fix for an intermittent failure, repeat
   only the failing tests for several rounds under load, then do the one full run.
 - New behaviour is written test first: the test is seen failing before the code exists.
 
@@ -51,18 +60,36 @@ Owner decisions of 2026-12-17 and 2026-12-19. Every port plan and agent brief ci
 `RS64_CLOCK_SPEED=<1-16>` (desktop only) makes video, audio and game time in `rs64` run that many times faster than
 the real clock. The hang watchdog and `--timeout` stay on the real clock, and a window drops display pacing.
 
-Every test labelled `boot` or `menus` runs at 8. `rs64_speed_up_game_tests`, called at the end of both `CMakeLists.txt`
+Every test labelled `boot` or `menus` runs at 8, and the long ones with `--fixed-step` listed as `FASTEST` at 16: their
+mission frames do not depend on the speed. `rs64_speed_up_game_tests`, called at the end of both `CMakeLists.txt`
 files, sets it, so a new game test gets it with no extra work. Tests that need normal speed are listed there as
 `REAL_TIME`:
 
 - Tests about real time: `title_rate`, `boot_pause`, `boot_audio` and `mission_app_pause`. `frame_rate_parity` is
   `slow` and sets the clock itself: two runs at 8 and one in real time.
 - Tests that need the same bottom screen from two runs, or a run and a saved picture, during a flight: `bottom_medals`,
-  `bottom_page_state` and `golden_bottom`. The bottom screen shows the newest flight data when it is drawn, not that of
+  `bottom_page_state_*` and `golden_bottom`. The bottom screen shows the newest flight data when it is drawn, not that of
   a fixed frame. Put a new test of this kind on the list.
 
 `golden_mission` and `golden_demo` run at 8 and skip for want of a reference. If one gets a reference, put it on the
 list first. To run a game test at normal speed by hand, start `rs64` without the variable.
+
+## Frames that are not drawn
+
+`RS64_DRAW_EVERY=<1-1000>` (desktop only) draws one frame in that many, and every frame once the run is about to end,
+so the picture a test saves is a full one. The game still runs every frame and works out its display list; only the
+GPU's work is left out. With software rendering that is most of a picture test's time.
+
+`rs64_speed_up_game_tests` sets it to 10 for every `boot` and `menus` test not listed as `EVERY_FRAME`:
+
+- Tests that count, time or record frames: `film`, `shaders_warm`, `boot_run_log`, `mission_perf_log`,
+  `extra_triangles` and `debug_logs`.
+- `look_sky_*`: the new sky is made piece by piece over many drawn frames, so with frames left out it is not finished.
+- `static_models_*`, `golden_*`, and `model_viewer_*`, which answers on a drawn frame.
+- `level_load_*`, so one run of every level still draws every frame.
+
+Put a new test that depends on earlier drawn frames on the list. One test should hold one comparison: several game runs
+in a row in one test cannot run side by side.
 
 ## Kinds of test
 
@@ -137,12 +164,12 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `level_load_<nn>` | One per level (`00` to `14` hex, without `13`): `--mission <level>` to mission frame 60, with a screenshot in `build/golden/` |
 | `level_load_falcon`, `_tie`, `_naboo`, `_naboo_nokey`, `_naboo_wrongkey`, `level_load_then_menu` | Other crafts, the Naboo Starfighter's key, and back to the title |
 | `mission_same_picture` | Three runs of demo 4 at two clock speeds write the same picture |
-| `mission_cutscene_mos_eisley`, `mission_slow_same`, `mission_draw_distance`, `mission_draw_limits` | A mission cutscene; state does not depend on speed; draw distance changes only the picture |
+| `mission_cutscene_mos_eisley`, `mission_slow_same`, `mission_draw_distance_*`, `mission_draw_limits` | A mission cutscene; state does not depend on speed; draw distance changes only the picture |
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
 | `wide_swipe`, `wide_flight`, `wide_pause` | The end-of-level swipe, the HUD's place and the pause dimming in widescreen |
 | `extra_triangles` | `RS64_EXTRA_TRIANGLES=10000` adds 30,000 vertices to a mission frame, and none before the mission |
-| `static_models` | With `RS64_STATIC_MODELS=1` level 0, a destroyed fuel tank in demo 0 and level 3 look as they do without it: at most 0.1% of pixels differ. The game gives one of two pictures at these frames, so it tries up to four pairs |
+| `static_models_*` | With `RS64_STATIC_MODELS=1` level 0, a destroyed fuel tank in demo 0 and level 3 look as they do without it: at most 0.1% of pixels differ. The game gives one of two pictures at these frames, so it tries up to four pairs |
 | `shaders_warm` | No shader is built once level 0 runs, at N64 and at REMASTER |
 | `mission_perf_log` | The PERFORMANCE LOG setting: no file when OFF, a readable one when ON |
 | `menus_controller_settings` | Controller settings opens, turns through all four layouts and closes |
@@ -150,11 +177,11 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `menus_enhancements`, `mission_enhancements` | The ENHANCEMENTS rows of Options and of the pause menu open the settings drawer |
 | `look_n64_same_picture`, `texture_filter`, `debug_logs` | The N64 preset is the plain picture; the SHARP filter; the debug logs |
 | `held_crawl`, `held_cutscene`, `held_logo_end` | A scene held by `--screen` is the same picture a second later |
-| `look_grading` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |
+| `look_grading_*` | Colour grading alone changes the scene of levels 0 to 18 and 20, not the HUD, the title screen or a paused picture twice |
 | `look_glow` | GLOW at SOFT lights part of level 5's picture, STRONG more, and the radar keeps its colours |
 | `look_land` | TERRAIN at DETAIL changes the ground on level 0, and the sky and the radar keep their colours |
 | `look_sun` | SUN SHADOWS at CRAFT gives the speeder on level 18 a sun shadow and removes its flat one, ALL adds more, and the radar keeps its colours |
-| `look_sky` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
+| `look_sky_*` | SKY at REAL changes level 1's sky and leaves its radar alone, changes nothing on level 0, and its clock runs in flight |
 | `look_lamps` | LAMP LIGHT changes the shuttle beside a lamp on level 5, and little else |
 | `look_hills` | HILL SHADOWS alone darkens part of the ground on level 1, brightens nothing, and leaves the sky and the radar alone |
 | `look_trench` | FILM TRENCH changes most of level 17, its shadows are black, and the radar keeps its colours |
@@ -164,7 +191,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `look_buildings_dusk` | The same for the city in view at the start of level 4 |
 | `look_ships`, `look_ships_wingmen`, `look_ships_lava`, `look_ships_walkers` | NEW SHIPS changes the ships in view on levels 0, 12, 13 and 20, and little else |
 | `backdrop_pack_title`, `backdrop_pack_original` | Backdrops from an HD pack, at WIDE and ORIGINAL |
-| `bottom_logo`, `bottom_medals`, `bottom_page_state`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, switching between its three pages and behaviour as a level ends |
+| `bottom_logo`, `bottom_medals`, `bottom_page_state_*`, `bottom_exit`, `bottom_exit_quit` | The bottom screen's logo, medal page, switching between its three pages and behaviour as a level ends |
 | `bottom_placement` | The bottom screen with every HUD item at BOTTOM, TOP and BOTH |
 | `golden_*` | Golden images (below) |
 
