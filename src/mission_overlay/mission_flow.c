@@ -959,7 +959,9 @@ s32 beginMissionExitFade(void) {
 s32 advanceRespawnSequence(void) {
     if (gMissionMode == 1) {
         stopAllMusicWithFade(0.75f);
-        gMissionModeStep += 1;
+        if (!rs64_fixed_step()) {
+            gMissionModeStep += 1;
+        }
     }
     return 1;
 }

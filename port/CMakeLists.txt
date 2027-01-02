@@ -227,7 +227,7 @@ if(NOT ANDROID AND NOT WIN32)
     rs64_add_game_test(test_game_musyx_views)
     rs64_add_game_test(test_game_screen_wipe)
     rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
-    rs64_add_game_test(test_game_pool)
+    rs64_add_game_test(test_game_pool ${RS64_ROOT}/port/src/object_reserve.c)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
     rs64_add_game_test(test_game_draw_room ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c)
     rs64_add_game_test(test_game_screen_area ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
@@ -389,7 +389,7 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/controls_actions.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/draw_distance.c ${RS64_ROOT}/port/src/draw_room.c ${RS64_ROOT}/port/src/object_reserve.c ${RS64_ROOT}/port/src/far_props.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_HOST_MEMORY} ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c

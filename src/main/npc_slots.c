@@ -309,8 +309,6 @@ void freeNpcDataBlock(struct NpcContext *npc) {
         }
     }
     npc->ctx = NULL;
-    // original game bug, kept to match: only bits 0-1 are cleared; bit 8 (deferred destroy) survives the free, so a
-    // stale send to this context would run destroyNpcSlotByIndex on it again (ISSUES.md P10, not reached)
     npc->flags &= 0xFFFC;
 }
 
@@ -319,7 +317,7 @@ void destroyNpcSlotByIndex(u16 slot) {
     struct NpcContext *npc;
 
     npc = gNpcSlotList[slot].npc;
-    if (npc == NULL) return;
+    if (npc == NULL || npc->linkCount == 0) return;
     if (npc->dispatchDepth != 0) {
         npc->flags |= 8;
     } else {
@@ -342,6 +340,8 @@ void destroyNpcSlotByIndex(u16 slot) {
             gNpcSlotList[npc->linkSlots[i]].prev_idx = 0xFFFF;
             gNpcSlotListTail = npc->linkSlots[i];
         }
+        npc->linkCount = 0;
+        npc->flags |= 8;
         gNpcNextOpenSlot++;
         gNpcContextArrayPtrs[gNpcNextOpenSlot] = npc;
     }
@@ -442,8 +442,7 @@ struct ChildNpcData {
 };
 
 /* View of struct InheritedSpawnMsg as the handler reads it. On message 1 the handler
-   copies model and attach for every type; spawnInheritedNpcVariantA and B never set them (original game bug,
-   reproduced and documented at those callers). */
+   copies model and attach for every type. */
 struct ChildSpawnMsgView {
     u16 type;        /* 0x00 */
     u16 parentSlot;  /* 0x02 */
@@ -659,8 +658,6 @@ static inline u16 spawnNpcOfTypeInline(npc_update handler, void *initMsg, u32 fl
     return npc->slot;
 }
 
-/* Original bug: the target never sets msg.model or msg.attach, but spawnChildNpcWithTransform copies both
- * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantA(u16 parentSlot, f32 *pos) {
     struct InheritedSpawnMsg msg;
     f32 dt;
@@ -669,6 +666,8 @@ u16 spawnInheritedNpcVariantA(u16 parentSlot, f32 *pos) {
     msg.parentSlot = parentSlot;
     msg.type = 2;
     msg.offset = pos;
+    msg.model = 0;
+    msg.attach = 0;
     msg.flags = 0;
     msg.mtx = NULL;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)parentSlot].npc->priority + 1);
@@ -679,9 +678,6 @@ u16 spawnInheritedNpcVariantA(u16 parentSlot, f32 *pos) {
     return ret;
 }
 
-/* Original bug: the target never sets msg.model or msg.attach (nor msg.offset, presumably read only when
- * flags is set), but spawnChildNpcWithTransform copies both
- * (lw 0xC at 0x8003F28C, lhu 0x12 at 0x8003F298) on message 1 for every type. */
 u16 spawnInheritedNpcVariantB(u16 parentSlot, void *transform) {
     struct InheritedSpawnMsg msg;
     f32 dt;
@@ -690,6 +686,9 @@ u16 spawnInheritedNpcVariantB(u16 parentSlot, void *transform) {
     msg.parentSlot = parentSlot;
     msg.type = 0;
     msg.mtx = transform;
+    msg.offset = NULL;
+    msg.model = 0;
+    msg.attach = 0;
     msg.flags = 0;
     ret = spawnNpcOfTypeInline(spawnChildNpcWithTransform, &msg, 1, gNpcSlotList[(u16)parentSlot].npc->priority + 1);
     if (ret != 0xFFFF) {

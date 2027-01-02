@@ -294,19 +294,24 @@ TEST(triangles_draw_their_part_of_the_pack_picture) {
 }
 
 TEST(triangles_without_a_pack_picture_start_at_zero) {
-    Gfx *list = (Gfx *)arena(1);
-    Gfx *p;
+    int wide;
 
-    open_pack("data/backdrop/back1", PICTURE_W, PICTURE_H);
-    p = load_tile(list + 1, "title", 2 * COLUMNS + 3);
-    p = begin_mesh(p);
-    triangle(&p);
-    gSPEndDisplayList(p++);
-    run(list);
-    check(frame.draw_count == 1 && !is_pack_picture(), "the original tile is drawn");
-    expect_offset("original tile", 0, 0, 0);
-    expect_fit("original tile", 0, 0);
-    close_pack();
+    for (wide = 0; wide < 2; wide++) {
+        Gfx *list = (Gfx *)arena(1);
+        Gfx *p;
+
+        open_pack("data/backdrop/back1", PICTURE_W, PICTURE_H);
+        rs64_widescreen_set_current(wide ? 16.0f / 9.0f : 4.0f / 3.0f);
+        p = load_tile(list + 1, "title", 2 * COLUMNS + 3);
+        p = begin_mesh(p);
+        triangle(&p);
+        gSPEndDisplayList(p++);
+        run(list);
+        check(frame.draw_count == 1 && !is_pack_picture(), "the original tile is drawn");
+        expect_offset("original tile", 0, 0, 0);
+        expect_fit(wide ? "original tile at 16:9" : "original tile at 4:3", wide ? 64.0f / 63.0f : 0, wide ? 32.0f / 31.0f : 0);
+        close_pack();
+    }
 }
 
 TEST(sprites_and_plain_fills_after_a_picture) {

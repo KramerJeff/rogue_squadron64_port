@@ -775,7 +775,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             } else {
                 releaseMeshInstanceId((void *)ctx->mesh);
                 buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-                if (rs64_long_view()) {
+                if (rs64_past_n64_view()) {
                     if (ctx->state != 3) {
                         rs64_far_pose(ctx->mesh, ctx->animSlot);
                         rs64_far_turn(ctx->mesh, ctx->gunMat, ctx->gunPart->somevector0, ctx->aimPitch, ctx->aimYaw, 1);

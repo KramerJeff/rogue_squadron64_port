@@ -282,8 +282,9 @@ static void far_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *
     checkf(!walker_drawn(draw, RS64_DIST_FAR, 0.0f, 70.0f), "far: an %s at 70 is not", name);
     checkf(walker_drawn(draw, RS64_DIST_MAX, 0.0f, 70.0f), "max: an %s at 70 is drawn", name);
     checkf(!walker_drawn(draw, RS64_DIST_MAX, 60.0f, 45.0f), "max: an %s out of the picture is not", name);
+    checkf(!walker_drawn(draw, RS64_DIST_N64, side, 25.0f), "n64 at 4:3: an %s at the side is not drawn", name);
     rs64_widescreen_set_current(20.0f / 9.0f);
-    checkf(!walker_drawn(draw, RS64_DIST_N64, side, 25.0f), "n64 at fill: nothing changes for an %s at the side", name);
+    checkf(walker_drawn(draw, RS64_DIST_N64, side, 25.0f), "n64 at fill: an %s at the side is drawn", name);
     checkf(walker_drawn(draw, RS64_DIST_FAR, side, 25.0f), "far at fill: an %s at the side is drawn", name);
     rs64_widescreen_set_current(4.0f / 3.0f);
 }

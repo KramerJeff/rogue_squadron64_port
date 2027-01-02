@@ -142,3 +142,50 @@ TEST(no_slot_has_no_character_and_no_place) {
     check(getNpcContextByIndex(0xFFFF) == NULL, "no character at no slot");
     check(getNpcFrame(0xFFFF) == NULL, "no place at no slot");
 }
+
+static s32 heard;
+
+static s32 listeningNpc(struct NpcContext *npc, u16 msg, void *arg) {
+    (void)arg;
+    heard++;
+    if (msg == 9) {
+        destroyNpcSlotByIndex(npc->slot);
+    }
+    return 1;
+}
+
+static void goneForGood(const char *what, u16 slot, s32 open) {
+    s32 i;
+    s32 j;
+
+    heard = 0;
+    slotDispatcherIter(slot, 3, NULL);
+    checkf(heard == 0, "%s: a late message is not delivered", what);
+    destroyNpcSlotByIndex(slot);
+    checkf(gNpcNextOpenSlot == open, "%s: the pool's top is %d, want %d", what, gNpcNextOpenSlot, open);
+    for (i = 0; i <= open; i++) {
+        for (j = 0; j < i; j++) {
+            checkf(gNpcContextArrayPtrs[i] != gNpcContextArrayPtrs[j], "%s: places %d and %d of the pool differ", what, i, j);
+        }
+    }
+}
+
+TEST(a_destroyed_character_goes_back_to_the_pool_once) {
+    u16 slot;
+    u32 flags;
+
+    for (flags = 0; flags < 2; flags++) {
+        freshPool();
+        slot = spawnNpcOfType(listeningNpc, NULL, flags, 10);
+        slotDispatcherIter(slot, 9, NULL);
+        goneForGood("destroyed by its own message", slot, 0xBF);
+        freshPool();
+        slot = spawnNpcOfType(listeningNpc, NULL, flags, 10);
+        destroyNpcSlotByIndex(slot);
+        goneForGood("destroyed from outside", slot, 0xBF);
+    }
+    heard = 0;
+    slot = spawnNpcOfType(listeningNpc, NULL, 1, 10);
+    slotDispatcherIter(slot, 3, NULL);
+    checkf(heard == 2, "a new character in the same place hears its messages, %d of 2", heard);
+}

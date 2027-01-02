@@ -83,6 +83,10 @@ float rs64_camera_wide_scale(int mission_camera, float picture_aspect) {
     return scale > 1.0f ? scale : 1.0f;
 }
 
+int rs64_past_n64_view(void) {
+    return rs64_long_view() || rs64_widescreen_wide_scale() > 1.0f;
+}
+
 int rs64_cutscene_cells(int n64_cells) {
     cutscene_reach = rs64_camera_wide_scale(0, gCurrentLevel == LEVEL_LOGO ? LOGO_ASPECT : CUTSCENE_ASPECT);
     return (int)((float)n64_cells * cutscene_reach + 0.999f);

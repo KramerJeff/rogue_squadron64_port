@@ -1133,3 +1133,18 @@ All four are the port's.
 | `port/src/screen_area.c` | `rs64_fit_screen_wipe` fits the menu wipe also with widescreen off and no pack | a line of the old picture one or two pixels wide showed behind the moving band. Owner, 2027-01-02: fix it there too | `test_game_screen_area` (`the_wipe_lies_on_the_backdrop_tiles`) |
 | `port/src/far_props.c`, `src/main/debris_npcs.c` | stand-ins at Far and Max have their blinking lights (`rs64_far_lights`, `createMeshGlowsFrom`) | they came on only when the real object took over | `test_far_props` (`a_stand_in_blinks_its_lights_where_it_stands`), `test_game_glow` (`a_glow_can_start_anywhere_without_a_random_number`) |
 | `port/src/debug/model_view.c` | the model viewer answers only after no ground texture has been loading for four frames | a tile whose texture was still on its way was drawn plain, so the same view could differ | `model_viewer_in_game` (`test_the_view_is_exact_while_the_ground_loads_slowly`) |
+
+## Seven bugs of the fifth list (2027-01-02)
+
+At 4:3 and the N64 draw distance the picture and the mission state did not change on 18 of the 20 levels (mission frame
+300, `fire.txt`). The other two, 10 and 17, differ only from the frame the death tune ends, which is the respawn fix.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/mission_overlay/npc_at_at.c`, `npc_at_st.c`, `npc_at_pt.c`, `port/src/screen_area.c` | walkers beside the N64 view are drawn whenever the picture is wide (`rs64_past_n64_view`) | at the N64 draw distance with widescreen on they vanished at the sides. Seen on level 11, mission frames 120 and 240, and level 4, frame 720, at 20:9 | `test_game_far_view` (`walkers_outside_the_n64_view_are_drawn_without_being_posed`) |
+| `port/src/object_reserve.c`, `src/mission_overlay/object_context_pool.c` | when the heap is full, the object pool takes spare blocks outside it, enough for all 192 characters | original bug: the pool wrote through NULL, and none of its callers check for a missing object. With the heap refused on purpose, levels 0, 2, 5, 9 and 13 play the same | `test_game_pool` (`a_full_heap_still_gives_every_character_its_object`) |
+| `src/main/npc_slots.c` | a destroyed character hears no late message and goes back to the pool once (`linkCount` 0, flag 8 kept until the next spawn) | original bug: a late message destroyed it a second time and put it in the pool twice. Never seen in a run | `test_game_npc_blocks` (`a_destroyed_character_goes_back_to_the_pool_once`) |
+| `src/main/npc_slots.c` | `spawnInheritedNpcVariantA` and `B` set every field they send | original bug, harmless: the unset fields were copied but never read | `test_game_child_npc` (`children_without_an_attach_point_say_so`) |
+| `port/src/gfx/texture.c` | with widescreen on, the menu wipe shows whole tiles of the original pictures too | it showed 63 of 64 texels, a step of up to half a texel at tile edges. The change is hard to see | `test_gfx_backdrop` (`triangles_without_a_pack_picture_start_at_zero`) |
+| `src/mission_overlay/mission_flow.c` | under `--fixed-step` the end of the death tune no longer hurries the respawn, so the 7 s timer decides | sound runs on real time. Level 17 now respawns at mission frame 401 at every `RS64_CLOCK_SPEED`; normal play still follows the tune | `test_game_exit_fade` (`the_end_of_the_death_tune_hurries_the_respawn_only_in_real_time`) |
+| `port/tests/test_gfx_geometry.c` | `task_start_clears_segments` picks a segment whose address is not inside the program | test fault: the system loads the program at a random address, sometimes over segment 6. 35 of 12,000 runs failed before, none after | the test itself |
