@@ -25,6 +25,7 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
 void stopVoiceSlotSynced(s32 slot);
 s32 stopVoiceByHandle(s32 handle);
 u8 isVoiceHandleActive(s32 handle);
+u8 isSpeechStreamBusy(void);
 s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol);
 void serviceVoicePoolFrame(void);
 s32 loadSpeechFile(s32 file, OSId id);

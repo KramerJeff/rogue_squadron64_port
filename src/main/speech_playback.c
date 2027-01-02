@@ -350,18 +350,15 @@ void tickSpeechSubsystem(f32 dt) {
     SpeechQueueEntry *entry;
 
     if (gSpeechClipQueueTail != gSpeechClipQueueHead || gSpeechClipQueueFree != 16) {
-        if (!isSpeechSlotActiveInline2(gCurrentSpeechSlot)) {
+        if (!isSpeechSlotActiveInline2(gCurrentSpeechSlot) && !(gSpeechQueueTimer <= 0.0f && isSpeechStreamBusy())) {
             if (gSpeechQueueHeld == 0 ||
                 (gSpeechFadeOutLevel <= 0.0f && (gSpeechClipQueue[gSpeechClipQueueHead].flags & 0x80))) {
                 if (gSpeechQueueTimer <= 0.0f) {
-                    // original game bug, kept to match: if enqueueSpeechClip fails (the one stream slot is still
-                    // stopping after a stop in the same tick), the clip is dropped, not retried, and gCurrentSpeechSlot
-                    // is 0, so the subtitle below is timed against gSpeechVoiceHandles[-1]
                     gCurrentSpeechSlot = enqueueSpeechClip(gSpeechClipQueue[gSpeechClipQueueHead].clip,
                                                         gSpeechClipQueue[gSpeechClipQueueHead].volume);
                     entry = &gSpeechClipQueue[gSpeechClipQueueHead];
                     gCurrentSpeechClip = entry->clip;
-                    if ((entry->flags & 1) && !(gGameSettings.unlockAndSettingsFlags[1] & 0x10)) {
+                    if (gCurrentSpeechSlot != 0 && (entry->flags & 1) && !(gGameSettings.unlockAndSettingsFlags[1] & 0x10)) {
                         setActiveVoiceLine(voiceIdtoTextIdMap[entry->clip], gSpeechVoiceHandles[gCurrentSpeechSlot - 1]);
                     }
                     gSpeechClipQueueHead = (gSpeechClipQueueHead + 1) % 16;

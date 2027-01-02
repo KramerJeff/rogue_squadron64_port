@@ -1310,6 +1310,7 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
   is in commit `f551ce95`. `closed` in `sculpt.py` first fills seams and narrow gaps and drops hidden insides; cutting the detailed shape directly tore the bodies apart. The folds and
   faces are in the paint
 
-## Fault of the original game fixed (2027-01-01)
+## Two faults of the original game fixed (2027-01-01)
 
 - **A shot that passes through two targets hits the part of the nearer one** - why: the N64 sent the nearer target the farther one's part and time - cost if wrong: a shot at a power generator or a World Devastator counts differently from the N64
+- **An objective line that cuts off another is played once the first has stopped** - why: the N64 dropped it, with its subtitle - cost if wrong: a line is heard that the N64 never played

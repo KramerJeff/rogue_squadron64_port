@@ -1080,7 +1080,7 @@ These are faults of the original game. Every level script was compared with its 
 
 ## High-priority bugs (2027-01-01)
 
-The shot row is a fault of the original game; the others are the port's.
+The shot and speech rows are faults of the original game; the others are the port's.
 
 | File | What | Why | Test |
 |---|---|---|---|
@@ -1090,3 +1090,4 @@ The shot row is a fault of the original game; the others are the port's.
 | `port/src/host_memory.c` | the addresses that cut to the arena are blocked near every mapping found at start, also those whose sign bit is set | a later allocation there made a truncated pointer write game memory | `test_rdram` (`later_mappings_cannot_land_on_an_address_that_cuts_to_the_arena`) |
 | `port/src/input/input.c`, `port/src/android/jni_bridge.c` | a pad named `Odin Controller` counts as built in | Android calls the Thor's own controls external, so a Bluetooth pad could take port 0 | `test_input_ports` |
 | `src/main/npc_cues_emitters.c` | `findNpcHitAlongVelocity` and its inline copy keep the hit of the nearest target only | every target on the line wrote its hit into the caller's buffer, so the nearest one was sent another's part | `test_game_hit_msg` |
+| `src/main/speech_playback.c`, `src/main/voice_pool.c` | a queued line waits while the voice stream is still stopping, and a line that cannot play shows no subtitle | the line was dropped when it cut off another in the same tick | `test_game_speech_queue` |
