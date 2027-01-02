@@ -1309,3 +1309,10 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 - **About 500 triangles each (owner, 2027-01-01):** the owner asked for lighter people that look decent from a close ship and good from afar. The first version, about 2,600 to 3,100 each,
   is in commit `f551ce95`. `closed` in `sculpt.py` first fills seams and narrow gaps and drops hidden insides; cutting the detailed shape directly tore the bodies apart. The folds and
   faces are in the paint
+
+## Faster full test run (2027-01-01)
+
+- **One frame in ten is drawn:** most `boot` and `menus` tests run with `RS64_DRAW_EVERY=10` (`docs/port/testing.md`) - why: about 85% of a picture test's CPU time went on software-drawn frames that nothing looked at. Across 20 levels at REMASTER and six other screens the last picture was the same byte for byte, except on levels 0, 1, 2, 8 and 9, the five whose new sky is made piece by piece and was less finished (levels 0, 1, 2 and 9 measured: at most 0.16 of 255 on average, no pixel past the compare tool's limit), and in the paused picture, which also changes with the clock speed - cost if wrong: a drawing fault that shows only in a skipped frame is left to the `EVERY_FRAME` tests, which include one full run of each level
+- **Tests with many runs are split** (`look_grading`, `look_sky`, `static_models`, `mission_draw_distance`, `bottom_page_state`, `model_viewer_every_model`): every run and check is kept - why: runs inside one test wait for each other, and the model viewer test asked for 4 slots at once, so it started last and alone
+- **`-j12` in place of `-j4`** on the 12-thread PC, and a clock of 16 for the long fixed-step tests - why: they mostly wait for the clock. `mission_fixed_repeat` took 74 s alone and 77 s beside seven others
+- **`test_labels` is a Python script** - why: the CMake one read the whole list again for each value and took 35 s; this takes 0.3 s
