@@ -59,7 +59,7 @@ s32 allocateNpcSlot(struct NpcContext *npc) {
     u16 tail;
 
     tail = gNpcSlotListTail;
-    if (tail == 0xFFFF) {
+    if (tail == 0xFFFF || (npc != NULL && npc->linkCount >= 0x10)) {
         return 0xFFFF;
     }
     gNpcSlotListTail = gNpcSlotList[tail].next_idx;
@@ -633,6 +633,9 @@ static inline u16 spawnNpcOfTypeInline(npc_update handler, void *initMsg, u32 fl
                 break;
             }
         }
+        if (gNpcNextOpenSlot < 0) {
+            return 0xFFFF;
+        }
     }
     npc = gNpcContextArrayPtrs[gNpcNextOpenSlot--];
     npc->ctx = NULL;
@@ -645,6 +648,10 @@ static inline u16 spawnNpcOfTypeInline(npc_update handler, void *initMsg, u32 fl
     npc->dispatchDepth = 0;
     npc->priority = priority;
     npc->slot = allocateNpcSlot(npc);
+    if (npc->slot == 0xFFFF) {
+        gNpcNextOpenSlot++;
+        return 0xFFFF;
+    }
     gNpcSlotList[npc->slot].npc = npc;
     linkNpcIntoChain(0U, npc);
     allocNpcDataBlock(npc);
@@ -821,6 +828,9 @@ u16 spawnNpcWithSubtype(npc_update handler, void *initMsg, u32 flags, u8 priorit
                 break;
             }
         }
+        if (gNpcNextOpenSlot < 0) {
+            return 0xFFFF;
+        }
     }
     npc = gNpcContextArrayPtrs[gNpcNextOpenSlot--];
     npc->ctx = NULL;
@@ -833,6 +843,10 @@ u16 spawnNpcWithSubtype(npc_update handler, void *initMsg, u32 flags, u8 priorit
     npc->dispatchDepth = 0;
     npc->priority = priority;
     npc->slot = allocateNpcSlot(npc);
+    if (npc->slot == 0xFFFF) {
+        gNpcNextOpenSlot++;
+        return 0xFFFF;
+    }
     gNpcSlotList[npc->slot].npc = npc;
     linkNpcIntoChain(0U, npc);
     allocNpcDataBlock(npc);
@@ -851,6 +865,9 @@ u16 spawnNpcOfType(npc_update handler, void *initMsg, u32 flags, u8 priority) {
                 break;
             }
         }
+        if (gNpcNextOpenSlot < 0) {
+            return 0xFFFF;
+        }
     }
     npc = gNpcContextArrayPtrs[gNpcNextOpenSlot--];
     npc->ctx = NULL;
@@ -863,6 +880,10 @@ u16 spawnNpcOfType(npc_update handler, void *initMsg, u32 flags, u8 priority) {
     npc->dispatchDepth = 0;
     npc->priority = priority;
     npc->slot = allocateNpcSlot(npc);
+    if (npc->slot == 0xFFFF) {
+        gNpcNextOpenSlot++;
+        return 0xFFFF;
+    }
     gNpcSlotList[npc->slot].npc = npc;
     linkNpcIntoChain(0U, npc);
     allocNpcDataBlock(npc);
@@ -871,11 +892,11 @@ u16 spawnNpcOfType(npc_update handler, void *initMsg, u32 flags, u8 priority) {
 }
 
 struct NpcContext *getNpcContextByIndex(u16 slot) {
-    return gNpcSlotList[slot].npc;
+    return slot != 0xFFFF ? gNpcSlotList[slot].npc : NULL;
 }
 
 void *getNpcFrame(u16 slot) {
-    if (gNpcSlotList[slot].npc != NULL) {
+    if (slot != 0xFFFF && gNpcSlotList[slot].npc != NULL) {
         return gNpcSlotList[slot].npc->frame;
     } else {
         return NULL;

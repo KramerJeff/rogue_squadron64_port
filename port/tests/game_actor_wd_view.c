@@ -266,7 +266,12 @@ _Static_assert(sizeof(struct WdTiltCtx) <= sizeof(struct WdCtx) && sizeof(struct
                sizeof(struct WdTurretSpawnCtx) <= sizeof(struct WdCtx) && sizeof(struct WdVacuumCtx) <= sizeof(struct WdCtx) &&
                sizeof(struct WdInitCtx) <= sizeof(struct WdCtx), "devastator views stay inside the context");
 
+static int wdParentGone;
+
 void *getNpcFrame(u16 slot) {
+    if (wdParentGone) {
+        return NULL;
+    }
     static Mat4x3 frame;
 
     wdFrameSlot = slot;
@@ -474,3 +479,26 @@ WD_TURRET(WdGuidedShotCtx, muzzleIndex, padAE);
 _Static_assert(offsetof(struct WdTurretShotOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator turret shot owner ctx");
 _Static_assert(offsetof(struct WdGuidedShotOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator guided shot owner ctx");
 _Static_assert(offsetof(struct VacuumDebrisOwner, ctx) == offsetof(struct NpcContext, ctx), "devastator debris owner ctx");
+
+int rs64t_wd_children_without_parent(void) {
+    static struct WdTurretCtx turret;
+    static struct WdShieldCtx shield;
+    static struct WdVortexCtx vortex;
+    static struct NpcContext turret_npc;
+    static struct WdNpcSelf shield_npc;
+    static struct WdNpcSelf vortex_npc;
+    f32 dt = 0.1f;
+    int done = 0;
+
+    turret_npc.ctx = (void *)&turret;
+    shield_npc.ctx = (void *)&shield;
+    vortex_npc.ctx = (void *)&vortex;
+    wdParentGone = 1;
+    turret.link = shield.parent = vortex.parent = 5;
+    turret.recoilPhase = shield.tex.pos[0] = vortex.spinAngle = 3.0f;
+    done += worldDevastatorTurretNpcHandler((u8 *)&turret_npc, 3, (u8 *)&dt) == 1 && turret.recoilPhase == 3.0f;
+    done += npcShieldGeneratorUpdate(&shield_npc, 3, &dt) == 1 && shield.tex.pos[0] == 3.0f;
+    done += npcVortexUpdate(&vortex_npc, 3, &dt) == 1 && vortex.spinAngle == 3.0f;
+    wdParentGone = 0;
+    return done;
+}

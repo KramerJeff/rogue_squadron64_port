@@ -1314,3 +1314,9 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 
 - **A shot that passes through two targets hits the part of the nearer one** - why: the N64 sent the nearer target the farther one's part and time - cost if wrong: a shot at a power generator or a World Devastator counts differently from the N64
 - **An objective line that cuts off another is played once the first has stopped** - why: the N64 dropped it, with its subtitle - cost if wrong: a line is heard that the N64 never played
+
+## High-priority bugs, second ten (2027-01-02)
+
+- **Two pictures with one name are told apart only inside one model file** - why: across files the name is shared on purpose. Changing that would change explosions (`explo_tex0`) and turrets (`i_gtu_hi_*`) on every level - cost if wrong: a model in another file with a clashing name still shows the first picture
+- **A homing shot of a TIE or AT-PT lives 12 s and turns away from the ground** - why: these are the receiver's own defaults, and the other enemy shooters send the same - cost if wrong: such a shot is easier or harder to dodge than on the N64
+- **A spawn that finds no room makes nothing** - why: the N64 wrote outside its table. An object already in the pool is still evicted first, as on the N64 - cost if wrong: an effect is missing in a very full scene

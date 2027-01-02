@@ -57,6 +57,7 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
 }
 
 void rs64t_music_zone_fields(const u8 *item, u32 *out);
+void rs64t_level_song_change(int *o);
 
 int rs64t_music_zone_box(u32 *item, u32 *list, u32 *file, f32 *box, void **frame);
 
@@ -244,4 +245,14 @@ TEST(stream_sample_is_a_ram_word_address) {
     check(sampleWords[1] == (u32)(uintptr_t)buffer, "stream sample address is the buffer's 32-bit address");
     check(sampleWords[2] == 0 && sampleWords[3] == 64 && sampleWords[5] == 64, "stream sample offset and lengths");
     check(ramVoice == 5, "the stream voice reads its samples from RAM");
+}
+
+TEST(a_new_level_song_replaces_only_the_old_level_song) {
+    int o[4];
+
+    rs64t_level_song_change(o);
+    check(o[0], "a saved level song becomes the new one");
+    check(o[1], "a saved zone song of the same group stays");
+    check(o[2], "a saved zone song of the same number stays");
+    check(o[3], "the level song is the new one");
 }

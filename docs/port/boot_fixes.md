@@ -1091,3 +1091,17 @@ The shot and speech rows are faults of the original game; the others are the por
 | `port/src/input/input.c`, `port/src/android/jni_bridge.c` | a pad named `Odin Controller` counts as built in | Android calls the Thor's own controls external, so a Bluetooth pad could take port 0 | `test_input_ports` |
 | `src/main/npc_cues_emitters.c` | `findNpcHitAlongVelocity` and its inline copy keep the hit of the nearest target only | every target on the line wrote its hit into the caller's buffer, so the nearest one was sent another's part | `test_game_hit_msg` |
 | `src/main/speech_playback.c`, `src/main/voice_pool.c` | a queued line waits while the voice stream is still stopping, and a line that cannot play shows no subtitle | the line was dropped when it cut off another in the same tick | `test_game_speech_queue` |
+
+## High-priority bugs, second ten (2027-01-02)
+
+These are faults of the original game.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/texture_loader.c` | `freeTextureDataSlot` frees the palette with the texture's own format | it read the format one entry past the table, so a wrong number of palette entries could be given back | `test_game_tlut` (`freeing_a_texture_gives_back_its_own_palette`) |
+| `src/mission_overlay/npc_wingman.c`, `npc_at_pt.c` | a TIE's and an AT-PT's homing shot sets `steerPeriod` and `lifetime` to 0 and `avoidTerrain` to 1 | they were never set, so the shot flew by whatever was on the stack. 0 gives the receiver's own 12 s, and the other enemy shooters send 1 | `test_game_wingman` |
+| `src/main/world_devastator.c` | the turret, shield generator and vortex do nothing for a tick once their ship is gone | they read its place through NULL | `test_game_actor` (`devastator_parts_wait_when_their_ship_is_gone`) |
+| `src/main/npc_slots.c` | a spawn with no free context, no free link or 16 links already makes nothing and returns 0xFFFF; slot 0xFFFF has no context and no frame | it wrote outside the pool. The pool does fill in play, on levels 9, 13 and 15 | `test_game_npc_blocks` |
+| `port/src/assets/hmt.c`, `src/main/mesh_objects.c` | two different pictures with one name in one model file each load (`rs64_hmt_own_texture`) | a texture is looked up by name, so all buildings of level 15 showed the first of six pictures | `test_asset_hmt` (`one_name_for_two_pictures_in_a_file_is_told_apart`) |
+| `src/mission_overlay/song_slots_cues.c` | a new level song replaces only the old level song in the saved music zones | it assigned instead of comparing, so leaving an inner zone played the wrong song | `test_game_sound` (`a_new_level_song_replaces_only_the_old_level_song`) |
+| `src/menu_overlay/jfif_handling.c` | `freeJfifDecodeState` frees `rangeLimit5` | 1,408 bytes were lost for each backdrop | `test_game_jfif` (`ending_a_picture_frees_both_range_tables`) |

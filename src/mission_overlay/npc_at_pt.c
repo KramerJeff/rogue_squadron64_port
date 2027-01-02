@@ -210,14 +210,15 @@ void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
 
 s32 fireAtPtCannon(struct AtPtSlot *owner, s32 barrel) {
     Mat4x3 muzzle;
-    /* message 0xA to the weapon cue (CueSetMsg in npc_cues_emitters.c): target, turn rate, lock cone; the trailing words are unused here but set the stack frame size */
     struct {
         s16 id;
         s16 target;
-        s32 pad04[2];
+        f32 steerPeriod;
+        f32 lifetime;
+        f32 maxSpeed;
         f32 turnRate;
-        f32 lockAngle;
-        s32 pad[2];
+        u8 avoidTerrain;
+        u8 pad15[0xB];
     } msg;
     s32 hit;
     AtPt *ctx;
@@ -232,8 +233,11 @@ s32 fireAtPtCannon(struct AtPtSlot *owner, s32 barrel) {
     if (hit == 1) {
         msg.id = 0;
         msg.target = getActorTargetSlot(ctx->obj);
-        msg.turnRate = 5.0f;
-        msg.lockAngle = *(gMissionDifficulty + ctx->tmpl->shotLockAngle); /* index first: addu (idx, base) */
+        msg.steerPeriod = 0.0f;
+        msg.lifetime = 0.0f;
+        msg.maxSpeed = 5.0f;
+        msg.turnRate = *(gMissionDifficulty + ctx->tmpl->shotLockAngle); /* index first: addu (idx, base) */
+        msg.avoidTerrain = 1;
         slotDispatcherIter(triggerCueWithSlotEffect(ctx->obj, 4, (f32 *)muzzle, gAtPtShotScale, hit, 10.0f, -1.0f), 0xA, (void *)&msg);
         sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }

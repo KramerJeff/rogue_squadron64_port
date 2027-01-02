@@ -9,6 +9,24 @@ static u8 identity[512];
 static u8 luma[64];
 static u8 chroma[64];
 static JfifState state;
+static const void *freed[32];
+static int frees;
+
+void rs_free(void *p) {
+    if (frees < 32) {
+        freed[frees++] = p;
+    }
+}
+
+static int was_freed(const void *p) {
+    int count = 0;
+    int i;
+
+    for (i = 0; i < frees; i++) {
+        count += freed[i] == p;
+    }
+    return count;
+}
 
 static void fill(void *p, u8 v, u32 n) {
     u32 i;
@@ -67,4 +85,18 @@ TEST(rgb_bytes_unchanged) {
     check(jfifReadTile(&state, out) == 1, "rgb_bytes_unchanged: reads a tile");
     check(out[0] == 1 && out[1] == 1 && out[2] == 1 && out[3] == 2 && out[4] == 2 && out[5] == 2,
           "rgb_bytes_unchanged: bytes stay in order");
+}
+
+TEST(ending_a_picture_frees_both_range_tables) {
+    static u8 first[0x580];
+    static u8 second[0x580];
+
+    setup(2, 8);
+    state.allocFlags = 0;
+    state.rangeLimit = first + 0x100;
+    state.rangeLimit5 = second + 0x100;
+    frees = 0;
+    freeJfifDecodeState(&state);
+    check(was_freed(first) == 1, "the first range table is freed once");
+    check(was_freed(second) == 1, "the second range table is freed once");
 }

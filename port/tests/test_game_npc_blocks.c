@@ -58,3 +58,87 @@ TEST(mission_end_frees_every_large_block) {
 TEST(mission_end_frees_every_small_block) {
     freeAfterFillingTwoBlocks(1, 0x40);
 }
+
+static s32 nested;
+static u16 deepest;
+static s32 destroyed;
+
+static s32 busyNpc(struct NpcContext *npc, u16 msg, void *arg) {
+    (void)npc;
+    (void)arg;
+    if (msg == 1 && nested < 0xC0) {
+        nested++;
+        deepest = spawnNpcOfType(busyNpc, NULL, 1, 10);
+    }
+    return 1;
+}
+
+static void freshPool(void) {
+    used = 0;
+    blockCount = 0;
+    initNpcSlotList();
+    allocNpcContextArrays();
+}
+
+TEST(a_full_pool_with_every_character_busy_makes_no_character) {
+    freshPool();
+    nested = 0;
+    deepest = 0;
+    checkf(spawnNpcOfType(busyNpc, NULL, 1, 10) != 0xFFFF, "the first character is made");
+    checkf(nested == 0xC0, "%d characters asked for inside one another, want 192", nested);
+    checkf(gNpcNextOpenSlot == -1, "the pool's top is %d, want -1", gNpcNextOpenSlot);
+    nested = 0xC0;
+}
+
+static u16 refused;
+
+static s32 askAtTheBottom(struct NpcContext *npc, u16 msg, void *arg) {
+    (void)npc;
+    (void)arg;
+    if (msg != 1) {
+        return 1;
+    }
+    if (gNpcNextOpenSlot >= 0) {
+        spawnNpcOfType(askAtTheBottom, NULL, 1, 10);
+    } else {
+        refused = spawnNpcOfType(idleNpc, NULL, 1, 10);
+        destroyed = spawnNpcWithSubtype(idleNpc, NULL, 1, 10);
+    }
+    return 1;
+}
+
+TEST(a_refused_character_is_reported_as_none) {
+    freshPool();
+    refused = 0;
+    destroyed = 0;
+    spawnNpcOfType(askAtTheBottom, NULL, 1, 10);
+    checkf(refused == 0xFFFF && destroyed == 0xFFFF, "got slots %X and %X, want none", refused, destroyed);
+    checkf(gNpcNextOpenSlot == -1, "the pool's top is %d, want -1", gNpcNextOpenSlot);
+}
+
+TEST(no_slot_left_makes_no_character_and_keeps_the_pool) {
+    s32 open;
+
+    freshPool();
+    while (allocateNpcSlot(NULL) != 0xFFFF) {
+    }
+    open = gNpcNextOpenSlot;
+    check(spawnNpcOfType(idleNpc, NULL, 1, 10) == 0xFFFF, "no character without a slot");
+    check(spawnNpcWithSubtype(idleNpc, NULL, 1, 10) == 0xFFFF, "no character of a subtype without a slot");
+    checkf(gNpcNextOpenSlot == open, "the pool's top is %d, want %d", gNpcNextOpenSlot, open);
+}
+
+TEST(a_character_takes_no_more_than_sixteen_links) {
+    static struct NpcContext npc;
+
+    freshPool();
+    npc.linkCount = 0x10;
+    check(allocateNpcSlot(&npc) == 0xFFFF, "the seventeenth link is refused");
+    checkf(npc.linkCount == 0x10, "%d links, want 16", npc.linkCount);
+}
+
+TEST(no_slot_has_no_character_and_no_place) {
+    freshPool();
+    check(getNpcContextByIndex(0xFFFF) == NULL, "no character at no slot");
+    check(getNpcFrame(0xFFFF) == NULL, "no place at no slot");
+}

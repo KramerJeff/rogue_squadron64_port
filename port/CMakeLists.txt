@@ -312,7 +312,7 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/port/src/byteswap.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
     rs64_add_game_test(test_game_trail)
-    rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
+    rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_at_pt_shot_view.c ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
         ${RS64_ROOT}/port/tests/game_phased_view.c
         ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)

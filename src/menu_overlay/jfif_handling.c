@@ -349,7 +349,10 @@ void freeJfifDecodeState(JfifState *s) {
             s->rangeLimit -= 0x100;
             rs_free(s->rangeLimit);
         }
-        // original game bug, kept to match: rangeLimit5 is never freed (1408 bytes leaked per decode)
+        if (s->rangeLimit5 != NULL) {
+            s->rangeLimit5 -= 0x100;
+            rs_free(s->rangeLimit5);
+        }
         if (s->crRTab != NULL) {
             rs_free(s->crRTab);
         }
