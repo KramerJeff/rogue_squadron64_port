@@ -42,6 +42,7 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     rs64_panel_input(in);
     swallowing = rs64_panel_swallowing();
     rs64_bottom_page_input(rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_PAGE)) || (k & RS64_KEY_TAB),
+                           rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_PAGE_BACK)),
                            swallowing || (k & RS64_KEY_ALT));
     rs64_look_toggle_input(rs64_controls_source_held(in, rs64_controls_binding(RS64_N64_LOOK)), swallowing);
     if (swallowing) {

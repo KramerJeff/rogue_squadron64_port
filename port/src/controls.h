@@ -17,6 +17,7 @@ typedef enum {
     RS64_N64_CL,
     RS64_N64_CR,
     RS64_N64_PAGE,
+    RS64_N64_PAGE_BACK,
     RS64_N64_LOOK,
     RS64_N64_COUNT
 } Rs64N64Button;
@@ -49,6 +50,8 @@ enum { RS64_RESPONSE_LINEAR, RS64_RESPONSE_SMOOTH };
 extern const char *(*rs64_controls_action_fn)(u16 n64_bit);
 
 void rs64_controls_reset(void);
+void rs64_controls_loaded(void);
+unsigned rs64_controls_generation(void);
 Rs64Source rs64_controls_binding(Rs64N64Button b);
 void rs64_controls_bind(Rs64N64Button b, Rs64Source src);
 Rs64N64Button rs64_controls_bound_to(Rs64Source src);

@@ -13,14 +13,15 @@ static const char *const dead_zone_labels[RS64_DEAD_ZONE_STEPS] = {"5%", "10%", 
 
 #define DEFAULT_BINDINGS_INIT                                                                              \
     {                                                                                                      \
-        RS64_SRC_A, RS64_SRC_B, RS64_SRC_LT, RS64_SRC_LB, RS64_SRC_RT, RS64_SRC_START, RS64_SRC_RS_UP,     \
-            RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT, RS64_SRC_RB, RS64_SRC_Y,                \
+        RS64_SRC_A, RS64_SRC_B, RS64_SRC_LT, RS64_SRC_X, RS64_SRC_RT, RS64_SRC_START, RS64_SRC_RS_UP,      \
+            RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT, RS64_SRC_RB, RS64_SRC_LB, RS64_SRC_Y,   \
     }
 
 static const Rs64Source default_bindings[RS64_N64_COUNT] = DEFAULT_BINDINGS_INIT;
 
 static const char *const button_names[RS64_N64_COUNT] = {
-    "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT", "BOTTOM PAGE", "LOOK TOGGLE",
+    "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT", "BOTTOM PAGE", "PAGE BACK",
+    "LOOK TOGGLE",
 };
 
 static const char *const source_names[RS64_SRC_COUNT] = {
@@ -34,7 +35,7 @@ static const char *const source_keys[RS64_SRC_COUNT] = {
 };
 
 static const u16 n64_bits[RS64_N64_COUNT] = {
-    A_BUTTON, B_BUTTON, Z_TRIG, L_TRIG, R_TRIG, START_BUTTON, U_CBUTTONS, D_CBUTTONS, L_CBUTTONS, R_CBUTTONS, 0, 0,
+    A_BUTTON, B_BUTTON, Z_TRIG, L_TRIG, R_TRIG, START_BUTTON, U_CBUTTONS, D_CBUTTONS, L_CBUTTONS, R_CBUTTONS, 0, 0, 0,
 };
 
 static const u32 source_pad_bits[RS64_SRC_COUNT] = {
@@ -48,6 +49,8 @@ static int bindings[RS64_N64_COUNT] = DEFAULT_BINDINGS_INIT;
 static int dead_zone_step = RS64_DEAD_ZONE_DEFAULT;
 static int response = RS64_RESPONSE_LINEAR;
 static int invert_y;
+static unsigned generation;
+static int page_back_loaded;
 
 const char *(*rs64_controls_action_fn)(u16 n64_bit) = NULL;
 
@@ -59,11 +62,19 @@ static void store(int *p, int v) {
     __atomic_store_n(p, v, __ATOMIC_RELAXED);
 }
 
+static void set_binding(int button, int source) {
+    if (load(&bindings[button]) != source) {
+        store(&bindings[button], source);
+        __atomic_fetch_add(&generation, 1, __ATOMIC_RELEASE);
+    }
+}
+
 void rs64_controls_reset(void) {
     int i;
     for (i = 0; i < RS64_N64_COUNT; i++) {
-        store(&bindings[i], default_bindings[i]);
+        set_binding(i, default_bindings[i]);
     }
+    page_back_loaded = 0;
     store(&dead_zone_step, RS64_DEAD_ZONE_DEFAULT);
     store(&response, RS64_RESPONSE_LINEAR);
     store(&invert_y, 0);
@@ -101,9 +112,9 @@ void rs64_controls_bind(Rs64N64Button b, Rs64Source src) {
         return;
     }
     if (other != RS64_N64_COUNT) {
-        store(&bindings[other], old);
+        set_binding(other, old);
     }
-    store(&bindings[b], (int)src);
+    set_binding(b, (int)src);
 }
 
 u16 rs64_controls_n64_bit(Rs64N64Button b) {
@@ -230,7 +241,7 @@ s8 rs64_controls_stick(int v) {
 
 static const char *const bind_keys[RS64_N64_COUNT] = {
     "bind_a", "bind_b", "bind_z", "bind_l", "bind_r", "bind_start", "bind_c_up", "bind_c_down", "bind_c_left", "bind_c_right",
-    "bind_page", "bind_look",
+    "bind_page", "bind_page_back", "bind_look",
 };
 
 int rs64_controls_parse(const char *key, const char *value) {
@@ -239,6 +250,7 @@ int rs64_controls_parse(const char *key, const char *value) {
         for (i = 0; i < RS64_N64_COUNT; i++) {
             if (strcmp(key, bind_keys[i]) == 0) {
                 int s;
+                page_back_loaded |= i == RS64_N64_PAGE_BACK;
                 for (s = 0; s < RS64_SRC_COUNT; s++) {
                     if (strcmp(value, source_keys[s]) == 0) {
                         rs64_controls_bind((Rs64N64Button)i, (Rs64Source)s);
@@ -293,4 +305,15 @@ int rs64_controls_write(FILE *f) {
         ok = 0;
     }
     return ok;
+}
+
+void rs64_controls_loaded(void) {
+    if (!page_back_loaded && rs64_controls_binding(RS64_N64_L) == RS64_SRC_LB &&
+        rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_X) {
+        rs64_controls_bind(RS64_N64_PAGE_BACK, RS64_SRC_LB);
+    }
+}
+
+unsigned rs64_controls_generation(void) {
+    return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
 }

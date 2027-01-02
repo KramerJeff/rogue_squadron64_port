@@ -31,7 +31,7 @@ enum { CAPTURE_TIMEOUT_MS = 5000, REPEAT_FIRST_MS = 400, REPEAT_NEXT_MS = 80, PR
 
 static const char *const page_names[RS64_PANEL_PAGES] = {"Picture", "Performance", "Look", "Controls", "Second screen"};
 static const char *const button_names[RS64_N64_COUNT] = {"A",      "B",      "Z",       "L",           "R", "Start", "C up",
-                                                         "C down", "C left", "C right", "Bottom page", "Look toggle"};
+                                                         "C down", "C left", "C right", "Bottom page", "Page back", "Look toggle"};
 static const char letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 static const char full_text[] = "All 6 of your profiles are in use. Delete one first.";
 

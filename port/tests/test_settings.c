@@ -407,16 +407,48 @@ TEST(an_older_file_keeps_everything_and_gains_the_page_keys) {
     rs64_settings_reset();
 }
 
+TEST(an_older_file_with_the_old_defaults_gets_lb_for_page_back) {
+    static const char *const binds =
+        "bind_a=pad_a\nbind_b=pad_b\nbind_z=pad_lt\nbind_l=pad_lb\nbind_r=pad_rt\nbind_start=pad_start\n"
+        "bind_page=pad_rb\nbind_look=pad_y\n";
+    char text[4096];
+    check(load_text(binds) == 1, "the older file loads");
+    check(rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_LB && rs64_controls_binding(RS64_N64_L) == RS64_SRC_X,
+          "LB goes back and L moves to X");
+    saved_text(text, sizeof text);
+    check(strstr(text, "bind_page_back=pad_lb\n") != NULL && strstr(text, "bind_l=pad_x\n") != NULL, "and that is saved");
+    rs64_settings_reset();
+}
+
+TEST(a_newer_file_may_keep_l_on_lb) {
+    check(load_text("bind_l=pad_lb\nbind_page_back=pad_x\n") == 1, "the file loads");
+    check(rs64_controls_binding(RS64_N64_L) == RS64_SRC_LB && rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_X,
+          "a choice made after the change stays");
+    rs64_settings_reset();
+}
+
+TEST(a_changed_binding_bumps_the_generation) {
+    unsigned g;
+    rs64_settings_reset();
+    g = rs64_settings_generation();
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_RB);
+    check(rs64_settings_generation() == g, "the same input does not");
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_LT);
+    check(rs64_settings_generation() != g, "a new one does, so the bottom screen is drawn again");
+    rs64_settings_reset();
+}
+
 TEST(an_older_file_that_uses_rb_keeps_it) {
     static const char *const binds =
         "bind_a=pad_rb\nbind_b=pad_a\nbind_z=pad_lt\nbind_l=pad_b\nbind_r=pad_rt\nbind_start=pad_start\n"
         "bind_c_up=rs_up\nbind_c_down=rs_down\nbind_c_left=rs_left\nbind_c_right=rs_right\n";
     char text[4096];
     check(load_text(binds) == 1, "the older file loads");
-    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB, "the page button takes the input the others left over");
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_X && rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_LB,
+          "the page button takes the input the others left over");
     saved_text(text, sizeof text);
     check_every_line_kept(binds, text);
-    check(load_text(text) == 1 && rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB &&
+    check(load_text(text) == 1 && rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_X &&
               rs64_controls_binding(RS64_N64_A) == RS64_SRC_RB,
           "the saved file gives the same layout");
     rs64_settings_reset();

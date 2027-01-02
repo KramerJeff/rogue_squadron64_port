@@ -5,7 +5,8 @@ static int allowed;
 static int medals_here;
 static int page;
 static int drops;
-static int was_held;
+static int next_held;
+static int back_held;
 
 static int turned_on(int which) {
     switch (which) {
@@ -18,8 +19,26 @@ static int turned_on(int which) {
     }
 }
 
-static int reachable(int which) {
-    return turned_on(which) && (which != RS64_PAGE_MEDALS || __atomic_load_n(&medals_here, __ATOMIC_ACQUIRE));
+int rs64_bottom_page_there(int which, int medals) {
+    return turned_on(which) && (which != RS64_PAGE_MEDALS || medals);
+}
+
+static int step_from(int which, int step, int medals) {
+    do {
+        which = (which + step + RS64_PAGES) % RS64_PAGES;
+    } while (!rs64_bottom_page_there(which, medals));
+    return which;
+}
+
+void rs64_bottom_page_around(int which, int medals, int *prev, int *next) {
+    *next = step_from(which, 1, medals);
+    *prev = step_from(which, -1, medals);
+    if (*prev == *next) {
+        *prev = RS64_PAGE_NONE;
+    }
+    if (*next == which) {
+        *next = RS64_PAGE_NONE;
+    }
 }
 
 void rs64_bottom_page_allow(int allow, int medals) {
@@ -36,25 +55,32 @@ void rs64_bottom_page_follow_setting(void) {
     }
 }
 
-void rs64_bottom_page_press(void) {
+static void turn(int step) {
+    int medals = __atomic_load_n(&medals_here, __ATOMIC_ACQUIRE);
     int now = __atomic_load_n(&page, __ATOMIC_ACQUIRE);
-    int next = reachable(now) ? now : RS64_PAGE_FLIGHT;
+    int from = rs64_bottom_page_there(now, medals) ? now : RS64_PAGE_FLIGHT;
 
     if (!__atomic_load_n(&allowed, __ATOMIC_ACQUIRE)) {
         return;
     }
-    do {
-        next = (next + 1) % RS64_PAGES;
-    } while (!reachable(next));
-    __atomic_compare_exchange_n(&page, &now, next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    __atomic_compare_exchange_n(&page, &now, step_from(from, step, medals), 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 }
 
-void rs64_bottom_page_input(int held, int swallowed) {
-    int pressed = held && !was_held && !swallowed;
-    was_held = held;
+void rs64_bottom_page_press(void) {
+    turn(1);
+}
+
+void rs64_bottom_page_input(int next, int back, int swallowed) {
+    int go_next = next && !next_held && !swallowed;
+    int go_back = back && !back_held && !swallowed;
+
+    next_held = next;
+    back_held = back;
     rs64_bottom_page_follow_setting();
-    if (pressed) {
+    if (go_next) {
         rs64_bottom_page_press();
+    } else if (go_back) {
+        turn(-1);
     }
 }
 

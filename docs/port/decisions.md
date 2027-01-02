@@ -1316,3 +1316,10 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 - **Tests with many runs are split** (`look_grading`, `look_sky`, `static_models`, `mission_draw_distance`, `bottom_page_state`, `model_viewer_every_model`): every run and check is kept - why: runs inside one test wait for each other, and the model viewer test asked for 4 slots at once, so it started last and alone
 - **`-j12` in place of `-j4`** on the 12-thread PC, and a clock of 16 for the long fixed-step tests - why: they mostly wait for the clock. `mission_fixed_repeat` took 74 s alone and 77 s beside seven others
 - **`test_labels` is a Python script** - why: the CMake one read the whole list again for each value and took 35 s; this takes 0.3 s
+
+## Names of the next and previous bottom page (2027-01-02)
+
+- **Owner (2027-01-02):** LB goes back a page, and what LB did in flight (the N64's L: view or fire mode) moves to X. Every bottom page names the page before and after it, names only: no live numbers or pictures
+- **PAGE BACK** is one more entry in the bindings (`bind_page_back`), so swap, capture, saving and RESET CONTROLS are the same code
+- **Older settings files:** a file without `bind_page_back` that has L on LB and leaves X free gets the new defaults, LB for PAGE BACK and X for L (`rs64_controls_loaded`) - why: every saved file lists L on LB, so without this LB would not go back for anyone who has played before - cost if wrong: a player who wants L on LB sets it again once. A file that uses X keeps its layout, and PAGE BACK gets the input left over
+- **The hints** follow the bindings, and turn up wherever the buttons work in flight: not in demos. With two pages both buttons open the same one, so only the next is named. They are dark gold, since they stand still on an OLED panel
