@@ -1,6 +1,4 @@
 #include <stddef.h>
-#include <stdio.h>
-#include <string.h>
 
 #include "trace.h"
 #include "convert.h"
@@ -135,37 +133,4 @@ void rs64_hmt_naboo_note(const void *hmt) {
         printf("rs64: Naboo Starfighter HMT loaded with %u textures\n", h->textures != NULL ? h->textures->count : 0);
         fflush(stdout);
     }
-}
-
-#define TEXTURE_NAME 16
-#define NAME_KEPT 12
-
-struct texture_entry *rs64_hmt_own_texture(const void *textures, unsigned int index) {
-    static struct texture_entry own;
-    static char name[TEXTURE_NAME + 1];
-    const struct Rs64HmtTextureSection *t = textures;
-    unsigned int owner = index;
-    unsigned int first = index;
-    unsigned int i;
-
-    own = t->ents[index];
-    if (own.texture_name_offset == NULL) {
-        return &own;
-    }
-    for (i = index; i-- > 0;) {
-        const struct texture_entry *e = &t->ents[i];
-
-        if (e->texture_name_offset == NULL || strncmp(e->texture_name_offset, own.texture_name_offset, TEXTURE_NAME) != 0) {
-            continue;
-        }
-        first = i;
-        if (e->pixel_offsets[0] == own.pixel_offsets[0] && e->plte_offset == own.plte_offset) {
-            owner = i;
-        }
-    }
-    if (owner != first) {
-        snprintf(name, sizeof(name), "%.*s~%u", NAME_KEPT, own.texture_name_offset, owner % 1000);
-        own.texture_name_offset = name;
-    }
-    return &own;
 }

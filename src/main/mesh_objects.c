@@ -207,7 +207,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                     const char *tname = (rs64_tex != NULL && tidx < rs64_tex->count) ? rs64_tex->ents[tidx].texture_name_offset : NULL;
                     rs64_gfx_set_pending_hmt_key(path, (unsigned)tidx, tname);
                 }
-                remap[i] = registerHmtTextureInTable(&hmt->materials[i], rs64_hmt_own_texture(tex, hmt->materials[i].texture_index), 0);
+                remap[i] = registerHmtTextureInTable(&hmt->materials[i], &tex->ents[hmt->materials[i].texture_index], 0);
                 rs64_gfx_set_pending_asset_key(NULL);
             } else {
                 remap[i] = registerHmtTextureInTable(&hmt->materials[i], NULL, 0);

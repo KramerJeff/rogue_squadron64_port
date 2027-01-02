@@ -20,6 +20,5 @@ struct Rs64HmtFile {
 struct Rs64HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags);
 int rs64_hmt_naboo_check(const u8 *file, u32 size);
 void rs64_hmt_naboo_note(const void *hmt);
-struct texture_entry *rs64_hmt_own_texture(const void *textures, unsigned int index);
 
 #endif

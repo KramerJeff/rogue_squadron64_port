@@ -74,7 +74,6 @@ void *rs64_image_single_replace(void *file);
 void *rs64_hmt_load(const unsigned char *file, unsigned int size, unsigned short heap_flags);
 int rs64_hmt_naboo_check(const unsigned char *file, unsigned int size);
 void rs64_hmt_naboo_note(const void *hmt);
-struct texture_entry *rs64_hmt_own_texture(const void *textures, unsigned int index);
 void *rs64_hob_load(const unsigned char *file, unsigned int size, unsigned short heap_flags);
 void *rs64_hmp_load(const unsigned char *file, unsigned int size);
 void rs64_hmp_tex_swap(void *tex, unsigned int size);

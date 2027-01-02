@@ -1318,7 +1318,7 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 
 ## High-priority bugs, second ten (2027-01-02)
 
-- **Two pictures with one name are told apart only inside one model file** - why: across files the name is shared on purpose. Changing that would change explosions (`explo_tex0`) and turrets (`i_gtu_hi_*`) on every level - cost if wrong: a model in another file with a clashing name still shows the first picture
+- **Calamari's buildings keep the one shared texture (owner, 2027-01-02):** the six building textures of level 15 have one name, so the original buildings all show the first, as on the N64. A fix was made and taken out again, also for the repeated names in the hangar, World Devastator, AT-PT and level 1 files - why: the owner wants the original look
 - **A homing shot of a TIE or AT-PT lives 12 s and turns away from the ground** - why: these are the receiver's own defaults, and the other enemy shooters send the same - cost if wrong: such a shot is easier or harder to dodge than on the N64
 - **A spawn that finds no room makes nothing** - why: the N64 wrote outside its table. An object already in the pool is still evicted first, as on the N64 - cost if wrong: an effect is missing in a very full scene
 - **The watchdog counts processor time, not wall-clock time** - why: a thread that waits for a processor is not spinning. Windows still counts wall-clock time - cost if wrong: on an overloaded computer a real endless loop is stopped later than after 5 s

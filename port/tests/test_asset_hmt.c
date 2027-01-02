@@ -188,34 +188,3 @@ TEST(test_naboo_check) {
     check(rs64_hmt_naboo_check(f, 4) == 0, "naboo_too_small_fails");
     free(f);
 }
-
-TEST(one_name_for_two_pictures_in_a_file_is_told_apart) {
-    static u8 pixels[3][4];
-    static char name[] = "f_calamaribuild";
-    static char other[] = "roof";
-    struct {
-        struct Rs64HmtTextureSection s;
-        struct texture_entry more[4];
-    } t;
-    char first[17];
-    char second[17];
-    char third[17];
-    int i;
-
-    memset(&t, 0, sizeof(t));
-    t.s.count = 5;
-    for (i = 0; i < 5; i++) {
-        t.s.ents[i].texture_name_offset = i == 3 ? other : name;
-        t.s.ents[i].pixel_offsets[0] = pixels[i < 3 ? i : 1];
-    }
-    strcpy(first, rs64_hmt_own_texture(&t.s, 0)->texture_name_offset);
-    strcpy(second, rs64_hmt_own_texture(&t.s, 1)->texture_name_offset);
-    strcpy(third, rs64_hmt_own_texture(&t.s, 2)->texture_name_offset);
-    check(strcmp(first, name) == 0, "the first picture keeps its name");
-    check(strcmp(second, first) != 0 && strcmp(third, first) != 0 && strcmp(second, third) != 0, "the others get names of their own");
-    check(strlen(second) <= 16 && strlen(third) <= 16, "the new names fit the game's 16 letters");
-    check(strcmp(rs64_hmt_own_texture(&t.s, 3)->texture_name_offset, other) == 0, "a name used once stays");
-    check(strcmp(rs64_hmt_own_texture(&t.s, 4)->texture_name_offset, second) == 0, "one picture listed twice has one name");
-    check(strcmp(t.s.ents[1].texture_name_offset, name) == 0, "the file itself is not changed");
-    check(rs64_hmt_own_texture(&t.s, 2)->pixel_offsets[0] == pixels[2], "the picture is its own");
-}
