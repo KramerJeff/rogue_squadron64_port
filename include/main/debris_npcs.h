@@ -19,6 +19,7 @@ s32  npcDebris1Update(struct NpcContext *, u16, void *);
 s32  shockwaveNpcHandler(struct NpcContext *, u16, void *);
 s32  addMeshGlowsAtAttachPoint(struct GlowNode *, void *, void *, s32, s32, s32);
 s32  createMeshGlows(struct GlowNode *, struct MeshInstance *);
+s32  createMeshGlowsFrom(struct GlowNode *, struct MeshInstance *, s32 startProgress);
 void queueMeshGlowsForDraw(struct GlowNode *, struct UnkDatAttachOwner *, struct UnkDatCamera *);
 void loadSfxAsset(void);
 void randomDirectionInCone(Vec3f, Vec3f, f32, s32, s32, s32);

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <PR/os_thread.h>
 
 #include "rs64_game_prelude.h"
 #include "main/math_vec_trig.h"
@@ -33,6 +34,7 @@
 #define STALE_FRAMES 4
 #define STALE_AFTER_SWAP 6
 #define STALE_AT_FIRST 16
+#define GROUND_LOADS 0x20
 #define PARTS 255
 #define MAP_SHARE 2
 #define FAILED 5
@@ -46,6 +48,8 @@ extern struct NpcContext *gNpcContextArray;
 extern struct NpcContext **gNpcContextArrayPtrs;
 extern s32 gNpcNextOpenSlot;
 extern u8 gMissionPaused;
+extern u8 gTerrainTexLoadBusy[GROUND_LOADS];
+extern s32 gTerrainTexLoadCount;
 
 static char object_name[32];
 static int line_in = -1;
@@ -56,6 +60,7 @@ static int ready;
 static int stale;
 static int settled;
 static int asked;
+static long long slow_ns;
 static int graded;
 static int far_off;
 static int drawing;
@@ -133,7 +138,7 @@ static void step(int frame) {
 
     rs64_domes_view(__atomic_load_n(&look.detail, __ATOMIC_RELAXED) != 2, now());
     people.hidden = __atomic_load_n(&look.detail, __ATOMIC_RELAXED) == 2;
-    people.later = now();
+    people.later = strncmp(object_name, "gt_", 3) == 0 ? now() : 0.0f;
     rs64_people_view(&people);
     if (frame < START_FRAME || slot->camera == NULL) {
         return;
@@ -359,11 +364,27 @@ static void next_request(void) {
     _exit(0);
 }
 
+static int ground_loads(void) {
+    static s32 loads;
+    s32 count = __atomic_load_n(&gTerrainTexLoadCount, __ATOMIC_RELAXED);
+    int loading = count != loads;
+    int i;
+
+    loads = count;
+    for (i = 0; i < GROUND_LOADS; i++) {
+        loading |= __atomic_load_n(&gTerrainTexLoadBusy[i], __ATOMIC_ACQUIRE);
+    }
+    return loading;
+}
+
 static void drawn(const Rs64GfxFrame *f, int pass) {
     if (drawing || pass != RS64_PASS_TOP) {
         return;
     }
     if (__atomic_load_n(&ready, __ATOMIC_ACQUIRE)) {
+        if (ground_loads() && stale < STALE_FRAMES) {
+            stale = STALE_FRAMES;
+        }
         if (asked && stale-- <= 0) {
             answer(f);
             asked = 0;
@@ -375,8 +396,24 @@ static void drawn(const Rs64GfxFrame *f, int pass) {
     ((Rs64GfxFrame *)f)->draw_count = 0;
 }
 
+static long long clock_ns(void) {
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+static void load_slowly(void) {
+    long long until = clock_ns() + slow_ns;
+
+    while (clock_ns() < until) {
+        osYieldThread();
+    }
+}
+
 void rs64_model_view_install(void) {
     const char *text = getenv("RS64_MODEL_VIEW");
+    const char *slow = getenv("RS64_SLOW_GROUND");
     char *mark;
 
     if (text == NULL) {
@@ -393,4 +430,8 @@ void rs64_model_view_install(void) {
     }
     rs64_mission_step_hook = step;
     rs64_gles_frame_hook = drawn;
+    if (slow != NULL) {
+        slow_ns = atoi(slow) * 1000000LL;
+        rs64_gfx_level_tile_hook = load_slowly;
+    }
 }

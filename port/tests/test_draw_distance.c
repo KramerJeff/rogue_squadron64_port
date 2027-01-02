@@ -144,45 +144,27 @@ TEST(the_game_gets_the_n64_far_plane_back) {
     }
 }
 
-TEST(a_longer_distance_loads_more_ground_cells) {
-    flight(RS64_DIST_N64);
-    check(rs64_mission_cells(N64_CELLS) == N64_CELLS, "n64: the N64's cells");
-    flight(RS64_DIST_FAR);
-    check(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "far: more cells");
-    flight(RS64_DIST_MAX);
-    check(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "max: more cells");
-}
-
-TEST(a_level_loaded_at_n64_keeps_its_distance_until_the_next_load) {
+TEST(every_level_has_room_for_the_longest_distance) {
     int step;
 
-    for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
-        flight(RS64_DIST_N64);
-        rs64_settings_set(RS64_SET_DRAW_DISTANCE, step);
-        checkf(rs64_draw_ratio(REACH_4_3) == 1.0f, "step %d: the n64's cells hold only the n64's ground, ratio %f", step, rs64_draw_ratio(REACH_4_3));
-        checkf(rs64_long_far(38.0f) == 38.0f, "step %d: and the n64's far plane", step);
-        rs64_mission_cells(N64_CELLS);
-        checkf(rs64_draw_ratio(REACH_4_3) > 1.4f, "step %d: whole after the next load", step);
+    for (step = RS64_DIST_N64; step <= RS64_DIST_MAX; step++) {
+        flight(step);
+        checkf(rs64_mission_cells(N64_CELLS) == LONG_CELLS, "step %d: %d cells", step, rs64_mission_cells(N64_CELLS));
     }
 }
 
-TEST(a_level_loaded_at_a_longer_distance_changes_at_once) {
-    flight(RS64_DIST_FAR);
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_MAX);
-    check(rs64_draw_ratio(REACH_4_3) == 2.0f, "far to max");
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
-    check(rs64_draw_ratio(REACH_4_3) == 1.0f, "max to n64");
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
-    check(rs64_draw_ratio(REACH_4_3) == 1.5f, "n64 to far");
-}
+TEST(a_level_loaded_at_any_distance_changes_at_once) {
+    static const float ratios[] = {1.0f, 1.5f, 2.0f};
+    int from;
+    int to;
 
-TEST(level_10_has_no_cells_to_wait_for) {
-    flight(RS64_DIST_N64);
-    gCurrentLevel = LEVEL_TALORAAN;
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_FAR);
-    check(rs64_draw_ratio(0.0f) == 1.5f, "far at once");
-    rs64_settings_set(RS64_SET_DRAW_DISTANCE, RS64_DIST_MAX);
-    check(rs64_draw_ratio(0.0f) == 2.0f, "max at once");
+    for (from = RS64_DIST_N64; from <= RS64_DIST_MAX; from++) {
+        for (to = RS64_DIST_N64; to <= RS64_DIST_MAX; to++) {
+            flight(from);
+            rs64_settings_set(RS64_SET_DRAW_DISTANCE, to);
+            checkf(rs64_draw_ratio(REACH_4_3) == ratios[to], "step %d to %d: ratio %f", from, to, rs64_draw_ratio(REACH_4_3));
+        }
+    }
 }
 
 TEST(the_game_can_ask_if_the_view_is_long) {

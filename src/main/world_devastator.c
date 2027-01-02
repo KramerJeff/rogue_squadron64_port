@@ -1885,6 +1885,9 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
                                 setRandomPartLaunch((void *)&ht);
                                 p = getNpcFrame(ctx->partNpc[idx]);
+                                if (p == NULL) {
+                                    p = ctx->frame.m[0];
+                                }
                                 concatChildTransformAlongChain((struct MeshParentNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, name, NULL), mtx[0]);
                                 ht.pivotX = p[0] - mtx[3][0];
                                 ht.pivotY = p[1] - mtx[3][1];
@@ -2172,6 +2175,9 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             u8 *p;
             dt = *(f32 *)arg;
             p = (u8 *)getNpcFrame(obj->link);
+            if (p == NULL) {
+                return 1;
+            }
             buildMat34FromFrame(frameMat, (f32 (*)[3])p, 1.0f);
             mat3x4Multiply(frameMat, obj->mat, worldMat);
             extractFrameFromMat34(obj->frame.m, worldMat);
@@ -2481,6 +2487,9 @@ s32 npcShieldGeneratorUpdate(struct WdNpcSelf *self, u16 action, void *arg) {
             return 1;
         case 3:
             p = getNpcFrame(s->parent);
+            if (p == NULL) {
+                return 1;
+            }
             buildMat34FromFrame(m2, p->frame.m, 1.0f);
             mat3x4Multiply(m2, s->localFrame, m3);
             extractFrameFromMat34((f32 (*)[3])&s->tex, m3);
@@ -2612,6 +2621,8 @@ s32 npcVortexUpdate(struct WdNpcSelf *self, u16 msg, void *arg) {
             name[2] = 0;
             if (gCinematicActive != 0) {
                 src = s->cinematicMesh;
+            } else if (getNpcFrame(s->parent) == NULL) {
+                return 1;
             } else {
                 src = (void *)(getNpcContextByIndex(s->parent)->mesh);
             }

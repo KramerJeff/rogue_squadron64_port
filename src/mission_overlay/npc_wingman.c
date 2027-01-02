@@ -1190,10 +1190,12 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u8 hit;
     u16 cue;
 
-    // original game bug, kept to match: steerPeriod, lifetime and avoidTerrain are never set, and guidedEffectNpcHandler reads all three
     msg.id = 0;
     msg.targetSlot = getActorTargetSlot((struct ActorObject *)npc->obj);
+    msg.steerPeriod = 0.0f;
+    msg.lifetime = 0.0f;
     msg.maxSpeed = gHomingShotMaxSpeed;
+    msg.avoidTerrain = 1;
     switch (npc->kind) {
     case 0:
     case 2:

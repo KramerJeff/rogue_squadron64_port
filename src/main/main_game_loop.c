@@ -99,6 +99,7 @@ static void rs64BootMission(struct game_config_0x10 *videoMode) {
     if (!rs64_mission_craft_ready(gGameSettings.vehicleId, gGameSettings.nabooStarfighterCheatHash)) {
         rs64_exit(1);
     }
+    gGameSettings.secondaryWeapon = getSecondaryWeaponForLevelAndCraft(level, gGameSettings.vehicleId, 0);
     if (rs64_cutscene()) {
         loadOverlay(2);
         cinematicLoopBody(level, 0, 0);

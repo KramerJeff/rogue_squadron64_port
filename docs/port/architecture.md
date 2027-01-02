@@ -227,7 +227,7 @@ own `OSMesgQueue` fields. The stack argument of `osCreateThread` is ignored.
 
 - A bare busy-wait never yields, so the game's `while (1);` spins call `rs64_os_idle()` natively.
 - The watchdog dumps every thread (id, entry symbol, priority, state) and aborts when a thread spins with no OS call
-  for 5 s while another is ready, or 10 s alone. It stays quiet while the game is paused or a thread is blocked in a
+  for 5 s of processor time while another is ready, or 10 s alone. It stays quiet while the game is paused or a thread is blocked in a
   host call.
 - `--timeout <seconds>` dumps the threads and exits 4. `RS64_OS_TRACE=1` prints every switch.
 
@@ -1082,7 +1082,7 @@ it.
 | `timing_flags.c` | `--mission` and `--fixed-step` for the Android command-line `rs64` |
 | `draw_limits.c` | `RS64_DRAW_LIMITS`: peak use of the buffers a longer draw distance fills |
 | `state_print.c` | `RS64_MISSION_STATE`: per-frame state hashes, to compare two builds |
-| `mission_event.c`, `mission_event_run.c` | `RS64_MISSION_EVENT`: set a mission counter or start a cutscene camera at a frame |
+| `mission_event.c`, `mission_event_run.c` | `RS64_MISSION_EVENT`: set a mission counter or flag, start a cutscene camera, hurt an item or move the player at a frame |
 | `pacing_log.c`, `pacing_run.c`, `pacing_stats.c` | `RS64_PACING_LOG`: when each picture reached the screen |
 | `wipe.c` | `RS64_WIPE_DIRECTION`: force the menu wipe's direction |
 | `png_read.c` | A PNG reader for tests |

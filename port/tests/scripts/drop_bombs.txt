@@ -1,0 +1,10 @@
+wait mission_frame
+idle 2
+press CL 3
+idle 6
+press CL 3
+idle 6
+press CL 3
+idle 6
+press CL 3
+idle 200

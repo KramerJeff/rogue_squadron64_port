@@ -284,6 +284,7 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *frame, f32 scale, u16 exclude
     u16 best;
     f32 bestDist;
     u32 obj;
+    struct SegmentSphereHit candidate;
 
     box[0] = frame[9] * scale;
     box[1] = frame[10] * scale;
@@ -291,15 +292,13 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *frame, f32 scale, u16 exclude
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(chain, &iter);
-    // original game bug, kept to match: every candidate writes its hit into the caller's buffer hit, so a later,
-    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
-    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (exclude == 0xFFFF || exclude != idx) {
             obj = getNpcContextByIndex(idx)->mesh;
-            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)frame, box, (struct SegmentSphereHit *)hit)) {
-                if (hit[6] < bestDist) {
-                    bestDist = hit[6];
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)frame, box, &candidate)) {
+                if (candidate.t < bestDist) {
+                    bestDist = candidate.t;
+                    *(struct SegmentSphereHit *)hit = candidate;
                     best = idx;
                 }
             }
@@ -1167,6 +1166,7 @@ u16 findNpcHitAlongVelocity(f32 *frame, f32 scale, u16 exclude, u16 chain, f32 *
     u16 best;
     f32 bestDist;
     u32 obj;
+    struct SegmentSphereHit candidate;
 
     box[0] = frame[9] * scale;
     box[1] = frame[10] * scale;
@@ -1174,15 +1174,13 @@ u16 findNpcHitAlongVelocity(f32 *frame, f32 scale, u16 exclude, u16 chain, f32 *
     best = 0xFFFF;
     bestDist = 2.0f;
     idx = findActiveNpcInSlotChain(chain, &iter);
-    // original game bug, kept to match: every candidate writes its hit into the caller's buffer hit, so a later,
-    // farther hit overwrites the nearest one and the caller pairs `best` with another NPC's hit and part
-    // (audit P8-D1-2).
     while (idx != 0xFFFF) {
         if (exclude == 0xFFFF || exclude != idx) {
             obj = getNpcContextByIndex(idx)->mesh;
-            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)frame, box, (struct SegmentSphereHit *)hit)) {
-                if (hit[6] < bestDist) {
-                    bestDist = hit[6];
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)frame, box, &candidate)) {
+                if (candidate.t < bestDist) {
+                    bestDist = candidate.t;
+                    *(struct SegmentSphereHit *)hit = candidate;
                     best = idx;
                 }
             }

@@ -54,6 +54,9 @@ void rs64_guard_low_memory(void) {
     }
 }
 
+void rs64_guard_arena_aliases(void) {
+}
+
 void rs64_crash_set_image_base(uintptr_t base) {
     image_base = base;
 }

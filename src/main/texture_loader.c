@@ -700,6 +700,7 @@ void freeTextureDataSlot(u16 slot) {
     s32 n;
     s32 i;
     u16 tlut;
+    u16 format = gTextureDataSlots[slot].format;
 
     unlinkTextureMaterialList(slot);
     end = gTextureDataSlots[slot].texture_data + gTextureDataSlots[slot].texture_size;
@@ -731,9 +732,7 @@ void freeTextureDataSlot(u16 slot) {
                 return;
             }
         }
-        /* Original game bug, kept to match: i == gTextureSlotCount here, so this reads one entry past the
-         * table (the table holds exactly that many entries). */
-        freeTextureTlutBlock(tlut, gTextureDataSlots[i].format);
+        freeTextureTlutBlock(tlut, format);
     }
 }
 

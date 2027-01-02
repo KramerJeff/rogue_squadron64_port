@@ -46,8 +46,11 @@ RS64_ZERO_STUB(transformVec3ByMat34);
 
 #define SUB offsetof(struct UnkType1Actor, sub)
 
+u8 gCinematicActive;
+
 int rs64t_actor_wd_turret_draw(void);
 int rs64t_wd_turret_aim_actor(void);
+int rs64t_wd_children_without_parent(void);
 int rs64t_actor_radar_dish_pose(void);
 
 int rs64t_actor_pg_health_init(void);
@@ -213,4 +216,8 @@ TEST(generators_and_dishes_use_their_own_context) {
     check(rs64t_actor_pg_health_init(), "power generator sets health and detail through its own context");
     check(rs64t_actor_pg_debris_burst(), "power generator bursts its debris through its own context");
     check(rs64t_actor_radar_dish_pose(), "radar dish poses its node matrices by name");
+}
+
+TEST(devastator_parts_wait_when_their_ship_is_gone) {
+    check(rs64t_wd_children_without_parent() == 3, "turret, shield generator and vortex do nothing without the ship");
 }

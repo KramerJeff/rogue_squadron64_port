@@ -164,6 +164,7 @@ They run `rs64` with the ROM and check its output. All fail on `unimplemented:`,
 | `level_load_<nn>` | One per level (`00` to `14` hex, without `13`): `--mission <level>` to mission frame 60, with a screenshot in `build/golden/` |
 | `level_load_falcon`, `_tie`, `_naboo`, `_naboo_nokey`, `_naboo_wrongkey`, `level_load_then_menu` | Other crafts, the Naboo Starfighter's key, and back to the title |
 | `mission_same_picture` | Three runs of demo 4 at two clock speeds write the same picture |
+| `mission_cutscene_level_5`, `_13`, `_17`, `mission_bombs`, `mission_devastator_falls` | Chained cutscene cameras look at their targets; a Y-wing's bombs hurt an AT-AT; a World Devastator falls and the level is won |
 | `mission_cutscene_mos_eisley`, `mission_slow_same`, `mission_draw_distance_*`, `mission_draw_limits` | A mission cutscene; state does not depend on speed; draw distance changes only the picture |
 | `wide_<screen>_169`, `wide_<screen>_fill` | Each screen at 16:9 and Fill: where the black bars may be (`tools/port/check_bars.py`) |
 | `wide_horizon_169`, `wide_horizon_fill` | A rolled view on level 3 leaves no black beside the horizon |
@@ -236,6 +237,7 @@ not depend on settings.
 | `idle <n>` | Send a neutral pad for `n` controller reads |
 | `press <buttons> [n]` | Hold the buttons for `n` reads (default 3), then release for 3 |
 | `stick <x> <y> <n>` | Hold the stick at x, y (each -128 to 127) for `n` reads |
+| `stick <x> <y> until <milestone>` | Hold the stick until the milestone is printed |
 | `pad <buttons> <x> <y> <n>` | Hold buttons (`-` for none) and the stick together for `n` reads; `--save-input` writes these |
 | `page` | Press the bottom-page button |
 | `# ...` | Comment |
@@ -253,6 +255,7 @@ lost.
 | `fly_level0.txt`, `complete_level0.txt`, `game_over.txt`, `pause_quit.txt` | Level 0 from the menus: fly, finish, lose, quit from pause |
 | `demo_complete.txt` | Wait through an attract demo |
 | `pause.txt`, `pause_abort.txt` | In a mission: open the pause menu; abort from it |
+| `drop_bombs.txt` | In a mission: fire the secondary weapon four times, for `mission_bombs` |
 | `fire.txt`, `turn.txt` | In a mission: fire and steer, for state comparisons; `turn.txt` also for `wide_horizon_*` |
 | `bottom_page*.txt` | In a mission: switch the bottom page, alone or with firing, pause and back |
 

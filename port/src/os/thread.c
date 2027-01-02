@@ -689,7 +689,22 @@ static void dump_and_abort(const char *why) {
 static int blocked_in_host(Rs64Thread *t) {
     return t->tid != 0 && rs64_windows_thread_blocked((int)t->tid);
 }
+
+static long long ran_ns(Rs64Thread *t) {
+    (void)t;
+    return -1;
+}
 #else
+#define THREAD_RUN_CLOCK 6
+
+static long long ran_ns(Rs64Thread *t) {
+    struct timespec ran;
+    if (t->tid == 0 || clock_gettime((clockid_t)(~(unsigned)t->tid << 3 | THREAD_RUN_CLOCK), &ran) != 0) {
+        return -1;
+    }
+    return ran.tv_sec * 1000000000LL + ran.tv_nsec;
+}
+
 static int blocked_in_host(Rs64Thread *t) {
     char path[64];
     char buf[256];
@@ -722,11 +737,13 @@ static void *watchdog_main(void *p) {
     long long idle_ns = 0;
     long long seen_entry = 0;
     long long seen_progress = 0;
+    long long seen_ran = -1;
     Rs64Thread *seen_current = NULL;
     for (;;) {
         long long now;
         long long step;
         long long entry;
+        long long ran;
         int waiting;
         nanosleep(&tick, NULL);
         pthread_mutex_lock(&big);
@@ -745,11 +762,12 @@ static void *watchdog_main(void *p) {
             rs64_os_dump();
             _exit(4);
         }
+        ran = current != NULL ? ran_ns(current) : -1;
         waiting = __atomic_load_n(&host_waits, __ATOMIC_SEQ_CST) > 0;
         if (waiting || entry != seen_entry || current != seen_current) {
             spin_ns = 0;
         } else if (current != NULL && !blocked_in_host(current)) {
-            spin_ns += step;
+            spin_ns += ran >= 0 && seen_ran >= 0 && ran - seen_ran < step ? ran - seen_ran : step;
         }
         if (waiting || gate_closed || current != NULL || pick_ready() != NULL || entry != seen_entry ||
             last_host_progress != seen_progress) {
@@ -759,6 +777,7 @@ static void *watchdog_main(void *p) {
         }
         seen_entry = entry;
         seen_current = current;
+        seen_ran = ran;
         seen_progress = last_host_progress;
         if (current != NULL && pick_ready() != NULL && spin_ns > WATCHDOG_NS) {
             dump_and_abort("a thread ran 5 s without an OS call while another was ready");

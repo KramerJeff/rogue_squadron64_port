@@ -136,12 +136,13 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_SKY_LOOK=<file>` | Debug: at SKY REAL, give every level the sky in this settings file ([`sky_tuner.md`](sky_tuner.md)) |
 | `RS64_SKY_SHOTS=<dir>` | Debug: write pictures of the sky for the sky tuner and stop. `RS64_SKY_FROM`, `RS64_SKY_EVERY`, `RS64_SKY_COUNT`, `RS64_SKY_NAME`, `RS64_SKY_BODY` and `RS64_SKY_PARTS` say which |
 | `RS64_MODEL_VIEW=<open file number>:<object, @building or player>` | Debug: hold the mission still and answer the model viewer's requests for pictures ([`model_viewer.md`](model_viewer.md)) |
+| `RS64_SLOW_GROUND=<ms>` | Debug: with `RS64_MODEL_VIEW`, make each ground texture take this much longer to load |
 | `RS64_STATIC_MODELS=1` | Debug: draw the game's opaque meshes as models kept in GPU buffers, built from the game's own data at run time. The picture should be the same. Prints how many at exit. With `RS64_EXTRA_TRIANGLES` the made-up mesh is one stored model |
 | `RS64_DRAW_LIMITS=1` | Debug: at exit, print the peak use of the buffers a longer draw distance fills |
 | `RS64_LAND_LOOK=<file>` | Debug: draw the ground of every level with the settings in this file from the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). A bad file exits 1 |
 | `RS64_MISSION_STATE=<file>` | Debug: write the pad, random seed, object count and state hashes of every mission frame. Use with `--fixed-step` and compare two runs with `cmp` |
 | `RS64_MISSION_SLOW=<ms>` | Debug, with `RS64_MISSION_STATE`: add a varying delay to mission frames, to show that speed does not change the state |
-| `RS64_MISSION_EVENT=<frame>:count:<index>:<value>` or `<frame>:camera:<name>` | Debug: at a mission frame, set a mission counter or start a cutscene camera |
+| `RS64_MISSION_EVENT=<event>[;<event>...]` | Debug: up to eight things to do, each at a mission frame: `<frame>:count:<index>:<value>` and `<frame>:flag:<index>:<0 or 1>` set a mission counter or flag, `<frame>:camera:<name>` starts a cutscene camera, `<frame>:damage:<item>:<amount>` hurts a `level.dat` item and prints its health, `<frame>:hit:<item>:<part or shield>:<amount>` shoots one part of it or its shield, and `<frame>:near:<item>:<x>:<y>:<z>` puts the player that far from it (up is negative), facing it |
 | `RS64_PACING_LOG=1` | Debug: log how evenly pictures reach the screen |
 | `RS64_WIPE_DIRECTION=left_to_right\|right_to_left` | Debug: force the menu wipe's direction |
 

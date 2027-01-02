@@ -44,8 +44,31 @@ void *findMeshInstanceNodeByName(struct UnkHmtOwner *mesh, char *name, s32 *out)
     return wingNode;
 }
 
+void rs64t_at_pt_shot(void);
+
+static WsMsg shot;
+static int shots;
+
+u8 checkGunLineOfFire(struct ActorObject *obj, f32 *at, s32 gun, f32 *progress) {
+    (void)obj;
+    (void)at;
+    (void)gun;
+    (void)progress;
+    return 1;
+}
+
+s32 slotDispatcherIter(u16 slot, s32 msg, UNIDENTIFIED_TYPE *arg) {
+    (void)slot;
+    if (msg == 0xA) {
+        __builtin_memcpy(&shot, arg, sizeof(shot));
+        shots++;
+    }
+    return 1;
+}
+
 u16 gNpcCategoryHeads[0x20];
 s32 gMissionDifficulty;
+f32 gHomingShotMaxSpeed = 4.0f;
 
 void rs_memset(void *p, u8 c, u32 n) {
     __builtin_memset(p, c, n);
@@ -130,6 +153,11 @@ int rs64t_tie_reset(u32 *item) {
 #include <stdio.h>
 
 #include "rs64_test.h"
+
+RS64_ZERO_STUB(getActorTargetSlot);
+RS64_ZERO_STUB(computeAttachPointTransform);
+RS64_ZERO_STUB(triggerCueWithSlotEffect);
+RS64_ZERO_STUB(sndAddEmitter);
 
 RS64_ZERO_STUB(createMeshGlows);
 RS64_ZERO_STUB(initActorGun);
@@ -281,4 +309,45 @@ TEST(phased_craft_init_reads_its_context) {
     __builtin_memcpy(&item[0x94 / 4], &v, 4);
     check(rs64t_phased_init(item, &speed), "phased craft init clears its state");
     check(speed == 4.0f, "phased craft path speed from its item");
+}
+
+static __attribute__((noinline)) void dirty_the_stack(void) {
+    volatile u8 rubbish[0x1000];
+    u32 i;
+
+    for (i = 0; i < sizeof(rubbish); i++) {
+        rubbish[i] = 0x41;
+    }
+}
+
+static void check_homing_shot(const char *who) {
+    checkf(shot.steerPeriod == 0.0f, "%s: steers every %g s, want every frame", who, shot.steerPeriod);
+    checkf(shot.lifetime == 0.0f, "%s: lifetime %g, want the game's own (0)", who, shot.lifetime);
+    checkf(shot.avoidTerrain == 1, "%s: terrain flag %d, want 1", who, shot.avoidTerrain);
+}
+
+TEST(a_tie_homing_shot_sets_every_field) {
+    static struct NpcContext npc;
+    static TvObj tie;
+    static u32 def[0x40];
+    int kind;
+
+    npc.ctx = (void *)&tie;
+    tie.def = (u8 *)def;
+    for (kind = 0; kind < 4; kind++) {
+        tie.kind = kind;
+        shots = 0;
+        dirty_the_stack();
+        npcTieVariantTickEffects(&npc, 1);
+        checkf(shots == (kind == 1 ? 2 : 1), "kind %d sends %d homing orders", kind, shots);
+        check_homing_shot("TIE");
+    }
+}
+
+TEST(an_at_pt_homing_shot_sets_every_field) {
+    shots = 0;
+    dirty_the_stack();
+    rs64t_at_pt_shot();
+    checkf(shots == 1, "%d homing orders, want 1", shots);
+    check_homing_shot("AT-PT");
 }

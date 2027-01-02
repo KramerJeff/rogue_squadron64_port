@@ -61,3 +61,10 @@ TEST(test_zero_ids_and_empty_names_never_match) {
     internal[0] = pad("", 0, 0);
     check(!rs64_input_is_builtin(&p, internal, 1), "zero ids and empty names prove nothing");
 }
+
+TEST(test_the_thors_own_controls_are_known_by_name) {
+    check(rs64_input_is_own_pad("Odin Controller", 1), "the Thor's controls are built in though Android calls them external");
+    check(rs64_input_is_own_pad("Some Handheld", 0), "a pad Android calls internal is built in");
+    check(!rs64_input_is_own_pad("Xbox Wireless Controller", 1), "a Bluetooth pad is not");
+    check(!rs64_input_is_own_pad("", 1), "an external pad with no name is not");
+}

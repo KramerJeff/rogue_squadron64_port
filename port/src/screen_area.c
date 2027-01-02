@@ -83,6 +83,10 @@ float rs64_camera_wide_scale(int mission_camera, float picture_aspect) {
     return scale > 1.0f ? scale : 1.0f;
 }
 
+int rs64_past_n64_view(void) {
+    return rs64_long_view() || rs64_widescreen_wide_scale() > 1.0f;
+}
+
 int rs64_cutscene_cells(int n64_cells) {
     cutscene_reach = rs64_camera_wide_scale(0, gCurrentLevel == LEVEL_LOGO ? LOGO_ASPECT : CUTSCENE_ASPECT);
     return (int)((float)n64_cells * cutscene_reach + 0.999f);
@@ -98,9 +102,6 @@ float rs64_terrain_wide_scale(int mission_camera, float picture_aspect) {
 }
 
 void rs64_fit_screen_wipe(float m[4][3]) {
-    if (rs64_widescreen_wide_scale() <= 1.0f && (!rs64_hd_pack_is_open() || rs64_hd_pack_wide_art_only())) {
-        return;
-    }
     m[0][0] = WIPE_COLUMN;
     m[1][1] = WIPE_ROW;
     m[3][0] = m[3][1] = 0.0f;

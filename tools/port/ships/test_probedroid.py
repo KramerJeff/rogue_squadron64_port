@@ -22,10 +22,10 @@ class ProbeDroid(unittest.TestCase):
         self.assertEqual(set(self.shapes), {"droid"})
 
     def test_keeps_the_original_size(self):
-        for axis, (low, high) in enumerate(((-5.6, 5.6), (-6.4, 5.4), (-12.3, 14.6))):
+        for axis, (low, high) in enumerate(((-6.15, 6.38), (-7.04, 5.42), (-12.34, 14.62))):
             values = [c[axis] for c in self.droid.corners]
-            self.assertAlmostEqual(min(values), low, delta=0.6)
-            self.assertAlmostEqual(max(values), high, delta=0.6)
+            self.assertAlmostEqual(min(values), low, delta=0.15)
+            self.assertAlmostEqual(max(values), high, delta=0.15)
 
     def test_a_lens_sits_on_each_of_the_games_glow_points(self):
         lens = [self.droid.corners[v] for f in self.droid.faces if f[1] == "lens" for v in f[0]]

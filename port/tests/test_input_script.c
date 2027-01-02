@@ -109,6 +109,21 @@ TEST(stick_and_idle) {
     check(rs64_script_done(), "done after stick, idle and press");
 }
 
+TEST(stick_until_a_milestone) {
+    int line = 0;
+    const char *m;
+
+    load_ok("wait bridge\nstick 0 100 until player_down\npress A 1\n");
+    rs64_script_milestone("player_down");
+    rs64_script_milestone("bridge");
+    expect_polls(500, 0, 0, 100, "held for as long as the milestone is away");
+    check(!rs64_script_done(), "not done while held");
+    m = rs64_script_waiting(&line);
+    check(m != NULL && strcmp(m, "player_down") == 0 && line == 2, "waiting names the milestone and line 2");
+    rs64_script_milestone("player_down");
+    expect_polls(1, A_BUTTON, 0, 0, "let go when it comes");
+}
+
 TEST(every_button_name) {
     load_ok("press A+B+Z+R+L+START+CU+CD+CL+CR+DU+DD+DL+DR 1\n");
     expect_polls(1, A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON | U_CBUTTONS | D_CBUTTONS |
@@ -185,6 +200,9 @@ TEST(bad_scripts) {
     load_fails("jump 3\n", "line 1: unknown command 'jump'");
     load_fails("stick 80 -200 3\n", "line 1: bad number '-200'");
     load_fails("press A 0\n", "line 1: bad number '0'");
+    load_fails("stick 0 9 until\n", "line 1: stick until needs a milestone");
+    load_fails("stick 0 9 until player_dwn\n", "line 1: unknown milestone 'player_dwn'");
+    load_fails("stick 0 9 until player_down 3\n", "line 1: too many arguments");
     load_fails("wait\n", "line 1: wait needs a milestone");
     load_fails("idle 3 4\n", "line 1: too many arguments");
     load_fails("press A+\n", "line 1: unknown button ''");
@@ -275,6 +293,15 @@ TEST(per_read_the_script_moves_only_when_the_game_reads) {
     check(rs64_script_read(&pad) == 1 && pad.button == 0 && pad.stick_x == 0 && pad.stick_y == 0,
           "the first read after the end does not hold the last stick");
     check(rs64_script_read(&pad) == 0 && rs64_script_poll(&pad) == 0, "the live pad is back");
+    rs64_script_per_read(NULL);
+}
+
+TEST(per_read_the_stick_is_held_until_a_milestone) {
+    load_ok("stick 0 100 until player_down\nstick 5 5 2\n");
+    rs64_script_per_read(read_polls);
+    expect_reads(300, 0, 0, 100, "held read after read");
+    rs64_script_milestone("player_down");
+    expect_reads(2, 0, 5, 5, "the next line");
     rs64_script_per_read(NULL);
 }
 

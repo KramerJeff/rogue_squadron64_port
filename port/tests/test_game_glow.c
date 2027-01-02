@@ -1,6 +1,9 @@
 #include "main/debris_npcs.c"
 
+#include "main/random_numbers.h"
 #include "rs64_test.h"
+
+extern u32 rngSeed;
 
 RS64_ZERO_STUB(load_hmt_and_hob);
 RS64_ZERO_STUB(releaseMeshInstance);
@@ -88,6 +91,23 @@ TEST(a_loaded_model_gets_its_glow_lights) {
     check(root.inner.firstChild == NULL, "the glow flags leave the child pointer alone");
     createMeshGlows(&glow, &model);
     checkf(glow.glowType == 0x11, "the probe droid's glow type is 0x%x, want 0x11", glow.glowType);
+}
+
+TEST(a_glow_can_start_anywhere_without_a_random_number) {
+    struct GlowNode glow;
+
+    resetGlow(&glow);
+    __builtin_memset(&root, 0, sizeof(root));
+    entry.meshdef0 = &root;
+    model.object_entry = &entry;
+    loadSfxAsset();
+    rngSeed = 1;
+    createMeshGlowsFrom(&glow, &model, 0x123);
+    check(glow.glowType == 0x11 && glow.blinkProgress == 0x123, "it starts where it is told");
+    check(rngSeed == 1, "no random number is drawn");
+    createMeshGlows(&glow, &model);
+    setRngSeed(1);
+    checkf(glow.blinkProgress == (rand() & 0x7FF), "the game's own glow starts at %d", glow.blinkProgress);
 }
 
 TEST(a_glow_follows_a_moving_model) {

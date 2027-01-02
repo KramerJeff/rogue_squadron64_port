@@ -233,6 +233,10 @@ u8 isVoiceHandleActive(s32 handle) {
     return 0;
 }
 
+u8 isSpeechStreamBusy(void) {
+    return gSpeechActive && gSpeechStreams[0].slotState != 0;
+}
+
 void sndStreamMixParameter(s32, u8, u8, u8, u8);
 
 s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol) {

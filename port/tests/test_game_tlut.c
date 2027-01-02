@@ -9,12 +9,33 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
 #include "rs64_test.h"
 
 void initTextureLUTAndAllocBuffers(u16 textureSlots, u16 tlutSlots);
+u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt, u8 levels, u8 lod, u16 slot, void *trans,
+                        char *name);
+void freeTextureDataSlot(u16 slot);
 
 u8 *gTextureArenaStart;
 u8 *gTextureArenaEnd;
 u8 *gTextureArenaNext;
 u8 *gTlutArenaLow;
 static int name_clears;
+
+RS64_ZERO_STUB(rs64_gfx_commit_pending_asset_tag);
+RS64_ZERO_STUB(rs64_gfx_set_pending_asset_key);
+RS64_ZERO_STUB(rs64_gfx_on_texture_arena_free);
+
+u8 *swizzleTextureRowsToTmem(u8 *dst, u8 *src, u32 width, u32 stride, u32 height) {
+    (void)src;
+    (void)width;
+    return dst + stride / 2 * height;
+}
+
+s32 rs_strncmp(const char *a, const char *b, u32 n) {
+    return strncmp(a, b, n);
+}
+
+char *rs_strncpy(char *to, const char *from, u32 n) {
+    return strncpy(to, from, n);
+}
 
 void *rs_malloc(u32 size, u16 flags) {
     return calloc(1, size + 16);
@@ -90,4 +111,24 @@ TEST(keyed_palette_in_n64_order) {
     memcpy(bytes, out, 4);
     check(bytes[0] == 0x08 && bytes[1] == 0x42, "keyed_palette_in_n64_order: key colour is clear");
     check(bytes[2] == 0xFF && bytes[3] == 0xFF, "keyed_palette_in_n64_order: white is FF FF");
+}
+
+static u8 texture_arena[0x4000] __attribute__((aligned(16)));
+
+TEST(freeing_a_texture_gives_back_its_own_palette) {
+    static u8 pixels[64 * 64];
+    static u8 palette[0x300];
+    u8 *levels[1] = {pixels};
+    u8 *low;
+    u16 small;
+
+    gTextureArenaStart = texture_arena;
+    gTextureArenaEnd = texture_arena + sizeof(texture_arena);
+    initTextureLUTAndAllocBuffers(4, 4);
+    small = loadTextureToMemory(levels, palette, 16, 16, 0, 1, 0, 0xFFFF, NULL, "small");
+    loadTextureToMemory(levels, palette, 16, 16, 1, 1, 0, 0xFFFF, NULL, "large");
+    low = gTlutArenaLow;
+    check(gTextureArenaEnd - low == 0x220, "a palette of 16 and one of 256 colours are held");
+    freeTextureDataSlot(small);
+    checkf(gTlutArenaLow - low == 0x20, "%d bytes of palette given back, want 32", (int)(gTlutArenaLow - low));
 }

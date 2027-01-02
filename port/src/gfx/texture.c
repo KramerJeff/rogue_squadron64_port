@@ -537,10 +537,18 @@ void rs64_gfx_bind_unit(Rs64GfxFrame *f, Rs64GfxDraw *d, int unit, int tile) {
     if (unit == 0) {
         d->picture_side = 0.0f;
     }
-    if (d->texture[unit] < 0 || f->textures[d->texture[unit]].hd_key[0] == '\0') {
+    if (d->texture[unit] < 0) {
         return;
     }
     part = rs64_gfx_tmem_tag_part(d->tile[unit].tmem, NULL);
+    if (f->textures[d->texture[unit]].hd_key[0] == '\0') {
+        if (part != NULL && !part->strip && rs64_widescreen_wide_scale() > 1.0f) {
+            rs64_gfx_tmem_tag_info(d->tile[unit].tmem, &width, &height);
+            d->picture_fit_s[unit] = whole_tile(width);
+            d->picture_fit_t[unit] = whole_tile(height);
+        }
+        return;
+    }
     if (part != NULL) {
         t = &f->textures[d->texture[unit]];
         d->picture_s[unit] = part->x + (t->n64_width - part->width) / 2.0f;

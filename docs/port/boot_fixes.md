@@ -1077,3 +1077,97 @@ These are faults of the original game. Every level script was compared with its 
 |---|---|---|---|
 | `src/mission_overlay/level_objective_handling/lv_6.c` | LOCATE AND DESTROY THE AT-AT FACTORY is ticked when count 0x5A reaches 3 | it was ticked by boolean 0x7D, which the factory building alone sets; the hangar and the barracks of the same site are needed for the win too | `test_game_objective_ticks` |
 | `src/mission_overlay/level_objective_handling/lv_f.c` | DESTROY THE WORLD DEVASTATORS is ticked when the third one is down | it was never ticked, also not while the last fighters kept the mission going | `test_game_objective_ticks` |
+
+## High-priority bugs (2027-01-01)
+
+The shot and speech rows are faults of the original game; the others are the port's.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/cinematic_overlay/cutscene_player.c` | cutscene event 15, case 0 reads the building's radius from its `object_entry` | it read N64 offset 0x48, which natively is part of a pointer table, so the explosions of level 6's closing cutscene had a nonsense size | `test_game_cutscene_debris` (`the_factory_burns_as_big_as_it_is`) |
+| `src/main/mesh_objects.c` | `releaseMeshInstance` tests `flags` itself (bits 0x1001) | it read `flags` and the bytes after it as one big-endian word, so models at an odd detail level were never freed and tow cable segments went to `rs_free` | `test_game_mesh_release` |
+| `src/mission_overlay/npc_at_at.c`, `npc_at_st.c`, `npc_at_pt.c`, `port/src/far_props.c` | walkers outside the N64 view at Far and Max are drawn in their animated pose (`rs64_far_pose`); the pose the game reads does not change | their legs stood still and they slid | `test_game_far_view` (`a_far_walker_moves_its_legs`) |
+| `port/src/host_memory.c` | the addresses that cut to the arena are blocked near every mapping found at start, also those whose sign bit is set | a later allocation there made a truncated pointer write game memory | `test_rdram` (`later_mappings_cannot_land_on_an_address_that_cuts_to_the_arena`) |
+| `port/src/input/input.c`, `port/src/android/jni_bridge.c` | a pad named `Odin Controller` counts as built in | Android calls the Thor's own controls external, so a Bluetooth pad could take port 0 | `test_input_ports` |
+| `src/main/npc_cues_emitters.c` | `findNpcHitAlongVelocity` and its inline copy keep the hit of the nearest target only | every target on the line wrote its hit into the caller's buffer, so the nearest one was sent another's part | `test_game_hit_msg` |
+| `src/main/speech_playback.c`, `src/main/voice_pool.c` | a queued line waits while the voice stream is still stopping, and a line that cannot play shows no subtitle | the line was dropped when it cut off another in the same tick | `test_game_speech_queue` |
+
+## High-priority bugs, second ten (2027-01-02)
+
+The far vehicles, the right column, the watchdog and the app's guard are the port's; the others are faults of the original game.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/texture_loader.c` | `freeTextureDataSlot` frees the palette with the texture's own format | it read the format one entry past the table, so a wrong number of palette entries could be given back | `test_game_tlut` (`freeing_a_texture_gives_back_its_own_palette`) |
+| `src/mission_overlay/npc_wingman.c`, `npc_at_pt.c` | a TIE's and an AT-PT's homing shot sets `steerPeriod` and `lifetime` to 0 and `avoidTerrain` to 1 | they were never set, so the shot flew by whatever was on the stack. 0 gives the receiver's own 12 s, and the other enemy shooters send 1 | `test_game_wingman` |
+| `src/main/world_devastator.c` | the turret, shield generator and vortex do nothing for a tick once their ship is gone | they read its place through NULL | `test_game_actor` (`devastator_parts_wait_when_their_ship_is_gone`) |
+| `port/src/host_memory.c`, `port/src/main.c` | the Android app blocks the addresses that cut to the arena too (`rs64_guard_arena_aliases`); the low 4 GiB stay free there | only the command-line program did | `test_rdram` (`the_app_guards_the_aliases_and_leaves_low_memory_free`) |
+| `src/main/npc_slots.c` | a spawn with no free context, no free link or 16 links already makes nothing and returns 0xFFFF; slot 0xFFFF has no context and no frame | it wrote outside the pool. The pool does fill in play, on levels 9, 13 and 15 | `test_game_npc_blocks` |
+| `port/src/far_props.c` | parked vehicles, probe droids, debris fields, and walkers, boats and tank droids at the start of their path get stand-ins at Far and Max | they popped in at the N64 distance | `test_far_props` |
+| `src/mission_overlay/song_slots_cues.c` | a new level song replaces only the old level song in the saved music zones | it assigned instead of comparing, so leaving an inner zone played the wrong song | `test_game_sound` (`a_new_level_song_replaces_only_the_old_level_song`) |
+| `src/menu_overlay/jfif_handling.c` | `freeJfifDecodeState` frees `rangeLimit5` | 1,408 bytes were lost for each backdrop | `test_game_jfif` (`ending_a_picture_frees_both_range_tables`) |
+| `port/src/os/thread.c` | the watchdog counts only the processor time the running thread really used | it counted time spent waiting for a processor as spinning, so a healthy level load on an overloaded computer was stopped after 5 s (seen twice on level 15, 2027-01-02) | `test_os_thread_starved` (label `slow`; failed first) |
+| `port/src/gles/draw.c` | a full-width scissor reaches the last column in widescreen also without an HD pack | the game's own scissor is one column short, so the title and the menus were too | `test_gles_draw` (`picture_triangles_reach_the_last_column`) |
+
+## High-priority bugs, third list (2027-01-02)
+
+The stand-ins, the script and the viewer are the port's; the others are faults of the original game.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/service_workers.c` | `unregisterServiceWorker` takes the heap lock before it ends the thread and gives it back after | the menu could stop its picture loader while that held the lock, and the next memory request waited for ever. Never seen in a run; with forced timing the lock was lost 10 times of 10 | `test_game_service_workers` |
+| `src/main/cheat_codes_crc.c` | the code after HALIFAX? frees its CRC table | 1 KiB was lost each time | `test_game_boot_mission` (`the_code_after_halifax_frees_its_table`) |
+| `src/menu_overlay/jfif_handling.c` | the chroma smoothing stops at the picture's last column, not at the tile's | at the right edge it read one byte past the buffer, so that column's colour was slightly off | `test_game_jfif` (`the_right_edge_takes_no_colour_from_beyond_the_picture`) |
+| `src/mission_overlay/tow_cable.c` | a cable segment 1000 or more from every leg is not pulled | it used the direction of another segment | `test_game_tow_cable` |
+| `port/src/input/script.c`, `port/tests/scripts/game_over.txt` | `stick <x> <y> until <milestone>`, used for the dives | on a busy computer the craft could miss the ground and `mission_game_over` waited for ever | `test_input_script` |
+| `port/src/far_props.c` | troopers, rebel pilots and civilians get stand-ins at Far and Max | they popped in at the N64 distance | `test_far_props` |
+| `port/src/debug/model_view.c` | people run in the model viewer only when a person is being viewed | a waiting civilian now stands behind a building and ran by the real clock, so two pictures of the building differed | `model_viewer_in_game` |
+
+## Bugs 6 to 9 of the fourth list (2027-01-02)
+
+All four are the port's.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/draw_distance.c` | every level has room for 5120 ground cells, at every DRAW DISTANCE | a level loaded at N64 had room for 2048, so Far and Max chosen in flight did nothing until the next level. It costs about 1.2 MiB of the game's heap. At N64 the picture and the mission state did not change (levels 0, 2, 3, 4, 9 and 15, mission frame 300) | `test_draw_distance` (`a_level_loaded_at_any_distance_changes_at_once`) |
+| `port/src/screen_area.c` | `rs64_fit_screen_wipe` fits the menu wipe also with widescreen off and no pack | a line of the old picture one or two pixels wide showed behind the moving band. Owner, 2027-01-02: fix it there too | `test_game_screen_area` (`the_wipe_lies_on_the_backdrop_tiles`) |
+| `port/src/far_props.c`, `src/main/debris_npcs.c` | stand-ins at Far and Max have their blinking lights (`rs64_far_lights`, `createMeshGlowsFrom`) | they came on only when the real object took over | `test_far_props` (`a_stand_in_blinks_its_lights_where_it_stands`), `test_game_glow` (`a_glow_can_start_anywhere_without_a_random_number`) |
+| `port/src/debug/model_view.c` | the model viewer answers only after no ground texture has been loading for four frames | a tile whose texture was still on its way was drawn plain, so the same view could differ | `model_viewer_in_game` (`test_the_view_is_exact_while_the_ground_loads_slowly`) |
+
+## Seven bugs of the fifth list (2027-01-02)
+
+At 4:3 and the N64 draw distance the picture and the mission state did not change on 18 of the 20 levels (mission frame
+300, `fire.txt`). The other two, 10 and 17, differ only from the frame the death tune ends, which is the respawn fix.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/mission_overlay/npc_at_at.c`, `npc_at_st.c`, `npc_at_pt.c`, `port/src/screen_area.c` | walkers beside the N64 view are drawn whenever the picture is wide (`rs64_past_n64_view`) | at the N64 draw distance with widescreen on they vanished at the sides. Seen on level 11, mission frames 120 and 240, and level 4, frame 720, at 20:9 | `test_game_far_view` (`walkers_outside_the_n64_view_are_drawn_without_being_posed`) |
+| `port/src/object_reserve.c`, `src/mission_overlay/object_context_pool.c` | when the heap is full, the object pool takes spare blocks outside it, enough for all 192 characters | original bug: the pool wrote through NULL, and none of its callers check for a missing object. With the heap refused on purpose, levels 0, 2, 5, 9 and 13 play the same | `test_game_pool` (`a_full_heap_still_gives_every_character_its_object`) |
+| `src/main/npc_slots.c` | a destroyed character hears no late message and goes back to the pool once (`linkCount` 0, flag 8 kept until the next spawn) | original bug: a late message destroyed it a second time and put it in the pool twice. Never seen in a run | `test_game_npc_blocks` (`a_destroyed_character_goes_back_to_the_pool_once`) |
+| `src/main/npc_slots.c` | `spawnInheritedNpcVariantA` and `B` set every field they send | original bug, harmless: the unset fields were copied but never read | `test_game_child_npc` (`children_without_an_attach_point_say_so`) |
+| `port/src/gfx/texture.c` | with widescreen on, the menu wipe shows whole tiles of the original pictures too | it showed 63 of 64 texels, a step of up to half a texel at tile edges. The change is hard to see | `test_gfx_backdrop` (`triangles_without_a_pack_picture_start_at_zero`) |
+| `src/mission_overlay/mission_flow.c` | under `--fixed-step` the end of the death tune no longer hurries the respawn, so the 7 s timer decides | sound runs on real time. Level 17 now respawns at mission frame 401 at every `RS64_CLOCK_SPEED`; normal play still follows the tune | `test_game_exit_fade` (`the_end_of_the_death_tune_hurries_the_respawn_only_in_real_time`) |
+| `port/tests/test_gfx_geometry.c` | `task_start_clears_segments` picks a segment whose address is not inside the program | test fault: the system loads the program at a random address, sometimes over segment 6. 35 of 12,000 runs failed before, none after | the test itself |
+
+## The probe droid's size (2027-01-02)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/mesh_objects.c`, `port/src/far_props.c` | a probe droid grows with its distance everywhere, not only inside the N64 view; its stand-in too | it jumped to 1.6 to 2.4 times its size when it crossed into the N64 view | `test_game_far_view` (`a_probe_droid_grows_to_the_n64_far_plane_and_stays_so`, `a_probe_droid_beside_the_n64_picture_grows_too`), `test_far_props` (`a_waiting_probe_droid_is_as_big_as_the_real_one`) |
+| `tools/port/ships/probedroid.py`, `port/data/new_ships.bin` | the new droid's feet stand where the original's do | the new model was 17% narrower | `test_new_ships` (`the_probe_droid_reaches_as_far_as_the_original`), `test_probedroid.py` |
+
+## Three checks run on screen (2027-01-02)
+
+Filmed on the desktop with the longer `RS64_MISSION_EVENT`; nothing was looked at on the Thor.
+
+- **Mid-level cutscenes** of levels 4, 5, 12, 13, 16 (won and lost) and 17: every camera stays within 1 degree of its
+  target, the chained ones follow each other, and the player gets the controls back.
+- **World Devastator** (level 15): with the shield down and two legs shot it tilts, falls, explodes and settles, and the
+  level is won. Turrets sit on the hull, turn and fire, and debris flies into the vortexes.
+- **Bombs and lock-on:** two Y-wing bombs on the ground took 18 health from the AT-AT above them, with sound 0x47 for the
+  drop and 0x21 for the blast. An AT-AT has separate lock-on points for body and head. The power generator has eight, one
+  at each coil, and a lock moves from one coil to the next as they turn.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/main_game_loop.c` | `--mission` gives the craft its secondary weapon | only the menus set it, so a craft started this way could fire none. Test runs only; the game from its menus was right | `mission_bombs`, `test_game_boot_mission` (`mission_clears_the_pass_flags`) |

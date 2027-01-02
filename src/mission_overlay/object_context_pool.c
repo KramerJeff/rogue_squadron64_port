@@ -13,8 +13,8 @@
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/npc_actor_helpers.h"
 
-void *rs_malloc(u32, u16);
-void rs_free(void *);
+void *rs64_object_block(u32);
+void rs64_object_block_free(void *);
 
 
 struct PoolBlock {
@@ -51,7 +51,7 @@ struct PoolSlot *allocObjectPoolNode(u32 size) {
     u8 *p;
 
     if (gObjectPoolOpenBlocks == NULL) {
-        gObjectPoolOpenBlocks = rs_malloc(POOL_BLOCK_SIZE, 1);
+        gObjectPoolOpenBlocks = rs64_object_block(POOL_BLOCK_SIZE);
         if (gObjectPoolOpenBlocks == NULL) {
             return NULL;
         }
@@ -88,8 +88,10 @@ struct PoolSlot *allocObjectPoolNode(u32 size) {
         }
         blk = blk->next;
     }
-    // original game bug, kept to match: this rs_malloc is not checked, so a full heap writes through NULL
-    blk = rs_malloc(POOL_BLOCK_SIZE, 1);
+    blk = rs64_object_block(POOL_BLOCK_SIZE);
+    if (blk == NULL) {
+        return NULL;
+    }
     blk->free = 4;
     one = 1; /* matching trick: a named constant makes the 1 load come before the loop counter setup */
     k = 3;
@@ -155,7 +157,7 @@ void unlinkAndFreeChildNpcNode(struct PoolSlot *slot) {
         if (blk == *list) {
             *list = blk->next;
         }
-        rs_free(blk);
+        rs64_object_block_free(blk);
     } else {
         wasFull = (blk->free == 0);
         for (i = 0; i < slot->count; i++) {
@@ -201,12 +203,12 @@ void freeAllObjectContextPoolNodes(void) {
     while (gObjectPoolOpenBlocks != 0) {
         node = gObjectPoolOpenBlocks;
         gObjectPoolOpenBlocks = node->next;
-        rs_free(node);
+        rs64_object_block_free(node);
     }
     while (gObjectPoolFullBlocks != 0) {
         node = gObjectPoolFullBlocks;
         gObjectPoolFullBlocks = node->next;
-        rs_free(node);
+        rs64_object_block_free(node);
     }
 }
 

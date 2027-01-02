@@ -1,6 +1,7 @@
 #include "mission_overlay/npc_at_pt.c"
 
 extern struct meshdef0 rs64t_far_parts[];
+extern int rs64t_far_slot;
 
 void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh, f32 x, f32 z) {
     static AtPt actor;
@@ -21,6 +22,7 @@ void rs64t_far_at_pt_draw(struct UnkRenderCtx *camera, struct MeshInstance *mesh
     actor.barrelPart = &rs64t_far_parts[2];
     actor.aimPitch = 12.0f;
     actor.aimYaw = 40.0f;
+    actor.animSlot = rs64t_far_slot;
     draw.render = camera;
     self.ctx = (void *)&actor;
     npcAtPtUpdate(&self, 4, &draw);

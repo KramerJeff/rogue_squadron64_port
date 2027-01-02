@@ -24,14 +24,21 @@ f32 gMissionElapsedTime;
 #include "rs64_test.h"
 
 RS64_ZERO_STUB(sndVolume);
+RS64_ZERO_STUB(stopAllMusicWithFade);
 
 void tickMissionModeExitFade(f32 dt);
 void tickMissionModeFailed(void);
 s32 handlePlayerKilledOrMissionEnd(s32 eventId);
+s32 advanceRespawnSequence(void);
 
 static struct HudState hud;
 static struct NpcContext self;
 static f32 craft[6];
+static int fixed_step;
+
+int rs64_fixed_step(void) {
+    return fixed_step;
+}
 
 void rs64_milestone(const char *name) {
     (void)name;
@@ -147,4 +154,15 @@ TEST(exit_fade_is_complete_before_the_mission_loop_ends) {
 
 TEST(a_failed_mission_ends_in_the_same_fade) {
     run_exit("a failed mission", fail, 1.0f / 30.0f, 1.0f / 30.0f);
+}
+
+TEST(the_end_of_the_death_tune_hurries_the_respawn_only_in_real_time) {
+    for (fixed_step = 0; fixed_step < 2; fixed_step++) {
+        gMissionMode = 1;
+        gMissionModeStep = 0;
+        check(advanceRespawnSequence() == 1, "the event is dealt with");
+        checkf(gMissionModeStep == !fixed_step, "fixed step %d: the respawn is at step %d", fixed_step, gMissionModeStep);
+    }
+    fixed_step = 0;
+    gMissionMode = 0;
 }

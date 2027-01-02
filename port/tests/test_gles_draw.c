@@ -1828,7 +1828,7 @@ TEST(picture_triangles_reach_the_last_column) {
     for (picture = 0; picture < 2; picture++) {
         picture_quad(RS64_AREA_ZOOM | RS64_AREA_FIT, picture, 170.0f, 0);
         check(near_rgb(zoom_pixel(ZOOM_W / 2, 54), 0, 0, 255, 0), "picture triangles: the middle is drawn");
-        check(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 0, picture ? 255 : 0, 0), "picture triangles: the last column");
+        check(near_rgb(zoom_pixel(ZOOM_W - 1, 54), 0, 0, 255, 0), "picture triangles: the last column");
     }
 }
 

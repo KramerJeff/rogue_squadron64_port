@@ -7,8 +7,10 @@
 #include "player.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_file_loading.h"
+#include "main/debris_npcs.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
+#include "main/matrix_frame_math.h"
 #include "main/mesh_objects.h"
 #include "main/npc_slots.h"
 #include "main/scene_slot_types.h"
@@ -38,7 +40,6 @@ RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
 RS64_ZERO_STUB(destroyObjectOwnedNpcSlot);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
-RS64_ZERO_STUB(releaseMeshGlows);
 RS64_ZERO_STUB(setObjectDetailLevel);
 RS64_ZERO_STUB(updateActorTargetSelection);
 RS64_ZERO_STUB(resetMeshFrameStamp);
@@ -78,7 +79,10 @@ extern s32 gNpcNextOpenSlot;
 
 static const char *const model_names[] = {"prop",       "prop_dst",   "i_gtu_hi", "i_gtu_hi_dst", "i_mtu_hi",  "megaturret",
                                           "megaturdst", "r_tur_hi",   "r_tur_dst", "b_ttu_hi",     "b_ttu_dst", "b_lrsp",
-                                          "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst"};
+                                          "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst",
+                                          "tie_fighter", "tie_inter", "tie_bomber", "tie_d",       "probe_droid", "reb_transport",
+                                          "cargo_v01",  "r_combat",   "raptor",    "assault_boat", "waveskimmer", "atat",
+                                          "atst",       "atpt_imp",   "tankdroid",   "gt_strun",   "gt_rprun",     "gt_civrun"};
 #define MODELS (int)(sizeof(model_names) / sizeof(model_names[0]))
 
 struct part_name {
@@ -105,6 +109,8 @@ static u16 heads[GRID * GRID];
 static u32 items[NODES][ITEM_WORDS];
 static struct CameraObject scene_camera;
 static struct ActorObject actor;
+static struct dat_file_header level_file;
+static u32 buckets[0x100];
 static int draw_step;
 static int rands;
 static int blocks;
@@ -112,6 +118,12 @@ static s32 actor_health;
 
 int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
+
+f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
+    (void)unused;
+    (void)out;
+    return 2.0f + x * 0.125f + z * 0.0625f;
 }
 
 u16 rand(void) {
@@ -148,6 +160,46 @@ s32 createMeshGlows(struct GlowNode *glow, struct MeshInstance *mesh) {
     rand();
     glow->glowType = 0xFF;
     return 0;
+}
+
+static struct {
+    int made;
+    int released;
+    int queued;
+    int start[8];
+    f32 blinked;
+    f32 z[8];
+    void *draw;
+    u8 cached;
+} lights;
+u8 gGlowMatrixFreeCount;
+
+s32 createMeshGlowsFrom(struct GlowNode *glow, struct MeshInstance *mesh, s32 start) {
+    (void)mesh;
+    if (lights.made < 8) {
+        lights.start[lights.made] = start;
+    }
+    lights.made++;
+    glow->glowType = 4;
+    return 1;
+}
+
+void releaseMeshGlows(struct GlowNode *glow, void *mesh) {
+    (void)mesh;
+    lights.released += glow->glowType == 4;
+}
+
+void advanceMeshGlowBlink(struct GlowNode *glow, void *mesh, f32 dt) {
+    (void)mesh;
+    lights.blinked += glow->glowType == 4 ? dt : 0.0f;
+}
+
+void queueMeshGlowsForDraw(struct GlowNode *glow, struct UnkDatAttachOwner *mesh, struct UnkDatCamera *draw) {
+    if (glow->glowType == 4 && lights.queued < 8) {
+        lights.z[lights.queued++] = ((struct MeshInstance *)mesh)->meshdef0[0].mtx[3][2];
+        lights.draw = draw;
+        lights.cached |= gGlowMatrixFreeCount;
+    }
 }
 
 s32 setNpcHealth(struct ActorObject *object, s32 *health, void *item) {
@@ -290,6 +342,9 @@ static void mission(int step) {
     gDoublyLinkedNodePool12FreeHead = 0;
     __builtin_memset(heads, 0xFF, sizeof(heads));
     gLevelDat.cellHeads = heads;
+    __builtin_memset(buckets, 0, sizeof(buckets));
+    level_file.buckets = RS64_U32(buckets);
+    gLevelDat.file = &level_file;
     gLevelDat.originX = -120.0f;
     gLevelDat.originZ = -120.0f;
     gLevelDat.width = GRID;
@@ -367,9 +422,9 @@ static const int still_types[] = {DAT_UNKNOWN_00,
                                   DAT_TYPE_0_POWER_UP};
 #define STILL_TYPES (int)(sizeof(still_types) / sizeof(still_types[0]))
 
-static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_PROBE_DROID, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
+static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_CLOUD_CAR, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
                                   DAT_TYPE_0_ATPT,        DAT_TYPE_0_SHUTTLE,     DAT_TYPE_0_SHIELD,  DAT_TYPE_0_TANK_DROID,
-                                  DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_IMPERIAL_TROOPER,
+                                  DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_B_SOLDIER,
                                   DAT_TYPE_0_21,          DAT_TYPE_0_POWER_GENERATOR};
 
 TEST(still_things_get_a_stand_in_and_others_do_not) {
@@ -546,6 +601,35 @@ TEST(a_stand_in_changes_nothing_the_game_reads) {
     check(__builtin_memcmp(nodes_before, nodes, sizeof(nodes)) == 0, "so is the grid");
 }
 
+TEST(a_stand_in_blinks_its_lights_where_it_stands) {
+    int draw;
+
+    mission(RS64_DIST_MAX);
+    add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, ITEM_Z);
+    add_item(1, DAT_TYPE_0_GENERIC_BUILDING, 3.0f, ITEM_Z + 4.0f);
+    __builtin_memset(&lights, 0, sizeof(lights));
+    gGlowMatrixFreeCount = 9;
+    rands = 0;
+    check(stand_ins() == 2, "both are drawn");
+    rs64_far_lights(&draw, 0.25f);
+    checkf(lights.made == 2 && lights.queued == 2 && lights.draw == &draw, "%d made, %d drawn", lights.made, lights.queued);
+    check(lights.z[0] + lights.z[1] == ITEM_Z * 2.0f + 4.0f, "where the stand-ins are");
+    check(lights.blinked == 0.5f, "each blinks by the frame's time");
+    check(lights.start[0] != lights.start[1], "they do not blink together");
+    check(lights.start[0] >= 0 && lights.start[0] < 0x800 && lights.start[1] >= 0 && lights.start[1] < 0x800, "they start where the game's may");
+    check(lights.cached == 0 && gGlowMatrixFreeCount == 9, "the game's glow matrices are left alone");
+    check(rands == 0, "no random number is drawn");
+    stand_ins();
+    check(lights.made == 2, "the lights stay with their stand-in");
+    draw_step = RS64_DIST_N64;
+    rs64_draw_ratio(LOW_CAMERA_REACH);
+    lights.queued = 0;
+    stand_ins();
+    rs64_far_lights(&draw, 0.25f);
+    check(lights.released == 2 && lights.queued == 0, "at n64 they are gone");
+    gGlowMatrixFreeCount = 0;
+}
+
 TEST(a_crowd_keeps_to_its_share_of_the_tables) {
     const struct meshdef0_inner *at;
     int i;
@@ -596,4 +680,248 @@ TEST(a_wreck_is_shown_by_destroying_a_building_that_leaves_it) {
     check((s32)item[0x6C / 4 + 1] == 0, "it is destroyed");
     check(other[0x6C / 4 + 1] == 10 && flat[0x6C / 4 + 1] == 10, "the others still stand");
     check(!rs64_far_props_place("fueltnk_dst", place), "no building leaves that wreck");
+}
+
+static const struct {
+    int type;
+    const char *model;
+    int walks;
+} vehicles[] = {{DAT_TYPE_0_TIE_FIGHTER, "tie_fighter", 0},     {DAT_TYPE_0_TIE_INTERCEPTOR, "tie_inter", 0},
+                {DAT_TYPE_0_TIE_BOMBER, "tie_bomber", 0},       {DAT_TYPE_0_TIE_D, "tie_d", 0},
+                {DAT_TYPE_0_PROBE_DROID, "probe_droid", 0},     {DAT_TYPE_0_REBEL_TRANSPORT, "reb_transport", 0},
+                {DAT_TYPE_0_CARGO_01, "cargo_v01", 0},          {DAT_TYPE_0_REBEL_COMBAT, "r_combat", 0},
+                {DAT_TYPE_0_HEAVY_RAPTOR_SHUTTLE, "raptor", 0}, {DAT_TYPE_0_21, "prop", 0},
+                {DAT_TYPE_0_ASSAULT_BOAT, "assault_boat", 1},   {DAT_TYPE_0_WAVE_SKIMMER, "waveskimmer", 1},
+                {DAT_TYPE_0_ATAT, "atat", 1},                   {DAT_TYPE_0_ATST, "atst", 1},
+                {DAT_TYPE_0_ATPT, "atpt_imp", 1},               {DAT_TYPE_0_TANK_DROID, "tankdroid", 1}};
+#define VEHICLES (int)(sizeof(vehicles) / sizeof(vehicles[0]))
+#define PATH_WORD 0x38
+
+static u32 *add_vehicle(int type, const char *path) {
+    u32 *item = add_item(0, type, 0.0f, ITEM_Z);
+
+    __builtin_strcpy((char *)&item[PATH_WORD], path);
+    item[0x8C / 4] = PATH_WORD * 4;
+    return item;
+}
+
+static const f32 *shown_root(void) {
+    const struct MeshInstance *mesh = NULL;
+
+    return drawn(&mesh) > 0 ? (const f32 *)mesh->meshdef0[0].mtx : NULL;
+}
+
+static const char *shown_model(void) {
+    const struct MeshInstance *mesh = NULL;
+
+    return drawn(&mesh) > 0 ? (const char *)mesh->object_entry->object_name : "nothing";
+}
+
+TEST(a_parked_vehicle_is_drawn_where_it_will_stand) {
+    int i;
+
+    for (i = 0; i < VEHICLES; i++) {
+        const f32 *root;
+
+        mission(RS64_DIST_FAR);
+        add_vehicle(vehicles[i].type, "-");
+        checkf(stand_ins() == 1, "%s waits", vehicles[i].model);
+        checkf(__builtin_strncmp(shown_model(), vehicles[i].model, 16) == 0, "%s is shown, want %s", shown_model(), vehicles[i].model);
+        root = shown_root();
+        checkf(root != NULL && root[9] == 0.0f && root[10] == 1.0f && root[11] == ITEM_Z, "%s stands at its place", vehicles[i].model);
+    }
+}
+
+TEST(a_waiting_probe_droid_is_as_big_as_the_real_one) {
+    const f32 *root;
+    u32 *item;
+    f32 size;
+
+    mission(RS64_DIST_MAX);
+    item = add_vehicle(DAT_TYPE_0_PROBE_DROID, "-");
+    ((f32 *)item)[0x28 / 4] = ((f32 *)item)[0x2C / 4] = ((f32 *)item)[0x30 / 4] = 0.014f;
+    check(stand_ins() == 1, "the droid waits");
+    root = shown_root();
+    size = root == NULL ? 0.0f : sqrtfAsm(root[0] * root[0] + root[3] * root[3] + root[6] * root[6]);
+    checkf(size > 0.0339f && size < 0.0341f, "the droid is %f big, not 0.034", size);
+}
+
+TEST(a_destroyed_vehicle_gets_no_stand_in) {
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_TIE_FIGHTER, "-")[0x6C / 4 + 1] = 0;
+    check(stand_ins() == 0, "a TIE with no health is left out");
+}
+
+static u32 route[0x10];
+static struct {
+    f32 points[8][3];
+    f32 keys[8];
+} route_line;
+static struct data_hashmap_bucket route_entry[2];
+
+static void lay_route(const char *name) {
+    u32 hash = 0xFFFF;
+    const char *c;
+    int i;
+
+    for (c = name; *c != 0; c++) {
+        hash = (u8)*c + (u16)hash * 33;
+    }
+    for (i = 0; i < 8; i++) {
+        route_line.points[i][0] = (i - 1) * 4.0f;
+        route_line.points[i][1] = 1.0f;
+        route_line.points[i][2] = 0.0f;
+        route_line.keys[i] = i * 0.2f;
+    }
+    route[0x1C / 4] = 8;
+    route[0x20 / 4] = RS64_U32(route_line.points);
+    ((f32 *)route)[0x10 / 4] = 3.0f;
+    ((f32 *)route)[0x14 / 4] = 0.0f;
+    ((f32 *)route)[0x18 / 4] = ITEM_Z - 2.0f;
+    ((f32 *)route)[0x24 / 4] = 40.0f;
+    route_entry[0].dat_entry = RS64_U32(route);
+    route_entry[0].entry_name = RS64_U32(name);
+    route_entry[1].dat_entry = 0xFFFFFFFF;
+    buckets[hash & 0xFF] = RS64_U32(route_entry);
+}
+
+TEST(a_walker_waits_on_the_ground_at_the_start_of_its_path) {
+    static const char name[] = "walk";
+    int i;
+
+    for (i = 0; i < VEHICLES; i++) {
+        u32 *item;
+        const f32 *root;
+
+        if (vehicles[i].type == DAT_TYPE_0_PROBE_DROID) {
+            continue;
+        }
+        mission(RS64_DIST_FAR);
+        lay_route(name);
+        item = add_vehicle(vehicles[i].type, name);
+        checkf(stand_ins() == vehicles[i].walks, "%s on a path", vehicles[i].model);
+        root = shown_root();
+        if (!vehicles[i].walks || root == NULL) {
+            continue;
+        }
+        checkf(root[9] > 2.5f && root[9] < 4.0f, "%s starts at x %g, want about 3", vehicles[i].model, root[9]);
+        checkf(root[11] == ITEM_Z - 2.0f, "%s starts at z %g, want %g", vehicles[i].model, root[11], ITEM_Z - 2.0f);
+        checkf(root[10] == sampleTerrainHeightAtWorldXz(root[9], root[11], NULL, NULL), "%s stands on the ground", vehicles[i].model);
+        checkf(root[2] > 0.0f && __builtin_fabsf(root[8]) < 0.001f * root[2], "%s faces along its path", vehicles[i].model);
+        ((f32 *)item)[0x94 / 4] = 1.0f;
+        checkf(stand_ins() == 0, "%s beside its path is left out", vehicles[i].model);
+    }
+}
+
+static const struct {
+    int type;
+    const char *model;
+} people[] = {{DAT_TYPE_0_IMPERIAL_TROOPER, "gt_strun"}, {DAT_TYPE_0_REBEL_PILOT, "gt_rprun"}, {DAT_TYPE_0_CIVILIAN, "gt_civrun"}};
+#define KINDS_OF_PEOPLE (int)(sizeof(people) / sizeof(people[0]))
+#define ON_PATH 3
+#define IN_BOX 6
+#define IN_CIRCLE 7
+
+static void lay_place(const char *name, int kind) {
+    lay_route(name);
+    ((u8 *)route)[2] = kind;
+}
+
+static f32 ground_under(const f32 *root) {
+    return sampleTerrainHeightAtWorldXz(root[9], root[11], NULL, NULL);
+}
+
+TEST(a_person_waits_on_the_ground_at_their_own_spot) {
+    static const int places[] = {IN_BOX, IN_CIRCLE};
+    static const char name[] = "yard";
+    int i;
+    int k;
+
+    for (i = 0; i < KINDS_OF_PEOPLE; i++) {
+        for (k = 0; k < 2; k++) {
+            const f32 *root;
+            u32 *item;
+
+            mission(RS64_DIST_FAR);
+            lay_place(name, places[k]);
+            item = add_vehicle(people[i].type, name);
+            ((f32 *)item)[5] = 7.0f;
+            checkf(stand_ins() == 1, "%s waits in an area", people[i].model);
+            checkf(__builtin_strncmp(shown_model(), people[i].model, 16) == 0, "%s is shown, want %s", shown_model(), people[i].model);
+            root = shown_root();
+            checkf(root != NULL && root[9] == 0.0f && root[11] == ITEM_Z, "%s stands at their own spot", people[i].model);
+            checkf(root != NULL && root[10] == ground_under(root), "%s stands on the ground", people[i].model);
+        }
+    }
+}
+
+TEST(a_person_who_stays_put_waits_at_the_height_of_the_item) {
+    const f32 *root;
+
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_CIVILIAN, "-");
+    check(stand_ins() == 1, "someone who goes nowhere is drawn");
+    root = shown_root();
+    check(root != NULL && root[9] == 0.0f && root[10] == 1.0f && root[11] == ITEM_Z, "where the level puts them");
+}
+
+TEST(a_person_on_a_path_waits_at_its_start) {
+    static const char name[] = "walk";
+    const f32 *root;
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, ON_PATH);
+    item = add_vehicle(DAT_TYPE_0_CIVILIAN, name);
+    check(stand_ins() == 1, "someone on a path is drawn");
+    root = shown_root();
+    check(root != NULL && root[9] > 2.5f && root[9] < 4.0f && root[11] == ITEM_Z - 2.0f, "at the start of the path");
+    check(root != NULL && root[10] == ground_under(root), "on the ground");
+    ((f32 *)item)[0x94 / 4] = 1.0f;
+    check(stand_ins() == 0, "someone beside their path is left out");
+}
+
+TEST(a_person_is_as_big_and_turned_as_the_real_one) {
+    static const char name[] = "yard";
+    const f32 *root;
+    f32 want[4][3];
+    Mat4x3 frame;
+    int i;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, IN_BOX);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    stand_ins();
+    root = shown_root();
+    setFrameFromEulerAngles(frame, 10.0f, 35.0f, 5.0f);
+    frame[0][0] = 0.0f;
+    frame[0][1] = root != NULL ? root[10] : 0.0f;
+    frame[0][2] = ITEM_Z;
+    buildMat34FromFrame(want, frame, 2.0f);
+    check(root != NULL, "the trooper is drawn");
+    for (i = 0; root != NULL && i < 12; i++) {
+        checkf(__builtin_fabsf(root[i] - want[i / 3][i % 3]) < 0.001f, "number %d is %f, want %f", i, root[i], want[i / 3][i % 3]);
+    }
+}
+
+TEST(people_who_are_dead_lost_or_early_are_left_out) {
+    static const char name[] = "yard";
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, IN_BOX);
+    item = add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    item[0x60 / 4] = 5;
+    check(stand_ins() == 0, "not before their condition is met");
+    gObjectiveBooleans[4] = 1;
+    check(stand_ins() == 1, "from when it is");
+    item[0x6C / 4 + 1] = 0;
+    check(stand_ins() == 0, "not without health");
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, "nowhere");
+    check(stand_ins() == 0, "not when the level has no such place");
+    mission(RS64_DIST_N64);
+    lay_place(name, IN_BOX);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    check(stand_ins() == 0, "n64: nobody");
 }

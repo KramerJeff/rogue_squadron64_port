@@ -184,12 +184,18 @@ TEST(task_start_clears_segments) {
     Rs64GfxFrame *f = &frame;
     Gfx *list, *p;
     Gfx *seg = (Gfx *)arena(13);
+    u32 number = 6;
 
     gSPEndDisplayList(seg + 1);
-    rs64_gfx_segment_set(6, addr32(seg));
+    rs64_gfx_task_begin();
+    while (number < 15 && rs64_gfx_resolve(number << 24) != NULL) {
+        number++;
+    }
+    rs64_gfx_segment_set((int)number, addr32(seg));
+    check(rs64_gfx_resolve(number << 24) == seg, "segments: the segment leads to its list while set");
     rs64_gfx_task_begin();
     begin(&p, 6, &list);
-    gSPDisplayList(p++, 0x06000000);
+    gSPDisplayList(p++, number << 24);
     gSPEndDisplayList(p++);
     run(list, f);
     check(f->errors == 1, "segments: a segment set by an earlier task is unset");

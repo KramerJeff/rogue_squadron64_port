@@ -633,7 +633,7 @@ void releaseMeshInstance(struct MeshInstance *inst) {
         gMeshInstancePoolUsedCount--;
         return;
     }
-    if ((*(u32 *)&inst->flags & 0x10010000) != 0x10000) {
+    if ((inst->flags & 0x1001) != 1) {
         rs_free(inst);
     }
 }
@@ -904,9 +904,7 @@ s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *ctx, struct MeshInstanc
             }
         }
         dist = dist / rs64_n64_far(ctx->farDistance);
-        if (!isSphereInViewFrustumN64(ctx, 0, mtx, e->afloat_list[2] * (scale + extraScale), NULL)) {
-            dist = 0.0f;
-        } else if (dist > 1.0f) {
+        if (dist > 1.0f) {
             dist = extraScale;
         } else {
             dist = dist * extraScale;

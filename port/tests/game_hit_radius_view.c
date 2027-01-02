@@ -71,6 +71,32 @@ void transformMeshPartIntoWorld(struct MeshInstance *obj, f32 *out) {
     out[2] = pos[2];
 }
 
+static const f32 *hitTimes;
+
+s32 findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *start, f32 *dir, struct SegmentSphereHit *out) {
+    uintptr_t target = (uintptr_t)obj - 1;
+
+    if (hitTimes[target] < 0.0f) {
+        return 0;
+    }
+    out->t = hitTimes[target];
+    out->part = 100 + target;
+    return 1;
+}
+
+u16 rs64t_nearest_hit(s32 cue, const f32 times[2], f32 *time, u32 *part) {
+    struct SegmentSphereHit hit = { { 0 } };
+    f32 frame[12] = { 0 };
+    u16 found;
+
+    hitTimes = times;
+    found = cue ? findNpcInScaledBoxRegionInl(frame, 1.0f, 0xFFFF, 0, (f32 *)&hit)
+                : findNpcHitAlongVelocity(frame, 1.0f, 0xFFFF, 0, (f32 *)&hit);
+    *time = hit.t;
+    *part = hit.part;
+    return found;
+}
+
 s32 slotDispatcherIter(u16 slot, s32 msg, UNIDENTIFIED_TYPE *data) {
     damage[slot] = ((struct NpcEffectMsg *)data)->damage;
     return 1;

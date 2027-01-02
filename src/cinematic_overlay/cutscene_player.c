@@ -2282,11 +2282,6 @@ struct CutsceneDebrisMsg {
     char *name;                  /* 0x34 */
 }; // size 0x38
 
-struct CutsceneDebrisRadius {
-    u8 pad00[0x48];
-    f32 radiusSq; /* 0x48 */
-};
-
 struct CutsceneDebrisScale {
     u8 pad00[0x28];
     f32 unk28; /* 0x28 */
@@ -2298,7 +2293,7 @@ struct CutsceneDebrisObj {
     f32 y;                               /* 0x04 */
     f32 z;                               /* 0x08 */
     u8 pad0C[0x30 - 0x0C];
-    struct CutsceneDebrisRadius **unk30; /* 0x30 */
+    struct MeshInstance *mesh;           /* 0x30 */
     struct CutsceneDebrisScale *unk34;   /* 0x34 */
 };
 
@@ -2374,7 +2369,7 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 o = (struct CutsceneDebrisObj *)ctx->ctx;
                 s2.type = 1;
-                r = sqrtfAsm((*o->unk30)->radiusSq) * 0.25f;
+                r = sqrtfAsm(o->mesh->object_entry->afloat_list[3]) * 0.25f;
                 s2.sizeSpread = 6.0f;
                 s2.size = r;
                 s2.pos[0] = o->x;

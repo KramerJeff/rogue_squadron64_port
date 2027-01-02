@@ -10,10 +10,14 @@
 static u8 *blocks[8];
 static size_t blockSizes[8];
 static int blockCount;
+static int heap_full;
 
 void *rs_malloc(u32 size, u16 flags) {
     u8 *p;
     (void)flags;
+    if (heap_full) {
+        return NULL;
+    }
     p = calloc(1, size);
     blocks[blockCount] = p;
     blockSizes[blockCount] = size;
@@ -24,6 +28,14 @@ void *rs_malloc(u32 size, u16 flags) {
 s32 allocateNpcSlot(struct NpcContext *npc) {
     (void)npc;
     return 7;
+}
+
+void rs_free(void *p) {
+    (void)p;
+}
+
+void *rs64_low_alloc(unsigned int size) {
+    return calloc(1, size);
 }
 
 static struct NpcContext npcs[4];
@@ -88,4 +100,45 @@ TEST(pooled_object_takes_the_spawn_counters) {
     npcs[3].slot = 20;
     createAndInitObject(&obj, 0, &npcs[3], NULL, (struct UnkObjectSpawnData *)params);
     check(obj != NULL && obj->destroyedCountPtr == &destroyed && obj->liveCountPtr == &live, "pool object takes the spawn record's counters");
+}
+
+static int distinct(struct ActorObject **objs, int count) {
+    int i;
+    int j;
+
+    for (i = 0; i < count; i++) {
+        for (j = 0; j < i; j++) {
+            if (objs[i] == objs[j]) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+TEST(a_full_heap_still_gives_every_character_its_object) {
+    static struct ActorObject *objs[0xC0];
+    int round;
+    int i;
+
+    for (round = 0; round < 3; round++) {
+        if (round < 2) {
+            freeAllObjectContextPoolNodes();
+        }
+        heap_full = 1;
+        for (i = 0; i < 0xC0; i++) {
+            objs[i] = NULL;
+            checkf(createAndInitObject(&objs[i], 0x80, &npcs[0], NULL, NULL) == 1 && objs[i] != NULL,
+                   "round %d: character %d has an object", round, i);
+            __builtin_memset(objs[i]->data, 0x5A, 2 * 0x80);
+        }
+        checkf(distinct(objs, 0xC0), "round %d: no two share one", round);
+        if (round == 1) {
+            for (i = 0; i < 0xC0; i++) {
+                unlinkAndFreeChildNpcNode((struct PoolSlot *)objs[i]);
+            }
+            check(gObjectPoolOpenBlocks == NULL && gObjectPoolFullBlocks == NULL, "every block is given back");
+        }
+    }
+    heap_full = 0;
 }

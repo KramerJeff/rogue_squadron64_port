@@ -24,13 +24,17 @@ RS64_ZERO_STUB(rs64_naboo_key_note);
 static u32 flagsAtDemoCheck;
 static u32 cheatsAtDemoCheck;
 static int demoChecks;
+static int blocks;
+static u8 weaponAtDemoCheck;
 
 void *rs_malloc(u32 size, u16 flags) {
     (void)flags;
+    blocks++;
     return __builtin_malloc(size);
 }
 
 void rs_free(void *p) {
+    blocks--;
     __builtin_free(p);
 }
 
@@ -47,7 +51,12 @@ void rs64_exit(int code) {
     _exit(code);
 }
 
+u8 getSecondaryWeaponForLevelAndCraft(u8 level, u8 craft, u8 settings) {
+    return 0x40 + level + craft + settings;
+}
+
 void saveSettingsForDemoMission(void) {
+    weaponAtDemoCheck = gGameSettings.secondaryWeapon;
     flagsAtDemoCheck = gGameSettings.unlockAndSettingsFlags[1];
     cheatsAtDemoCheck = gGameSettings.cheatCodeFlags[0];
     demoChecks++;
@@ -88,6 +97,16 @@ TEST(unknown_cheats_are_reported) {
     check(demoChecks == 0, "cheats alone run no mission");
 }
 
+TEST(the_code_after_halifax_frees_its_table) {
+    u8 saved;
+
+    blocks = 0;
+    applyCheatCodeFromInput("HALIFAX?", 0, &saved);
+    check(blocks == 0, "HALIFAX? leaves nothing behind");
+    applyCheatCodeFromInput("!YNGWIE!", 0, &saved);
+    checkf(blocks == 0, "the code after it leaves %d blocks behind", blocks);
+}
+
 TEST(mission_clears_the_pass_flags) {
     char out[512];
 
@@ -101,6 +120,7 @@ TEST(mission_clears_the_pass_flags) {
     check(rs64_mission_parse("0"), "level 0 parses");
     read_stderr_of_cheats(out, sizeof(out));
     check(demoChecks == 1, "the mission runs once");
+    check(weaponAtDemoCheck == 0x40, "the craft has its secondary weapon before the mission starts");
     check((flagsAtDemoCheck & 0x60) == 0, "a save with the demo bits does not take the demo path");
     check((flagsAtDemoCheck & 0x620) == 0 && (flagsAtDemoCheck & 1) == 1,
           "the per-pass bits 0x20, 0x200 and 0x400 are cleared and the others kept");
