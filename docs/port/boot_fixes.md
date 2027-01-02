@@ -1077,3 +1077,13 @@ These are faults of the original game. Every level script was compared with its 
 |---|---|---|---|
 | `src/mission_overlay/level_objective_handling/lv_6.c` | LOCATE AND DESTROY THE AT-AT FACTORY is ticked when count 0x5A reaches 3 | it was ticked by boolean 0x7D, which the factory building alone sets; the hangar and the barracks of the same site are needed for the win too | `test_game_objective_ticks` |
 | `src/mission_overlay/level_objective_handling/lv_f.c` | DESTROY THE WORLD DEVASTATORS is ticked when the third one is down | it was never ticked, also not while the last fighters kept the mission going | `test_game_objective_ticks` |
+
+## High-priority bugs (2027-01-01)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/cinematic_overlay/cutscene_player.c` | cutscene event 15, case 0 reads the building's radius from its `object_entry` | it read N64 offset 0x48, which natively is part of a pointer table, so the explosions of level 6's closing cutscene had a nonsense size | `test_game_cutscene_debris` (`the_factory_burns_as_big_as_it_is`) |
+| `src/main/mesh_objects.c` | `releaseMeshInstance` tests `flags` itself (bits 0x1001) | it read `flags` and the bytes after it as one big-endian word, so models at an odd detail level were never freed and tow cable segments went to `rs_free` | `test_game_mesh_release` |
+| `src/mission_overlay/npc_at_at.c`, `npc_at_st.c`, `npc_at_pt.c`, `port/src/far_props.c` | walkers outside the N64 view at Far and Max are drawn in their animated pose (`rs64_far_pose`); the pose the game reads does not change | their legs stood still and they slid | `test_game_far_view` (`a_far_walker_moves_its_legs`) |
+| `port/src/host_memory.c` | the addresses that cut to the arena are blocked near every mapping found at start, also those whose sign bit is set | a later allocation there made a truncated pointer write game memory | `test_rdram` (`later_mappings_cannot_land_on_an_address_that_cuts_to_the_arena`) |
+| `port/src/input/input.c`, `port/src/android/jni_bridge.c` | a pad named `Odin Controller` counts as built in | Android calls the Thor's own controls external, so a Bluetooth pad could take port 0 | `test_input_ports` |

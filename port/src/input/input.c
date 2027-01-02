@@ -112,6 +112,10 @@ int rs64_input_is_builtin(const Rs64PadId *pad, const Rs64PadId *internal, int c
     return 0;
 }
 
+int rs64_input_is_own_pad(const char *name, int external) {
+    return !external || strcmp(name, "Odin Controller") == 0;
+}
+
 #ifdef RS64_HAVE_SDL2
 #define MAX_PADS 16
 

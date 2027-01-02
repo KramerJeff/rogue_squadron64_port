@@ -73,6 +73,22 @@ s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
 }
 
 struct meshdef0 rs64t_far_parts[WALKER_PARTS];
+int rs64t_far_slot;
+
+static struct MeshInstance *stepping;
+static f32 stride;
+
+void applyModelAnimSlotToNodes(u32 slot) {
+    int i;
+
+    if (slot == 0 || stepping == NULL) {
+        return;
+    }
+    for (i = 1; i < WALKER_PARTS; i++) {
+        setMat34Identity(stepping->meshdef0[i].mtx);
+        stepping->meshdef0[i].mtx[3][1] = stride * i;
+    }
+}
 
 static struct meshdef0_prelude *walker_parts(void) {
     static struct {
@@ -313,6 +329,42 @@ TEST(a_far_walker_is_not_drawn_with_a_twisted_head_or_gun) {
     hidden_walker(rs64t_far_at_st_draw, "AT-ST");
     hidden_walker(rs64t_far_at_pt_draw, "AT-PT");
     hidden_walker(rs64t_far_at_at_draw, "AT-AT");
+}
+
+static void striding_walker(void (*draw)(struct UnkRenderCtx *, struct MeshInstance *, f32, f32), const char *name) {
+    static struct object_entry entry;
+    struct meshdef0_inner *leg = &walker_model.mesh.meshdef0[2];
+    struct walker before;
+    int step;
+
+    rs64_far_props_end();
+    __builtin_memset(&walker_model, 0, sizeof(walker_model));
+    entry.meshdef0_prelude_offset = walker_parts();
+    walker_model.mesh.object_entry = &entry;
+    leg->mtx[3][1] = 99.0f;
+    stepping = &walker_model.mesh;
+    rs64t_far_slot = 1;
+    for (step = 1; step < 4; step++) {
+        stride = step;
+        gFrameCounter++;
+        before = walker_model;
+        draw((struct UnkRenderCtx *)look(RS64_DIST_FAR), &walker_model.mesh, 0.0f, 45.0f);
+        checkf(__builtin_memcmp(&before.mesh.meshdef0[1], &walker_model.mesh.meshdef0[1], 2 * sizeof(*leg)) == 0,
+               "a far %s keeps the pose the game reads", name);
+        rs64_swap_far_turns();
+        checkf(leg->mtx[3][1] == 2.0f * step, "a far %s is drawn with its leg at %f, want %f", name, leg->mtx[3][1], 2.0f * step);
+        rs64_swap_far_turns();
+        checkf(leg->mtx[3][1] == 99.0f, "the %s gets its own leg back after the picture", name);
+        rs64_far_props_end();
+    }
+    rs64t_far_slot = 0;
+    stepping = NULL;
+}
+
+TEST(a_far_walker_moves_its_legs) {
+    striding_walker(rs64t_far_at_st_draw, "AT-ST");
+    striding_walker(rs64t_far_at_pt_draw, "AT-PT");
+    striding_walker(rs64t_far_at_at_draw, "AT-AT");
 }
 
 TEST(a_part_listed_twice_comes_back_as_it_was) {

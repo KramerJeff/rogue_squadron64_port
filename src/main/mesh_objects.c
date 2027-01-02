@@ -633,7 +633,7 @@ void releaseMeshInstance(struct MeshInstance *inst) {
         gMeshInstancePoolUsedCount--;
         return;
     }
-    if ((*(u32 *)&inst->flags & 0x10010000) != 0x10000) {
+    if ((inst->flags & 0x1001) != 1) {
         rs_free(inst);
     }
 }

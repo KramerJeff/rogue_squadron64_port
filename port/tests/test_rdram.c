@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../src/host_memory.h"
 #include "../src/rdram.h"
 
 #include "rs64_test.h"
@@ -182,4 +184,46 @@ TEST(arena_low_alloc_and_crash_reports) {
         }
         check(zero, "low alloc zeroed");
     }
+}
+
+static int near_stack(unsigned long long at) {
+    unsigned long long here = (uintptr_t)__builtin_frame_address(0);
+
+    return at < here + 0x1000000 && at + 2 * RS64_STACK_ROOM > here;
+}
+
+static int can_map(unsigned long long at) {
+    if (near_stack(at)) {
+        return 0;
+    }
+    void *p = mmap((void *)(uintptr_t)at, 4096, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+
+    if (p == MAP_FAILED) {
+        return 0;
+    }
+    munmap(p, 4096);
+    return (uintptr_t)p == at;
+}
+
+TEST(later_mappings_cannot_land_on_an_address_that_cuts_to_the_arena) {
+    unsigned long long block;
+    int below;
+
+    rs64_guard_low_memory();
+    block = (uintptr_t)mmap(NULL, 4096, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) & ~0xFFFFFFFFULL;
+    for (below = 0; below < 4; below++, block -= 0x100000000ULL) {
+        checkf(!can_map(block + 0x10000000ULL), "%d blocks down, the arena's first address is taken", below);
+        checkf(!can_map(block + 0x11FFF000ULL), "%d blocks down, the arena's last page is taken", below);
+        checkf(!can_map(block + 0x90000000ULL), "%d blocks down, the sign-cut arena address is taken", below);
+    }
+}
+
+TEST(the_stack_keeps_room_to_grow) {
+    unsigned long long top = 0x7FFC10800000ULL;
+
+    check(rs64_in_stack_room(top - 0x100000, top, top), "the megabyte under the top is the stack's");
+    check(rs64_in_stack_room(top - RS64_STACK_ROOM, top - RS64_STACK_ROOM + 0x100000, top), "so is the last megabyte of its room");
+    check(!rs64_in_stack_room(top - RS64_STACK_ROOM - 0x100000, top - RS64_STACK_ROOM, top), "what lies below the room is free to block");
+    check(!rs64_in_stack_room(top, top + 0x100000, top), "what lies above the stack is free to block");
+    check(!rs64_in_stack_room(0x10000000, 0x10100000, 0), "with no stack found nothing is kept");
 }

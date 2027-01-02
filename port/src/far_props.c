@@ -8,6 +8,7 @@
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
 #include "main/mesh_objects.h"
+#include "main/model_animation.h"
 #include "main/scene_slot_types.h"
 #include "main/terrain_grid_raster.h"
 #include "draw_distance.h"
@@ -15,7 +16,9 @@
 
 #define MAX_COPIES 384
 #define MAX_PARTS 256
-#define MAX_TURNS 0xC0
+#define MAX_TURNS 1024
+#define MAX_POSED 64
+#define NOT_POSED 0x7F
 #define SPARE_HEAP 0x200000
 #define NO_NODE 0xFFFF
 #define LEVEL_ITEM 3
@@ -454,23 +457,65 @@ void rs64_far_props_end(void) {
     }
 }
 
+void rs64_far_pose(void *mesh, unsigned int slot) {
+    struct MeshInstance *model = mesh;
+    int parts = model->object_entry->meshdef0_prelude_offset->meshdef0_count;
+    Mat4x3 kept[MAX_POSED];
+    Mat4x3 untouched;
+    int i;
+
+    if (parts > MAX_POSED || parts > MAX_TURNS - turn_count) {
+        return;
+    }
+    __builtin_memset(untouched, NOT_POSED, sizeof(untouched));
+    for (i = 0; i < parts; i++) {
+        __builtin_memcpy(kept[i], model->meshdef0[i].mtx, sizeof(kept[i]));
+        __builtin_memcpy(model->meshdef0[i].mtx, untouched, sizeof(untouched));
+    }
+    applyModelAnimSlotToNodes(slot);
+    for (i = 0; i < parts; i++) {
+        f32 (*part)[3] = model->meshdef0[i].mtx;
+
+        if (__builtin_memcmp(part, untouched, sizeof(untouched)) != 0) {
+            turns[turn_count].part = part;
+            __builtin_memcpy(turns[turn_count].other, part, sizeof(untouched));
+            turn_count++;
+        }
+        __builtin_memcpy(part, kept[i], sizeof(kept[i]));
+    }
+}
+
+static struct Turn *posed(f32 (*part)[3]) {
+    int i;
+
+    for (i = turn_count - 1; i >= 0; i--) {
+        if (turns[i].part == part) {
+            return &turns[i];
+        }
+    }
+    return NULL;
+}
+
 void rs64_far_turn(void *mesh, void *part, const float *pivot, float pitch, float yaw, int yaw_at_pivot) {
     static const f32 origin[3];
     struct MeshInstance *model = mesh;
     struct meshdef0_inner *node = part;
-    struct Turn *turn = &turns[turn_count];
+    struct Turn *pose = posed(node->mtx);
+    struct Turn *turn = pose != NULL ? pose : &turns[turn_count];
     Mat4x3 rot;
 
-    if (turn_count == MAX_TURNS) {
+    if (pose == NULL && turn_count == MAX_TURNS) {
         return;
     }
-    turn_count++;
     if (pivot == NULL) {
         pivot = origin;
     }
-    turn->part = node->mtx;
-    __builtin_memcpy(turn->other, model->object_entry->meshdef0_prelude_offset->ents[node - model->meshdef0].meshdef0_offset->inner.mtx,
-                     sizeof(turn->other));
+    if (pose == NULL) {
+        turn_count++;
+        turn->part = node->mtx;
+        __builtin_memcpy(turn->other, model->object_entry->meshdef0_prelude_offset->ents[node - model->meshdef0].meshdef0_offset->inner.mtx,
+                         sizeof(turn->other));
+    }
     translateMat34(turn->other, -pivot[0], -pivot[1], -pivot[2]);
     rotateMat34X(turn->other, pitch);
     if (yaw_at_pivot) {

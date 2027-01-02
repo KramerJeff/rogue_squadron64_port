@@ -5,8 +5,8 @@
 #include "rdram.h"
 #include "host_memory.h"
 
-#define RDRAM_SIZE (32 * 1024 * 1024)
-#define RDRAM_ADDRESS 0x10000000ULL
+#define RDRAM_SIZE RS64_ARENA_SIZE
+#define RDRAM_ADDRESS RS64_ARENA_ADDRESS
 #define LOW_BLOCK_ADDRESS 0x0F000000ULL
 #define LOW_BLOCK_SIZE (1024 * 1024)
 

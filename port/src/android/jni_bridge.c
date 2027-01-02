@@ -120,6 +120,7 @@ static int add_internal_pad(JNIEnv *env, jclass cls, jobject device, Rs64PadId *
     jmethodID get_product = (*env)->GetMethodID(env, cls, "getProductId", "()I");
     jint sources;
     jstring name;
+    int external;
 
     if (jni_failed(env) || get_sources == NULL || is_external == NULL || get_name == NULL || get_vendor == NULL ||
         get_product == NULL) {
@@ -129,7 +130,8 @@ static int add_internal_pad(JNIEnv *env, jclass cls, jobject device, Rs64PadId *
     if (jni_failed(env) || ((sources & SOURCE_GAMEPAD) != SOURCE_GAMEPAD && (sources & SOURCE_JOYSTICK) != SOURCE_JOYSTICK)) {
         return 0;
     }
-    if ((*env)->CallBooleanMethod(env, device, is_external) || jni_failed(env)) {
+    external = (*env)->CallBooleanMethod(env, device, is_external);
+    if (jni_failed(env)) {
         return 0;
     }
     memset(out, 0, sizeof(*out));
@@ -141,6 +143,9 @@ static int add_internal_pad(JNIEnv *env, jclass cls, jobject device, Rs64PadId *
             (*env)->ReleaseStringUTFChars(env, name, chars);
         }
         (*env)->DeleteLocalRef(env, name);
+    }
+    if (!rs64_input_is_own_pad(out->name, external)) {
+        return 0;
     }
     out->vendor = (*env)->CallIntMethod(env, device, get_vendor);
     out->product = (*env)->CallIntMethod(env, device, get_product);
