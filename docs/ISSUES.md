@@ -11,6 +11,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   code not converted yet
 - [Port: open guesses](#port-open-guesses): rulings that nothing has confirmed, and the settled ones
 - [Port: checks still to run](#port-checks-still-to-run): on the Thor, in the game, and measurements
+- [Won't do](#wont-do): faults the owner decided to keep
 - [Original game code](#original-game-code): the decomp's audit of the game's C
 
 ## How to add and remove entries
@@ -463,6 +464,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | The full-screen changes on the Thor itself, other than the menu wipe and the wide pack backdrops, which the owner saw there on 2026-12-22. | Only seen in desktop screenshots. | 2026-12-22 |
 | The fixes of "High-priority bugs": port 0 with a Bluetooth pad connected, far walkers' legs at Max on levels 5 and 11, the explosion size in level 6's closing cutscene, and a cut-off objective line. | Unit-tested, and run in the desktop tests; not looked at on the Thor (`port/boot_fixes.md`, "High-priority bugs"). | 2027-01-01 |
 | The fixes of "High-priority bugs, second ten": waiting vehicles at Max and their frame times, TIE and AT-PT homing shots, and the music after leaving nested music zones. | Unit-tested, and run in the desktop tests; nothing was looked at on the Thor. | 2027-01-02 |
+| The fixes of "High-priority bugs, third list": people waiting at Far and Max and their frame times, leaving the main menu while its picture still loads, and the tow cable. | Unit-tested, and run in the desktop tests; nothing was looked at on the Thor. | 2027-01-02 |
 | The fill behind the sky on the Thor: no black triangle on level 2 while the ship keeps rolling, and no drop in the frame rate. | Tested on the desktop only; what the extra full-screen rectangle costs on the Thor was not measured (`port/boot_fixes.md`, "Black triangles beside the horizon"). | 2026-12-23 |
 | The joined sky tiles of `a_rogue_hd_tatooine_wide_sky.zip` on the Thor: no seams looking up on level 1. | Seen only in desktop pictures; the owner has not looked yet (`port/hd_pack.md`, "Sky tiles"). | 2026-12-23 |
 | The Hoth textures of `a_rogue_hd_hoth.zip`: the AT-ATs, AT-STs, Falcon, turrets and soldiers in the game, and the whole level on the Thor. | Only the ground, the snowspeeder, the transport and the hangar area were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-23 |
@@ -484,6 +486,14 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | The results screen and the bottom screen were not timed on the Thor (see the missing flags under "Tests"). | The Thor's numbers in `port/perf_baseline.md` cover fewer points than the desktop's. | `port/perf_baseline.md`, "Thor" |
 | The `mission`, `results` and `demo` golden pictures wait for the owner's N64 captures; `golden_bottom` skips until the owner accepts a reference. Recorded 2026-12-19 and 2026-12-20; `build/golden/` is not in git, so check what is there now. | A golden test without a reference exits 77 and skips. | the decomp-era roadmap (git history); `port/thor_app.md`, "Milestone 6: both screens" |
 | Real N64 captures and timings that many guesses wait for: sprites, lit meshes, fog, the hangar craft, name entry, the no-medal results screen, level openings, boot and demo timings. | Each row under "Port: open guesses" names the capture it needs. | guesses 1, 6, 25, 26, 43, 46, 48 to 50, 58, 80 to 86, 89 to 93, 108 to 111 |
+
+## Won't do
+
+Faults the owner decided to keep. Do not fix them and do not list them as work to do.
+
+| ID | Function | File | Problem | Decision |
+|---|---|---|---|---|
+| T1 | `loadTextureToMemory` | `src/main/texture_loader.c` | Reuses a loaded texture whose name matches. All six building textures of The Battle of Calamari (`lv_f/opkg_HMT`) are named `f_calamaribuild`, so every building there shows the first one and the other five are never seen. The same happens to one repeated name each in `hangar`, `wrld_dvstr`, `lv_1/opkg`, `atpt_i` and `atpt_i_hi`; whether it shows there is not checked. **Normal path.** | Won't do (owner, 2027-01-02): the original look stays. A fix was made and taken out again (`port/decisions.md`). |
 
 ## Original game code
 
@@ -541,8 +551,7 @@ Every item was fixed before the port branched. Listed so they are not reported a
 
 The C reproduces each of these, with an `// original game bug, kept to match` comment where one is noted. The first
 table is the set found while porting to C. "Draft score" is a measure from the matching work and means nothing here.
-**A draft that picked a replacement value or behaviour was a choice, not a proven fix.** `attachedShieldNpcHandler`
-was still a draft when the audit was written.
+**A draft that picked a replacement value or behaviour was a choice, not a proven fix.**
 
 | Function | File | Draft score | Original problem and reach |
 |---|---|---:|---|
@@ -552,9 +561,7 @@ was still a draft when the audit was written.
 | `spawnInheritedNpcVariantA` | `src/main/npc_slots.c` | 3 | Sends unset message fields that the receiver reads. |
 | `spawnInheritedNpcVariantB` | `src/main/npc_slots.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/npc_slots.c` | 17 | Ignores a failed attach point lookup. **Not reached** (section 5 run, 2026-12-06): its callers ask the AT-AT models for "sb"/"sh" and the one power generator model (`pwrgen_HOB`) for "cb1".."cb8", and every one is present. |
-| `attachedShieldNpcHandler` | `src/main/shield_ripple_npcs.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
 | `computeNamedAttachPointTransform` | `src/main/mesh_objects.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). Port: `i` starts at 0 (`UB_INIT`), the draft's value. |
-| `loadTextureTile` | `src/main/texture_loader.c` | - | Matched directly with the bug kept (2026-12-03). Format 6 with flag 0xC000 (IA16): the mip-level loop never does `lod++`, so every level after the first gets the first level's shift values in its `SetTile`. Every other format increments it. Reach depends on whether any multi-level HMT texture uses that format; asset data not checked. |
 | `runMainMenu` | `src/menu_overlay/menu_screens.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetEliteRoguesState` returns nothing, but its `v0` is read as the elite state (two sites). `drawSaveSlotLogos` is called with an extra argument, so its `f32` parameter is always 1.0f. **Fixed in the port** for the elite state: `resetEliteRoguesState` returns `&gEliteRoguesState` natively (`port/boot_fixes.md`, "The pause menu, quitting and game over (Task 5)"). The extra argument is unchanged. |
 | `thread3_video_handle` | `src/main/boot_threads.c` | - | Matched with the bug kept (2026-12-03, wave 16 gate). When `cfg->unk00 != 0`, the framebuffer width, height, depth and the two offsets (`s1`..`s5`) are used without being set. Reach depends on the game config; the shipped default was not checked. Port: the five locals start at 0 (`UB_INIT`). |
 | `getSpeechPlaybackElapsedTime` | `src/main/speech_playback.c` | 3 | Was U7: `total` unset if `serviceVoicePoolFrame` frees the voice slot between two unlocked calls. The draft uses 0. |
@@ -585,7 +592,6 @@ code. The rest are not reached by any caller or by the shipped data.
 | L2 | `find_manifest_entry` and its path building | `src/main/asset_dma_manifest.c` | A path component of 24 or more characters, or a path of 255 or more, overflows the stack buffers. Manifest names are at most 16 characters. |
 | H3 | `rs_strncat` | `src/main/asset_dma_manifest.c` | Ignores its size argument. No callers. |
 | D2 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | Writes past a 1x3 or 3x1 image and divides by zero for heights 4 and 5. No ROM texture has those sizes. |
-| T1 | `loadTextureToMemory` | `src/main/texture_loader.c` | Reuses a loaded texture whose name matches. All six building textures of The Battle of Calamari (`lv_f/opkg_HMT`) are named `f_calamaribuild`, so every building there shows the first one and the other five are never seen. The same happens to one repeated name each in `hangar`, `wrld_dvstr`, `lv_1/opkg`, `atpt_i` and `atpt_i_hi`; whether it shows there is not checked. **Normal path.** **Kept on purpose (owner, 2027-01-02): do not fix it.** |
 
 Also original behaviour, judged not a problem for the shipped game: the old zlib's leaks and window overrun on
 corrupt streams (Z2, Z3; every shipped stream is valid), `slerpQuaternions(q, -q)` leaving `w` uninterpolated (H2),
@@ -602,7 +608,6 @@ measurement in the port.
 | ID | Where | What to find out |
 |---|---|---|
 | AF2 | `runMainMenu`, `src/menu_overlay/menu_screens.c` | The backdrop decode worker (`runBackdropDecodeWorker`) does a synchronous JFIF `setupAssetDma` and can be unregistered while it waits for the reply (the P2a race, section 4). A second fault here, the worker stopped while it held the heap lock, which froze the menu, is fixed (`port/boot_fixes.md`, "High-priority bugs, third list"). Four of its five shutdowns follow `bufferArbiterProducerScanWait`, which gives the reply time to arrive; in `runMainMenu` the shutdown comes before the wait. Needs the main menu JFIF sizes against the menu's last-frame timing, or an emulator trace. |
-| U-bits | `setUnlockBitAndPersist` / `isUnlockBitSet`, `src/main/game_settings_save.c`; callers in `src/cinematic_overlay/cutscene_player.c` | `SaveDataBody.unlockBits` (0xA3) is a bit array, but byte 5 (0xA8) also stores the language and byte 6 the Expansion Pak flag. Intro cutscenes set bit `level + 6` and extros bit `level + 0x16`, so an extro for level 0x12 or higher would set bit 40+ and change the saved language. Is an extro (type 1) ever played for a level that high? Read the cutscene table, or watch byte 0x8013A668 after each extro. Found 2026-12-12. |
 
 The message-struct sweep (P8) covered 104 spawn sites and all 144 `slotDispatcherIter` sends, by message kind, with
 a contract per kind (`docs/code_audit/phase4/p8_messages.md` in the decomp repository). Its Confirmed items are in
@@ -749,11 +754,11 @@ Recorded so they are not reported again. A tool warns, but the code is safe as w
 | P10 (an NPC context evicted from the full pool, and its slot id given to another object), `spawnNpcOfType` | Measured in the port at N64 and Max, up to 50 s of scripted flight on all 20 levels (2027-01-02). The 192-context pool fills on levels 7 (Max only), 9, 13, 15, 16 and 17, but only effects, debris and shots were evicted, and no holder keeps their ids. Old shots vanish early on levels 9 and 15, as on the N64. A spawn that finds no room makes nothing (`port/boot_fixes.md`, "High-priority bugs, second ten"). |
 | A1-pool (the unchecked `rs_malloc` in `allocObjectPoolNode`) | In the same runs the largest free block of the 32 MiB heap never fell below about 25 MB, so the allocation does not fail. |
 | `pauseMission` refuses a pause while under 15,000 bytes of display lists are free | In the same runs at least 58,208 bytes were free. |
+| U-bits (the "cutscene seen" bits could run into the saved language), `setUnlockBitAndPersist` | Only levels 0 to 15 have an intro and an extro in the ROM, and `cinematicLoopBody` returns before it sets a bit for any other level. The highest bit is 37, below the language at 40, and no intro shares a bit with an extro (checked 2027-01-02). |
+| `loadTextureTile`, `src/main/texture_loader.c`: an IA16 texture with several detail levels gets the first level's shift for all of them | All 1,777 textures of the ROM's model files have one level, 88 of them IA16 (checked 2027-01-02). |
+| `attachedShieldNpcHandler`, `src/main/shield_ripple_npcs.c`: three unset matrix values | They are row 3 of `localAxes`. Its only reader, `buildMat34FromFrame`, reads rows 0 to 2 (checked 2027-01-02). |
 | `initSpeechSubsystem`, `src/main/speech_playback.c` (GCC: subscript above the bounds of `char *[1]`, checked 2026-12-07) | `speechAssetNames` has one entry (`size:0x4`), and the `mode != 0` branch would index it with `mode`. All six callers pass 0, so that branch is unused code. |
 | `requestCableCam`, `src/main/effect_objects.c` (checked 2026-12-07) | It tests the camera's `slotIndex` (0x08, the player's view camera 0-4) against 3, not the view mode at 0x04. That is intended: camera 3 is tested the same way at five other sites in the file, and line 2106 tests the inverse condition (`(flags & 0x10) && slotIndex != 3`). |
-
-The first audit also dismissed the unset `mm[9..11]` values in `attachedShieldNpcHandler`. **That was wrong**; see
-section 4.
 
 ### 9. Fixed since the first audit
 
