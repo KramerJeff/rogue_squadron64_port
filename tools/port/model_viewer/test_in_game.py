@@ -1,9 +1,11 @@
 import json
+import os
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -117,6 +119,17 @@ class Others(unittest.TestCase):
         new, again, old = self.views("dome")
         self.assertNotEqual(new.pixels, again.pixels)
         self.assertNotEqual(old.pixels, again.pixels)
+
+    def test_the_view_is_exact_while_the_ground_loads_slowly(self):
+        model = next(m for m in server.models() if m["id"] == "atst")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, RS64_SLOW_GROUND="60"):
+            held = game.Game(model, Path(folder))
+            try:
+                seen = [Picture(held.frame(game.request("high", {**LOOK, "turn": turn}))) for turn in (30, 200, 30)]
+            finally:
+                held.stop()
+        self.assertEqual(seen[0].facts, seen[2].facts)
+        self.assertEqual(seen[0].pixels, seen[2].pixels)
 
 
 if __name__ == "__main__":

@@ -323,21 +323,13 @@ static void check_wipe_on_tiles(const char *name) {
 }
 
 TEST(the_wipe_lies_on_the_backdrop_tiles) {
-    float before[4][3];
-    float after[4][3];
-
-    game_wipe_matrix(before);
-    game_wipe_matrix(after);
     pack_open = 0;
     rs64_widescreen_set_current(4.0f / 3.0f);
-    rs64_fit_screen_wipe(after);
-    check(memcmp(before, after, sizeof(before)) == 0, "off without a pack: the wipe's matrix does not change");
+    check_wipe_on_tiles("off without a pack");
     pack_open = 1;
     check_wipe_on_tiles("off with a pack");
     wide_art_only = 1;
-    game_wipe_matrix(after);
-    rs64_fit_screen_wipe(after);
-    check(memcmp(before, after, sizeof(before)) == 0, "off with HD textures off: the wipe's matrix does not change");
+    check_wipe_on_tiles("off with HD textures off");
     wide_art_only = 0;
     pack_open = 0;
     rs64_widescreen_set_current(16.0f / 9.0f);

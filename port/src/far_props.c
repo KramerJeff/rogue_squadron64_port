@@ -1,9 +1,11 @@
 #include "rs64_game_prelude.h"
 #include "common.h"
 #include "dat.h"
+#include "npc_common.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
+#include "main/debris_npcs.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
@@ -81,6 +83,7 @@ _Static_assert(offsetof(struct Route, length) == 0x24, "the route's length at 0x
 struct Copy {
     const struct LevelItem *item;
     struct MeshInstance *mesh;
+    struct GlowNode lights;
     Mat4x3 frame;
     Mat4x3 root;
     f32 size;
@@ -97,12 +100,14 @@ struct Turn {
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern s32 gMissionDifficulty;
 extern u8 gMeshInstancePoolFreeCount;
+extern u8 gGlowMatrixFreeCount;
 
 static struct Copy copies[MAX_COPIES];
 static int copy_count;
 static struct Turn turns[MAX_TURNS];
 static int turn_count;
 static int turns_swapped;
+static int chosen[MAX_COPIES];
 static int shown;
 
 static int is_turret(const struct LevelItem *item) {
@@ -273,6 +278,15 @@ static struct MeshInstance *new_mesh(const char *name) {
 static void free_mesh(struct MeshInstance *mesh) {
     mesh->currentLod = 0;
     releaseMeshInstance(mesh);
+}
+
+static void free_copy(struct Copy *copy) {
+    releaseMeshGlows(&copy->lights, copy->mesh);
+    free_mesh(copy->mesh);
+}
+
+static s32 blink_start(const struct LevelItem *item) {
+    return (s32)(item->pos[0] * 317.0f + item->pos[2] * 911.0f) & 0x7FF;
 }
 
 static f32 largest(const f32 *v) {
@@ -464,6 +478,7 @@ static struct Copy *copy_of(const struct LevelItem *item) {
     if (copy_count == MAX_COPIES || !make_copy(&copies[copy_count], item)) {
         return NULL;
     }
+    createMeshGlowsFrom(&copies[copy_count].lights, copies[copy_count].mesh, blink_start(item));
     return &copies[copy_count++];
 }
 
@@ -504,7 +519,7 @@ static void drop_the_rest(void) {
             copies[kept] = copies[i];
             copies[kept++].waiting = 0;
         } else {
-            free_mesh(copies[i].mesh);
+            free_copy(&copies[i]);
         }
     }
     copy_count = kept;
@@ -524,7 +539,7 @@ static void sort_by_distance(void) {
     }
 }
 
-static int choose_nearest(void *view, int *chosen) {
+static int choose_nearest(void *view) {
     int nodes = 0;
     int meshes = 0;
     int count = 0;
@@ -548,7 +563,6 @@ static int choose_nearest(void *view, int *chosen) {
 }
 
 void rs64_far_props(void *view, const float *eye) {
-    static int chosen[MAX_COPIES];
     int count;
 
     turn_count = 0;
@@ -561,7 +575,7 @@ void rs64_far_props(void *view, const float *eye) {
     find_waiting(eye, ((struct SceneViewCamera *)view)->farPlane * WIDEST_CORNER + WIDEST_MODEL);
     drop_the_rest();
     sort_by_distance();
-    count = choose_nearest(view, chosen);
+    count = choose_nearest(view);
     shown = count;
     while (count-- > 0) {
         struct Copy *copy = &copies[chosen[count]];
@@ -569,6 +583,26 @@ void rs64_far_props(void *view, const float *eye) {
         selectMeshLodAndSubmitForRender(view, copy->mesh, copy->frame, copy->size, 0.0f);
         __builtin_memcpy(copy->mesh->meshdef0[0].mtx, copy->root, sizeof(copy->root));
     }
+}
+
+void rs64_far_lights(void *draw, float dt) {
+    u8 cached = gGlowMatrixFreeCount;
+    int i;
+
+    for (i = 0; i < copy_count; i++) {
+        if (copies[i].lights.glowType != 0xFF) {
+            advanceMeshGlowBlink(&copies[i].lights, copies[i].mesh, dt);
+        }
+    }
+    gGlowMatrixFreeCount = 0;
+    for (i = 0; i < shown; i++) {
+        struct Copy *copy = &copies[chosen[i]];
+
+        if (copy->lights.glowType != 0xFF) {
+            queueMeshGlowsForDraw(&copy->lights, (struct UnkDatAttachOwner *)copy->mesh, draw);
+        }
+    }
+    gGlowMatrixFreeCount = cached;
 }
 
 static f32 room_around(const struct LevelItem *me) {
@@ -659,7 +693,7 @@ void rs64_far_props_end(void) {
     turns_swapped = 0;
     shown = 0;
     while (copy_count > 0) {
-        free_mesh(copies[--copy_count].mesh);
+        free_copy(&copies[--copy_count]);
     }
 }
 

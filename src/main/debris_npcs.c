@@ -981,14 +981,12 @@ struct UnkDatMesh {
     struct UnkDatMeshInfo *info;
 };
 
-s32 createMeshGlows(struct GlowNode *node, struct MeshInstance *inst) {
+s32 createMeshGlowsFrom(struct GlowNode *node, struct MeshInstance *inst, s32 startProgress) {
     struct UnkDatMesh **mesh = (struct UnkDatMesh **)inst;
     s32 ret;
-    s32 startProgress;
     s32 flags;
 
     ret = 0;
-    startProgress = rand() & 0x7FF;
     node->glowType = 0xFF;
     flags = (*mesh)->info->flags;
     if (flags & 0xFFFFF) {
@@ -1059,6 +1057,10 @@ s32 createMeshGlows(struct GlowNode *node, struct MeshInstance *inst) {
         return ret > 0;
     }
     return 0;
+}
+
+s32 createMeshGlows(struct GlowNode *node, struct MeshInstance *inst) {
+    return createMeshGlowsFrom(node, inst, rand() & 0x7FF);
 }
 
 struct DatLink {

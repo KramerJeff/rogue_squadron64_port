@@ -55,6 +55,12 @@ int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
 }
 
+u8 gGlowMatrixFreeCount;
+RS64_ZERO_STUB(createMeshGlowsFrom);
+RS64_ZERO_STUB(releaseMeshGlows);
+RS64_ZERO_STUB(advanceMeshGlowBlink);
+RS64_ZERO_STUB(queueMeshGlowsForDraw);
+
 u16 rand(void) {
     rands++;
     return 0;

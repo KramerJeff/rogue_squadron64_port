@@ -396,8 +396,13 @@ void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key) {
     rs64_gfx_tag_texture_addr_sized(rdram_addr, asset_key, 0, 0);
 }
 
+void (*rs64_gfx_level_tile_hook)(void);
+
 void rs64_gfx_name_level_tile(u32 rdram_addr, u32 index) {
     char key[32];
+    if (rs64_gfx_level_tile_hook != NULL) {
+        rs64_gfx_level_tile_hook();
+    }
     if (!tags_on) {
         return;
     }

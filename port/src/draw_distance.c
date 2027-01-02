@@ -13,13 +13,9 @@ extern unsigned int gMissionFlags;
 static float ratio = 1.0f;
 static float n64_plane;
 static float long_plane;
-static int cells;
 
 static float step_ratio(void) {
     if (gCurrentLevel == LEVEL_NONNAH || gCinematicActive || (gMissionFlags & MISSION_CUTSCENE)) {
-        return 1.0f;
-    }
-    if (cells < LONG_CELLS && gCurrentLevel != LEVEL_TALORAAN) {
         return 1.0f;
     }
     switch (rs64_settings_get(RS64_SET_DRAW_DISTANCE)) {
@@ -34,8 +30,7 @@ static float step_ratio(void) {
 
 int rs64_mission_cells(int n64_cells) {
     ratio = 1.0f;
-    cells = rs64_settings_get(RS64_SET_DRAW_DISTANCE) == RS64_DIST_N64 ? n64_cells : LONG_CELLS;
-    return cells;
+    return n64_cells > LONG_CELLS ? n64_cells : LONG_CELLS;
 }
 
 float rs64_draw_ratio(float ground_reach) {

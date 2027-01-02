@@ -2,6 +2,7 @@
 #define RS64_FAR_PROPS_H
 
 void rs64_far_props(void *view, const float *eye);
+void rs64_far_lights(void *draw, float dt);
 void rs64_far_props_end(void);
 int rs64_far_props_shown(void);
 int rs64_far_props_place(const char *name, float place[4][3]);

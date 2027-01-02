@@ -434,6 +434,7 @@ void runMissionLoop(void) {
                 resetMeshFrameStamp(&cam->meshdef1);
                 args.meshPair = &cam->meshdef1;
                 rs64_far_props(&cam->cam, cam->camera->mtx.m[3]);
+                rs64_far_lights(&args, gMissionFlags & 1 ? 0.0f : dt);
                 slotDispatcherIter(gNpcCategoryHeads[3], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[4], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[1], 4, &args);

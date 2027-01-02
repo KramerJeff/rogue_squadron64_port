@@ -98,9 +98,6 @@ float rs64_terrain_wide_scale(int mission_camera, float picture_aspect) {
 }
 
 void rs64_fit_screen_wipe(float m[4][3]) {
-    if (rs64_widescreen_wide_scale() <= 1.0f && (!rs64_hd_pack_is_open() || rs64_hd_pack_wide_art_only())) {
-        return;
-    }
     m[0][0] = WIPE_COLUMN;
     m[1][1] = WIPE_ROW;
     m[3][0] = m[3][1] = 0.0f;

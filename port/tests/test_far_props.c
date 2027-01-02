@@ -7,6 +7,7 @@
 #include "player.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_file_loading.h"
+#include "main/debris_npcs.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
@@ -39,7 +40,6 @@ RS64_ZERO_STUB(clearPendingAndDestroyChildNpc);
 RS64_ZERO_STUB(destroyObjectOwnedNpcSlot);
 RS64_ZERO_STUB(initActorGun);
 RS64_ZERO_STUB(initActorTargeting);
-RS64_ZERO_STUB(releaseMeshGlows);
 RS64_ZERO_STUB(setObjectDetailLevel);
 RS64_ZERO_STUB(updateActorTargetSelection);
 RS64_ZERO_STUB(resetMeshFrameStamp);
@@ -160,6 +160,46 @@ s32 createMeshGlows(struct GlowNode *glow, struct MeshInstance *mesh) {
     rand();
     glow->glowType = 0xFF;
     return 0;
+}
+
+static struct {
+    int made;
+    int released;
+    int queued;
+    int start[8];
+    f32 blinked;
+    f32 z[8];
+    void *draw;
+    u8 cached;
+} lights;
+u8 gGlowMatrixFreeCount;
+
+s32 createMeshGlowsFrom(struct GlowNode *glow, struct MeshInstance *mesh, s32 start) {
+    (void)mesh;
+    if (lights.made < 8) {
+        lights.start[lights.made] = start;
+    }
+    lights.made++;
+    glow->glowType = 4;
+    return 1;
+}
+
+void releaseMeshGlows(struct GlowNode *glow, void *mesh) {
+    (void)mesh;
+    lights.released += glow->glowType == 4;
+}
+
+void advanceMeshGlowBlink(struct GlowNode *glow, void *mesh, f32 dt) {
+    (void)mesh;
+    lights.blinked += glow->glowType == 4 ? dt : 0.0f;
+}
+
+void queueMeshGlowsForDraw(struct GlowNode *glow, struct UnkDatAttachOwner *mesh, struct UnkDatCamera *draw) {
+    if (glow->glowType == 4 && lights.queued < 8) {
+        lights.z[lights.queued++] = ((struct MeshInstance *)mesh)->meshdef0[0].mtx[3][2];
+        lights.draw = draw;
+        lights.cached |= gGlowMatrixFreeCount;
+    }
 }
 
 s32 setNpcHealth(struct ActorObject *object, s32 *health, void *item) {
@@ -559,6 +599,35 @@ TEST(a_stand_in_changes_nothing_the_game_reads) {
     check(gVisibilityBucketEvenCount == 0 && gVisibilityBucketOddCount == 0, "so are the odd and even frames");
     check(__builtin_memcmp(items_before, items, sizeof(items)) == 0, "the items are unchanged");
     check(__builtin_memcmp(nodes_before, nodes, sizeof(nodes)) == 0, "so is the grid");
+}
+
+TEST(a_stand_in_blinks_its_lights_where_it_stands) {
+    int draw;
+
+    mission(RS64_DIST_MAX);
+    add_item(0, DAT_TYPE_0_GENERIC_BUILDING, 0.0f, ITEM_Z);
+    add_item(1, DAT_TYPE_0_GENERIC_BUILDING, 3.0f, ITEM_Z + 4.0f);
+    __builtin_memset(&lights, 0, sizeof(lights));
+    gGlowMatrixFreeCount = 9;
+    rands = 0;
+    check(stand_ins() == 2, "both are drawn");
+    rs64_far_lights(&draw, 0.25f);
+    checkf(lights.made == 2 && lights.queued == 2 && lights.draw == &draw, "%d made, %d drawn", lights.made, lights.queued);
+    check(lights.z[0] + lights.z[1] == ITEM_Z * 2.0f + 4.0f, "where the stand-ins are");
+    check(lights.blinked == 0.5f, "each blinks by the frame's time");
+    check(lights.start[0] != lights.start[1], "they do not blink together");
+    check(lights.start[0] >= 0 && lights.start[0] < 0x800 && lights.start[1] >= 0 && lights.start[1] < 0x800, "they start where the game's may");
+    check(lights.cached == 0 && gGlowMatrixFreeCount == 9, "the game's glow matrices are left alone");
+    check(rands == 0, "no random number is drawn");
+    stand_ins();
+    check(lights.made == 2, "the lights stay with their stand-in");
+    draw_step = RS64_DIST_N64;
+    rs64_draw_ratio(LOW_CAMERA_REACH);
+    lights.queued = 0;
+    stand_ins();
+    rs64_far_lights(&draw, 0.25f);
+    check(lights.released == 2 && lights.queued == 0, "at n64 they are gone");
+    gGlowMatrixFreeCount = 0;
 }
 
 TEST(a_crowd_keeps_to_its_share_of_the_tables) {

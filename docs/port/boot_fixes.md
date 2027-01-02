@@ -1122,3 +1122,14 @@ The stand-ins, the script and the viewer are the port's; the others are faults o
 | `port/src/input/script.c`, `port/tests/scripts/game_over.txt` | `stick <x> <y> until <milestone>`, used for the dives | on a busy computer the craft could miss the ground and `mission_game_over` waited for ever | `test_input_script` |
 | `port/src/far_props.c` | troopers, rebel pilots and civilians get stand-ins at Far and Max | they popped in at the N64 distance | `test_far_props` |
 | `port/src/debug/model_view.c` | people run in the model viewer only when a person is being viewed | a waiting civilian now stands behind a building and ran by the real clock, so two pictures of the building differed | `model_viewer_in_game` |
+
+## Bugs 6 to 9 of the fourth list (2027-01-02)
+
+All four are the port's.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/draw_distance.c` | every level has room for 5120 ground cells, at every DRAW DISTANCE | a level loaded at N64 had room for 2048, so Far and Max chosen in flight did nothing until the next level. It costs about 1.2 MiB of the game's heap. At N64 the picture and the mission state did not change (levels 0, 2, 3, 4, 9 and 15, mission frame 300) | `test_draw_distance` (`a_level_loaded_at_any_distance_changes_at_once`) |
+| `port/src/screen_area.c` | `rs64_fit_screen_wipe` fits the menu wipe also with widescreen off and no pack | a line of the old picture one or two pixels wide showed behind the moving band. Owner, 2027-01-02: fix it there too | `test_game_screen_area` (`the_wipe_lies_on_the_backdrop_tiles`) |
+| `port/src/far_props.c`, `src/main/debris_npcs.c` | stand-ins at Far and Max have their blinking lights (`rs64_far_lights`, `createMeshGlowsFrom`) | they came on only when the real object took over | `test_far_props` (`a_stand_in_blinks_its_lights_where_it_stands`), `test_game_glow` (`a_glow_can_start_anywhere_without_a_random_number`) |
+| `port/src/debug/model_view.c` | the model viewer answers only after no ground texture has been loading for four frames | a tile whose texture was still on its way was drawn plain, so the same view could differ | `model_viewer_in_game` (`test_the_view_is_exact_while_the_ground_loads_slowly`) |
