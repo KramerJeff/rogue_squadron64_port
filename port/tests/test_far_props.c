@@ -9,6 +9,7 @@
 #include "main/dat_file_loading.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
+#include "main/matrix_frame_math.h"
 #include "main/mesh_objects.h"
 #include "main/npc_slots.h"
 #include "main/scene_slot_types.h"
@@ -81,7 +82,7 @@ static const char *const model_names[] = {"prop",       "prop_dst",   "i_gtu_hi"
                                           "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst",
                                           "tie_fighter", "tie_inter", "tie_bomber", "tie_d",       "probe_droid", "reb_transport",
                                           "cargo_v01",  "r_combat",   "raptor",    "assault_boat", "waveskimmer", "atat",
-                                          "atst",       "atpt_imp",   "tankdroid"};
+                                          "atst",       "atpt_imp",   "tankdroid",   "gt_strun",   "gt_rprun",     "gt_civrun"};
 #define MODELS (int)(sizeof(model_names) / sizeof(model_names[0]))
 
 struct part_name {
@@ -383,7 +384,7 @@ static const int still_types[] = {DAT_UNKNOWN_00,
 
 static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_CLOUD_CAR, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
                                   DAT_TYPE_0_ATPT,        DAT_TYPE_0_SHUTTLE,     DAT_TYPE_0_SHIELD,  DAT_TYPE_0_TANK_DROID,
-                                  DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_IMPERIAL_TROOPER,
+                                  DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_B_SOLDIER,
                                   DAT_TYPE_0_21,          DAT_TYPE_0_POWER_GENERATOR};
 
 TEST(still_things_get_a_stand_in_and_others_do_not) {
@@ -727,4 +728,117 @@ TEST(a_walker_waits_on_the_ground_at_the_start_of_its_path) {
         ((f32 *)item)[0x94 / 4] = 1.0f;
         checkf(stand_ins() == 0, "%s beside its path is left out", vehicles[i].model);
     }
+}
+
+static const struct {
+    int type;
+    const char *model;
+} people[] = {{DAT_TYPE_0_IMPERIAL_TROOPER, "gt_strun"}, {DAT_TYPE_0_REBEL_PILOT, "gt_rprun"}, {DAT_TYPE_0_CIVILIAN, "gt_civrun"}};
+#define KINDS_OF_PEOPLE (int)(sizeof(people) / sizeof(people[0]))
+#define ON_PATH 3
+#define IN_BOX 6
+#define IN_CIRCLE 7
+
+static void lay_place(const char *name, int kind) {
+    lay_route(name);
+    ((u8 *)route)[2] = kind;
+}
+
+static f32 ground_under(const f32 *root) {
+    return sampleTerrainHeightAtWorldXz(root[9], root[11], NULL, NULL);
+}
+
+TEST(a_person_waits_on_the_ground_at_their_own_spot) {
+    static const int places[] = {IN_BOX, IN_CIRCLE};
+    static const char name[] = "yard";
+    int i;
+    int k;
+
+    for (i = 0; i < KINDS_OF_PEOPLE; i++) {
+        for (k = 0; k < 2; k++) {
+            const f32 *root;
+            u32 *item;
+
+            mission(RS64_DIST_FAR);
+            lay_place(name, places[k]);
+            item = add_vehicle(people[i].type, name);
+            ((f32 *)item)[5] = 7.0f;
+            checkf(stand_ins() == 1, "%s waits in an area", people[i].model);
+            checkf(__builtin_strncmp(shown_model(), people[i].model, 16) == 0, "%s is shown, want %s", shown_model(), people[i].model);
+            root = shown_root();
+            checkf(root != NULL && root[9] == 0.0f && root[11] == ITEM_Z, "%s stands at their own spot", people[i].model);
+            checkf(root != NULL && root[10] == ground_under(root), "%s stands on the ground", people[i].model);
+        }
+    }
+}
+
+TEST(a_person_who_stays_put_waits_at_the_height_of_the_item) {
+    const f32 *root;
+
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_CIVILIAN, "-");
+    check(stand_ins() == 1, "someone who goes nowhere is drawn");
+    root = shown_root();
+    check(root != NULL && root[9] == 0.0f && root[10] == 1.0f && root[11] == ITEM_Z, "where the level puts them");
+}
+
+TEST(a_person_on_a_path_waits_at_its_start) {
+    static const char name[] = "walk";
+    const f32 *root;
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, ON_PATH);
+    item = add_vehicle(DAT_TYPE_0_CIVILIAN, name);
+    check(stand_ins() == 1, "someone on a path is drawn");
+    root = shown_root();
+    check(root != NULL && root[9] > 2.5f && root[9] < 4.0f && root[11] == ITEM_Z - 2.0f, "at the start of the path");
+    check(root != NULL && root[10] == ground_under(root), "on the ground");
+    ((f32 *)item)[0x94 / 4] = 1.0f;
+    check(stand_ins() == 0, "someone beside their path is left out");
+}
+
+TEST(a_person_is_as_big_and_turned_as_the_real_one) {
+    static const char name[] = "yard";
+    const f32 *root;
+    f32 want[4][3];
+    Mat4x3 frame;
+    int i;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, IN_BOX);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    stand_ins();
+    root = shown_root();
+    setFrameFromEulerAngles(frame, 10.0f, 35.0f, 5.0f);
+    frame[0][0] = 0.0f;
+    frame[0][1] = root != NULL ? root[10] : 0.0f;
+    frame[0][2] = ITEM_Z;
+    buildMat34FromFrame(want, frame, 2.0f);
+    check(root != NULL, "the trooper is drawn");
+    for (i = 0; root != NULL && i < 12; i++) {
+        checkf(__builtin_fabsf(root[i] - want[i / 3][i % 3]) < 0.001f, "number %d is %f, want %f", i, root[i], want[i / 3][i % 3]);
+    }
+}
+
+TEST(people_who_are_dead_lost_or_early_are_left_out) {
+    static const char name[] = "yard";
+    u32 *item;
+
+    mission(RS64_DIST_FAR);
+    lay_place(name, IN_BOX);
+    item = add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    item[0x60 / 4] = 5;
+    check(stand_ins() == 0, "not before their condition is met");
+    gObjectiveBooleans[4] = 1;
+    check(stand_ins() == 1, "from when it is");
+    item[0x6C / 4 + 1] = 0;
+    check(stand_ins() == 0, "not without health");
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, "nowhere");
+    check(stand_ins() == 0, "not when the level has no such place");
+    mission(RS64_DIST_N64);
+    lay_place(name, IN_BOX);
+    add_vehicle(DAT_TYPE_0_IMPERIAL_TROOPER, name);
+    check(stand_ins() == 0, "n64: nobody");
 }

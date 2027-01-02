@@ -15,7 +15,7 @@
 #define DEFAULT_HOLD 3
 #define TEXT_LEN 64
 
-enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK, OP_PAD, OP_PAGE };
+enum { OP_WAIT, OP_IDLE, OP_PRESS, OP_STICK, OP_PAD, OP_PAGE, OP_STICK_UNTIL };
 
 typedef struct {
     int kind;
@@ -133,6 +133,17 @@ void rs64_script_buttons(u16 bits, char *out, size_t size) {
     }
 }
 
+static int parse_milestone(const char *name, Op *op, char *err, int errlen) {
+    if (strlen(name) >= NAME_MAX_LEN) {
+        return fail(err, errlen, op->line, "milestone name too long", name);
+    }
+    if (!known_milestone(name)) {
+        return fail(err, errlen, op->line, "unknown milestone", name);
+    }
+    strcpy(op->name, name);
+    return 0;
+}
+
 static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
     char *tok[MAX_TOKENS + 1];
     int n = 0;
@@ -179,14 +190,8 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
         if (n > 2) {
             return fail(err, errlen, line, "too many arguments", NULL);
         }
-        if (strlen(tok[1]) >= NAME_MAX_LEN) {
-            return fail(err, errlen, line, "milestone name too long", tok[1]);
-        }
-        if (!known_milestone(tok[1])) {
-            return fail(err, errlen, line, "unknown milestone", tok[1]);
-        }
         op->kind = OP_WAIT;
-        strcpy(op->name, tok[1]);
+        return parse_milestone(tok[1], op, err, errlen) < 0 ? -1 : 1;
     } else if (strcmp(tok[0], "idle") == 0) {
         if (n < 2) {
             return fail(err, errlen, line, "idle needs a poll count", NULL);
@@ -218,10 +223,15 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
         }
         op->kind = OP_PRESS;
     } else if (strcmp(tok[0], "stick") == 0) {
+        int until = n >= 4 && strcmp(tok[3], "until") == 0;
+
         if (n < 4) {
             return fail(err, errlen, line, "stick needs x, y and a poll count", NULL);
         }
-        if (n > 4) {
+        if (until && n < 5) {
+            return fail(err, errlen, line, "stick until needs a milestone", NULL);
+        }
+        if (n > (until ? 5 : 4)) {
             return fail(err, errlen, line, "too many arguments", NULL);
         }
         if (!parse_int(tok[1], -128, 127, &v)) {
@@ -232,6 +242,10 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
             return fail(err, errlen, line, "bad number", tok[2]);
         }
         op->y = (s8)v;
+        if (until) {
+            op->kind = OP_STICK_UNTIL;
+            return parse_milestone(tok[4], op, err, errlen) < 0 ? -1 : 1;
+        }
         if (!parse_int(tok[3], 1, 1000000, &v)) {
             return fail(err, errlen, line, "bad number", tok[3]);
         }
@@ -400,8 +414,10 @@ static int step(OSContPad *out) {
                 fflush(echo);
             }
         }
-        if (op->kind == OP_WAIT) {
+        if (op->kind == OP_WAIT || op->kind == OP_STICK_UNTIL) {
             if (!consume(op->name)) {
+                out->stick_x = op->x;
+                out->stick_y = op->y;
                 return 1;
             }
             advance();
@@ -492,7 +508,7 @@ int rs64_script_done(void) {
 }
 
 const char *rs64_script_waiting(int *line) {
-    if (!active || op_index >= op_count || ops[op_index].kind != OP_WAIT) {
+    if (!active || op_index >= op_count || (ops[op_index].kind != OP_WAIT && ops[op_index].kind != OP_STICK_UNTIL)) {
         return NULL;
     }
     *line = ops[op_index].line;

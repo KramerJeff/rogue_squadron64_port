@@ -1112,9 +1112,14 @@ The far vehicles, the right column, the watchdog and the app's guard are the por
 
 ## High-priority bugs, third list (2027-01-02)
 
+The stand-ins, the script and the viewer are the port's; the others are faults of the original game.
+
 | File | What | Why | Test |
 |---|---|---|---|
 | `src/main/service_workers.c` | `unregisterServiceWorker` takes the heap lock before it ends the thread and gives it back after | the menu could stop its picture loader while that held the lock, and the next memory request waited for ever. Never seen in a run; with forced timing the lock was lost 10 times of 10 | `test_game_service_workers` |
 | `src/main/cheat_codes_crc.c` | the code after HALIFAX? frees its CRC table | 1 KiB was lost each time | `test_game_boot_mission` (`the_code_after_halifax_frees_its_table`) |
 | `src/menu_overlay/jfif_handling.c` | the chroma smoothing stops at the picture's last column, not at the tile's | at the right edge it read one byte past the buffer, so that column's colour was slightly off | `test_game_jfif` (`the_right_edge_takes_no_colour_from_beyond_the_picture`) |
 | `src/mission_overlay/tow_cable.c` | a cable segment 1000 or more from every leg is not pulled | it used the direction of another segment | `test_game_tow_cable` |
+| `port/src/input/script.c`, `port/tests/scripts/game_over.txt` | `stick <x> <y> until <milestone>`, used for the dives | on a busy computer the craft could miss the ground and `mission_game_over` waited for ever | `test_input_script` |
+| `port/src/far_props.c` | troopers, rebel pilots and civilians get stand-ins at Far and Max | they popped in at the N64 distance | `test_far_props` |
+| `port/src/debug/model_view.c` | people run in the model viewer only when a person is being viewed | a waiting civilian now stands behind a building and ran by the real clock, so two pictures of the building differed | `model_viewer_in_game` |

@@ -133,7 +133,7 @@ static void step(int frame) {
 
     rs64_domes_view(__atomic_load_n(&look.detail, __ATOMIC_RELAXED) != 2, now());
     people.hidden = __atomic_load_n(&look.detail, __ATOMIC_RELAXED) == 2;
-    people.later = now();
+    people.later = strncmp(object_name, "gt_", 3) == 0 ? now() : 0.0f;
     rs64_people_view(&people);
     if (frame < START_FRAME || slot->camera == NULL) {
         return;

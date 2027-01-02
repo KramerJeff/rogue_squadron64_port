@@ -17,15 +17,12 @@ press A
 wait hangar
 press A
 wait mission_start
-stick 0 100 400
-wait player_down
+stick 0 100 until player_down
 press START
 wait player_respawn
-stick 0 100 400
-wait player_down
+stick 0 100 until player_down
 wait player_respawn
-stick 0 100 400
-wait mission_end
+stick 0 100 until mission_end
 wait results_screen
 press A
 idle 120

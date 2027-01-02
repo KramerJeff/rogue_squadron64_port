@@ -29,6 +29,9 @@
 #define NO_WRECK 5
 #define MOST_ROOM 1e9f
 #define LEAST_WRECK 0.15f
+#define PLACE_PATH 3
+#define PLACE_BOX 6
+#define PLACE_CIRCLE 7
 
 struct LevelItem {
     u16 type;
@@ -58,7 +61,9 @@ struct Vehicle {
 };
 
 struct Route {
-    u8 pad00[0x10];
+    u8 pad00[0x02];
+    u8 kind;
+    u8 pad03[0x10 - 0x03];
     Vec3f at;
     u8 pad1C[0x24 - 0x1C];
     f32 length;
@@ -70,6 +75,7 @@ _Static_assert(offsetof(struct LevelItem, health) == 0x6C, "the item's health at
 _Static_assert(offsetof(struct LevelItem, wreck_scale) == 0x94, "the wreck's size at 0x94");
 _Static_assert(offsetof(struct Vehicle, path_name) == 0x8C, "the vehicle's path at 0x8C");
 _Static_assert(offsetof(struct Vehicle, lowered) == 0xA0, "the vehicle's lowering at 0xA0");
+_Static_assert(offsetof(struct Route, kind) == 0x02, "the kind of place at 0x02");
 _Static_assert(offsetof(struct Route, length) == 0x24, "the route's length at 0x24");
 
 struct Copy {
@@ -199,6 +205,33 @@ static int waits_as_a_vehicle(const struct LevelItem *item) {
            findDatItemInTableByName(gLevelDat.file, NULL, path_name(item)) != NULL;
 }
 
+static const char *person_name(const struct LevelItem *item) {
+    switch (item->type) {
+        case DAT_TYPE_0_IMPERIAL_TROOPER:
+            return "gt_strun";
+        case DAT_TYPE_0_REBEL_PILOT:
+            return "gt_rprun";
+        case DAT_TYPE_0_CIVILIAN:
+            return "gt_civrun";
+        default:
+            return NULL;
+    }
+}
+
+static int waits_as_a_person(const struct LevelItem *item) {
+    const struct Route *place;
+
+    if (person_name(item) == NULL || item->health[gMissionDifficulty] <= 0) {
+        return 0;
+    }
+    if (*path_name(item) == '-') {
+        return 1;
+    }
+    place = findDatItemInTableByName(gLevelDat.file, NULL, path_name(item));
+    return place != NULL && (place->kind == PLACE_BOX || place->kind == PLACE_CIRCLE ||
+                             (place->kind == PLACE_PATH && ((const struct Vehicle *)item)->beside == 0.0f));
+}
+
 static int is_dead(const struct LevelItem *item) {
     return (item->type == DAT_TYPE_0_GENERIC_BUILDING || is_turret(item)) && item->health[gMissionDifficulty] <= 0;
 }
@@ -288,6 +321,9 @@ static const char *model_name(const struct LevelItem *item, int dead) {
     if (vehicle_name(item) != NULL) {
         return vehicle_name(item);
     }
+    if (person_name(item) != NULL) {
+        return person_name(item);
+    }
     switch (item->type) {
         case DAT_TYPE_0_RADAR_DISH:
             return "b_lrsp";
@@ -350,6 +386,20 @@ static void place_vehicle(struct Copy *copy, const struct LevelItem *item) {
     turn_and_place(copy, item);
 }
 
+static void place_person(struct Copy *copy, const struct LevelItem *item) {
+    copy->size = item->scale[0] / copy->mesh->object_entry->afloat;
+    if (*path_name(item) != '-') {
+        const struct Route *place = findDatItemInTableByName(gLevelDat.file, NULL, path_name(item));
+
+        if (place->kind == PLACE_PATH) {
+            stand_at_path_start(copy, item);
+        } else {
+            copy->frame[0][1] = sampleTerrainHeightAtWorldXz(copy->frame[0][0], copy->frame[0][2], NULL, NULL);
+        }
+    }
+    buildMat34FromFrame(copy->root, copy->frame, copy->size);
+}
+
 static int make_copy(struct Copy *copy, const struct LevelItem *item) {
     int facing_back = item->type == DAT_TYPE_0_RADAR_DISH;
 
@@ -368,6 +418,10 @@ static int make_copy(struct Copy *copy, const struct LevelItem *item) {
     copy->size = largest(item->scale);
     if (vehicle_name(item) != NULL) {
         place_vehicle(copy, item);
+        return 1;
+    }
+    if (person_name(item) != NULL) {
+        place_person(copy, item);
         return 1;
     }
     if (is_turret(item)) {
@@ -424,7 +478,7 @@ static void find_waiting(const f32 *eye, f32 reach) {
             f32 dx;
             f32 dz;
 
-            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || !(stands_still(item) || waits_as_a_vehicle(item))) {
+            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || !(stands_still(item) || waits_as_a_vehicle(item) || waits_as_a_person(item))) {
                 continue;
             }
             dx = item->pos[0] - eye[0];
