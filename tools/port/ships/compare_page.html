@@ -23,7 +23,7 @@ input[type=range]{width:220px;flex:none;accent-color:#f0a35c}output{width:44px;f
 <div id="tags"></div><div id="said" role="status"></div></main>
 <div class="bar"><span id="views" style="display:flex;gap:6px"></span><button id="spin" aria-pressed="false">Spin</button>
 </div>
-<div class="bar"><label for="bright">Brightness of the new ships</label><input type="range" id="bright" min="30" max="120" step="1"><output id="level" for="bright"></output>
+<div class="bar"><label for="bright">Brightness of the new models</label><input type="range" id="bright" min="30" max="120" step="1"><output id="level" for="bright"></output>
 <button id="match">Match original</button><button id="film">Film paint</button><button id="copy">Copy all numbers</button><span class="note" id="told" role="status"></span></div>
 <div class="bar" style="padding-top:0"><span class="note" style="margin:0">Drag to turn, scroll or pinch to zoom, right-drag to move. Same scale and light on all; engine flames left out.</span></div>
 <div id="photos" aria-label="Reference photos"></div><dialog id="big"><img alt=""><p></p></dialog>
@@ -55,7 +55,7 @@ void main(){
  vec3 n=normalize(N),v=normalize(eye-P);if(!gl_FrontFacing)n=-n;
  vec3 body=base;float rough=stuff.x,metal=stuff.y,alpha=stuff.z;
  if(original){vec4 t=has.x?texture(paint,T):vec4(1);body=lin(t.rgb*S.rgb);alpha=t.a*S.a;if(alpha<.02)discard;}
- else if(has.x)body=lin(texture(paint,T).rgb);
+ else{if(has.x)body=lin(texture(paint,T).rgb);alpha*=S.a;if(glow>1.5){color=vec4(srgb(base)*alpha,alpha*.6);return;}}
  if(!original)body=lin(srgb(body)*bright);
  if(has.z){vec3 f=texture(finish,T).rgb;rough=f.g;metal=f.b;}
  if(has.y){vec2 tx=dFdx(T),ty=dFdy(T);float h=texture(height,T).r;float hx=texture(height,T+tx).r-h,hy=texture(height,T+ty).r-h;
@@ -69,7 +69,7 @@ void main(){
  float nv=max(dot(n,v),0.);vec4 r=rough*vec4(-1,-.0275,-.572,.022)+vec4(1,.0425,1.04,-.04);float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;
  o+=WORLD*(plain*alpha+f0*(-1.04*a+r.z)+1.04*a+r.w);
  if(has.w)o=mix(o,ramp(reflect(-v,n).z*.5+.5)*(has.x?body:lin(vec3(bright)))*1.2,metal*.8);
- o+=base*glow;color=vec4(srgb(o),1);if(alpha<1.)color=vec4(srgb(o),alpha);}`;
+ o+=base*glow*(original?1.:S.a);color=vec4(srgb(o),1);if(alpha<1.)color=vec4(srgb(o),alpha);}`;
 const DEEP=`#version 300 es
 layout(location=0)in vec3 place;uniform mat4 sun;void main(){gl_Position=sun*vec4(place,1);}`;
 const NONE=`#version 300 es

@@ -15,6 +15,7 @@
 #define TINTED 0x400
 #define SOFT 0x800
 #define CLOSED 0x1000
+#define LATE 0x2000
 
 typedef struct {
     u32 magic, picture_count, entry_count;
@@ -84,6 +85,10 @@ const char *rs64_book_name(const Rs64ModelBook *book, u32 model) {
     return NULL;
 }
 
+const char *rs64_book_entry(const Rs64ModelBook *book, u32 entry) {
+    return entry_at(book, entry)->name;
+}
+
 u32 rs64_book_height(const Rs64ModelBook *book, u32 entry) {
     return entry_at(book, entry)->height;
 }
@@ -126,7 +131,7 @@ static u32 add_model(const Rs64ModelBook *book, const FileEntry *e, float scale)
         for (i = 0; i < e->group_count; i++) {
             const FileGroup *g = &e->groups[i];
             groups[i] = (Rs64ModelGroup){g->first_index, g->index_count, (u8)g->level, (u8)(book->first_picture + g->picture - 1),
-                                         (g->level & GLOWS) != 0, (g->level & PAINTED) != 0, (g->level & TINTED) != 0, (g->level & SOFT) != 0, .closed = (g->level & CLOSED) != 0};
+                                         (g->level & GLOWS) != 0, (g->level & PAINTED) != 0, (g->level & TINTED) != 0, (g->level & SOFT) != 0, .closed = (g->level & CLOSED) != 0, .late = (g->level & LATE) != 0};
         }
         model = rs64_model_add(&shape);
     }

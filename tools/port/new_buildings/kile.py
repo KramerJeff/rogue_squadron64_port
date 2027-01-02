@@ -1,3 +1,5 @@
+import functools
+
 from PIL import Image, ImageFilter
 
 import kit
@@ -432,6 +434,44 @@ def ears(q):
     return out + [tuple(n)]
 
 
+WHOLE = ((0, 1, 0, 1),)
+
+
+def repeated(n, rim, ratio):
+    if ratio < 1.05:
+        return None
+    pitch = (1 - 2 * rim) / n
+    left, cuts = max(n, round((ratio - 2 * rim) / pitch)), []
+    while left:
+        take = min(left, n)
+        cuts.append([rim, rim + take * pitch])
+        left -= take
+    if len(cuts) == 1 or cuts[-1][1] < 1 - rim - 1e-6:
+        cuts[-1] = [1 - rim - (cuts[-1][1] - rim), 1 - rim]
+    cuts[0][0], cuts[-1][1] = 0, 1
+    return laid(cuts)
+
+
+def laid(cuts, sizes=None):
+    sizes = sizes or [b - a for a, b in cuts]
+    ends = np.r_[0, np.cumsum(sizes)] / sum(sizes)
+    return [(a, b, *cut) for a, b, cut in zip(ends, ends[1:], cuts)]
+
+
+def rimmed(rim, ratio):
+    if ratio < 1.3:
+        return None
+    return laid([(0, rim), (rim, 1 - rim), (1 - rim, 1)], [rim, ratio - 2 * rim, rim])
+
+
+def machined(ratio):
+    extra = max(0, round((ratio - 1) / .285))
+    if not extra:
+        return None
+    left, right = (extra + 1) // 2, extra // 2
+    return laid([(0, .43)] + [(.145, .43)] * left + [(.43, .58)] + [(.58, .74)] * (2 * right) + [(.58, 1)])
+
+
 class Face:
     def __init__(f, p, corners, mat, bottom=(0, 1), top=None, v=(1, 0)):
         f.p, f.corners, f.mat, f.a, f.b, f.v = p, corners, mat, bottom, top or bottom, v
@@ -474,19 +514,24 @@ class Face:
         f.plate([(c - .01, v1), (c + w, v1), (a + w, v0), (a - .01, v0)], d0, d1, mat)
         f.plate([(d - w, v1), (d + .01, v1), (b + .01, v0), (b - w, v0)], d0, d1, mat)
 
-    def picture(f, u0, u1, v0, v1, d, mat):
+    def picture(f, u0, u1, v0, v1, d, mat, part=(0, 1, 0, 1)):
         P = np.array([f.at(u, v, d)[0] for u, v in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))])
-        U = np.array([(0, 1), (1, 1), (1, 0), (0, 0)], float)
+        U = np.array([(part[0], part[3]), (part[1], part[3]), (part[1], part[2]), (part[0], part[2])], float)
         if (f.a[1] < f.a[0]) != (f.v[1] > f.v[0]):
             P, U = P[::-1], U[::-1]
         T = [(0, 1, 2), (0, 2, 3)]
         f.p.tri(np.array([P[list(t)] for t in T]), np.array([U[list(t)] for t in T]), mat, 20)
 
-    def panel(f, u0, u1, v0, v1, d0, d1, mat, side):
+    def panel(f, u0, u1, v0, v1, d0, d1, mat, side, across=None, down=None):
         q = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
         for (a, b), (c, e) in zip(q, q[1:] + q[:1]):
             f.put([(c, e, d1), (a, b, d1), (a, b, d0), (c, e, d0)], side)
-        f.picture(u0, u1, v0, v1, d1, mat)
+        if across or down:
+            for a, b, s0, s1 in across or WHOLE:
+                for c, e, r0, r1 in down or WHOLE:
+                    f.picture(u0 + (u1 - u0) * a, u0 + (u1 - u0) * b, v0 + (v1 - v0) * c, v0 + (v1 - v0) * e, d1, mat, (s0, s1, r0, r1))
+        else:
+            f.picture(u0, u1, v0, v1, d1, mat)
 
     def bands(f, rows, mat=None):
         lo, hi = f.ends()
@@ -969,11 +1014,16 @@ def column(f, c, r, v0, v1, n=4):
         f.put([(a, v1, x), (b, v1, y), (b, v0, y), (a, v0, x)], ang=60)
 
 
-def blast(p, f, M):
+def blast(p, f, M, ratio=1.):
+    keep = 1 / max(ratio, 1)
+    hold = lambda q, marks: [(m + (u - m) * keep, v) for (u, v), m in zip(q, marks)]
     mirror = lambda q: [(1 - u, v) for u, v in q]
     O = [(.055, 1), (.185, .24), (.225, .15), (.775, .15), (.815, .24), (.945, 1)]
     I = [(.105, 1), (.215, .30), (.25, .22), (.75, .22), (.785, .30), (.895, 1)]
-    for q in ([(0, 1), O[0], O[1], O[2], (.225, 0), (0, 0)], [O[2], O[3], (.775, 0), (.225, 0)], [O[5], (1, 1), (1, 0), (.775, 0), O[3], O[4]]):
+    marks = [.08, .2, .2, .8, .8, .92]
+    O, I = hold(O, marks), hold(I, marks)
+    s, e = O[2][0], O[3][0]
+    for q in ([(0, 1), O[0], O[1], O[2], (s, 0), (0, 0)], [O[2], O[3], (e, 0), (s, 0)], [O[5], (1, 1), (1, 0), (e, 0), O[3], O[4]]):
         T = ears(q)
         for one in T:
             k = [q[i] for i in one]
@@ -989,40 +1039,44 @@ def blast(p, f, M):
     E = D + .26
     L = [[(.118, .93), (.146, .93), (.243, .34), (.222, .30)], [(.222, .30), (.243, .34), (.262, .30), (.254, .225)], [(.262, .30), (.300, .30), (.312, .225), (.254, .225)],
          [(.392, .93), (.425, .93), (.330, .30), (.312, .225), (.300, .30)], [(.330, .30), (.468, .30), (.468, .225), (.312, .225)], [(.468, .93), (.4955, .93), (.4955, .225), (.468, .225)]]
-    for q in L:
+    foot, head, post, core = .11, .21, .41, .5
+    marks = [[foot, foot, head, head], [head] * 4, [head, .31, .31, head], [post, post, .31, .31, .31], [.31, core, core, .31], [core] * 4]
+    for q in [hold(q, m) for q, m in zip(L, marks)]:
         f.plate(q, D, E, M["mid2"]); f.plate(mirror(q), D, E, M["mid2"])
-    q = [(.108, .988), (.4955, .988), (.4955, .93), (.118, .93)]
+    q = hold([(.108, .988), (.4955, .988), (.4955, .93), (.118, .93)], [foot, core, core, foot])
     f.plate(q, D, E + .05, M["frame"]); f.plate(mirror(q), D, E + .05, M["frame"])
-    f.panel(.27, .73, .025, .125, 0, .12, M["bars"], M["mid2"])
+    f.panel(.27, .73, .025, .125, 0, .12, M["bars"], M["mid2"], repeated(14, 3 / 64, ratio))
 
 
-def ibun(s, M):
+def ibun(s, M, wide=3.6, deep=2.4):
     p = Kit(s)
-    A, B = quad(-4.5, 4.5, -4.27, 4.27), quad(-4.5, 4.5, -3.6, 3.6)
+    w, l = wide / 3.6, deep / 2.4
+    A, B = quad(-4.5 * w, 4.5 * w, -4.27 * l, 4.27 * l), quad(-4.5 * w, 4.5 * w, -3.6 * l, 3.6 * l)
     for j in (0, 2):
-        blast(p, side(p, A, 0, B, 3.6, j, M["bun"]), M)
+        blast(p, side(p, A, 0, B, 3.6, j, M["bun"]), M, w)
     r = lid(p, B, 3.6, M["bun"], (0, 1))
     r.bands([(0, 1, 0)])
-    roof(r, .25, .75, M)
+    roof(r, .25, .75, M, w, l)
     for a, b, c, d in ((.04, .20, .58, .90), (.06, .21, .12, .48), (.80, .96, .64, .92), (.79, .94, .1, .55)):
         r.box(a, b, c, d, 0, .1, M["bun"])
     for way in (-1, 1):
-        X, Y = sorted((way * 4.5, way * 8.1)), sorted((way * 4.5, way * 7.2))
-        C, D = quad(*X, -5.4, 5.4), quad(*Y, -4.5, 4.5)
+        X, Y = sorted((way * 4.5 * w, way * 8.1 * w)), sorted((way * 4.5 * w, way * 7.2 * w))
+        C, D = quad(*X, -5.4 * l, 5.4 * l), quad(*Y, -4.5 * l, 4.5 * l)
         for j in range(4):
             f = side(p, C, 0, D, 4.5, j, M["bun" if j % 2 == 0 else "end"])
             f.bands([(0, 1, 0)])
             if j % 2 == 0:
                 e = (lambda u: u) if (way > 0) == (j == 0) else (lambda u: 1 - u)
                 b = lambda a, b, v0, v1, h, m: f.box(*sorted((e(a), e(b))), v0, v1, 0, h, M[m])
-                b(.03, .27, .05, .95, .1, "mid")
+                k = 1 / max(w, 1)
+                b(.03, .03 + .24 * k, .05, .95, .1, "mid")
                 for v0, v1 in ((.08, .275), (.305, .485), (.515, .695), (.725, .92)):
-                    b(.085, .175, v0, v1, .13, "lamp")
+                    b(.03 + .055 * k, .03 + .145 * k, v0, v1, .13, "lamp")
                 f.panel(*sorted((e(.36), e(.66))), .16, .88, 0, .08, M["slot"], M["bun"])
                 q = [(e(.76), 1), (e(.98), 1), (e(.86), .1), (e(.74), .1)]
                 f.plate(q, 0, .14, M["bun"])
             elif (j == 1) == (way > 0):
-                f.panel(.27, .73, .55, .87, 0, .14, M["ebars"], M["low"])
+                f.panel(.27, .73, .55, .87, 0, .14, M["ebars"], M["low"], repeated(13, 3 / 64, l))
                 f.panel(.27, .73, .08, .44, 0, .14, M["louv"], M["low"])
                 m = (lambda a, b: (a, b)) if way > 0 else (lambda a, b: (1 - b, 1 - a))
                 for (a, b), v0, v1 in ((m(.03, .14), .10, .44), (m(.04, .20), .58, .90), (m(.80, .96), .55, .90), (m(.80, .95), .08, .42)):
@@ -1030,16 +1084,19 @@ def ibun(s, M):
         g = lid(p, D, 4.5, M["bun"])
         g.bands([(0, 1, 0)])
         for v0, v1 in ((.03, .16), (.22, .345), (.68, .80), (.845, .97)):
-            g.panel(.1, .9, v0, v1, 0, .16, M["bars"], M["mid2"])
-        g.panel(.1, .9, .37, .505, 0, .16, M["mach"], M["mid2"])
-        g.panel(.1, .9, .527, .655, 0, .16, M["slats"], M["mid2"])
+            g.panel(.1, .9, v0, v1, 0, .16, M["bars"], M["mid2"], repeated(14, 3 / 64, w), rimmed(.1, l))
+        g.panel(.1, .9, .37, .505, 0, .16, M["mach"], M["mid2"], machined(w), rimmed(.08, l))
+        g.panel(.1, .9, .527, .655, 0, .16, M["slats"], M["mid2"], rimmed(.0625, w), repeated(4, .0625, l))
 
 
-def roof(f, u0, u1, M):
+def roof(f, u0, u1, M, w, l):
     for v0, v1, m in ((.055, .245, "bars"), (.285, .495, "mach"), (.535, .715, "slats"), (.75, .937, "bars")):
-        f.panel(u0, u1, v0, v1, 0, .16, M[m], M["mid2"])
+        across = machined(w) if m == "mach" else rimmed(.0625, w) if m == "slats" else repeated(14, 3 / 64, w)
+        f.panel(u0, u1, v0, v1, 0, .16, M[m], M["mid2"], across, repeated(4, .0625, l) if m == "slats" else rimmed(.1, l))
 
 
+BUNKERS = {f"i_bun_{wide * 100:.0f}x{deep * 100:.0f}": (wide, deep) for wide, deep in
+           ((1.8, 1.68), (2.4, 1.6), (3.27, 2.18), (3.6, 4.115), (4.32, 2.4), (4.32, 2.88), (4.5, 9.0), (4.8, 3.2), (5.4, 3.6), (5.76, 3.84), (6.0, 4.0), (6.0, 6.0))}
 BUILDINGS = dict(b_gs1_hi=gs1, b_gs2_hi=gs2, b_gs4_hi=gs4, b_gs5_hi=gs5, b_gs6_hi=gs6, b_gs8_hi=gs8, b_gs9_hi=gs9, b_ful_hi=ful, i_bar_hi=ibar, b_con_hi=con, b_stor_hi=stor, i_bun_hi=ibun)
 HEIGHTS = {"b_gs1_hi": 3346, "b_gs2_hi": 1149, "b_gs4_hi": 2569, "b_gs5_hi": 3959, "b_gs6_hi": 526,
            "b_gs8_hi": 619, "b_gs9_hi": 7036, "b_ful_hi": 1382, "i_bar_hi": 1536, "b_con_hi": 512,
@@ -1060,3 +1117,8 @@ BRIGHTNESS = {"b_gs1_hi": ((0.432, 0.443, 0.393), (0.404, 0.411, 0.363)),
               "b_con_hi": ((0.432, 0.462, 0.438), (0.575, 0.615, 0.578)),
               "b_stor_hi": ((0.561, 0.573, 0.508), (0.72, 0.732, 0.653)),
               "i_bun_hi": ((0.28, 0.28, 0.27), (0.292, 0.299, 0.286))}
+for name, (wide, deep) in BUNKERS.items():
+    BUILDINGS[name] = functools.partial(ibun, wide=wide, deep=deep)
+    HEIGHTS[name] = 1152
+    FOOTPRINTS[name] = (round(wide * 1152), round(deep * 1152))
+    BRIGHTNESS[name] = BRIGHTNESS["i_bun_hi"]

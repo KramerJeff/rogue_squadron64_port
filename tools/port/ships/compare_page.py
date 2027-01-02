@@ -51,7 +51,7 @@ def picture(path, kind, original):
     return "data:image/jpeg;base64," + text_of(out.getvalue())
 
 
-def pack(ship, folder, versions=("today", "new")):
+def pack(ship, folder, versions=("today", "new"), originals=("today",)):
     sides = {}
     for side in versions:
         info = json.loads((folder / f"{ship}_{side}_model.json").read_text())
@@ -60,7 +60,7 @@ def pack(ship, folder, versions=("today", "new")):
             for kind, path in material["pictures"].items():
                 if path not in places:
                     places[path] = len(pictures)
-                    pictures.append(picture(Path(sys.argv[1]) / path if side == "today" else ROOT / path, kind, side == "today"))
+                    pictures.append(picture(Path(sys.argv[1]) / path if side in originals else ROOT / path, kind, side in originals))
                 material["pictures"][kind] = places[path]
         blob = gzip.compress((folder / f"{ship}_{side}_model.bin").read_bytes(), 9, mtime=0)
         sides[side] = dict(info, pictures=pictures, data=text_of(blob))

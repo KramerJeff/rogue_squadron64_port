@@ -4,6 +4,7 @@
 
 #include "gfx.h"
 #include "ground.h"
+#include "bunker.h"
 #include "rubble.h"
 #include "solid_picture.h"
 #include "static_model.h"
@@ -654,7 +655,8 @@ static void light_whole(Rs64GfxState *s, const Rs64ModelGroup *group) {
     for (i = 0; i < 3; i++) {
         const float *row = &modelview[i][0];
         float size = row_length(row);
-        float level = fminf(group->painted ? 1.0f : tint[i] / 255.0f, most[i]);
+        float own = !group->painted ? tint[i] / 255.0f : s->whole.rubble > RS64_RUBBLE_KINDS ? tint[i] / RS64_BUNKER_EVEN : 1.0f;
+        float level = group->painted ? own : fminf(own, most[i]);
 
         l->ambient[i] = ambient[i] * level;
         l->light[0].colour[i] = sun[i] * level;
@@ -802,7 +804,7 @@ static void add_dome(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64Dome *dome) {
     s->draw_clean = 0;
 }
 
-static void crop_rubble(Rs64GfxState *s) {
+static void fit_model(Rs64GfxState *s) {
     float stretch[3];
     float fit[3];
     u32 model;
@@ -812,7 +814,7 @@ static void crop_rubble(Rs64GfxState *s) {
     for (i = 0; i < 3; i++) {
         stretch[i] = row_length(modelview[i]);
     }
-    model = rs64_rubble_fit(s->whole.rubble, stretch, fit);
+    model = s->whole.rubble > RS64_RUBBLE_KINDS ? rs64_bunker_fit(s->whole.rubble, stretch, fit) : rs64_rubble_fit(s->whole.rubble, stretch, fit);
     if (model == 0) {
         return;
     }
@@ -841,7 +843,7 @@ static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
         return 1;
     }
     memcpy(before, modelview, sizeof(before));
-    crop_rubble(s);
+    fit_model(s);
     shape = rs64_model_lock(s->whole.model);
     if (shape == NULL) {
         memcpy(modelview, before, sizeof(before));
@@ -850,8 +852,8 @@ static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
         return 0;
     }
     s->whole.drawn = 1;
-    for (i = 0; i < shape->group_count && !s->whole.hide; i++) {
-        if (shape->groups[i].level == s->whole.pose) {
+    for (i = 0; i < shape->group_count; i++) {
+        if (shape->groups[i].level == s->whole.pose && shape->groups[i].late == s->whole.hide) {
             add_whole_group(f, s, &shape->groups[i]);
         }
     }
