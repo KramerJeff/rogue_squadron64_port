@@ -280,9 +280,9 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
-    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
+    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/bunker.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
         ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/debug/static_models.c)
-    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/bunker.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
     target_link_libraries(test_game_mesh_cover PRIVATE rs64_buildings rs64_ships rs64_people)
     target_link_libraries(test_game_wide_words PRIVATE rs64_buildings rs64_ships rs64_people)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
@@ -396,7 +396,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/perf_scene.c ${RS64_ROOT}/port/src/screen_area.c
     ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/logo.c ${RS64_ROOT}/port/src/bottom/build.c
-    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/performance_page.c ${RS64_ROOT}/port/src/bottom/draw.c)
+    ${RS64_ROOT}/port/src/bottom/medals.c ${RS64_ROOT}/port/src/bottom/medal_live.c ${RS64_ROOT}/port/src/bottom/medal_page.c ${RS64_ROOT}/port/src/bottom/performance_page.c ${RS64_ROOT}/port/src/bottom/page_hints.c ${RS64_ROOT}/port/src/bottom/draw.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -541,9 +541,11 @@ add_test(NAME model_viewer_tool
 add_test(NAME model_viewer_in_game
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_in_game.py)
 set_tests_properties(model_viewer_in_game PROPERTIES LABELS boot SKIP_RETURN_CODE 77 TIMEOUT 60)
-add_test(NAME model_viewer_every_model
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_every_model.py)
-set_tests_properties(model_viewer_every_model PROPERTIES LABELS boot PROCESSORS 4 SKIP_RETURN_CODE 77 TIMEOUT 300)
+foreach(part 1 2 3 4)
+    add_test(NAME model_viewer_every_model_${part}
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/model_viewer/test_every_model.py ${part} 4)
+    set_tests_properties(model_viewer_every_model_${part} PROPERTIES LABELS boot SKIP_RETURN_CODE 77 TIMEOUT 300)
+endforeach()
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME compare_wav_tool
@@ -696,10 +698,9 @@ if(NOT ANDROID)
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_slow.cmake)
     set_tests_properties(mission_slow_same PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 700 LABELS boot)
-    add_test(NAME mission_draw_distance
-        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_distance.cmake)
-    set_tests_properties(mission_draw_distance PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1000 LABELS boot)
+    foreach(run mission demo hoth)
+        rs64_add_rom_test(mission_draw_distance_${run} SCRIPT mission_draw_distance.cmake TIMEOUT 1000 ARGS -DRUN=${run})
+    endforeach()
     add_test(NAME mission_draw_limits
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/mission_draw_limits.cmake)
@@ -789,16 +790,30 @@ if(NOT ANDROID)
     foreach(screen crawl cutscene logo_end)
         rs64_add_rom_test(held_${screen} SCRIPT held_screen.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)" ARGS -DSCREEN=${screen})
     endforeach()
-    rs64_add_rom_test(look_grading SCRIPT look_grading.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
-        ARGS -DPYTHON=${Python3_EXECUTABLE})
+    foreach(scene mos_eisley:flight:0 hoth:flight:18 corellia:flight:3 barkhesh:flight:1 nonnah:flight:2 gerrard:flight:4
+            jade_moon:night:5 yards:flight:6 kile:flight:7 kessel:flight:8 kessel_prison:flight:9 taloraan:flight:10
+            fest:flight:11 chandrila:flight:12 sullust:flight:13 thyferra:flight:14 calamari:flight:15
+            beggars_canyon:flight:16 trench:flight:17 at_st:differ:20 title:same cutscene:differ pause:pause)
+        string(REPLACE ":" ";" scene "${scene}")
+        list(POP_FRONT scene name check level)
+        set(level_arg)
+        if(NOT "${level}" STREQUAL "")
+            set(level_arg -DLEVEL=${level})
+        endif()
+        rs64_add_rom_test(look_grading_${name} SCRIPT look_grading.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
+            ARGS -DPYTHON=${Python3_EXECUTABLE} -DSCENE=${name} -DCHECK=${check} ${level_arg})
+    endforeach()
     rs64_add_rom_test(look_glow SCRIPT look_glow.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(look_land SCRIPT look_land.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(look_sun SCRIPT look_sun.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE})
-    rs64_add_rom_test(look_sky SCRIPT look_sky.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
-        ARGS -DPYTHON=${Python3_EXECUTABLE})
+    foreach(level 0 1 2 3 8 9)
+        rs64_add_rom_test(look_sky_${level} SCRIPT look_sky.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
+            ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=${level})
+    endforeach()
+    rs64_add_rom_test(look_sky_clock SCRIPT look_sky.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(look_ships SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DPYTHON=${Python3_EXECUTABLE} -DLEVEL=0 -DKIND=buildings -DSETTING=look_ships)
     rs64_add_rom_test(look_ships_wingmen SCRIPT look_buildings.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)"
@@ -829,8 +844,10 @@ if(NOT ANDROID)
     rs64_add_rom_test(supersampling SCRIPT supersampling.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(debug_logs SCRIPT debug_logs.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
     rs64_add_rom_test(extra_triangles SCRIPT extra_triangles.cmake TIMEOUT 300 SKIP "SKIP: no (ROM|EGL)")
-    rs64_add_rom_test(static_models SCRIPT static_models.cmake TIMEOUT 1500 SKIP "SKIP: no (ROM|EGL)"
-        ARGS -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE=${RS64_ROOT}/tools/port/compare_png.py)
+    foreach(scene level destroyed no_normals)
+        rs64_add_rom_test(static_models_${scene} SCRIPT static_models.cmake TIMEOUT 1500 SKIP "SKIP: no (ROM|EGL)"
+            ARGS -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE=${RS64_ROOT}/tools/port/compare_png.py -DSCENE=${scene})
+    endforeach()
     rs64_add_rom_test(shaders_warm SCRIPT shaders_warm.cmake TIMEOUT 200 SKIP "SKIP: no (ROM|EGL)")
     set(wide_views 16:9=854x480@@fill=1200x540)
     rs64_add_rom_test(wide_swipe SCRIPT wide_screen.cmake TIMEOUT 400 SKIP "SKIP: no (ROM|EGL)"
@@ -849,8 +866,10 @@ if(NOT ANDROID)
         ARGS -DNAME=bottom_placement -DPYTHON=${Python3_EXECUTABLE})
     rs64_add_rom_test(bottom_medals SCRIPT bottom_medals.cmake TIMEOUT 700 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_medals -DPYTHON=${Python3_EXECUTABLE})
-    rs64_add_rom_test(bottom_page_state SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"
-        ARGS -DNAME=bottom_page_state -DPYTHON=${Python3_EXECUTABLE})
+    foreach(group flight race pause)
+        rs64_add_rom_test(bottom_page_state_${group} SCRIPT bottom_page_state.cmake TIMEOUT 900 SKIP "SKIP: no (ROM|EGL)"
+            ARGS -DNAME=bottom_page_state_${group} -DGROUP=${group} -DPYTHON=${Python3_EXECUTABLE})
+    endforeach()
     rs64_add_rom_test(bottom_exit SCRIPT bottom_exit.cmake TIMEOUT 500 SKIP "SKIP: no (ROM|EGL)"
         ARGS -DNAME=bottom_exit -DPYTHON=${Python3_EXECUTABLE} -DMISSION_AT=mission_complete
             -DARGS=--mission@@1@@--complete-mission@@30)
@@ -872,10 +891,15 @@ if(NOT ANDROID)
     set_tests_properties(test_game_save_readback test_game_pause_save test_game_results_save PROPERTIES LABELS menus)
 endif()
 add_test(NAME test_labels
-    COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBIN=${CMAKE_BINARY_DIR}
-    -P ${RS64_ROOT}/port/tests/test_labels.cmake)
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/check_labels.py ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})
 set_tests_properties(test_labels PROPERTIES LABELS unit)
 if(NOT ANDROID)
-    rs64_speed_up_game_tests(8 REAL_TIME title_rate boot_pause boot_audio mission_app_pause
-        bottom_medals bottom_page_state golden_bottom)
+    get_property(every_frame DIRECTORY PROPERTY TESTS)
+    list(FILTER every_frame INCLUDE REGEX "^(level_load|look_sky|static_models|golden|model_viewer)_(.*)$")
+    list(FILTER every_frame EXCLUDE REGEX "^(golden|model_viewer)_tool$")
+    rs64_speed_up_game_tests(8 DRAW_EVERY 10
+        EVERY_FRAME ${every_frame} film shaders_warm boot_run_log mission_perf_log extra_triangles debug_logs
+        FASTEST mission_fly mission_fixed_repeat mission_slow_same mission_draw_distance_mission mission_draw_distance_demo mission_draw_distance_hoth bottom_logo
+        REAL_TIME title_rate boot_pause boot_audio mission_app_pause
+        bottom_medals bottom_page_state_flight bottom_page_state_race bottom_page_state_pause golden_bottom)
 endif()

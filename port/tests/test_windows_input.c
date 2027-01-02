@@ -17,7 +17,7 @@ int rs64_panel_swallowing(void) {
     return 0;
 }
 
-void rs64_bottom_page_input(int held, int blocked) {
+void rs64_bottom_page_input(int held, int back, int blocked) {
 }
 
 void rs64_look_toggle_input(int held, int blocked) {

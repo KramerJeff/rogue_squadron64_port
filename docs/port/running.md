@@ -130,6 +130,7 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_AUDIO_CAPTURE=<dir>` | Debug: record each audio task into the folder, for the replay check |
 | `RS64_AUDIO_SLOW=<ms>` | Debug: hold every audio task back by this long before it runs, to show faults in how the game waits for one |
 | `RS64_CLOCK_SPEED=<1-16>` | Desktop only: run video, audio and game time this many times faster than the real clock (see [`testing.md`](testing.md)) |
+| `RS64_DRAW_EVERY=<1-1000>` | Desktop only: draw one frame in this many until the run is about to end (see [`testing.md`](testing.md)) |
 | `RS64_DRAW_SURVEY=1\|paint` | Debug: print what kinds of draws make up each picture; `paint` also colours them |
 | `RS64_EXTRA_TRIANGLES=<1-20000>` | Debug: draw a made-up mesh of this many triangles over each mission frame, through the normal drawing path, to time it with `RS64_PERF=1`. A bad count exits 1 |
 | `RS64_SKY_LOOK=<file>` | Debug: at SKY REAL, give every level the sky in this settings file ([`sky_tuner.md`](sky_tuner.md)) |
@@ -165,9 +166,9 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 
 ## Controls
 
-**Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, LB is L, the right stick is the four
-C buttons, Start is Start, the D-pad is the N64 D-pad. RB switches the bottom screen's page. Select opens the settings
-drawer. Y swaps between the N64 look and the remaster look. X is unbound.
+**Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, X is L, the right stick is the four
+C buttons, Start is Start, the D-pad is the N64 D-pad. RB turns the bottom screen to its next page and LB to the one
+before. Select opens the settings drawer. Y swaps between the N64 look and the remaster look.
 
 **Keyboard.**
 
@@ -181,7 +182,7 @@ drawer. Y swaps between the N64 look and the remaster look. X is unbound.
 | I, J, K, L | C up, left, down, right |
 | Enter | Start |
 | F3 | Settings drawer |
-| Tab | Switch the bottom screen's page |
+| Tab | Turn the bottom screen to its next page |
 
 **Settings drawer.** Select or F3 opens it and pauses the game, and so does ENHANCEMENTS in the game's Options and pause
 menus. In the drawer:

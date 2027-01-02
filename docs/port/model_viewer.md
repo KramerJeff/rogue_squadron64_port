@@ -41,7 +41,7 @@ games.
 - `models.json` says where each model stands: its kind, its level, the other `levels` that have it, the object's name
   there (`player` for a craft, with `craft`; `@` and a name for a building or a turret), and the first view. Without
   `details` a model has high, low and original. CTest `model_viewer_tool` fails when a model in `new_buildings.bin` or a
-  ship's maker is missing from it, so add a line for every new model. CTest `model_viewer_every_model` opens each one in
+  ship's maker is missing from it, so add a line for every new model. CTest `model_viewer_every_model_*` opens each one in
   each of its levels (of the craft only the X-wing) and fails if it is missing or out of view.
 
 ## How it works

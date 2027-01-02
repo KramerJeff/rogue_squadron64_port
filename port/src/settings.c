@@ -148,7 +148,7 @@ const char *rs64_settings_value_name(Rs64Setting s, int value) {
 }
 
 unsigned rs64_settings_generation(void) {
-    return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&generation, __ATOMIC_ACQUIRE) + rs64_controls_generation();
 }
 
 static int is_effect(Rs64Setting s) {
@@ -302,6 +302,7 @@ int rs64_settings_load(const char *path) {
     }
     fclose(f);
     rs64_profiles_loaded();
+    rs64_controls_loaded();
     for (i = 0; i < RS64_SET_COUNT; i++) {
         __atomic_store_n(&startup_values[i], __atomic_load_n(&effective[i], __ATOMIC_RELAXED), __ATOMIC_RELEASE);
     }

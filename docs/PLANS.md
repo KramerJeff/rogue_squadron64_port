@@ -681,7 +681,7 @@ colours on buildings, was tried and dropped by the owner the same day. The sea i
 
 **Status: all nine player ships, the TIE fighter, the TIE bomber, the AT-AT, the AT-ST and the probe droid are modelled
 and in the game behind NEW SHIPS since 2026-12-29, the Imperial shuttle, the AT-PT, the Imperial gun and missile turrets and the shield generator
-since 2026-12-30: see
+since 2026-12-30, the landspeeder, the dewback and the Blockade Runner since 2027-01-02: see
 [`port/architecture.md`](port/architecture.md), "New ships".** The
 Buick (`rmobil`) is left out: it is a joke car, not a film ship.
 
@@ -714,6 +714,9 @@ props are lit and edited differently (owner, 2026-12-29). Detail may be cut in a
 | Imperial gun turret and its wreck | the Death Star gun towers of [A New Hope](https://propstore.com/product/star-wars-a-new-hope-1977/lot-401-lorne-peterson-collection-lorne-peterson-autographed-death-star-gun-tower-model-miniature-with-attached-film-sticker) and [Return of the Jedi](https://propstore.com/product/star-wars-return-of-the-jedi-1983/lot-378-screen-matched-death-star-turbolaser-tower-model-miniature) (photos of the models), at the game's sizes; the wreck from the game's own | 4,278; wreck 1,128 |
 | Imperial missile turret | not in the films: the game's own model and paint, on the gun turret's tower | 2,620 |
 | Shield generator | the Echo Base generator of The Empire Strikes Back: [Veers' view of it](https://starwars.fandom.com/wiki/DSS-02_shield_generator) and [the wide shots](https://www.youtube.com/watch?v=I3nxTinOT5s); the slots on the rim are from the game's own picture | 6,714 |
+| Landspeeder (`v_spd_hi`) | the film prop: [photos from all sides](https://mycarquest.com/2014/02/hot-rods-in-space.html) and a [film still](https://www.starwars.com/databank/x-34-landspeeder) | 1,749 |
+| Dewback and rider (`v_dew_hi`) | the [1976 film prop](https://www.theforce.net/swtc/exhibit/dewback.html) and a [film still](https://www.starwars.com/databank/dewback) | 1,381 |
+| Blockade Runner (`r_blk_hi`) | ILM's 1977 film model: [whole](https://modelermagic.com/studio-anh-blockade-runner-photographed-by-michael-plante/) and [details](https://modelermagic.com/blockade-runner-tantive-iv-studio-model/) | 4,092 |
 | V-wing | not in the films: the game's own model and paint, plus [official guide art](https://starwars.fandom.com/wiki/V-wing_airspeeder) | 16,822 |
 
 - **What makes them:** `tools/port/ships/`. `<ship>_paint.py` draws the paint (Python with numpy and Pillow), `<ship>.py`
@@ -747,8 +750,8 @@ mission. Triangles come from the models. How close the player gets was not measu
 | 2 | Done 2026-12-30: Imperial missile turret | `i_mtu_hi` | 9: 4-9, 11, 13, 14 | 50 | 44, moves |
 | 3 | Done 2027-01-01: rubble of destroyed buildings | `bld_a_dst`, `bld_b_dst`, `bld_c_dst`, `fueltnk_dst` | 18: all but 2 and 17 | 739 can turn into it | 8 each, tank 20 |
 | 4 | Done 2027-01-01: ground people: stormtrooper, civilian, Rebel pilot | `gt_strun`, `gt_stsht`, `gt_civrun`, `gt_rprun` | 13 | 415 | flat cards, 10-picture run |
-| 5 | Imperial bunker, the stretched copies NEW BUILDINGS leaves alone | `i_bun_hi` | 8: 1, 5, 6, 8, 9, 11, 13, 18 | 46 | 26 |
-| 6 | Searchlight tower | `i_ltsrc_hi` | 6: 5, 6, 9, 11, 13, 14 | 58 | 44 |
+| 5 | Done 2027-01-02: Imperial bunker in all 13 of its shapes | `i_bun_hi` | 8: 1, 5, 6, 8, 9, 11, 13, 18 | 46 | 26 |
+| 6 | Done 2027-01-02: searchlight tower | `i_ltsrc_hi` | 6: 5, 6, 9, 11, 13, 14 | 58 | 44 |
 | 7 | Lattice radio mast | `b_sc2_hi` | 7: 1, 6-9, 11, 18 | 74 | 16 |
 | 8 | Power-up | `r_pow` | 9: 3, 5, 6, 9-14 | 9 | 120 |
 | 9 | Done 2026-12-31: Shield dome | `shield`, `shield_h` | 5: 5, 9, 11, 13, 20 | 8 | 400, no picture |

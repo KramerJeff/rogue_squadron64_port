@@ -4,13 +4,14 @@
 #include "common.h"
 #include "hob.h"
 
+#include "../src/gfx/bunker.h"
 #include "../src/gfx/rubble.h"
 #include "../src/gfx/static_model.h"
 #include "../src/new_buildings.h"
 
 #include "rs64_test.h"
 
-#define NAMES 69
+#define NAMES 70
 #define NIGHT 11
 #define NIGHT_END 19
 #define TURRET 34
@@ -21,7 +22,8 @@
 #define THYFERRA 60
 #define TANK 63
 #define PALACE 64
-#define RUBBLE 65
+#define SEARCHLIGHT 65
+#define RUBBLE 66
 #define TURRET_PARTS 3
 #define PLAIN_PICTURE 1
 #define VAPORATOR 9
@@ -39,7 +41,7 @@ static const char *const names[NAMES] = {"b_me1_hi", "b_me3_hi", "b_me4_hi", "b_
                                          "b_gs1_hi", "b_gs2_hi", "b_gs4_hi", "b_gs5_hi", "b_gs6_hi", "b_gs8_hi", "b_gs9_hi",
                                          "b_ful_hi", "i_bar_hi", "b_con_hi", "b_stor_hi", "i_bun_hi",
                                          "b_cal_01", "b_cal_02", "b_cal_03", "b_cal_04", "b_cal_05",
-                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi", "b_jab_hi",
+                                         "i_bacta_cvl1", "i_bacta_cvl2", "i_bacta_cvl3", "r_bacta_hi", "b_jab_hi", "i_ltsrc_hi",
                                          "bld_a_dst", "bld_b_dst", "bld_c_dst", "fueltnk_dst"};
 
 static struct object_entry objects[NAMES + 1];
@@ -125,8 +127,8 @@ TEST(every_building_has_a_model) {
         }
         for (g = 0; g < s->group_count; g++) {
             seen |= 1u << s->groups[g].level;
-            checkf(i == BUNKER || i == TANK || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
-            checkf(((i == BUNKER || i == TANK) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END && i < RUBBLE), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
+            checkf(i == BUNKER || i == TANK || i == SEARCHLIGHT || s->groups[g].glows == (i >= NIGHT && i < NIGHT_END), "%s group %u glows %d", names[i], (unsigned)g, s->groups[g].glows);
+            checkf(((i == BUNKER || i == TANK || i == SEARCHLIGHT) && s->groups[g].glows) || s->groups[g].painted == (i >= NIGHT_END && i < RUBBLE), "%s group %u painted %d", names[i], (unsigned)g, s->groups[g].painted);
             checkf(s->groups[g].tinted == (i >= RUBBLE), "%s group %u tinted %d", names[i], (unsigned)g, s->groups[g].tinted);
             checkf(rs64_model_picture(s->groups[g].picture) != NULL, "%s group %u has no picture", names[i], (unsigned)g);
         }
@@ -134,7 +136,7 @@ TEST(every_building_has_a_model) {
         for (g = 0; g < s->vertex_count; g++) {
             const Rs64ModelVertex *v = &s->vertices[g];
             float length = v->nx * v->nx + v->ny * v->ny + v->nz * v->nz;
-            if (length < 0.95f || length > 1.05f || (i < NIGHT_END && v->y > 200.0f) || v->a != 255) {
+            if (length < 0.95f || length > 1.05f || (i < NIGHT_END && v->y > 200.0f) || (v->a != 255 && i != SEARCHLIGHT)) {
                 checkf(0, "%s corner %u: normal %f, height %f", names[i], (unsigned)g, length, v->y);
                 break;
             }
@@ -606,26 +608,127 @@ TEST(the_bunker_light_strips_glow) {
     checkf(lamps == 160, "%u glowing triangles", (unsigned)lamps);
 }
 
-TEST(a_stretched_bunker_keeps_the_original) {
+static void bunker_is(float x, float y, float z, float wide, float deep) {
+    const float even[3] = {0.05f, 0.05f, 0.05f};
     u32 words[RS64_BUILDING_WORDS];
-    u32 usual;
+    float fit[3];
+    u32 model;
+    Box b;
+    int k;
 
+    bunker_size(x, y, z);
     load();
     turn(1);
     CHECK(rs64_building_words(&meshes[BUNKER], 0, words));
-    usual = words[0];
-    bunker_size(0.5f, 0.75f, 0.5f);
+    model = rs64_bunker_fit((words[0] & RS64_RUBBLE_BITS) >> RS64_RUBBLE_SHIFT, even, fit);
+    CHECK(model != 0);
+    check(strcmp(rs64_buildings_name(model), "i_bun_hi") == 0, "it is still the bunker");
+    b = box_of(model);
+    checkf(fabsf((b.high[0] - b.low[0]) / 4.5f - wide) < 0.1f && fabsf((b.high[2] - b.low[2]) / 4.5f - deep) < 0.1f, "%f by %f, not %f by %f",
+           (b.high[0] - b.low[0]) / 4.5f, (b.high[2] - b.low[2]) / 4.5f, wide, deep);
+    for (k = 0; k < 3; k++) {
+        float wanted = k == 0 ? 16.2f * x : k == 1 ? 4.5f * y : 10.8f * z;
+        float got = (k == 1 ? -b.low[1] : b.high[k] - b.low[k]) * fit[k];
+        checkf(fabsf(got / wanted - 1.0f) < 0.05f, "axis %d is %f, the original %f", k, got, wanted);
+    }
+}
+
+TEST(each_stretched_bunker_has_a_model_of_its_shape) {
+    bunker_is(1.25f, 1.0f, 3.75f, 4.5f, 9.0f);
+    bunker_is(1.25f, 0.75f, 1.25f, 6.0f, 4.0f);
+    bunker_is(0.5f, 1.0f, 0.7f, 1.8f, 1.68f);
+    bunker_is(0.5f, 0.5f, 0.5f, 3.6f, 2.4f);
+    bunker_is(1.0f, 1.0f, 1.0f, 3.6f, 2.4f);
+}
+
+TEST(the_searchlight_has_a_lit_lamp_and_a_beam_that_fades) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    u32 lamps = 0;
+    u32 beams = 0;
+    u8 least = 255;
+    u8 most = 0;
+    u32 g;
+    u32 k;
+
     load();
-    CHECK(!rs64_building_words(&meshes[BUNKER], 0, words));
-    bunker_size(1.25f, 1.0f, 3.75f);
+    turn(1);
+    CHECK(rs64_building_words(&meshes[SEARCHLIGHT], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (g = 0; s != NULL && g < s->group_count; g++) {
+        lamps += s->groups[g].glows && !s->groups[g].soft;
+        beams += s->groups[g].soft && s->groups[g].late;
+        for (k = 0; k < s->groups[g].index_count; k++) {
+            u8 a = s->vertices[s->indices[s->groups[g].first_index + k]].a;
+
+            checkf(s->groups[g].soft || a == 255, "the mast is solid, not %d", a);
+            least = s->groups[g].soft && a < least ? a : least;
+            most = s->groups[g].soft && a > most ? a : most;
+        }
+    }
+    rs64_model_unlock();
+    check(lamps == 1 && beams == 1, "a lamp and a beam");
+    checkf(least < 12 && most > 60 && most < 200, "the beam goes from %d to %d", most, least);
+}
+
+static float facing(const Rs64ModelShape *s, const u32 *corner, const float *from) {
+    const float *a = &s->vertices[corner[0]].x;
+    const float *b = &s->vertices[corner[1]].x;
+    const float *c = &s->vertices[corner[2]].x;
+    const float *normal = &s->vertices[corner[0]].nx;
+    float out = 0.0f;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        int m = (i + 1) % 3;
+        int n = (i + 2) % 3;
+
+        out += ((b[m] - a[m]) * (c[n] - a[n]) - (b[n] - a[n]) * (c[m] - a[m])) * (from != NULL ? a[i] - from[i] : normal[i]);
+    }
+    return out;
+}
+
+TEST(the_beam_shows_from_every_side) {
+    u32 words[RS64_BUILDING_WORDS];
+    const Rs64ModelShape *s;
+    float middle[3] = {0};
+    float mast = 0.0f;
+    u32 right = 0;
+    u32 faces = 0;
+    u32 pass;
+    u32 g;
+    u32 k;
+    int i;
+
     load();
-    CHECK(!rs64_building_words(&meshes[BUNKER], 0, words));
-    bunker_size(0.5f, 0.5f, 0.5f);
-    load();
-    CHECK(rs64_building_words(&meshes[BUNKER], 0, words) && words[0] != usual);
-    checkf(fabsf(height(words[0]) / height(usual) - 0.5f) < 0.01f, "%f", height(words[0]));
-    bunker_size(1.0f, 1.0f, 1.0f);
-    load();
+    turn(1);
+    CHECK(rs64_building_words(&meshes[SEARCHLIGHT], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (pass = 0; pass < 2; pass++) {
+        for (g = 0; s != NULL && g < s->group_count; g++) {
+            const Rs64ModelGroup *group = &s->groups[g];
+
+            for (k = 0; k < group->index_count; k += 3) {
+                u32 corner[3];
+
+                for (i = 0; i < 3; i++) {
+                    corner[i] = s->indices[group->first_index + k + (u32)i];
+                }
+                if (pass == 0 && !group->glows) {
+                    mast += facing(s, corner, NULL);
+                } else if (pass == 0 && group->soft) {
+                    for (i = 0; i < 9; i++) {
+                        middle[i % 3] += (&s->vertices[corner[i / 3]].x)[i % 3] / group->index_count;
+                    }
+                } else if (pass == 1 && group->soft) {
+                    right += facing(s, corner, middle) * mast > 0.0f;
+                    faces++;
+                }
+            }
+        }
+    }
+    rs64_model_unlock();
+    checkf(faces == 8 && right == faces, "%u of %u faces point outwards", (unsigned)right, (unsigned)faces);
 }
 
 TEST(the_far_card_is_the_same_model) {

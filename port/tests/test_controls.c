@@ -21,9 +21,9 @@ static int old_scale(int v) {
 
 TEST(startup_state_is_default) {
     static const Rs64Source expected[RS64_N64_COUNT] = {
-        RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
+        RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_X,       RS64_SRC_RT,
         RS64_SRC_START, RS64_SRC_RS_UP, RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
-        RS64_SRC_RB,    RS64_SRC_Y,
+        RS64_SRC_RB,    RS64_SRC_LB,    RS64_SRC_Y,
     };
     int i;
     for (i = 0; i < RS64_N64_COUNT; i++) {
@@ -39,14 +39,14 @@ TEST(defaults_match_today) {
     check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_A, "default A");
     check(rs64_controls_binding(RS64_N64_B) == RS64_SRC_B, "default B");
     check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT, "default Z");
-    check(rs64_controls_binding(RS64_N64_L) == RS64_SRC_LB, "default L");
+    check(rs64_controls_binding(RS64_N64_L) == RS64_SRC_X, "default L");
     check(rs64_controls_binding(RS64_N64_R) == RS64_SRC_RT, "default R");
     check(rs64_controls_binding(RS64_N64_START) == RS64_SRC_START, "default START");
     check(rs64_controls_binding(RS64_N64_CU) == RS64_SRC_RS_UP, "default C-UP");
     check(rs64_controls_binding(RS64_N64_CD) == RS64_SRC_RS_DOWN, "default C-DOWN");
     check(rs64_controls_binding(RS64_N64_CL) == RS64_SRC_RS_LEFT, "default C-LEFT");
     check(rs64_controls_binding(RS64_N64_CR) == RS64_SRC_RS_RIGHT, "default C-RIGHT");
-    check(rs64_controls_bound_to(RS64_SRC_X) == RS64_N64_COUNT, "X unbound");
+    check(rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_LB, "default page back");
     check(rs64_controls_binding(RS64_N64_LOOK) == RS64_SRC_Y, "default look toggle");
     check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_RB, "default bottom page");
     check(rs64_controls_dead_zone_step() == 3, "default step");
@@ -64,8 +64,8 @@ TEST(bind_swaps) {
 
 TEST(bind_from_unbound_unbinds_old) {
     rs64_controls_reset();
-    rs64_controls_bind(RS64_N64_A, RS64_SRC_X);
-    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_X, "unbound: A has X");
+    rs64_controls_bind(RS64_N64_A, RS64_SRC_DPAD_UP);
+    check(rs64_controls_binding(RS64_N64_A) == RS64_SRC_DPAD_UP, "unbound: A has D-UP");
     check(rs64_controls_bound_to(RS64_SRC_A) == RS64_N64_COUNT, "unbound: old source free");
 }
 
@@ -74,7 +74,7 @@ TEST(page_button_swaps_and_resets_like_the_others) {
     rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_LT);
     check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LT, "page takes LT");
     check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_RB, "Z gets RB in exchange");
-    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_X);
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_DPAD_UP);
     check(rs64_controls_bound_to(RS64_SRC_LT) == RS64_N64_COUNT, "a free input is just taken");
     rs64_controls_reset();
     check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_RB && rs64_controls_binding(RS64_N64_Z) == RS64_SRC_LT,
@@ -189,6 +189,8 @@ TEST(names) {
     check(rs64_controls_n64_bit(RS64_N64_CR) == R_CBUTTONS, "C-RIGHT bit");
     check(rs64_controls_n64_bit(RS64_N64_PAGE) == 0, "the page button is no N64 button");
     check(strcmp(rs64_controls_button_name(RS64_N64_PAGE), "BOTTOM PAGE") == 0, "page button name");
+    check(rs64_controls_n64_bit(RS64_N64_PAGE_BACK) == 0, "the page back button is no N64 button");
+    check(strcmp(rs64_controls_button_name(RS64_N64_PAGE_BACK), "PAGE BACK") == 0, "page back button name");
     check(rs64_controls_n64_bit(RS64_N64_LOOK) == 0, "the look toggle is no N64 button");
     check(strcmp(rs64_controls_button_name(RS64_N64_LOOK), "LOOK TOGGLE") == 0, "look toggle name");
 }

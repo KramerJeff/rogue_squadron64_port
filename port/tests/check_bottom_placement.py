@@ -8,6 +8,7 @@ BEZEL = (0xFF, 0x8F, 0x20)
 GOLD = (0xE1, 0xAF, 0x00)
 COLUMN = 860
 LARGE_TEXT = (128, 268, 840, 940)
+HINTS = 1000
 
 
 def colours(image, box):
@@ -26,7 +27,7 @@ def main():
         raise SystemExit("the radar is still on the bottom with TOP")
     if GOLD not in colours(top, LARGE_TEXT):
         raise SystemExit("the large objectives are not where the radar was")
-    if colours(top, (COLUMN, 0, SIZE[0], SIZE[1])) != {(0, 0, 0)}:
+    if colours(top, (COLUMN, 0, SIZE[0], HINTS)) != {(0, 0, 0)}:
         raise SystemExit("the shields, lives or weapon are still on the bottom with TOP")
     print("the bottom follows the HUD settings")
 

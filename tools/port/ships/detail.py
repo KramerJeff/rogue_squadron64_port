@@ -11,10 +11,11 @@ import numpy as np
 from mathutils import Vector
 
 LEVELS = {"low": (0.2, 0.016)}
-OWN = {"tiebomber": (0.3, 0.03)}
+OWN = {"tiebomber": (0.3, 0.03), "landspeeder": (0.36, 0.016), "dewback": (0.4, 0.016), "blockade_runner": (0.4, 0.016)}
 SIMPLE = {"falcon": 0.3, "probedroid": 0.34, "atat": 0.42, "atst": 0.41, "shuttle": 0.42, "atpt": 0.5, "gunturret": 0.42, "misturret": 0.4, "generator": 0.4}
 ALWAYS, PART = ("lens",), 0.33
 KEEP = {
+    "blockade_runner": [(("blockade_runner",), 4.6, 5.0, 1)],
     "snowspeeder": [(("edge", "rib"), -1.3, 1.3, 1), (("cannon",), -7.0, 11.1, 0.5), (("edge",), 8.9, 10.7, 0.5)],
     "ywing": [(("vectral", "vane"), -23.1, -19.9, 1), (("nozzle", "nozzle_fin"), -12.5, -9.0, 1), (("ember", "metal"), -11.7, -11.0, 0.7), (("works_side",), -8.7, -7.2, 0.8)],
     "tiebomber": [(("lamp", "skin"), -5.0, -4.1, 1), (("window", "knurl"), -5.0, 9.0, 0.6)],
@@ -186,21 +187,20 @@ def simple(ship):
 
 
 def made(ship, level):
-    import compare_page
     import game_export
+    import level_page
     import studio
     studio.clear()
     model = importlib.import_module(ship)
-    folder = compare_page.ROOT / "build/ships/paint" / ship
     if ship in SIMPLE:
         things, cover = simple(ship)
         game_export.save(f"{ship}_{level}", model, things, cover)
         return things
-    things = model.assemble(folder)
+    things, _ = game_export.built(ship)
     turns = {name: thing.rotation_euler.copy() for name, thing in things.items()}
     game_export.level(model, things)
     lower(things.values(), level, ship)
-    game_export.save(f"{ship}_{level}", model, things)
+    game_export.save(f"{ship}_{level}", model, things, shaded=ship in level_page.MODELS)
     for name, thing in things.items():
         thing.rotation_euler = turns[name]
     return things

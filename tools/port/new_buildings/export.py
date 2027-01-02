@@ -22,6 +22,7 @@ import kit
 import mos_eisley
 import mos_eisley_worn
 import rubble
+import searchlight
 import taloraan
 import thyferra
 
@@ -50,6 +51,8 @@ UNDERSIDE = 0.25
 GLOWS = 0x100
 PAINTED = 0x200
 TINTED = 0x400
+SOFT = 0x800
+LATE = 0x2000
 WINDOWS = (1024, 512, 6)
 SMALL_WINDOWS = (512, 512, 6)
 NIGHT_SKY = np.array([0.085, 0.092, 0.11])
@@ -305,8 +308,9 @@ def corners(scene, faces, town, steps, brightness):
         rows[:, 6] = 0
         rows[:, 7:9] = np.rint(uv.reshape(-1, 2) * 4096)
         rows[:, 9:12] = np.rint((shade * colour * (1 if glows else sides(part["n"], brightness, name))).reshape(-1, 3) * 255)
-        rows[:, 12] = 255
-        out.setdefault((picture, GLOWS if glows else town.light), []).append(rows)
+        seen = town.source.see_through(name, part["p"]) if hasattr(town.source, "see_through") else None
+        rows[:, 12] = 255 if seen is None else np.rint(seen.reshape(-1) * 255)
+        out.setdefault((picture, GLOWS | (0 if seen is None else SOFT | LATE) if glows else town.light), []).append(rows)
     return {key: np.concatenate(rows) for key, rows in sorted(out.items())}
 
 
@@ -359,7 +363,7 @@ def main():
     pages.append((atlas(used_pictures(taloraan, taloraan.mats), taloraan.CELLS), ATLAS[2]))
     pictures.append("sky_parts")
     painted = {}
-    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari), ("vale_", thyferra), ("palace_", jabba)):
+    for prefix, source in (("sky_", taloraan), ("dusk_", gerrard), ("base_", kile), ("sea_", calamari), ("vale_", thyferra), ("palace_", jabba), ("lamp_", searchlight)):
         used = used_pictures(source, source.mats)
         painted[source] = {}
         for name in sorted(set(used) - set(taloraan.CELLS)):
@@ -388,6 +392,7 @@ def main():
         Town(calamari, calamari.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[calamari]),
         Town(thyferra, thyferra.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[thyferra]),
         Town(jabba, jabba.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[jabba]),
+        Town(searchlight, searchlight.mats, PAINTED, 1, None, taloraan.CELLS, sky_page, painted[searchlight]),
         Town(rubble, rubble.mats, TINTED, 1, 1024, CELLS, 0, whole[rubble]),
     ])
     with multiprocessing.Pool(4) as pool:
@@ -396,7 +401,7 @@ def main():
         packed_pages = pool.starmap_async(mips, pages, 1)
         built = {name: m.get() for name, m in made}
         packed_pages = packed_pages.get()
-    heights = {**mos_eisley_worn.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS, **jabba.HEIGHTS, **rubble.HEIGHTS}
+    heights = {**mos_eisley_worn.HEIGHTS, **corellia.HEIGHTS, **taloraan.HEIGHTS, **gerrard.HEIGHTS, **kile.HEIGHTS, **calamari.HEIGHTS, **thyferra.HEIGHTS, **jabba.HEIGHTS, **searchlight.HEIGHTS, **rubble.HEIGHTS}
     head = 12 + 16 * len(pages) + sum(52 + 16 * len(b[2]) for b in built.values())
     table = struct.pack("<3I", MAGIC, len(pages), len(built))
     body = b""

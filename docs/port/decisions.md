@@ -1072,7 +1072,10 @@ A ruling marked "deferred" below was open when written; what is still open today
 - **Jabba's palace (owner, 2026-12-31):** approved from pictures over three rounds, then made warmer after a look at it in the game. Its brightness is set per side (`face_light` in `jabba.py`): 0 to 14% above the original from eight sides Balcony, stair, ribbed brims and teal bands come from the film and The Mandalorian; the windows stay dark. Its paint is baked with Blender
 - **Rubble (owner, 2027-01-01):** all four wrecks, approved from pictures. They are part of NEW BUILDINGS and fill the ground that the original leaves bare. Measured in the game from eight sides, in the views where the original covers enough of the screen to compare, they are within about 20% of its brightness; in level 5 they are up to twice as bright from some sides - cost if wrong: `BRIGHTNESS` in `rubble.py` and a new export
 - **Stretched rubble is cropped, not stretched (owner, 2027-01-01):** the approved models looked bad where a level stretches them, so those wrecks are cut from one large field of debris, as the owner suggested. A wreck within 26% of its usual shape keeps the approved model - cost if wrong: `NATURAL` in `gfx/rubble.c`
-- **Stretched copies keep the original (2026-12-26):** other levels reuse five Kile II names at other proportions (the bunker at up to 3.75 times the depth). The new model is used only where width, height and depth agree within 8% - why: scaling by height alone would not match the collision, and the owner has not seen stretched versions - cost if wrong: scale each axis on its own in `scale_of`
+- **Bunkers in every shape (owner, 2027-01-02):** each of the 13 shapes has its own model of the approved Kile II design with the door across the whole middle. A redesign after the film, with slotted panels beside a smaller door, was turned down: the original's art decides which parts there are - cost if wrong: `ibun` in `kile.py` and a new export
+- **Bunkers follow the level's light (2027-01-02):** the game leaves the original dark in level 13 and bright in the snow levels, so the new walls are scaled the same way, up to 1.2 times. Measured in nine levels from eight sides, the walls are 6% below to 18% above the original; in level 13, where both are nearly black, 40% above. The light strips keep their full brightness everywhere - cost if wrong: `approved` and `BRIGHTEST` in `gfx/bunker.c`
+- **Searchlight tower (owner, 2027-01-02):** approved from pictures. Mast and lamp follow the landing platform in Return of the Jedi, the beam keeps the original's shape and fades out - cost if wrong: `searchlight.py` and a new export
+- **Stretched copies keep the original (2026-12-26):** other levels reuse four Kile II names, besides the bunker, at other proportions. The new model is used only where width, height and depth agree within 8% - why: scaling by height alone would not match the collision, and the owner has not seen stretched versions - cost if wrong: scale each axis on its own in `scale_of`
 - **Gerrard V's shaded sides are painted in:** with the level's light alone they were 15 to 50% too bright and too red - cost if wrong: `BRIGHTNESS` in `gerrard.py` and a new export
 - **Game code changed:** `src/main/display_list_builder.c` only: `frameStartReset`, `beginFrameDLChunk` and `setupCameraMatrices`. Nothing is written while the setting is off
 
@@ -1152,6 +1155,9 @@ A ruling marked "deferred" below was open when written; what is still open today
   triangles - cost if wrong: `LEVELS`, `OWN` and `KEEP` in `detail.py`
 
 - **Engine glows stay the original's** - why: the game animates them with the throttle
+- **Blockade Runner, landspeeder and dewback (owner, 2027-01-01 and 2027-01-02):** the ship is called the Blockade Runner, the dewback is as tall as the original and has no nose strap,
+  and the lighter models go in the game (21 to 25% fewer triangles than the first ones). The ship keeps the film's off-white paint - why: its tan is the warm light of Taloraan,
+  not its pictures, so it is about 45% brighter than the original there. Its glows move to the eleven film engines - cost if wrong: `runner_lights` in `new_ships.c`
 
 ## Windows build (2026-12-25)
 
@@ -1325,3 +1331,17 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 - **A homing shot of a TIE or AT-PT lives 12 s and turns away from the ground** - why: these are the receiver's own defaults, and the other enemy shooters send the same - cost if wrong: such a shot is easier or harder to dodge than on the N64
 - **A spawn that finds no room makes nothing** - why: the N64 wrote outside its table. An object already in the pool is still evicted first, as on the N64 - cost if wrong: an effect is missing in a very full scene
 - **The watchdog counts processor time, not wall-clock time** - why: a thread that waits for a processor is not spinning. Windows still counts wall-clock time - cost if wrong: on an overloaded computer a real endless loop is stopped later than after 5 s
+
+## Faster full test run (2027-01-01)
+
+- **One frame in ten is drawn:** most `boot` and `menus` tests run with `RS64_DRAW_EVERY=10` (`docs/port/testing.md`) - why: about 85% of a picture test's CPU time went on software-drawn frames that nothing looked at. Across 20 levels at REMASTER and six other screens the last picture was the same byte for byte, except on levels 0, 1, 2, 8 and 9, the five whose new sky is made piece by piece and was less finished (levels 0, 1, 2 and 9 measured: at most 0.16 of 255 on average, no pixel past the compare tool's limit), and in the paused picture, which also changes with the clock speed - cost if wrong: a drawing fault that shows only in a skipped frame is left to the `EVERY_FRAME` tests, which include one full run of each level
+- **Tests with many runs are split** (`look_grading`, `look_sky`, `static_models`, `mission_draw_distance`, `bottom_page_state`, `model_viewer_every_model`): every run and check is kept - why: runs inside one test wait for each other, and the model viewer test asked for 4 slots at once, so it started last and alone
+- **`-j12` in place of `-j4`** on the 12-thread PC, and a clock of 16 for the long fixed-step tests - why: they mostly wait for the clock. `mission_fixed_repeat` took 74 s alone and 77 s beside seven others
+- **`test_labels` is a Python script** - why: the CMake one read the whole list again for each value and took 35 s; this takes 0.3 s
+
+## Names of the next and previous bottom page (2027-01-02)
+
+- **Owner (2027-01-02):** LB goes back a page, and what LB did in flight (the N64's L: view or fire mode) moves to X. Every bottom page names the page before and after it, names only: no live numbers or pictures
+- **PAGE BACK** is one more entry in the bindings (`bind_page_back`), so swap, capture, saving and RESET CONTROLS are the same code
+- **Older settings files:** a file without `bind_page_back` that has L on LB and leaves X free gets the new defaults, LB for PAGE BACK and X for L (`rs64_controls_loaded`) - why: every saved file lists L on LB, so without this LB would not go back for anyone who has played before - cost if wrong: a player who wants L on LB sets it again once. A file that uses X keeps its layout, and PAGE BACK gets the input left over
+- **The hints** follow the bindings, and turn up wherever the buttons work in flight: not in demos. With two pages both buttons open the same one, so only the next is named. They are dark gold, since they stand still on an OLED panel

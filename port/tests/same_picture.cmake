@@ -1,7 +1,7 @@
 include(${CMAKE_CURRENT_LIST_DIR}/rom.cmake)
 rs64_require_rom()
 set(first "")
-foreach(speed 8 4 8)
+foreach(speed 16 8 16)
     math(EXPR run "${run} + 1")
     set(save "${WORK}/same_picture_${run}")
     set(shot "${save}/shot.png")

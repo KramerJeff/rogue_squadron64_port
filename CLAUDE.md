@@ -105,13 +105,15 @@ python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/un
   or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`
   by default; a raw `add_test` needs its own label.
 - After a small fix (one game file, or one port module with its own unit tests), run
-  `ctest --test-dir build/native -L unit -j4` plus the boot or menu test nearest the change (`-R menus_bridge`).
+  `ctest --test-dir build/native -L unit -j12` plus the boot or menu test nearest the change (`-R menus_bridge`).
   An agent ending a task or a fix runs the unit tests, the boot, menu or golden tests nearest every part it changed,
   and `cmake --build build/android`, and lists them in its report. The orchestrating session runs the full
-  `ctest --test-dir build/native -j4` and `cmake --build build/android` once, before every commit (owner decision,
-  2026-12-19: one full run per commit, not two). A failure seen only under `-j4` is a bug, not a flaky test. To
+  `ctest --test-dir build/native -j12` and `cmake --build build/android` once, before every commit (owner decision,
+  2026-12-19: one full run per commit, not two). A failure seen only under `-j` is a bug, not a flaky test. To
   confirm a fix for an intermittent failure, repeat only the failing tests several rounds under load, then the one
   full run. Every port plan and agent brief cites this rule.
+- Keep `build/native` on the Linux disk: make it a link to a folder there (`docs/port/testing.md`). Game tests draw one
+  frame in ten (`RS64_DRAW_EVERY`); a test that depends on every drawn frame goes on the `EVERY_FRAME` list.
 - The difftests (`difftest_*`, `test_recomp_fr`) compare native game functions with the original code recompiled
   from the matching build's `build/tyler.elf` and `build/tyler.z64`, and skip without them. Build those two files in
   a decomp checkout and copy them to `build/`.

@@ -66,12 +66,12 @@ TEST(test_dpad_maps_to_n64_dpad) {
     pad_button(RS64_PAD_DPAD_RIGHT, R_JPAD, "dpad right");
 }
 
-TEST(test_lb_maps_to_l) {
-    pad_button(RS64_PAD_LB, L_TRIG, "LB");
+TEST(test_x_maps_to_l) {
+    pad_button(RS64_PAD_X, L_TRIG, "X");
 }
 
 TEST(test_unmapped_buttons_do_nothing) {
-    pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB, 0, "X, Y and RB");
+    pad_button(RS64_PAD_LB | RS64_PAD_Y | RS64_PAD_RB, 0, "LB, Y and RB");
 }
 
 static void step(u32 buttons, u32 keys, int expect_open, const char *what) {
@@ -284,9 +284,9 @@ TEST(start_moved_to_y) {
     rs64_controls_reset();
 }
 
-TEST(x_y_and_rb_give_the_game_nothing) {
+TEST(lb_y_and_rb_give_the_game_nothing) {
     rs64_controls_reset();
-    pad_button(RS64_PAD_X, 0, "X");
+    pad_button(RS64_PAD_LB, 0, "LB");
     pad_button(RS64_PAD_Y, 0, "Y");
     pad_button(RS64_PAD_RB, 0, "RB");
 }
@@ -354,11 +354,13 @@ TEST(page_button_switches_the_bottom_page) {
     check(tap_page(RS64_PAD_RB, 0), "RB switches the page once");
     check(tap_page(0, RS64_KEY_TAB), "Tab switches it back");
     check(!tap_page(0, RS64_KEY_TAB | RS64_KEY_ALT), "Alt+Tab leaves the page alone");
-    check(!tap_page(RS64_PAD_X | RS64_PAD_LB, 0), "other buttons do not");
-    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_LB);
+    check(tap_page(RS64_PAD_LB, 0), "LB switches it too");
+    pad_button(RS64_PAD_LB, 0, "LB presses no N64 button");
+    check(!tap_page(RS64_PAD_X | RS64_PAD_Y, 0), "other buttons do not");
+    rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_X);
     check(!tap_page(RS64_PAD_RB, 0), "rebound: RB no longer switches");
-    check(tap_page(RS64_PAD_LB, 0), "rebound: LB does");
-    pad_button(RS64_PAD_LB, 0, "LB bound to the page");
+    check(tap_page(RS64_PAD_X, 0), "rebound: X does");
+    pad_button(RS64_PAD_X, 0, "X bound to the page");
     pad_button(RS64_PAD_RB, L_TRIG, "RB after the swap");
     rs64_controls_bind(RS64_N64_PAGE, RS64_SRC_DPAD_UP);
     pad_button(RS64_PAD_DPAD_UP, 0, "a D-pad direction bound to the page");

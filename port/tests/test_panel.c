@@ -712,8 +712,9 @@ TEST(controls_rows) {
     start();
     open_controls();
     see();
-    check(view.count == 16, "sixteen rows");
-    check(shows("Z", "LT") && shows("C right", "R-RIGHT") && shows("Bottom page", "RB") && shows("Look toggle", "Y"),
+    check(view.count == 17, "seventeen rows");
+    check(shows("Z", "LT") && shows("C right", "R-RIGHT") && shows("Bottom page", "RB") &&
+              shows("Page back", "LB") && shows("L", "X") && shows("Look toggle", "Y"),
           "the buttons");
     check(shows("Stick dead zone", "24%") && shows("Stick response", "Linear") && shows("Invert Y", "Off") &&
               shows("Reset controls", ""),
@@ -739,7 +740,7 @@ TEST(page_button_captures_and_swaps) {
     go_ctl(RS64_N64_PAGE);
     tap(RS64_PAD_A, 0);
     tap(RS64_PAD_LB, 0);
-    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB && rs64_controls_binding(RS64_N64_L) == RS64_SRC_RB,
+    check(rs64_controls_binding(RS64_N64_PAGE) == RS64_SRC_LB && rs64_controls_binding(RS64_N64_PAGE_BACK) == RS64_SRC_RB,
           "the two swap");
     check(rs64_panel_page() == RS64_PANEL_CONTROLS, "the capture press does not step the page");
 }
@@ -750,8 +751,8 @@ TEST(capture_binds_fresh_press) {
     go_ctl(RS64_N64_Z);
     tap(RS64_PAD_A, 0);
     check(rs64_panel_capturing() == 1, "A starts a capture");
-    tap(RS64_PAD_X, 0);
-    check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_X, "Z is bound to X");
+    tap(RS64_PAD_DPAD_UP, 0);
+    check(rs64_controls_binding(RS64_N64_Z) == RS64_SRC_DPAD_UP, "Z is bound to D-UP");
     check(rs64_panel_capturing() == 0, "the capture ends");
     check(rs64_controls_bound_to(RS64_SRC_LT) == RS64_N64_COUNT, "LT is freed");
 }

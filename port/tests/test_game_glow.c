@@ -49,6 +49,17 @@ void *rs_malloc(u32 size, u16 tag) {
     return heap;
 }
 
+static int shipGlows;
+static int shipHides;
+
+int rs64_ship_glows(const char *object, int count) {
+    return count + shipGlows;
+}
+
+float *rs64_ship_glow(const char *object, int point, const float (*node)[3], float *made, float *out) {
+    return shipHides ? NULL : made;
+}
+
 static s16 drawGlowAt(struct GlowNode *glow, f32 x) {
     static u8 sceneNode[sizeof(struct UnkDatListOwner)] __attribute__((aligned(16)));
     struct UnkDatCamera camera;
@@ -105,16 +116,43 @@ TEST(a_glow_follows_a_moving_model) {
     s16 after;
 
     resetGlow(&glow);
+    model.object_entry = &entry;
     model.lodDistances = &lodTables[8];
     before = drawGlowAt(&glow, 5.0f);
     after = drawGlowAt(&glow, 50.0f);
     checkf(before != after, "the glow stayed at %d after the model moved", before);
 }
 
+TEST(a_new_ship_can_have_more_engine_lights) {
+    struct GlowNode glow;
+
+    resetGlow(&glow);
+    model.object_entry = &entry;
+    glow.glowType = 0xFF;
+    shipGlows = 10;
+    addMeshGlowsAtAttachPoint(&glow, &model, "glwa", 13, -1, 0);
+    shipGlows = 0;
+    checkf(glow.childCountOrEntry == 11, "%d lights, want 11", glow.childCountOrEntry);
+    checkf(glow.children[10].attachPoint == 10, "the last light is at point %d", glow.children[10].attachPoint);
+}
+
+TEST(a_light_the_ship_does_not_have_is_left_out) {
+    struct GlowNode glow;
+    s16 before;
+
+    resetGlow(&glow);
+    model.object_entry = &entry;
+    before = drawGlowAt(&glow, 5.0f);
+    shipHides = 1;
+    checkf(drawGlowAt(&glow, 50.0f) == before, "the light moved to %d", glow.relX);
+    shipHides = 0;
+}
+
 TEST(the_glow_of_a_still_model_is_worked_out_once) {
     struct GlowNode glow;
 
     resetGlow(&glow);
+    model.object_entry = &entry;
     model.flags = 0x20;
     drawGlowAt(&glow, 5.0f);
     check(glow.matrixSlot != 0, "a still model keeps its glow matrix");

@@ -13,7 +13,7 @@
 #include "rs64_test.h"
 
 #define MESHES 9
-#define SHIPS 23
+#define SHIPS 26
 #define WALKERS 3
 #define NODES 35
 #define FACE_WORDS 24
@@ -53,6 +53,9 @@ static const Ship ships[SHIPS] = {
     {"wmvwng", 5, "n.nn.", {-16.2f, -2.3f, -8.1f}, {16.2f, 3.6f, 11.5f}},
     {"wmspdr", 5, "n", {-8.4f, -3.1f, -7.2f}, {8.4f, 1.8f, 11.2f}},
     {"wmfalc", 7, "ngnnh", {-27.0f, -9.6f, -30.4f}, {28.0f, 8.6f, 46.8f}},
+    {"v_spd_hi", 1, "n", {-0.80f, -0.70f, -1.40f}, {0.80f, -0.08f, 1.0f}},
+    {"v_dew_hi", 1, "n", {-0.33f, -1.00f, -1.17f}, {0.33f, 0.0f, 1.05f}},
+    {"r_blk_hi", 1, "n", {-8.3f, -6.8f, -43.98f}, {8.3f, 5.5f, 4.80f}},
 };
 
 typedef struct {
@@ -302,6 +305,7 @@ TEST(each_part_is_one_draw_with_a_picture) {
             const Rs64ModelShape *s;
             u32 shines;
             u32 halo;
+            u32 glass;
 
             if (ships[i].parts[k] != 'n') {
                 continue;
@@ -310,7 +314,8 @@ TEST(each_part_is_one_draw_with_a_picture) {
             s = rs64_model_lock(words[0]);
             halo = strcmp(ships[i].name, "imp_shuttle") == 0 && k == 0;
             shines = halo || ((strcmp(ships[i].name, "falcon") == 0 || strcmp(ships[i].name, "wmfalc") == 0) && k == 0);
-            checkf(s != NULL && s->group_count == 1u + shines + halo && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
+            glass = strcmp(ships[i].name, "v_spd_hi") == 0;
+            checkf(s != NULL && s->group_count == 1u + shines + halo + glass && s->groups[0].level == 0 && s->groups[0].tinted && !s->groups[0].glows,
                    "%s part %d is not one tinted draw", ships[i].name, k);
             checkf(s != NULL && (!shines || (s->groups[1].level == 0 && s->groups[1].glows && !s->groups[1].tinted)),
                    "%s part %d has no light of its own", ships[i].name, k);
@@ -326,7 +331,7 @@ TEST(the_paint_has_the_brightness_measured_in_the_game) {
         float level;
     } paint[] = {{"xwing", 0.83f}, {"awing", 0.75f}, {"ywing", 0.95f}, {"vwing", 0.84f}, {"snowspeeder", 0.86f}, {"falcon", 0.73f},
                  {"t16", 0.88f}, {"koelsch", 0.90f}, {"tie_fighter", 0.92f}, {"tie_bomber", 0.77f}, {"tie_inter", 0.71f}, {"probe_droid", 0.72f}, {"imp_shuttle", 0.92f},
-                 {"i_gtu_hi", 0.80f}, {"i_gtu_hi_dst", 0.80f}, {"i_mtu_hi", 0.70f}, {"r_pgn_hi", 0.63f}};
+                 {"i_gtu_hi", 0.80f}, {"i_gtu_hi_dst", 0.80f}, {"i_mtu_hi", 0.70f}, {"r_pgn_hi", 0.63f}, {"v_spd_hi", 0.93f}, {"v_dew_hi", 0.85f}, {"r_blk_hi", 0.72f}};
     int detail;
     u32 i;
     int k;
@@ -536,6 +541,109 @@ TEST(the_shield_generator_takes_the_size_it_has_on_each_level) {
             checkf(strncmp(rs64_ships_name(words[0]), levels[i].model, strlen(levels[i].model)) == 0, "generator %u is %s", i, rs64_ships_name(words[0]));
         }
     }
+}
+
+TEST(the_landspeeder_takes_the_size_it_has_on_each_level) {
+    static const float wide[3] = {0.8008f, 0.9023f, 0.3594f};
+    static const float from_back[3] = {-1.3984f, -1.5742f, -0.6289f};
+    int detail;
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        for (detail = 1; detail <= 2; detail++) {
+            struct vertex side = {(s16)(wide[i] * 256.0f), 0, 0};
+            u32 words[RS64_BUILDING_WORDS] = {0};
+            float low[3];
+            float high[3];
+
+            turn(detail);
+            load("v_spd_hi", 1, 1, 1);
+            meshes[0][0].vertex_counts[0] = 1;
+            meshes[0][0].vertex_pointers[0] = &side;
+            CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+            box_of(words[0], low, high);
+            checkf(fabsf(low[2] / from_back[i] - 1.0f) < 0.02f, "landspeeder %d starts at %f", i, low[2]);
+        }
+    }
+}
+
+TEST(the_landspeeders_windscreen_is_see_through_from_both_sides) {
+    int detail;
+
+    for (detail = 1; detail <= 2; detail++) {
+        u32 words[RS64_BUILDING_WORDS] = {0};
+        const Rs64ModelShape *s;
+        float out = 0.0f;
+        u32 i;
+
+        turn(detail);
+        load("v_spd_hi", 1, 1, 1);
+        CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+        s = rs64_model_lock(words[0]);
+        CHECK(s != NULL && s->group_count == 2 && s->groups[1].soft && s->groups[1].index_count > 60);
+        for (i = 0; i < s->groups[1].index_count; i += 3) {
+            const Rs64ModelVertex *a = &s->vertices[s->indices[s->groups[1].first_index + i]];
+            const Rs64ModelVertex *b = &s->vertices[s->indices[s->groups[1].first_index + i + 1]];
+            const Rs64ModelVertex *c = &s->vertices[s->indices[s->groups[1].first_index + i + 2]];
+
+            CHECK(a->a > 20 && a->a < 90);
+            out += (b->x - a->x) * (c->z - a->z) - (b->z - a->z) * (c->x - a->x);
+        }
+        checkf(fabsf(out) < 1.0f, "the windscreen faces one way by %f", out);
+        rs64_model_unlock();
+    }
+}
+
+static float *glow_of(const char *name, int point, float *out) {
+    static const float node[4][3] = {{0.0f, 0.0f, 2.0f}, {0.0f, 2.0f, 0.0f}, {-2.0f, 0.0f, 0.0f}, {10.0f, 20.0f, 30.0f}};
+    static float made[12] = {1.0f, 2.0f, 3.0f, 0.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f};
+    float *found = rs64_ship_glow(name, point, node, made, out);
+
+    CHECK(found == NULL || memcmp(found + 3, made + 3, 9 * sizeof(float)) == 0);
+    return found == made ? NULL : found == NULL ? out + 12 : found;
+}
+
+TEST(each_engine_of_the_blockade_runner_has_its_own_light) {
+    u32 words[RS64_BUILDING_WORDS] = {0};
+    const Rs64ModelShape *s;
+    float out[12];
+    int i;
+    int j;
+
+    CHECK(rs64_ship_glows("r_blk_hi", 10) == 11 && rs64_ship_glows("imp_shuttle", 10) == 10 && rs64_ship_glows("r_blk_hi", 0) == 0);
+    turn(0);
+    CHECK(glow_of("r_blk_hi", 9, out) == NULL);
+    CHECK(glow_of("r_blk_hi", 10, out) == out + 12);
+    turn(1);
+    CHECK(glow_of("imp_shuttle", 3, out) == NULL);
+    load("r_blk_hi", 1, 1, 1);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    s = rs64_model_lock(words[0]);
+    for (i = 0; i < 11; i++) {
+        float *at = glow_of("r_blk_hi", i, out);
+        float place[3] = {(at[2] - 30.0f) / -2.0f * 1.0f, (at[1] - 20.0f) / 2.0f, (at[0] - 10.0f) / 2.0f};
+        float low[2] = {1e9f, 1e9f};
+        float high[2] = {-1e9f, -1e9f};
+        u32 v;
+
+        for (v = 0; v < s->vertex_count; v++) {
+            const float *spot = &s->vertices[v].x;
+
+            if (spot[2] / 256.0f < -43.5f && hypotf(spot[0] / 256.0f - place[0], spot[1] / 256.0f - place[1]) < 1.7f) {
+                for (j = 0; j < 2; j++) {
+                    low[j] = fminf(low[j], spot[j] / 256.0f);
+                    high[j] = fmaxf(high[j], spot[j] / 256.0f);
+                }
+            }
+        }
+        for (j = 0; j < 2; j++) {
+            checkf(fabsf((low[j] + high[j]) / 2.0f - place[j]) < 0.1f && high[j] - low[j] > 2.0f, "light %d is at %f, the engine from %f to %f",
+                   i, place[j], low[j], high[j]);
+        }
+        checkf(place[2] < -43.99f && place[2] > -44.5f, "light %d is %f along the ship", i, place[2]);
+    }
+    rs64_model_unlock();
+    turn(0);
 }
 
 TEST(turret_parts_turn_round_the_pivots_of_the_originals) {

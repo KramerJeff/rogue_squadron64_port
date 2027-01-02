@@ -12,6 +12,10 @@
 #define PICTURE_SCALE (1.0f / 16384.0f)
 #define GENERATOR_WIDE 0.72f
 #define GENERATOR_LONG 2.684f
+#define SPEEDER_WIDE 0.8008f
+#define RUNNER_LIGHTS 11
+
+enum { FITS_GENERATOR = 1, FITS_SPEEDER };
 
 typedef struct {
     const char *object;
@@ -101,7 +105,16 @@ static const ShipPart parts[] = {
     {"i_mtu_hi", 6, 0, 0, "missile.arms"},
     {"i_mtu_hi", 6, 1, 0, "missile.head"},
     {"i_mtu_hi", 6, 2, 0, "missile.base"},
-    {"r_pgn_hi", 1, 0, 0, "generator", 0, 1},
+    {"r_pgn_hi", 1, 0, 0, "generator", 0, FITS_GENERATOR},
+    {"v_spd_hi", 1, 0, 0, "landspeeder", 0, FITS_SPEEDER},
+    {"v_dew_hi", 1, 0, 0, "dewback"},
+    {"r_blk_hi", 1, 0, 0, "runner"},
+};
+
+static const float runner_lights[RUNNER_LIGHTS][3] = {
+    {-6.004f, -3.579f, -44.2087f}, {-2.001f, -3.579f, -44.2087f}, {2.001f, -3.579f, -44.2087f}, {6.004f, -3.579f, -44.2087f},
+    {-4.003f, 0.0f, -44.2087f},    {0.0f, 0.0f, -44.2087f},       {4.003f, 0.0f, -44.2087f},
+    {-6.004f, 3.579f, -44.2087f},  {-2.001f, 3.579f, -44.2087f},  {2.001f, 3.579f, -44.2087f},  {6.004f, 3.579f, -44.2087f},
 };
 
 static const ShipPart walkers[] = {
@@ -288,11 +301,39 @@ static void fit(Loaded *l) {
         wide = fmaxf(wide, fabsf(v[i].x / 256.0f));
         deep = fmaxf(deep, fabsf(v[i].z / 256.0f));
     }
-    if (wide > 0.0f) {
+    if (wide > 0.0f && l->part->fits == FITS_SPEEDER) {
+        l->scale = wide / SPEEDER_WIDE;
+    } else if (wide > 0.0f) {
         l->scale = wide / GENERATOR_WIDE;
         share = deep / l->scale / GENERATOR_LONG;
         l->model = share < 0.7f ? "generator.half" : share < 0.95f ? "generator.mid" : l->model;
     }
+}
+
+static int is_runner(const char *object) {
+    return strncmp(object, "r_blk_hi", RS64_BOOK_NAME) == 0;
+}
+
+int rs64_ship_glows(const char *object, int count) {
+    return count > 0 && is_runner(object) ? RUNNER_LIGHTS : count;
+}
+
+float *rs64_ship_glow(const char *object, int point, const float (*node)[3], float *made, float *out) {
+    const float *at;
+    int i;
+
+    if (!is_runner(object)) {
+        return made;
+    }
+    if (!rs64_ships_on()) {
+        return point < RUNNER_LIGHTS - 1 ? made : NULL;
+    }
+    at = runner_lights[point];
+    memcpy(out, made, 12 * sizeof(float));
+    for (i = 0; i < 3; i++) {
+        out[i] = node[i][0] * at[0] + node[i][1] * at[1] + node[i][2] * at[2] + node[3][i];
+    }
+    return out;
 }
 
 static u32 model_of(const char *part, float scale) {

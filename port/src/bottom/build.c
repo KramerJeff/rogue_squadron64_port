@@ -15,6 +15,7 @@
 #include "logo.h"
 #include "medal_page.h"
 #include "page.h"
+#include "page_hints.h"
 #include "performance_page.h"
 #include "placement.h"
 
@@ -503,6 +504,12 @@ static void performance_page(Rs64Quads *b) {
     rs64_performance_page_draw(b, &now);
 }
 
+static void page_hints(Rs64Quads *b, const Rs64BottomState *s, int page) {
+    if (s->can_turn) {
+        rs64_page_hints_draw(b, page, s->has_medals);
+    }
+}
+
 static void pages(Rs64Quads *b, const Rs64BottomState *s) {
     static const Rs64Setting settings[RS64_PAGES] = {
         [RS64_PAGE_PERFORMANCE] = RS64_SET_PERFORMANCE_PAGE,
@@ -512,6 +519,7 @@ static void pages(Rs64Quads *b, const Rs64BottomState *s) {
 
     if (s->page != RS64_PAGE_FLIGHT && (rs64_settings_get(settings[s->page]) != 0 || s->page_drops != rs64_bottom_page_drops())) {
         flight_page(b, s);
+        page_hints(b, s, RS64_PAGE_FLIGHT);
         return;
     }
     if (s->page_dark >= 1.0f) {
@@ -525,6 +533,7 @@ static void pages(Rs64Quads *b, const Rs64BottomState *s) {
     } else {
         flight_page(b, s);
     }
+    page_hints(b, s, s->page);
 }
 
 void rs64_bottom_build(const Rs64BottomState *s, Rs64GfxFrame *f) {

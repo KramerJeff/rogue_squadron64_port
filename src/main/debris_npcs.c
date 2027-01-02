@@ -922,7 +922,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
     s32 count;
     f32 scale;
 
-    count = findAttachPointByName(mesh, attachName, &idx);
+    count = rs64_ship_glows(((struct MeshInstance *)mesh)->object_entry->object_name, findAttachPointByName(mesh, attachName, &idx));
     if (count > 0) {
         if ((count >= 2 || (glowType & 0x80)) && pointIdx < 0) {
             if (node->glowType == 0xFF) {
@@ -1114,6 +1114,11 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     } else {
         mtx = localMtx[0];
         computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->attachPoint, &idx, mtx, 0, 0);
+    }
+    mtx = rs64_ship_glow(((struct MeshInstance *)owner)->object_entry->object_name, node->attachPoint,
+                         ((struct MeshInstance *)owner)->meshdef0[0].mtx, mtx, localMtx[0]);
+    if (mtx == NULL) {
+        return;
     }
     fromCamera[0] = mtx[0] - camera->pos[0];
     fromCamera[1] = mtx[1] - camera->pos[1];

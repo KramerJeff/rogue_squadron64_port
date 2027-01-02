@@ -53,11 +53,14 @@ MODELS = {
     **{f"turret.{part}": ("gunturret", (part,)) for part in ("base", "head", "mount", "barrels", "wreck")},
     "missile.base": ("misturret", ("base",)), "missile.head": ("misturret", ("head",)), "missile.arms": ("misturret", ("launchers",)),
     **{name: ("generator", ("generator",)) for name in ("generator", "generator.mid", "generator.half")},
+    "landspeeder": ("landspeeder", ("landspeeder",)), "dewback": ("dewback", ("dewback", "rider", "tack")), "runner": ("blockade_runner", ("blockade_runner",)),
     "tie_fighter": ("tiefighter", ("tie_fighter",)), "tie_bomber": ("tiebomber", ("tie_bomber",)), "tie_inter": ("tieinter", ("tie_inter",)),
 }
 BRIGHTNESS = {"xwing": 0.83, "awing": 0.75, "ywing": 0.95, "snowspeeder": 0.86, "falcon": 0.73, "tiefighter": 0.92, "tiebomber": 0.77,
-              "tieinter": 0.71, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58, "shuttle": 0.92, "atpt": 0.82, "gunturret": 0.80, "misturret": 0.70, "generator": 0.63}
+              "tieinter": 0.71, "koelsch": 0.95, "t16": 0.88, "vwing": 0.84, "probedroid": 0.72, "atat": 0.72, "atst": 0.58, "shuttle": 0.92, "atpt": 0.82, "gunturret": 0.80, "misturret": 0.70, "generator": 0.63,
+              "landspeeder": 0.93, "dewback": 0.85, "blockade_runner": 0.72}
 SHINES = {"falcon": {"glow": (1.0, 1.0, 1.0), "vane": (0.86, 0.93, 1.0)}, "shuttle": {"glow": (1.0, 1.0, 1.0)}}
+PANES = {"landspeeder"}
 LOWER = {"low": "l"}
 LAID = {"falcon": {"top": 1, "under": -1}}
 BAND, BAND_END = 28.3, 18.7
@@ -375,6 +378,19 @@ def swept(paths, along, round_, caps, count, scale):
     return in_game(places), np.concatenate(colours), faces.reshape(-1)
 
 
+def panes(parts, arrays):
+    places, colours = [], []
+    for name, part in parts.items():
+        for number, start, count in part["groups"]:
+            material = part["materials"][number]
+            if material["clear"] < 1:
+                places.append(in_game(arrays[name]["place"][start * 3:(start + count) * 3]))
+                colours.append(np.tile((*to_srgb(material["colour"]), material["clear"]), (count * 3, 1)))
+    places = np.concatenate(places)
+    faces = np.arange(len(places)).reshape(-1, 3)
+    return places, np.concatenate(colours), np.stack([faces, faces[:, [0, 2, 1]]], 1).reshape(-1)
+
+
 def glows(atlas, made):
     x, y, width, height, _ = atlas["white"]
     places, colours, indices = made
@@ -392,7 +408,9 @@ def joined(model, light):
     return np.concatenate([vertices, more]), np.concatenate([indices, order + len(vertices)]).astype("<u2"), steps, plain, hard
 
 
-def lit(name, models, atlas, low):
+def lit(name, models, atlas, low, parts, arrays):
+    if name in PANES:
+        models[name] = joined(models[name], glows(atlas, panes(parts, arrays)))
     if name == "falcon":
         models["falcon.glow"] = glows(atlas, halo(low))
     if name == "shuttle":
@@ -466,9 +484,10 @@ def ship(name):
         page[y:y + height, x:x + width] = shrunk(pictures[path], area, width, height)
     atlas = {path: (*spots[path], areas.get(path)) for path in spots}
     grounded(page, name, parts, arrays, atlas)
-    models = lit(name, shaped(name, parts, arrays, atlas), atlas, False)
+    models = lit(name, shaped(name, parts, arrays, atlas), atlas, False, parts, arrays)
     for wanted, mark in LOWER.items():
-        models.update({model + mark: made for model, made in lit(name, shaped(name, *lowered(name, wanted, atlas), atlas), atlas, True).items()})
+        few = lowered(name, wanted, atlas)
+        models.update({model + mark: made for model, made in lit(name, shaped(name, *few, atlas), atlas, True, *few).items()})
     return page, scale, models
 
 

@@ -94,8 +94,8 @@ With the app installed (Task 5's `port/android/app/build.ps1 -Install`) and a RO
 2. On the title and in the menus: the d-pad and the left stick move the cursor, A picks, B goes back, Start starts.
    B does not close the app.
 3. In level 0 (fly it by hand, the milestone 3 owner check): the left stick flies with up as up (not inverted); A, B,
-   the left trigger (Z), the right trigger (R), LB (L) and the right stick (the four C buttons) do what those N64
-   buttons do. RB switches the bottom screen's page and Select opens the settings panel; X and Y do nothing yet.
+   the left trigger (Z), the right trigger (R), X (L) and the right stick (the four C buttons) do what those N64
+   buttons do. RB and LB turn the bottom screen's page, Select opens the settings panel and Y swaps the look.
 4. Take a hit in level 0: the Thor vibrates while the game rumbles, and stops when it stops.
 5. Close the lid while it is vibrating, then open and unlock (needs Task 6): it does not vibrate while closed.
 6. Connect a Bluetooth pad, start the app, and play a moment with the built-in controls: they still control the
@@ -457,14 +457,14 @@ It draws four times the pixels. At 1920x1080 it takes about 66 MB more memory, o
 Controls is the fourth page of the settings drawer (Select). RB moves one page right and LB one page left. The controls are the same in every profile.
 
 1. Press Select to open the drawer, then RB until Controls is underlined.
-2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (switches the bottom screen between the flight HUD and the medal page), LOOK TOGGLE (swaps between the N64 look and the remaster look), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
+2. Up and down move through the rows: the ten N64 buttons (A, B, Z, L, R, START, C-UP, C-DOWN, C-LEFT, C-RIGHT), then BOTTOM PAGE (turns the bottom screen to its next page), PAGE BACK (to the one before), LOOK TOGGLE (swaps between the N64 look and the remaster look), STICK DEAD ZONE, STICK RESPONSE, INVERT Y and RESET CONTROLS. Each button row shows the Thor input it uses, and the game's action name once a mission has started (for example FIRE).
 3. To rebind a button, move to its row and press A. The row shows `Press...`. Press the Thor button, trigger or stick direction you want. Select cancels, and so does waiting 5 s.
 4. If that input already drives another row, the two swap, so every row always has an input.
 5. Left and right change STICK DEAD ZONE (5%, 10%, 15%, 24%, 35%), STICK RESPONSE (LINEAR or SMOOTH) and INVERT Y (OFF or ON). A also steps these rows.
-6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, LB to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, Y to LOOK TOGGLE, 24%, LINEAR, OFF.
+6. RESET CONTROLS (A) puts back the defaults: A to A, B to B, X to L, LT to Z, RT to R, START to START, the right stick to the C buttons, RB to BOTTOM PAGE, LB to PAGE BACK, Y to LOOK TOGGLE, 24%, LINEAR, OFF.
 7. Close the panel with Select or B. The changes are saved then, in the same settings file as the graphics options.
 
-Select and the desktop's F3 and Tab (Tab switches the bottom page) cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
+Select and the desktop's F3 and Tab (Tab turns to the next bottom page) cannot be bound. The D-pad keeps working as the N64 D-pad unless you bind a D-pad direction to a button. INVERT Y applies to the Thor's left stick only, not the keyboard.
 
 ## Menu art
 
@@ -511,6 +511,12 @@ The GRAPHICS page's last row, MEDAL PAGE (ON or OFF; `medal_page=on|off` in `set
 2. Press Start, then RB: the page changes in the pause menu.
 3. Go to the medal page and wait for a cutscene or the end of the level: the page fades to the logo.
 4. On the medal page open the settings panel (Select) and set MEDAL PAGE to OFF: the flight HUD is back at once. Set it to ON before you close the panel: the flight HUD stays, and RB switches pages again after you close it.
+
+### Owner check (page names)
+
+1. Fly level 0: the strip below the radar reads MEDALS with LB on the left and PERFORMANCE with RB on the right.
+2. Press LB: the medal page shows. Press RB: the flight HUD is back.
+3. Press X in flight: it does what LB did before (view or fire mode, by the controls chosen in the game).
 
 ## Look
 
@@ -578,14 +584,15 @@ TERRAIN (N64 or DETAIL) adds fine bumps, relief light, rounder hills and each le
 3. Look for ground that shimmers or crawls far away, and for grain on the sea on levels 3 and 15.
 4. Note AVG in FRAME TIMES at N64 and at DETAIL in the same place, first of all on levels 8, 9 and 17, the slowest.
 
-NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15), the four of Thyferra (level 14), Jabba's palace (level 0) and the rubble of destroyed buildings (18 levels) with new models; REMASTER uses ON.
+NEW BUILDINGS (OFF or ON) replaces the ten kinds of Mos Eisley building (levels 0, 16 and 20), the eight of Corellia (level 3), sixteen models of Taloraan (level 10), the eight buildings of Gerrard V (level 4), the twelve of Kile II (level 7), the five of Calamari (level 15), the four of Thyferra (level 14), Jabba's palace (level 0), the Imperial bunker (11 levels), the searchlight tower (6 levels) and the rubble of destroyed buildings (18 levels) with new models; REMASTER uses ON.
 
 ### Owner check (new buildings)
 
 1. Fly over Mos Eisley and round Jabba's palace in level 0, then Corellia in level 3, Taloraan in level 10, Gerrard V in level 4, Kile II in level 7, Thyferra in level 14 and Calamari in level 15, open LOOK and set NEW BUILDINGS to OFF and ON. The town changes behind the panel at once.
 2. Fly at a building from far away: its shape never changes.
 3. Shoot buildings on levels 3, 7, 9, 14 and 15: the damage is still the original's, and the new rubble is left. Note AVG with much of it in view. In level 10 let a turret aim at you: its dome and gun turn.
-4. Note AVG in FRAME TIMES over the town at OFF and at ON.
+4. Fly round the wide bunkers of levels 9, 11 and 18 and the searchlights of level 9: each bunker has one door across its whole middle, and the beams fade out.
+5. Note AVG in FRAME TIMES over the town at OFF and at ON.
 
 FILM TRENCH (OFF or ON) builds the Trench Run (level 17) from panels with the film's light; REMASTER uses ON. No other level changes.
 
