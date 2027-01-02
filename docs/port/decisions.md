@@ -1309,3 +1309,7 @@ In the game since 2027-01-01, in the light version the owner approved ([`archite
 - **About 500 triangles each (owner, 2027-01-01):** the owner asked for lighter people that look decent from a close ship and good from afar. The first version, about 2,600 to 3,100 each,
   is in commit `f551ce95`. `closed` in `sculpt.py` first fills seams and narrow gaps and drops hidden insides; cutting the detailed shape directly tore the bodies apart. The folds and
   faces are in the paint
+
+## Fault of the original game fixed (2027-01-01)
+
+- **A shot that passes through two targets hits the part of the nearer one** - why: the N64 sent the nearer target the farther one's part and time - cost if wrong: a shot at a power generator or a World Devastator counts differently from the N64
