@@ -9,7 +9,7 @@ import game
 import server
 from test_in_game import Picture
 
-PARTS = {"snowspeeder": "speeder.", "koelsch": "naboo.", "gunturret": "turret.", "misturret": "missile."}
+PARTS = {"snowspeeder": "speeder.", "koelsch": "naboo.", "gunturret": "turret.", "misturret": "missile.", "blockade_runner": "runner"}
 PART, PARTS_RUN = (int(n) for n in (sys.argv[1:3] or (1, 1)))
 PEOPLE = {"gt_strun": "trooper", "gt_civrun": "civil.", "gt_rprun": "pilot."}
 

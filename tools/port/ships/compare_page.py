@@ -51,9 +51,9 @@ def picture(path, kind, original):
     return "data:image/jpeg;base64," + text_of(out.getvalue())
 
 
-def pack(ship, folder):
+def pack(ship, folder, versions=("today", "new")):
     sides = {}
-    for side in ("today", "new"):
+    for side in versions:
         info = json.loads((folder / f"{ship}_{side}_model.json").read_text())
         pictures, places = [], {}
         for material in info["materials"]:
@@ -67,13 +67,14 @@ def pack(ship, folder):
     (folder / f"{ship}.json").write_text(json.dumps(dict(ship=ship, **sides)))
 
 
-def write_page(folder, out, title="Ship comparison", versions=(("today", "Original", True), ("new", "New", False))):
-    missing = [ship for ship in SHIPS if not (folder / f"{ship}.json").exists()]
+def write_page(folder, out, title="Ship comparison", versions=(("today", "Original", True), ("new", "New", False)), ships=None, brightness=None, photos=None):
+    ships, brightness = ships or SHIPS, brightness or BRIGHTNESS
+    missing = [ship for ship in ships if not (folder / f"{ship}.json").exists()]
     if missing:
         raise SystemExit(f"not exported yet: {', '.join(missing)}")
-    blocks = "\n".join(f'<script type="application/json" id="ship_{ship}">{(folder / f"{ship}.json").read_text()}</script>' for ship in SHIPS)
+    blocks = "\n".join(f'<script type="application/json" id="ship_{ship}">{(folder / f"{ship}.json").read_text()}</script>' for ship in ships)
     page = (Path(__file__).with_name("compare_page.html")).read_text(encoding="utf-8")
-    out.write_text(page.replace("/*NAMES*/", json.dumps(SHIPS)).replace("/*BRIGHTNESS*/", json.dumps(BRIGHTNESS)).replace("/*TITLE*/", title).replace("/*SIDES*/", json.dumps(versions)).replace("<!--SHIPS-->", blocks), encoding="utf-8", newline="\n")
+    out.write_text(page.replace("/*NAMES*/", json.dumps(ships)).replace("/*BRIGHTNESS*/", json.dumps(brightness)).replace("/*PHOTOS*/", json.dumps(photos or {})).replace("/*TITLE*/", title).replace("/*SIDES*/", json.dumps(versions)).replace("<!--SHIPS-->", blocks), encoding="utf-8", newline="\n")
     return out
 
 

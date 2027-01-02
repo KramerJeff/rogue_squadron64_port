@@ -14,6 +14,7 @@ import compare_export
 import compare_page
 import game_pack
 import lean
+import level_page
 import studio
 
 RAYS = 24
@@ -94,7 +95,7 @@ def posed(rows, pose):
     return out
 
 
-def gathered_parts(things, walks, cover=None):
+def gathered_parts(things, walks, cover=None, shaded=False):
     parts, arrays, cover = {}, {}, (cover or things).values()
     for name, thing in things.items():
         pose = thing.matrix_world.copy()
@@ -106,7 +107,9 @@ def gathered_parts(things, walks, cover=None):
         if walks:
             parts[name]["pose"] = [list(row) for row in pose[:3]]
         arrays[name] = rows
-        if walks:
+        if shaded:
+            arrays[name + "_open"] = np.ones(len(rows), np.float32)
+        elif walks:
             here = posed(rows, pose)
             arrays[name + "_open"] = shades(here, cover)
         else:
@@ -128,26 +131,28 @@ def sized(model, arrays):
     return arrays
 
 
-def save(name, model, things, cover=None):
+def save(name, model, things, cover=None, shaded=False):
     game_pack.PARTS.mkdir(parents=True, exist_ok=True)
-    parts, arrays = gathered_parts(things, hasattr(model, "NODES"), cover)
+    parts, arrays = gathered_parts(things, hasattr(model, "NODES"), cover, shaded)
     np.savez(game_pack.PARTS / f"{name}.npz", **sized(model, arrays))
     (game_pack.PARTS / f"{name}.json").write_text(json.dumps(parts))
     print("saved", name, {part: len(arrays[part]) // 3 for part in parts}, flush=True)
 
 
 def built(ship):
+    if ship in level_page.MODELS:
+        return level_page.made(ship), None
     model, folder = importlib.import_module(ship), compare_page.ROOT / "build/ships/paint" / ship
     return lean.built(model, folder) if ship in lean.SHIPS else (model.assemble(folder), None)
 
 
 def main():
-    for ship in sys.argv[sys.argv.index("--") + 1:] or compare_page.SHIPS:
+    for ship in sys.argv[sys.argv.index("--") + 1:] or (*compare_page.SHIPS, *level_page.MODELS):
         model = importlib.import_module(ship)
         studio.clear()
         things, cover = built(ship)
         level(model, things)
-        save(ship, model, things, cover)
+        save(ship, model, things, cover, ship in level_page.MODELS)
 
 
 if __name__ == "__main__":

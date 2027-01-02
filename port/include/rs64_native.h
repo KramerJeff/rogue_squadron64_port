@@ -180,6 +180,8 @@ void rs64_dome_show(const void *mesh, float clock, float up);
 void rs64_dome_hit(const short *way, float age, int green);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
 int rs64_new_models_lit(void);
+int rs64_ship_glows(const char *object, int count);
+float *rs64_ship_glow(const char *object, int point, const float (*node)[3], float *made, float *out);
 void rs64_people_object(const void *node);
 void rs64_people_drawn(int first, int last, int first_sorted, int last_sorted);
 int rs64_people_words(int sorted, int index, int hide, unsigned int *out);

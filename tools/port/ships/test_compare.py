@@ -26,6 +26,18 @@ class PackVertices(unittest.TestCase):
         self.assertEqual(groups, [(0, 0, 1), (1, 1, 1), (2, 2, 2)])
 
 
+class PackVersions(unittest.TestCase):
+    def test_packs_the_versions_asked_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            for side in ("today", "full", "new"):
+                (folder / f"sled_{side}_model.json").write_text(json.dumps({"materials": [], "side": side}))
+                (folder / f"sled_{side}_model.bin").write_bytes(b"x")
+            compare_page.pack("sled", folder, ("today", "full", "new"))
+            made = json.loads((folder / "sled.json").read_text())
+        self.assertEqual([made[side]["side"] for side in ("today", "full", "new")], ["today", "full", "new"])
+
+
 class WritePage(unittest.TestCase):
     def test_puts_every_ship_in_one_file_with_no_outside_links(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -39,6 +51,16 @@ class WritePage(unittest.TestCase):
         self.assertNotIn("http", out)
         self.assertNotIn("/*BRIGHTNESS*/", out)
         self.assertIn(json.dumps(compare_page.BRIGHTNESS), out)
+
+    def test_shows_linked_photos_for_chosen_models(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            (folder / "sled.json").write_text("{}")
+            photos = {"sled": [("https://a.test/b.jpg", "Film still", "https://a.test/", "a.test")]}
+            out = compare_page.write_page(folder, folder / "page.html", ships={"sled": "Sled"}, brightness={"sled": 85}, photos=photos).read_text(encoding="utf-8")
+        self.assertIn(json.dumps(photos), out)
+        self.assertNotIn("ship_xwing", out)
+        self.assertNotIn("/*PHOTOS*/", out)
 
     def test_every_ship_starts_with_its_own_brightness(self):
         self.assertEqual(list(compare_page.BRIGHTNESS), list(compare_page.SHIPS))

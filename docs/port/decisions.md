@@ -1148,6 +1148,9 @@ A ruling marked "deferred" below was open when written; what is still open today
   triangles - cost if wrong: `LEVELS`, `OWN` and `KEEP` in `detail.py`
 
 - **Engine glows stay the original's** - why: the game animates them with the throttle
+- **Blockade Runner, landspeeder and dewback (owner, 2027-01-01 and 2027-01-02):** the ship is called the Blockade Runner, the dewback is as tall as the original and has no nose strap,
+  and the lighter models go in the game (21 to 25% fewer triangles than the first ones). The ship keeps the film's off-white paint - why: its tan is the warm light of Taloraan,
+  not its pictures, so it is about 45% brighter than the original there. Its glows move to the eleven film engines - cost if wrong: `runner_lights` in `new_ships.c`
 
 ## Windows build (2026-12-25)
 

@@ -51,8 +51,28 @@ def load(assets, ship, phase=0.0):
     skin = (folder / f"{ship}_HMT").read_bytes()
     table = hob_reader.read_materials(hob_reader.unlocked(skin) if ship == "koelsch" else skin)
     _, parts, points = hob_reader.read_objects((folder / f"{ship}_HOB").read_bytes())[0]
-    made, materials = [], {}
     whole = standing(folder, ship, parts, phase) if ship in WALKS else None
+    return built(parts, table, by_number, whole), points
+
+
+def load_level(assets, level, name):
+    folder = Path(assets) / f"blob/files/data/level/lv_{level}"
+    pictures = Path(assets) / f"png/data/level/lv_{level}/opkg_HMT"
+    by_number = {int(p.name[:2]): p for p in pictures.glob("*.png")}
+    table = hob_reader.read_materials((folder / "opkg_HMT").read_bytes())
+    for found, parts, _ in hob_reader.read_objects((folder / "opkg_HOB").read_bytes()):
+        if found == name:
+            return built(parts, table, by_number)
+    raise SystemExit(f"level {level} has no {name}")
+
+
+def solid_throughout(parts):
+    return not any(colour[3] for part in parts for face in part.faces for colour in face.colours or ())
+
+
+def built(parts, table, by_number, whole=None):
+    solid = solid_throughout(parts)
+    made, materials = [], {}
     for part in parts:
         if not part.corners:
             continue
@@ -72,13 +92,13 @@ def load(assets, ship, phase=0.0):
                 if face.uv:
                     uv.data[loop].uv = (face.uv[i][0], 1 - face.uv[i][1])
                 colour = face.colours[i % len(face.colours)] if face.colours else (255, 255, 255, 255)
-                shade.data[loop].color = [v / 255 for v in colour]
+                shade.data[loop].color = [v / 255 for v in colour[:3]] + [1 if solid else colour[3] / 255]
         thing = bpy.data.objects.new(mesh.name, mesh)
         bpy.context.collection.objects.link(thing)
         if whole:
             thing.matrix_world = whole[part.node]
         made.append(thing)
-    return made, points
+    return made
 
 
 def main():

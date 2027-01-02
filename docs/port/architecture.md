@@ -481,12 +481,12 @@ the four Thyferra buildings (level 14), Jabba's palace (level 0) and the rubble 
 
 ### New ships
 
-NEW SHIPS on the LOOK page (`look_ships`) draws the nineteen models of `tools/port/ships` in place of the originals: the nine
+NEW SHIPS on the LOOK page (`look_ships`) draws the twenty-two models of `tools/port/ships` in place of the originals: the nine
 craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST,
-the AT-PT, the Imperial shuttle, the Imperial probe droid, the Imperial gun turret and missile turret, and the Rebel shield
-generator.
+the AT-PT, the Imperial shuttle, the Imperial probe droid, the Imperial gun turret and missile turret, the Rebel shield
+generator, the landspeeder, the dewback with its rider and the Blockade Runner.
 
-- **The models** are in `port/data/new_ships.bin` (73 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (81 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
   draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
@@ -524,6 +524,11 @@ generator.
   their own files. It leaves out small bevels, uses fewer steps on round pieces (`kit.LEAN`, `kit.fine`) and drops every face that no one can see. The turrets
   are checked together at every gun angle with the ground under them; each part of the shuttle and the AT-PT is checked alone and from all sides, because wings and
   legs move. The generator stands on the ground (`GROUND`). The shade is worked out before the hidden faces go. `game_export.py` and `detail.py` use the lean shapes for the ships in `lean.SHIPS`.
+- **Landspeeder, dewback and Blockade Runner:** `level_page.py` turns and scales each to the box of its original (`BOXES`). Their contact shade is in the
+  paint (`skin.py`), so `game_export.py` adds none. `slim.py` drops every face nothing outside can see and merges flat areas. The landspeeder has a size of its own
+  in the files of levels 0, 16 and 20 (20 places none at the start); `fit` in `new_ships.c` scales it. Its windscreen (`PANES` in `game_pack.py`) is a second, see-through draw with both sides.
+- **The Blockade Runner's engine lights** are the game's own glows (`glwa`), one for each engine. The original has ten and the film ship eleven, so `rs64_ship_glows`
+  gives the ship eleven and `rs64_ship_glow` puts them behind the new engines (`runner_lights`). With the originals showing, the ten stay at their own places and the eleventh is not drawn.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. New

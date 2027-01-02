@@ -12,6 +12,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .line{position:absolute;background:#4d5662;pointer-events:none}
 #said{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:20px}
 input[type=range]{width:220px;flex:none;accent-color:#f0a35c}output{width:44px;font-variant-numeric:tabular-nums}label{white-space:nowrap}
+#photos{display:none;flex:none;background:#181b20;padding:8px 12px 4px;overflow-x:auto;gap:10px}#photos.on{display:flex}
+#photos figure{margin:0;flex:none;width:190px;font-size:12px;color:#c3cad2}#photos button{padding:0;border:0;display:block;width:190px;height:118px;background:#2b3038;overflow:hidden}
+#photos img{width:100%;height:100%;object-fit:cover;display:block}#photos figcaption{padding:4px 0}#photos a,#big a{color:#f0a35c}
+#big{border:0;padding:0;background:#181b20;color:inherit;max-width:96vw;max-height:96vh}#big::backdrop{background:#000c}#big img{display:block;max-width:96vw;max-height:88vh}#big p{margin:0;padding:8px 12px}
 .note{color:#b4bcc5;font-size:13px;white-space:nowrap;margin-left:6px}
 </style></head><body>
 <nav id="ships" aria-label="Ship"></nav>
@@ -22,9 +26,10 @@ input[type=range]{width:220px;flex:none;accent-color:#f0a35c}output{width:44px;f
 <div class="bar"><label for="bright">Brightness of the new ships</label><input type="range" id="bright" min="30" max="120" step="1"><output id="level" for="bright"></output>
 <button id="match">Match original</button><button id="film">Film paint</button><button id="copy">Copy all numbers</button><span class="note" id="told" role="status"></span></div>
 <div class="bar" style="padding-top:0"><span class="note" style="margin:0">Drag to turn, scroll or pinch to zoom, right-drag to move. Same scale and light on all; engine flames left out.</span></div>
+<div id="photos" aria-label="Reference photos"></div><dialog id="big"><img alt=""><p></p></dialog>
 <!--SHIPS-->
 <script>
-const NAMES=/*NAMES*/,MATCH=/*BRIGHTNESS*/,SIDES=/*SIDES*/;
+const PHOTOS=/*PHOTOS*/,NAMES=/*NAMES*/,MATCH=/*BRIGHTNESS*/,SIDES=/*SIDES*/;
 const $=i=>document.getElementById(i),canvas=$("c"),gl=canvas.getContext("webgl2",{antialias:true,alpha:false});
 const VIEWS={Angle:[-.62,.86,.42],Behind:[.66,-.88,.5],Front:[0,1,0],Back:[0,-1,0],Left:[-1,0,0],Right:[1,0,0],Top:[0,0,1],Below:[0,0,-1]};
 const VERT=`#version 300 es
@@ -107,8 +112,13 @@ function bright(v){levels[wanted]=+v;$("bright").value=v;$("level").textContent=
 const keep=()=>{try{localStorage["rs64-ship-brightness"]=JSON.stringify(levels)}catch(e){}};
 $("bright").oninput=e=>{bright(e.target.value);keep()};$("match").onclick=()=>{bright(MATCH[wanted]);keep()};$("film").onclick=()=>{bright(100);keep()};
 $("copy").onclick=async()=>{const t=Object.keys(levels).map(s=>NAMES[s]+" "+levels[s]+"%").join(", ");try{await navigator.clipboard.writeText(t);$("told").textContent="Copied"}catch(e){$("told").textContent=t}};
+function photos(ship){const list=PHOTOS[ship]||[],strip=$("photos");strip.classList.toggle("on",!!list.length);strip.replaceChildren(...list.map(([src,says,from,site])=>{
+ const f=document.createElement("figure"),b=document.createElement("button"),i=document.createElement("img"),c=document.createElement("figcaption"),a=document.createElement("a");
+ i.src=src;i.alt=says;i.loading="lazy";i.referrerPolicy="no-referrer";i.onerror=()=>{b.textContent="Photo could not load";b.disabled=true};a.href=from;a.target="_blank";a.rel="noreferrer";a.textContent=site;c.append(says+" · ",a);b.append(i);f.append(b,c);
+ b.onclick=()=>{const big=$("big");big.firstElementChild.src=src;big.firstElementChild.alt=says;big.lastElementChild.replaceChildren(says+" · ",a.cloneNode(true));big.showModal()};return f}))}
+$("big").onclick=e=>{if(e.target.tagName!="A")$("big").close()};
 let queue=Promise.resolve();
-function show(ship){wanted=ship;bright(levels[ship]);$("told").textContent="";for(const b of $("ships").children)b.setAttribute("aria-pressed",b.dataset.ship==ship);$("said").textContent="Loading "+NAMES[ship]+"…";
+function show(ship){wanted=ship;photos(ship);bright(levels[ship]);$("told").textContent="";for(const b of $("ships").children)b.setAttribute("aria-pressed",b.dataset.ship==ship);$("said").textContent="Loading "+NAMES[ship]+"…";
  try{history.replaceState(null,"","#"+ship)}catch(e){}
  queue=queue.then(async()=>{if(wanted!=ship)return;await new Promise(r=>setTimeout(r));const m=await load(ship);if(wanted!=ship)return free(m);
   if(current)free(current);const zoom=current?cam.far/fit(current):1;current=m;cam.at=[...m.middle];cam.far=fit(m)*zoom;$("said").textContent="";
