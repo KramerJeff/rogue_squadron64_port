@@ -1148,3 +1148,10 @@ At 4:3 and the N64 draw distance the picture and the mission state did not chang
 | `port/src/gfx/texture.c` | with widescreen on, the menu wipe shows whole tiles of the original pictures too | it showed 63 of 64 texels, a step of up to half a texel at tile edges. The change is hard to see | `test_gfx_backdrop` (`triangles_without_a_pack_picture_start_at_zero`) |
 | `src/mission_overlay/mission_flow.c` | under `--fixed-step` the end of the death tune no longer hurries the respawn, so the 7 s timer decides | sound runs on real time. Level 17 now respawns at mission frame 401 at every `RS64_CLOCK_SPEED`; normal play still follows the tune | `test_game_exit_fade` (`the_end_of_the_death_tune_hurries_the_respawn_only_in_real_time`) |
 | `port/tests/test_gfx_geometry.c` | `task_start_clears_segments` picks a segment whose address is not inside the program | test fault: the system loads the program at a random address, sometimes over segment 6. 35 of 12,000 runs failed before, none after | the test itself |
+
+## The probe droid's size (2027-01-02)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/mesh_objects.c`, `port/src/far_props.c` | a probe droid grows with its distance everywhere, not only inside the N64 view; its stand-in too | it jumped to 1.6 to 2.4 times its size when it crossed into the N64 view | `test_game_far_view` (`a_probe_droid_grows_to_the_n64_far_plane_and_stays_so`, `a_probe_droid_beside_the_n64_picture_grows_too`), `test_far_props` (`a_waiting_probe_droid_is_as_big_as_the_real_one`) |
+| `tools/port/ships/probedroid.py`, `port/data/new_ships.bin` | the new droid's feet stand where the original's do | the new model was 17% narrower | `test_new_ships` (`the_probe_droid_reaches_as_far_as_the_original`), `test_probedroid.py` |

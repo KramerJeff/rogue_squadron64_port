@@ -732,6 +732,20 @@ TEST(a_parked_vehicle_is_drawn_where_it_will_stand) {
     }
 }
 
+TEST(a_waiting_probe_droid_is_as_big_as_the_real_one) {
+    const f32 *root;
+    u32 *item;
+    f32 size;
+
+    mission(RS64_DIST_MAX);
+    item = add_vehicle(DAT_TYPE_0_PROBE_DROID, "-");
+    ((f32 *)item)[0x28 / 4] = ((f32 *)item)[0x2C / 4] = ((f32 *)item)[0x30 / 4] = 0.014f;
+    check(stand_ins() == 1, "the droid waits");
+    root = shown_root();
+    size = root == NULL ? 0.0f : sqrtfAsm(root[0] * root[0] + root[3] * root[3] + root[6] * root[6]);
+    checkf(size > 0.0339f && size < 0.0341f, "the droid is %f big, not 0.034", size);
+}
+
 TEST(a_destroyed_vehicle_gets_no_stand_in) {
     mission(RS64_DIST_FAR);
     add_vehicle(DAT_TYPE_0_TIE_FIGHTER, "-")[0x6C / 4 + 1] = 0;

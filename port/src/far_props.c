@@ -18,6 +18,7 @@
 #include "draw_distance.h"
 #include "far_props.h"
 
+#define PROBE_DROID_GROWTH 0.02f
 #define MAX_COPIES 384
 #define MAX_PARTS 256
 #define MAX_TURNS 1024
@@ -580,6 +581,10 @@ void rs64_far_props(void *view, const float *eye) {
     while (count-- > 0) {
         struct Copy *copy = &copies[chosen[count]];
 
+        if (copy->item->type == DAT_TYPE_0_PROBE_DROID) {
+            selectMeshLodAndSubmitForRender(view, copy->mesh, copy->frame, copy->size, PROBE_DROID_GROWTH);
+            continue;
+        }
         selectMeshLodAndSubmitForRender(view, copy->mesh, copy->frame, copy->size, 0.0f);
         __builtin_memcpy(copy->mesh->meshdef0[0].mtx, copy->root, sizeof(copy->root));
     }

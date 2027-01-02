@@ -445,7 +445,19 @@ static void same_droid(const struct droid *n64, const struct droid *got, const c
     checkf(n64->hits == got->hits, "%s: the droid at %.0f, %.0f takes %d hits, not %d", what, x, z, got->hits, n64->hits);
 }
 
-TEST(a_probe_droid_is_as_big_to_a_shot_at_every_distance) {
+static f32 droid_size(const struct droid *droid) {
+    return sqrtfAsm(droid->mtx[0][0] * droid->mtx[0][0] + droid->mtx[1][0] * droid->mtx[1][0] + droid->mtx[2][0] * droid->mtx[2][0]);
+}
+
+static void droid_has_size(const struct droid *droid, f32 want, const char *what, f32 x, f32 z) {
+    f32 got = droid_size(droid);
+
+    checkf(got > want - 0.0002f && got < want + 0.0002f, "%s: the droid at %.0f, %.0f is %f big, not %f", what, x, z, got, want);
+    checkf(droid->hits > 0 && droid->hits < 40, "%s: %d of 40 shots hit the droid at %.0f, %.0f", what, droid->hits, x, z);
+}
+
+TEST(a_probe_droid_grows_to_the_n64_far_plane_and_stays_so) {
+    s32 edge_hits = draw_droid(RS64_DIST_N64, 0.0f, N64_FAR - 1.0f).hits;
     f32 z;
     int step;
 
@@ -453,26 +465,33 @@ TEST(a_probe_droid_is_as_big_to_a_shot_at_every_distance) {
         struct droid n64 = draw_droid(RS64_DIST_N64, 0.0f, z);
 
         checkf(n64.drawn == (z < N64_FAR), "n64: the droid at %.0f is drawn up to the far plane", z);
-        checkf(n64.hits > 0 && n64.hits < 40, "n64: %d of 40 shots hit", n64.hits);
+        checkf(!n64.drawn || (n64.hits > 0 && n64.hits < 40), "n64: %d of 40 shots hit", n64.hits);
         for (step = RS64_DIST_FAR; step <= RS64_DIST_MAX; step++) {
             struct droid far = draw_droid(step, 0.0f, z);
 
-            same_droid(&n64, &far, step == RS64_DIST_FAR ? "far" : "max", 0.0f, z);
+            if (z < N64_FAR) {
+                same_droid(&n64, &far, step == RS64_DIST_FAR ? "far" : "max", 0.0f, z);
+            } else if (far.drawn) {
+                droid_has_size(&far, 0.04f + DROID_GROWTH, step == RS64_DIST_FAR ? "far" : "max", 0.0f, z);
+                checkf(far.hits >= edge_hits, "step %d: shots hit what is drawn at %.0f", step, z);
+            }
             checkf(far.drawn == (z < gSceneViewSlots[0].cam.farPlane), "step %d: the droid at %.0f is drawn", step, z);
         }
     }
     check(draw_droid(RS64_DIST_N64, 0.0f, 30.0f).hits > draw_droid(RS64_DIST_N64, 0.0f, 5.0f).hits, "n64: a droid grows with its distance");
 }
 
-TEST(a_probe_droid_beside_the_n64_picture_keeps_its_size) {
+TEST(a_probe_droid_beside_the_n64_picture_grows_too) {
     f32 x = 20.0f * 0.41421356f * 2.05f;
     struct droid n64;
     struct droid wide;
+    struct droid middle = draw_droid(RS64_DIST_N64, 0.0f, 20.0f);
 
     n64 = draw_droid(RS64_DIST_N64, x, 20.0f);
     rs64_widescreen_set_current(20.0f / 9.0f);
     wide = draw_droid(RS64_DIST_N64, x, 20.0f);
     rs64_widescreen_set_current(4.0f / 3.0f);
     check(!n64.drawn && wide.drawn, "fill: the droid at the side is drawn");
-    same_droid(&n64, &wide, "fill", x, 20.0f);
+    droid_has_size(&wide, droid_size(&middle), "fill", x, 20.0f);
+    checkf(wide.hits == middle.hits, "fill: %d shots hit at the side and %d in the middle", wide.hits, middle.hits);
 }

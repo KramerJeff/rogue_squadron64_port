@@ -272,6 +272,24 @@ TEST(the_hulls_fill_the_space_of_the_originals) {
     }
 }
 
+TEST(the_probe_droid_reaches_as_far_as_the_original) {
+    static const float low_want[3] = {-6.15f, -14.62f, -7.04f};
+    static const float high_want[3] = {6.38f, 12.34f, 5.42f};
+    u32 words[RS64_BUILDING_WORDS];
+    float low[3];
+    float high[3];
+    int k;
+
+    turn(1);
+    load("probe_droid", 1, 1, 1);
+    CHECK(rs64_ship_words(&meshes[0][0], 0, words));
+    box_of(words[0], low, high);
+    for (k = 0; k < 3; k++) {
+        checkf(fabsf(low[k] - low_want[k]) < 0.15f, "the droid starts at %f on axis %d, not %f", low[k], k, low_want[k]);
+        checkf(fabsf(high[k] - high_want[k]) < 0.15f, "the droid ends at %f on axis %d, not %f", high[k], k, high_want[k]);
+    }
+}
+
 TEST(each_part_is_one_draw_with_a_picture) {
     int i;
     int k;
