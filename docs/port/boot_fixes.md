@@ -1155,3 +1155,19 @@ At 4:3 and the N64 draw distance the picture and the mission state did not chang
 |---|---|---|---|
 | `src/main/mesh_objects.c`, `port/src/far_props.c` | a probe droid grows with its distance everywhere, not only inside the N64 view; its stand-in too | it jumped to 1.6 to 2.4 times its size when it crossed into the N64 view | `test_game_far_view` (`a_probe_droid_grows_to_the_n64_far_plane_and_stays_so`, `a_probe_droid_beside_the_n64_picture_grows_too`), `test_far_props` (`a_waiting_probe_droid_is_as_big_as_the_real_one`) |
 | `tools/port/ships/probedroid.py`, `port/data/new_ships.bin` | the new droid's feet stand where the original's do | the new model was 17% narrower | `test_new_ships` (`the_probe_droid_reaches_as_far_as_the_original`), `test_probedroid.py` |
+
+## Three checks run on screen (2027-01-02)
+
+Filmed on the desktop with the longer `RS64_MISSION_EVENT`; nothing was looked at on the Thor.
+
+- **Mid-level cutscenes** of levels 4, 5, 12, 13, 16 (won and lost) and 17: every camera stays within 1 degree of its
+  target, the chained ones follow each other, and the player gets the controls back.
+- **World Devastator** (level 15): with the shield down and two legs shot it tilts, falls, explodes and settles, and the
+  level is won. Turrets sit on the hull, turn and fire, and debris flies into the vortexes.
+- **Bombs and lock-on:** two Y-wing bombs on the ground took 18 health from the AT-AT above them, with sound 0x47 for the
+  drop and 0x21 for the blast. An AT-AT has separate lock-on points for body and head. The power generator has eight, one
+  at each coil, and a lock moves from one coil to the next as they turn.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/main_game_loop.c` | `--mission` gives the craft its secondary weapon | only the menus set it, so a craft started this way could fire none. Test runs only; the game from its menus was right | `mission_bombs`, `test_game_boot_mission` (`mission_clears_the_pass_flags`) |

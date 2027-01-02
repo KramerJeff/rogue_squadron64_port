@@ -86,6 +86,7 @@ Known and not fixed. Line numbers drift; search by function name.
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 | At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
 | **Investigated 2027-01-02: not reproduced, cause unknown.** `wide_flight_fill` failed once in a full `-j4` run, after 1.5 s, so `rs64` stopped long before mission frame 5. The failure text was lost. 12 repeats under load and 68 runs six at a time all passed. 60 more on 2027-01-02, with the computer overloaded, did not show it: 58 gave the same picture and 2 ran out of time. The hunt did find a watchdog fault that stops a healthy run, now fixed (`port/boot_fixes.md`, "High-priority bugs, second ten"), but that one needs at least 5 s, so this stop has another cause. The test prints all output when it fails, so the next failure will show more. Seven more runs on 2027-01-02 were fine. The same run built with memory checking reported nothing (2027-01-02). Not traced. | `port/tests/wide_bars.cmake` | test | 2026-12-25 |
+| `faces` reads the corner colours of a see-through face (flag 2) 8 bytes too late, so those colours are wrong on the building review page. The game takes the place from bits 10 to 15 of the face's second word. | `tools/port/building_review/originals.py` | code | 2027-01-02 |
 | `test_lifecycle` failed once in a full `-j4` run. The failure text was lost. 72 runs under load and 150 runs beside level and golden tests with 20 busy loops all passed. Not traced. The test compares wall time with fixed sleeps. | `port/tests/test_lifecycle.c` | test | 2027-01-01 |
 
 ### Game code not converted yet
@@ -448,11 +449,10 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 
 | What | Why it matters | Found |
 |---|---|---|
+| A wingman's or a TIE's bomb going off. | The player's bombs were seen and heard on 2027-01-02 (`port/boot_fixes.md`, "Three checks run on screen"); the others use the same code and are unit-tested only. | 2027-01-02 |
+| A player shooting a World Devastator's turret down (level 15). | The turrets were seen on the hull, turning and firing, on 2027-01-02; none was shot. | 2027-01-02 |
 | Subtitles in a mid-level cutscene with widescreen on. | Their line is unit-tested only. | 2026-12-22 |
-| Mid-level cutscenes of levels 4, 5, 12, 13, 16 and 17. | They use the fixed camera code but were never captured. | 2026-12-22 |
-| The snowspeeder's tow-cable cameras and the World Devastator's debris after their fixes. | Unit-tested only. | 2026-12-22 |
-| A World Devastator falling after a player shoots its parts off (level 15), and the tilt before it falls. | Seen only with three parts marked dead by a debug edit; the tilt and the win were not seen. | 2026-12-22 |
-| A World Devastator's turrets on screen (level 15). | Their spawning, aiming and firing were seen only as log lines of a run; no picture shows them, and no player has shot one. | 2026-12-22 |
+| The snowspeeder's tow-cable cameras after their fix. | Unit-tested only. | 2026-12-22 |
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
 | The full-screen changes on the Thor itself, other than the menu wipe and the wide pack backdrops, which the owner saw there on 2026-12-22. | Only seen in desktop screenshots. | 2026-12-22 |
 | The fixes of "High-priority bugs": port 0 with a Bluetooth pad connected, far walkers' legs at Max on levels 5 and 11, the explosion size in level 6's closing cutscene, and a cut-off objective line. | Unit-tested, and run in the desktop tests; not looked at on the Thor (`port/boot_fixes.md`, "High-priority bugs"). | 2027-01-01 |
@@ -471,7 +471,6 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | How long a large pack backdrop holds up the picture when it is first drawn. | It loads on the render thread, so a short hitch is possible; not measured. | 2026-12-22 |
 | The desktop's second window on screen. Its picture has only been seen in screenshots (guess 134). | Only the Thor's bottom screen has been watched live. | 2026-12-20; `port/thor_app.md`, "Milestone 6: both screens" |
 | The scorch marks of destroyed walkers, tanks and transports, the marks of the player's shots on the ground, and the pause menu of the hidden AT-ST level after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Reads past the end of game tables"). | 2026-12-23 |
-| Bomb blasts hurting things nearby, the sound of the player's and wingmen's bombs, and lock-on points on AT-ATs and the power generator's coils after their fixes. | Unit-tested only (`port/boot_fixes.md`, "Spawn messages read at N64 places"). | 2026-12-23 |
 
 ### Measurements and reference pictures
 
@@ -553,6 +552,7 @@ table is the set found while porting to C. "Draft score" is a measure from the m
 | `startIntroCrawlAudio` | `src/menu_overlay/intro_crawl.c` | 3 | NULL read if a craft count is 0. The counts are 3, 4, 4, 4. |
 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | 1 | Stores unset width and height if `fmt & 0x8000`. 43 ROM textures have that format, but the only caller that downscales (the sky loader) loads only 0x0303 textures (phase 4 host run), so not reached. Port: both start at 0 (`UB_INIT`). |
 | `spawnInheritedNpcVariantC` | `src/main/npc_slots.c` | 17 | Ignores a failed attach point lookup. **Not reached** (section 5 run, 2026-12-06): its callers ask the AT-AT models for "sb"/"sh" and the one power generator model (`pwrgen_HOB`) for "cb1".."cb8", and every one is present. |
+| `npcPowerGeneratorUpdate` | `src/main/explosion_effects.c` | - | The power generator's beam (level 13) is a solid orange block. Its corners fade out towards one end and the game turns fog off for it to keep that, but only after the model was loaded, and loading already built its draw commands with fog on (`processMeshdef1ForLod`, after `setFogEnabled(1)` in `initMission`). Kept: the N64 draws the same commands. |
 | `computeNamedAttachPointTransform` | `src/main/mesh_objects.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). Port: `i` starts at 0 (`UB_INIT`), the draft's value. |
 | `runMainMenu` | `src/menu_overlay/menu_screens.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetEliteRoguesState` returns nothing, but its `v0` is read as the elite state (two sites). `drawSaveSlotLogos` is called with an extra argument, so its `f32` parameter is always 1.0f. **Fixed in the port** for the elite state: `resetEliteRoguesState` returns `&gEliteRoguesState` natively (`port/boot_fixes.md`, "The pause menu, quitting and game over (Task 5)"). The extra argument is unchanged. |
 | `thread3_video_handle` | `src/main/boot_threads.c` | - | Matched with the bug kept (2026-12-03, wave 16 gate). When `cfg->unk00 != 0`, the framebuffer width, height, depth and the two offsets (`s1`..`s5`) are used without being set. Reach depends on the game config; the shipped default was not checked. Port: the five locals start at 0 (`UB_INIT`). |

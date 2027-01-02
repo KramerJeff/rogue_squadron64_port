@@ -66,6 +66,19 @@ endif()
 if(NOT ANDROID)
     rs64_add_rom_test(mission_cutscene_mos_eisley SCRIPT mission_cutscene.cmake TIMEOUT 260
         ARGS -DNAME=mission_cutscene_mos_eisley -DLEVEL=0 -DEVENT=300:count:1:21 -DCAMERA=CameraPosition_01 -DEXIT=8 -DLIMIT=1)
+    rs64_add_rom_test(mission_cutscene_level_5 SCRIPT mission_cutscene.cmake TIMEOUT 260
+        ARGS -DNAME=mission_cutscene_level_5 -DLEVEL=5 -DEVENT=60:flag:35:1 -DCAMERA=cutscene_camera_on_Luke2 -DEXIT=8 -DLIMIT=1)
+    rs64_add_rom_test(mission_cutscene_level_13 SCRIPT mission_cutscene.cmake TIMEOUT 260
+        ARGS -DNAME=mission_cutscene_level_13 -DLEVEL=13 -DEVENT=60:count:50:12 -DCAMERA=Camera_01 -DEXIT=8 -DLIMIT=1)
+    rs64_add_rom_test(mission_cutscene_level_17 SCRIPT mission_cutscene.cmake TIMEOUT 260
+        ARGS -DNAME=mission_cutscene_level_17 -DLEVEL=17 -DEVENT=60:flag:7:1 -DCAMERA=Cam_03 -DEXIT=8 -DLIMIT=1)
+    rs64_add_rom_test(mission_bombs SCRIPT mission_event.cmake TIMEOUT 260
+        ARGS -DNAME=mission_bombs -DLEVEL=11 -DCRAFT=1 -DEXIT=mission_frame\#4 -DINPUT=drop_bombs.txt
+            "-DEVENT=60:near:AT_AT_02:0:-5:9|180:damage:AT_AT_02:0" "-DEXPECT=AT_AT_02 has 19[0-9][0-9] health left")
+    rs64_add_rom_test(mission_devastator_falls SCRIPT mission_event.cmake TIMEOUT 260
+        ARGS -DNAME=mission_devastator_falls -DLEVEL=15 -DCRAFT=0 -DEXIT=mission_end
+            "-DEVENT=60:near:Dev_South:0:-4:-40|60:count:2:2|60:count:10:20|120:hit:Dev_South:shield:9999|180:hit:Dev_South:f_01:9999|240:hit:Dev_South:f_02:9999"
+            "-DEXPECT=mission result 1")
 endif()
 
 rs64_add_test(test_os_thread LIBS rs64_os)

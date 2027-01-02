@@ -141,7 +141,7 @@ Found by searching the port for `getenv`. Variables marked "debug" are read only
 | `RS64_LAND_LOOK=<file>` | Debug: draw the ground of every level with the settings in this file from the terrain tuner ([`terrain_tuner.md`](terrain_tuner.md)). A bad file exits 1 |
 | `RS64_MISSION_STATE=<file>` | Debug: write the pad, random seed, object count and state hashes of every mission frame. Use with `--fixed-step` and compare two runs with `cmp` |
 | `RS64_MISSION_SLOW=<ms>` | Debug, with `RS64_MISSION_STATE`: add a varying delay to mission frames, to show that speed does not change the state |
-| `RS64_MISSION_EVENT=<frame>:count:<index>:<value>` or `<frame>:camera:<name>` | Debug: at a mission frame, set a mission counter or start a cutscene camera |
+| `RS64_MISSION_EVENT=<event>[;<event>...]` | Debug: up to eight things to do, each at a mission frame: `<frame>:count:<index>:<value>` and `<frame>:flag:<index>:<0 or 1>` set a mission counter or flag, `<frame>:camera:<name>` starts a cutscene camera, `<frame>:damage:<item>:<amount>` hurts a `level.dat` item and prints its health, `<frame>:hit:<item>:<part or shield>:<amount>` shoots one part of it or its shield, and `<frame>:near:<item>:<x>:<y>:<z>` puts the player that far from it (up is negative), facing it |
 | `RS64_PACING_LOG=1` | Debug: log how evenly pictures reach the screen |
 | `RS64_WIPE_DIRECTION=left_to_right\|right_to_left` | Debug: force the menu wipe's direction |
 
