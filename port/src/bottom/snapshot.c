@@ -116,6 +116,8 @@ static void page_follow(Rs64BottomState *next) {
     next->page = page_shown;
     next->page_dark = page_dark;
     next->page_drops = drops;
+    next->can_turn = possible;
+    next->has_medals = has_medals;
     if (page_shown == RS64_PAGE_MEDALS || want == RS64_PAGE_MEDALS) {
         next->medals = medals;
     }
@@ -124,6 +126,7 @@ static void page_follow(Rs64BottomState *next) {
 static int fades_differ(const Rs64BottomState *a, const Rs64BottomState *b) {
     return a->exit_fade != b->exit_fade || a->hud_opacity != b->hud_opacity || a->logo != b->logo ||
            a->page != b->page || a->page_dark != b->page_dark || a->page_drops != b->page_drops ||
+           a->can_turn != b->can_turn || a->has_medals != b->has_medals ||
            memcmp(&a->medals, &b->medals, sizeof(a->medals)) != 0;
 }
 
@@ -157,6 +160,8 @@ void rs64_bottom_capture(void *hud, void *radar) {
             current.page = next.page;
             current.page_dark = next.page_dark;
             current.page_drops = next.page_drops;
+            current.can_turn = next.can_turn;
+            current.has_medals = next.has_medals;
             current.medals = next.medals;
             current.sequence++;
         }

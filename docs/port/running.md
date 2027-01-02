@@ -165,9 +165,9 @@ A crash prints the signal, address, pc and a backtrace. Resolve frames with
 
 ## Controls
 
-**Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, LB is L, the right stick is the four
-C buttons, Start is Start, the D-pad is the N64 D-pad. RB switches the bottom screen's page. Select opens the settings
-drawer. Y swaps between the N64 look and the remaster look. X is unbound.
+**Gamepad defaults.** Left stick flies. A is A, B is B, LT is Z, RT is R, X is L, the right stick is the four
+C buttons, Start is Start, the D-pad is the N64 D-pad. RB turns the bottom screen to its next page and LB to the one
+before. Select opens the settings drawer. Y swaps between the N64 look and the remaster look.
 
 **Keyboard.**
 
@@ -181,7 +181,7 @@ drawer. Y swaps between the N64 look and the remaster look. X is unbound.
 | I, J, K, L | C up, left, down, right |
 | Enter | Start |
 | F3 | Settings drawer |
-| Tab | Switch the bottom screen's page |
+| Tab | Turn the bottom screen to its next page |
 
 **Settings drawer.** Select or F3 opens it and pauses the game, and so does ENHANCEMENTS in the game's Options and pause
 menus. In the drawer:

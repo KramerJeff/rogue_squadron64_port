@@ -909,6 +909,25 @@ TEST(three_pages_fade_through_black_in_turn) {
     page_mission();
 }
 
+TEST(the_picture_knows_which_pages_there_are) {
+    u32 seq;
+
+    page_mission();
+    check(latest().can_turn == 1 && latest().has_medals == 1, "a mission with medals");
+    rs64_settings_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_ON);
+    rs64_bottom_page_press();
+    page_time(1.0f);
+    draw();
+    seq = latest().sequence;
+    medals_now.rule = RS64_MEDALS_NONE;
+    draw();
+    check(latest().has_medals == 0 && latest().sequence == seq + 1, "losing them draws the performance page again");
+    demo_now = 1;
+    draw();
+    check(latest().can_turn == 0, "a demo cannot turn pages");
+    page_mission();
+}
+
 TEST(a_long_step_ends_on_a_whole_page) {
     page_mission();
     rs64_settings_set(RS64_SET_PERFORMANCE_PAGE, RS64_PERF_PAGE_ON);

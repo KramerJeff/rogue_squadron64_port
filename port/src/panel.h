@@ -5,7 +5,7 @@
 #include "profiles.h"
 #include "settings.h"
 
-#define RS64_PANEL_ROWS 16
+#define RS64_PANEL_ROWS 17
 #define RS64_PANEL_PROFILE_ROW (-1)
 
 enum {

@@ -90,6 +90,18 @@ void rs64_medal_page_draw(Rs64Quads *b, const Rs64Medals *m) {
     page_2_clock = m->now[0];
 }
 
+static int hint_draws;
+static int hint_page;
+static int hint_medals;
+static float hint_opacity;
+
+void rs64_page_hints_draw(Rs64Quads *b, int page, int medals) {
+    hint_draws++;
+    hint_page = page;
+    hint_medals = medals;
+    hint_opacity = b->opacity;
+}
+
 static int performance_draws;
 static float performance_opacity;
 
@@ -1129,6 +1141,35 @@ TEST(the_performance_page_has_its_own_light) {
     rs64_bottom_build(&s, &f);
     check(performance_draws == 2 && same_page_1(&plain, &f, 1.0f), "its own setting shows flight at once");
     rs64_settings_reset();
+}
+
+TEST(every_page_has_the_hints_in_its_own_light) {
+    static const int pages[] = {RS64_PAGE_FLIGHT, RS64_PAGE_PERFORMANCE, RS64_PAGE_MEDALS};
+    Rs64BottomState s = full_state();
+    Rs64GfxFrame f;
+    int i;
+
+    memset(&f, 0, sizeof(f));
+    s.can_turn = 1;
+    s.has_medals = 1;
+    s.page_dark = 0.5f;
+    for (i = 0; i < 3; i++) {
+        s.page = pages[i];
+        hint_draws = 0;
+        rs64_bottom_build(&s, &f);
+        checkf(hint_draws == 1 && hint_page == pages[i] && hint_medals == 1, "page %d", pages[i]);
+        checkf(fabsf(hint_opacity - 0.5f) < 1e-4f, "page %d: they fade with it", pages[i]);
+    }
+    s.can_turn = 0;
+    hint_draws = 0;
+    rs64_bottom_build(&s, &f);
+    check(hint_draws == 0, "no hints while the buttons do nothing");
+    s.can_turn = 1;
+    s.page_dark = 0.0f;
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_OFF);
+    rs64_bottom_build(&s, &f);
+    rs64_settings_set(RS64_SET_MEDAL_PAGE, RS64_MEDALS_ON);
+    check(hint_draws == 1 && hint_page == RS64_PAGE_FLIGHT, "a page that was just turned off has the flight hints");
 }
 
 TEST(a_picture_from_before_off_and_on_shows_page_1) {

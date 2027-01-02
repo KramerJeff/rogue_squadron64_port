@@ -29,6 +29,7 @@ typedef struct {
     int page;
     float page_dark;
     int page_drops;
+    int can_turn, has_medals;
     Rs64Medals medals;
     u16 image_ids[RS64_IMAGE_COUNT];
     u32 art_version;

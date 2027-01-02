@@ -456,6 +456,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | BOTTOM LOGO off and on with the panel open | "Bottom logo" | 162 |
 | The pacing log at 60 and at 120 Hz. Its `refreshes per frame` list decides whether the pacing fix is needed. | "Pacing log" | 159 |
 | A per-frame trace of a demo on the Thor against the desktop | settled guess 70 | |
+| The names of the next and previous bottom page are easy to read, LB and RB open them, and X does what LB did in flight | "Owner check (page names)" | |
 
 ### Not yet seen in the game
 

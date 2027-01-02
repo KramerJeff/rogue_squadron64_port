@@ -757,8 +757,8 @@ binding table (covers missions only) and a remap in Java (the desktop would not 
 - Select always opens and closes the settings drawer and cannot be bound. The drawer's own buttons are fixed.
 - The N64 D-pad follows the pad's D-pad unless a direction is bound to a button.
 - The left stick is always the N64 stick. Dead zone, response curve (linear or smooth) and invert Y are settings.
-- BOTTOM PAGE is an extra bindable action that switches the bottom screen's page. LOOK TOGGLE is another: it swaps
-  between the N64 look and the player's.
+- BOTTOM PAGE and PAGE BACK are extra bindable actions that turn the bottom screen to its next page and the one before.
+  LOOK TOGGLE is another: it swaps between the N64 look and the player's.
 
 Defaults, keyboard keys and how to rebind are in [`running.md`](running.md).
 
@@ -949,8 +949,10 @@ state. It is rebuilt only when the snapshot changes and never blocks the top scr
   30-second graph and how steady it is, then GPU, CPU, heat, power, memory and the time since the start. It is redrawn
   twice a second. Only frames of flight count: not menus, cutscenes or pauses. The PERFORMANCE PAGE setting turns it off.
 - **Medal page** (`medals.c`, `medal_live.c`, `medal_page.c`, `page.c`): what each medal needs and where the player
-  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals. The MEDAL PAGE setting
-  turns it off.
+  stands now. The BOTTOM PAGE button (RB by default; Tab on the desktop) goes flight, performance, medals,
+  and PAGE BACK (LB) the other way round. The MEDAL PAGE setting turns it off.
+- **Page hints** (`page_hints.c`): the strip below every page (from y 1000) names the page before and after this one, with
+  the button that opens each and a dot per page. With two pages only the next one is named, with one page nothing shows.
 - **Logo** (`logo.c`): outside flight, the game's own logo art, read from the ROM at start or from an HD pack. The
   BOTTOM LOGO setting turns it off. The bottom fades between states.
 
