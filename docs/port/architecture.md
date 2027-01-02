@@ -227,7 +227,7 @@ own `OSMesgQueue` fields. The stack argument of `osCreateThread` is ignored.
 
 - A bare busy-wait never yields, so the game's `while (1);` spins call `rs64_os_idle()` natively.
 - The watchdog dumps every thread (id, entry symbol, priority, state) and aborts when a thread spins with no OS call
-  for 5 s while another is ready, or 10 s alone. It stays quiet while the game is paused or a thread is blocked in a
+  for 5 s of processor time while another is ready, or 10 s alone. It stays quiet while the game is paused or a thread is blocked in a
   host call.
 - `--timeout <seconds>` dumps the threads and exits 4. `RS64_OS_TRACE=1` prints every switch.
 

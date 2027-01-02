@@ -78,7 +78,10 @@ extern s32 gNpcNextOpenSlot;
 
 static const char *const model_names[] = {"prop",       "prop_dst",   "i_gtu_hi", "i_gtu_hi_dst", "i_mtu_hi",  "megaturret",
                                           "megaturdst", "r_tur_hi",   "r_tur_dst", "b_ttu_hi",     "b_ttu_dst", "b_lrsp",
-                                          "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst"};
+                                          "r_pow",      "bld_a_dst",  "bld_b_dst", "bld_c_dst",    "fueltnk_dst",
+                                          "tie_fighter", "tie_inter", "tie_bomber", "tie_d",       "probe_droid", "reb_transport",
+                                          "cargo_v01",  "r_combat",   "raptor",    "assault_boat", "waveskimmer", "atat",
+                                          "atst",       "atpt_imp",   "tankdroid"};
 #define MODELS (int)(sizeof(model_names) / sizeof(model_names[0]))
 
 struct part_name {
@@ -105,6 +108,8 @@ static u16 heads[GRID * GRID];
 static u32 items[NODES][ITEM_WORDS];
 static struct CameraObject scene_camera;
 static struct ActorObject actor;
+static struct dat_file_header level_file;
+static u32 buckets[0x100];
 static int draw_step;
 static int rands;
 static int blocks;
@@ -112,6 +117,12 @@ static s32 actor_health;
 
 int rs64_settings_get(Rs64Setting s) {
     return s == RS64_SET_DRAW_DISTANCE ? draw_step : 0;
+}
+
+f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
+    (void)unused;
+    (void)out;
+    return 2.0f + x * 0.125f + z * 0.0625f;
 }
 
 u16 rand(void) {
@@ -290,6 +301,9 @@ static void mission(int step) {
     gDoublyLinkedNodePool12FreeHead = 0;
     __builtin_memset(heads, 0xFF, sizeof(heads));
     gLevelDat.cellHeads = heads;
+    __builtin_memset(buckets, 0, sizeof(buckets));
+    level_file.buckets = RS64_U32(buckets);
+    gLevelDat.file = &level_file;
     gLevelDat.originX = -120.0f;
     gLevelDat.originZ = -120.0f;
     gLevelDat.width = GRID;
@@ -367,7 +381,7 @@ static const int still_types[] = {DAT_UNKNOWN_00,
                                   DAT_TYPE_0_POWER_UP};
 #define STILL_TYPES (int)(sizeof(still_types) / sizeof(still_types[0]))
 
-static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_PROBE_DROID, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
+static const int other_types[] = {DAT_TYPE_0_TIE_FIGHTER, DAT_TYPE_0_CLOUD_CAR, DAT_TYPE_0_ATAT,    DAT_TYPE_0_ATST,
                                   DAT_TYPE_0_ATPT,        DAT_TYPE_0_SHUTTLE,     DAT_TYPE_0_SHIELD,  DAT_TYPE_0_TANK_DROID,
                                   DAT_TYPE_7_11,          DAT_TYPE_7_18,          DAT_TYPE_7_19,      DAT_TYPE_0_IMPERIAL_TROOPER,
                                   DAT_TYPE_0_21,          DAT_TYPE_0_POWER_GENERATOR};
@@ -596,4 +610,121 @@ TEST(a_wreck_is_shown_by_destroying_a_building_that_leaves_it) {
     check((s32)item[0x6C / 4 + 1] == 0, "it is destroyed");
     check(other[0x6C / 4 + 1] == 10 && flat[0x6C / 4 + 1] == 10, "the others still stand");
     check(!rs64_far_props_place("fueltnk_dst", place), "no building leaves that wreck");
+}
+
+static const struct {
+    int type;
+    const char *model;
+    int walks;
+} vehicles[] = {{DAT_TYPE_0_TIE_FIGHTER, "tie_fighter", 0},     {DAT_TYPE_0_TIE_INTERCEPTOR, "tie_inter", 0},
+                {DAT_TYPE_0_TIE_BOMBER, "tie_bomber", 0},       {DAT_TYPE_0_TIE_D, "tie_d", 0},
+                {DAT_TYPE_0_PROBE_DROID, "probe_droid", 0},     {DAT_TYPE_0_REBEL_TRANSPORT, "reb_transport", 0},
+                {DAT_TYPE_0_CARGO_01, "cargo_v01", 0},          {DAT_TYPE_0_REBEL_COMBAT, "r_combat", 0},
+                {DAT_TYPE_0_HEAVY_RAPTOR_SHUTTLE, "raptor", 0}, {DAT_TYPE_0_21, "prop", 0},
+                {DAT_TYPE_0_ASSAULT_BOAT, "assault_boat", 1},   {DAT_TYPE_0_WAVE_SKIMMER, "waveskimmer", 1},
+                {DAT_TYPE_0_ATAT, "atat", 1},                   {DAT_TYPE_0_ATST, "atst", 1},
+                {DAT_TYPE_0_ATPT, "atpt_imp", 1},               {DAT_TYPE_0_TANK_DROID, "tankdroid", 1}};
+#define VEHICLES (int)(sizeof(vehicles) / sizeof(vehicles[0]))
+#define PATH_WORD 0x38
+
+static u32 *add_vehicle(int type, const char *path) {
+    u32 *item = add_item(0, type, 0.0f, ITEM_Z);
+
+    __builtin_strcpy((char *)&item[PATH_WORD], path);
+    item[0x8C / 4] = PATH_WORD * 4;
+    return item;
+}
+
+static const f32 *shown_root(void) {
+    const struct MeshInstance *mesh = NULL;
+
+    return drawn(&mesh) > 0 ? (const f32 *)mesh->meshdef0[0].mtx : NULL;
+}
+
+static const char *shown_model(void) {
+    const struct MeshInstance *mesh = NULL;
+
+    return drawn(&mesh) > 0 ? (const char *)mesh->object_entry->object_name : "nothing";
+}
+
+TEST(a_parked_vehicle_is_drawn_where_it_will_stand) {
+    int i;
+
+    for (i = 0; i < VEHICLES; i++) {
+        const f32 *root;
+
+        mission(RS64_DIST_FAR);
+        add_vehicle(vehicles[i].type, "-");
+        checkf(stand_ins() == 1, "%s waits", vehicles[i].model);
+        checkf(__builtin_strncmp(shown_model(), vehicles[i].model, 16) == 0, "%s is shown, want %s", shown_model(), vehicles[i].model);
+        root = shown_root();
+        checkf(root != NULL && root[9] == 0.0f && root[10] == 1.0f && root[11] == ITEM_Z, "%s stands at its place", vehicles[i].model);
+    }
+}
+
+TEST(a_destroyed_vehicle_gets_no_stand_in) {
+    mission(RS64_DIST_FAR);
+    add_vehicle(DAT_TYPE_0_TIE_FIGHTER, "-")[0x6C / 4 + 1] = 0;
+    check(stand_ins() == 0, "a TIE with no health is left out");
+}
+
+static u32 route[0x10];
+static struct {
+    f32 points[8][3];
+    f32 keys[8];
+} route_line;
+static struct data_hashmap_bucket route_entry[2];
+
+static void lay_route(const char *name) {
+    u32 hash = 0xFFFF;
+    const char *c;
+    int i;
+
+    for (c = name; *c != 0; c++) {
+        hash = (u8)*c + (u16)hash * 33;
+    }
+    for (i = 0; i < 8; i++) {
+        route_line.points[i][0] = (i - 1) * 4.0f;
+        route_line.points[i][1] = 1.0f;
+        route_line.points[i][2] = 0.0f;
+        route_line.keys[i] = i * 0.2f;
+    }
+    route[0x1C / 4] = 8;
+    route[0x20 / 4] = RS64_U32(route_line.points);
+    ((f32 *)route)[0x10 / 4] = 3.0f;
+    ((f32 *)route)[0x14 / 4] = 0.0f;
+    ((f32 *)route)[0x18 / 4] = ITEM_Z - 2.0f;
+    ((f32 *)route)[0x24 / 4] = 40.0f;
+    route_entry[0].dat_entry = RS64_U32(route);
+    route_entry[0].entry_name = RS64_U32(name);
+    route_entry[1].dat_entry = 0xFFFFFFFF;
+    buckets[hash & 0xFF] = RS64_U32(route_entry);
+}
+
+TEST(a_walker_waits_on_the_ground_at_the_start_of_its_path) {
+    static const char name[] = "walk";
+    int i;
+
+    for (i = 0; i < VEHICLES; i++) {
+        u32 *item;
+        const f32 *root;
+
+        if (vehicles[i].type == DAT_TYPE_0_PROBE_DROID) {
+            continue;
+        }
+        mission(RS64_DIST_FAR);
+        lay_route(name);
+        item = add_vehicle(vehicles[i].type, name);
+        checkf(stand_ins() == vehicles[i].walks, "%s on a path", vehicles[i].model);
+        root = shown_root();
+        if (!vehicles[i].walks || root == NULL) {
+            continue;
+        }
+        checkf(root[9] > 2.5f && root[9] < 4.0f, "%s starts at x %g, want about 3", vehicles[i].model, root[9]);
+        checkf(root[11] == ITEM_Z - 2.0f, "%s starts at z %g, want %g", vehicles[i].model, root[11], ITEM_Z - 2.0f);
+        checkf(root[10] == sampleTerrainHeightAtWorldXz(root[9], root[11], NULL, NULL), "%s stands on the ground", vehicles[i].model);
+        checkf(root[2] > 0.0f && __builtin_fabsf(root[8]) < 0.001f * root[2], "%s faces along its path", vehicles[i].model);
+        ((f32 *)item)[0x94 / 4] = 1.0f;
+        checkf(stand_ins() == 0, "%s beside its path is left out", vehicles[i].model);
+    }
 }

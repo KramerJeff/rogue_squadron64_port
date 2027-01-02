@@ -9,8 +9,10 @@
 #include "main/matrix_frame_math.h"
 #include "main/mesh_objects.h"
 #include "main/model_animation.h"
+#include "main/model_projection_helpers.h"
 #include "main/scene_slot_types.h"
 #include "main/terrain_grid_raster.h"
+#include "main/terrain_sampling.h"
 #include "draw_distance.h"
 #include "far_props.h"
 
@@ -43,10 +45,32 @@ struct LevelItem {
     Vec3f wreck_scale;
 };
 
+struct Vehicle {
+    u8 pad00[0x4C];
+    s32 flags;
+    u8 pad50[0x8C - 0x50];
+    s32 path_name;
+    f32 speed;
+    f32 beside;
+    f32 beside_turn;
+    f32 start_time;
+    f32 lowered;
+};
+
+struct Route {
+    u8 pad00[0x10];
+    Vec3f at;
+    u8 pad1C[0x24 - 0x1C];
+    f32 length;
+};
+
 _Static_assert(offsetof(struct LevelItem, pos) == 0x10, "the item's place at 0x10");
 _Static_assert(offsetof(struct LevelItem, name) == 0x5C, "the item's model at 0x5C");
 _Static_assert(offsetof(struct LevelItem, health) == 0x6C, "the item's health at 0x6C");
 _Static_assert(offsetof(struct LevelItem, wreck_scale) == 0x94, "the wreck's size at 0x94");
+_Static_assert(offsetof(struct Vehicle, path_name) == 0x8C, "the vehicle's path at 0x8C");
+_Static_assert(offsetof(struct Vehicle, lowered) == 0xA0, "the vehicle's lowering at 0xA0");
+_Static_assert(offsetof(struct Route, length) == 0x24, "the route's length at 0x24");
 
 struct Copy {
     const struct LevelItem *item;
@@ -104,6 +128,75 @@ static int stands_still(const struct LevelItem *item) {
         default:
             return is_turret(item);
     }
+}
+
+static const char *vehicle_name(const struct LevelItem *item) {
+    switch (item->type) {
+        case DAT_TYPE_0_TIE_FIGHTER:
+            return "tie_fighter";
+        case DAT_TYPE_0_TIE_INTERCEPTOR:
+            return "tie_inter";
+        case DAT_TYPE_0_TIE_BOMBER:
+            return "tie_bomber";
+        case DAT_TYPE_0_TIE_D:
+            return "tie_d";
+        case DAT_TYPE_0_PROBE_DROID:
+            return "probe_droid";
+        case DAT_TYPE_0_REBEL_TRANSPORT:
+            return "reb_transport";
+        case DAT_TYPE_0_CARGO_01:
+            return "cargo_v01";
+        case DAT_TYPE_0_REBEL_COMBAT:
+            return "r_combat";
+        case DAT_TYPE_0_HEAVY_RAPTOR_SHUTTLE:
+            return "raptor";
+        case DAT_TYPE_0_21:
+            return RS64_P32(item->name);
+        case DAT_TYPE_0_ASSAULT_BOAT:
+            return "assault_boat";
+        case DAT_TYPE_0_WAVE_SKIMMER:
+            return "waveskimmer";
+        case DAT_TYPE_0_ATAT:
+            return "atat";
+        case DAT_TYPE_0_ATST:
+            return "atst";
+        case DAT_TYPE_0_ATPT:
+            return "atpt_imp";
+        case DAT_TYPE_0_TANK_DROID:
+            return "tankdroid";
+        default:
+            return NULL;
+    }
+}
+
+static int keeps_to_the_ground(const struct LevelItem *item) {
+    switch (item->type) {
+        case DAT_TYPE_0_ASSAULT_BOAT:
+        case DAT_TYPE_0_WAVE_SKIMMER:
+        case DAT_TYPE_0_ATAT:
+        case DAT_TYPE_0_ATST:
+        case DAT_TYPE_0_ATPT:
+        case DAT_TYPE_0_TANK_DROID:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+static char *path_name(const struct LevelItem *item) {
+    return (char *)item + ((const struct Vehicle *)item)->path_name;
+}
+
+static int waits_as_a_vehicle(const struct LevelItem *item) {
+    if (vehicle_name(item) == NULL || item->health[gMissionDifficulty] <= 0) {
+        return 0;
+    }
+    if (item->type == DAT_TYPE_0_PROBE_DROID || *path_name(item) == '-') {
+        return 1;
+    }
+    return keeps_to_the_ground(item) && ((const struct Vehicle *)item)->beside == 0.0f &&
+           (item->type != DAT_TYPE_0_ATAT || ((const struct Vehicle *)item)->flags >= 0) &&
+           findDatItemInTableByName(gLevelDat.file, NULL, path_name(item)) != NULL;
 }
 
 static int is_dead(const struct LevelItem *item) {
@@ -192,6 +285,9 @@ static const char *model_name(const struct LevelItem *item, int dead) {
     if (is_turret(item)) {
         return turret_name(item->type, dead);
     }
+    if (vehicle_name(item) != NULL) {
+        return vehicle_name(item);
+    }
     switch (item->type) {
         case DAT_TYPE_0_RADAR_DISH:
             return "b_lrsp";
@@ -200,6 +296,58 @@ static const char *model_name(const struct LevelItem *item, int dead) {
         default:
             return RS64_P32(item->name);
     }
+}
+
+static void stand_at_path_start(struct Copy *copy, const struct LevelItem *item) {
+    const struct Vehicle *vehicle = (const struct Vehicle *)item;
+    int tank = item->type == DAT_TYPE_0_TANK_DROID;
+    u32 spline[3];
+    Vec3f turn = {0.0f, 0.0f, 0.0f};
+    Mat4x3 rot;
+    struct Route *route = findDatItemInTableByName(gLevelDat.file, spline, path_name(item));
+    f32 at = tank ? 0.0f : vehicle->start_time * vehicle->speed / route->length;
+    int i;
+
+    setupActorAnchorTransformType1(spline, route->at, copy->frame[0], turn, at > 1.0f ? 0.0f : at);
+    buildRotationMatrixX(rot, turn[0]);
+    rotateMat34Y(rot, turn[1]);
+    for (i = 0; i < 3; i++) {
+        copy->frame[1][i] = rot[i][2];
+        copy->frame[2][i] = rot[i][1];
+    }
+    copy->frame[0][1] = sampleTerrainHeightAtWorldXz(copy->frame[0][0], copy->frame[0][2], NULL, NULL);
+    if (item->type == DAT_TYPE_0_ASSAULT_BOAT || item->type == DAT_TYPE_0_WAVE_SKIMMER) {
+        copy->frame[0][1] -= vehicle->lowered * 0.25f;
+    }
+}
+
+static void place_vehicle(struct Copy *copy, const struct LevelItem *item) {
+    f32 unit = 1.0f / copy->mesh->object_entry->afloat;
+
+    switch (item->type) {
+        case DAT_TYPE_0_TIE_FIGHTER:
+        case DAT_TYPE_0_TIE_INTERCEPTOR:
+        case DAT_TYPE_0_TIE_BOMBER:
+        case DAT_TYPE_0_TIE_D:
+            buildMat34FromFrameScaled3(copy->root, copy->frame, (f32 *)item->scale);
+            return;
+        case DAT_TYPE_0_PROBE_DROID:
+            buildMat34FromFrame(copy->root, copy->frame, copy->size);
+            return;
+        case DAT_TYPE_0_21:
+            unit = 1.0f;
+            break;
+        default:
+            copy->size = item->scale[0] * unit;
+            break;
+    }
+    if (*path_name(item) != '-') {
+        stand_at_path_start(copy, item);
+        buildMat34FromFrame(copy->root, copy->frame, copy->size);
+        return;
+    }
+    buildScaleMat34(copy->root, unit * item->scale[0], unit * item->scale[1], unit * item->scale[2]);
+    turn_and_place(copy, item);
 }
 
 static int make_copy(struct Copy *copy, const struct LevelItem *item) {
@@ -218,6 +366,10 @@ static int make_copy(struct Copy *copy, const struct LevelItem *item) {
         return 0;
     }
     copy->size = largest(item->scale);
+    if (vehicle_name(item) != NULL) {
+        place_vehicle(copy, item);
+        return 1;
+    }
     if (is_turret(item)) {
         copy->size = item->scale[0] / copy->mesh->object_entry->afloat;
         buildScaleMat34(copy->root, item->scale[0], item->scale[1], item->scale[2]);
@@ -272,7 +424,7 @@ static void find_waiting(const f32 *eye, f32 reach) {
             f32 dx;
             f32 dz;
 
-            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || !stands_still(item)) {
+            if (gDoublyLinkedNodePool12[node].kind != LEVEL_ITEM || !(stands_still(item) || waits_as_a_vehicle(item))) {
                 continue;
             }
             dx = item->pos[0] - eye[0];

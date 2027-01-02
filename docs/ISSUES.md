@@ -19,7 +19,7 @@ keeps such a list. Plans for new features are in [PLANS.md](PLANS.md). Fixes alr
   (seen in a run or a screenshot), `code` (from reading the code or a struct layout, never seen in a run) or `test`
   (a test fails). "Found" is the date, and the source where the fault came from another document. Remove the row in
   the commit that fixes it, and list the fix in `port/boot_fixes.md`.
-- **A guess** gets the next free number (209 is the next) and a row under "Port: open guesses". Add one whenever a
+- **A guess** gets the next free number (210 is the next) and a row under "Port: open guesses". Add one whenever a
   ruling in `port/decisions.md` rests on something no test or screen has confirmed. Other documents cite the numbers
   ("guess 98"), so never reuse one. When a guess is confirmed, disproved or overtaken, move it to "Settled guesses"
   with one line on how.
@@ -37,7 +37,7 @@ Known and not fixed. Line numbers drift; search by function name.
 | Issue | Where | Seen | Found |
 |---|---|---|---|
 | Signal 11 between `hangar_launch` and `mission_start` at 16:9, on a thread Mesa started. Seen in a CTest run of a results-screen test on an unmerged branch; not seen again in 30 runs with and without that branch's change. Cause unknown. In 40 more runs from the menus into level 0 at 16:9 (2027-01-01) it did not come back. | results-screen test at 16:9 | test | 2026-12-22 |
-| If a host mapping's address, cut to 32 bits, falls inside the game arena, a truncated host pointer there writes game memory instead of faulting. Since 2027-01-01 `rs64_guard_low_memory` blocks those addresses near every mapping it finds at start, so later allocations cannot land there. Two gaps are left: what is already loaded at start only gets the warning (a rerun gets a new layout), and the Android app does not call the guard. | `port/src/host_memory.c`, the arena | game | `port/boot_fixes.md`, "High-priority bugs"; `port/thor_app.md`, "Cutscene speech" |
+| If a host mapping's address, cut to 32 bits, falls inside the game arena, a truncated host pointer there writes game memory instead of faulting. `rs64_guard_low_memory` (and `rs64_guard_arena_aliases` in the Android app) blocks those addresses near every mapping it finds at start, so later allocations cannot land there. One gap is left: what is already loaded at start only gets the warning (a rerun gets a new layout). | `port/src/host_memory.c`, the arena | game | `port/boot_fixes.md`, "High-priority bugs"; `port/thor_app.md`, "Cutscene speech" |
 
 ### Wrong picture
 
@@ -50,18 +50,15 @@ Known and not fixed. Line numbers drift; search by function name.
 | CTest `model_viewer_in_game` fails now and then under load (about 1 run in 8 with five at once): in `test_it_stands_still_and_the_view_is_exact` the same view asked for twice differs in some pixels. It failed as often before the change that found it. Cause unknown. | `tools/port/model_viewer/test_in_game.py` | test | 2027-01-01 |
 | With widescreen on and no HD pack, the menu wipe's moving band shows 63 of each tile's 64 texels, so a step of up to half a texel can show at tile edges while it moves. It is not the old picture. | the same wipe | code | 2026-12-22 |
 | With anti-aliasing and widescreen on, the column at each edge of the 4:3 picture can keep some of the old picture until its tile changes, when the edge falls inside a pixel. Not at 1920x1080 or 2400x1080. | the same wipe, `scissor` in `port/src/gles/draw.c` | code | 2026-12-22 |
-| Without an HD pack, the title, main menu, results, credits and Concert Hall stop one N64 column short at the right with widescreen on (2 to 3 pixels at 1200x540). | those screens | game | 2026-12-22 |
 | A pack backdrop that is narrower than the original or of another height is ignored with no message. | `port/src/gfx/texture.c`, `hd_texture_for_tile` | code | 2026-12-22 |
 | At the N64 setting, shore cells drawn past the map edge take their land heights from a wrong tile: `applyWaterTileHeights` indexes the map with the position outside it, as the N64 code does. Only level 4 has shore tiles on its edge (two). Kept so that the N64 setting changes nothing; Far and Max use the edge tile (`rs64_shore_tile`). | `src/main/grid_layer.c` | code | 2026-12-23 |
 | A level loaded at the N64 draw distance has room for the N64's 2048 ground cells only, so Far and Max chosen in flight take effect at the next level load. Level 10 has no ground and changes at once; a level loaded at Far or Max changes at once too. The settings row is hidden, and should say this once it shows. | `port/src/draw_distance.c`, `step_ratio` | code | 2026-12-23 |
 | At the N64 draw distance, with widescreen on, AT-ATs, AT-STs and AT-PTs vanish in the parts of the picture beside the N64 view. At Far and Max they are drawn there. Left because nothing may change at the N64 setting. | `src/mission_overlay/npc_at_at.c`, `npc_at_st.c`, `npc_at_pt.c`, message 4 | code | 2026-12-23 |
-| At Far and Max, things that move, and the power generators and the debris field, still pop in at the N64 distance: they get no stand-in. | `port/src/far_props.c` | code | 2026-12-23 |
+| At Far and Max, flying things on a path, ground people, trains, the three other shuttles and shields still pop in at the N64 distance: they get no stand-in. One would hang still in the air or stand in a wrong pose. | `port/src/far_props.c` | code | 2026-12-23 |
 | At Far and Max, a far building or turret drawn by a stand-in has no blinking lights until the real one takes over: they need `rand()`. | `port/src/far_props.c` | code | 2026-12-23 |
 | Pausing is refused while under 15,000 bytes of display lists are free, and tried again each frame, so START could come late in a very full scene at Max. Never seen; not measured. | `src/mission_overlay/mission_flow.c`, `pauseMission` | code | 2026-12-23 |
 | A few display lists differ by one command between two runs of the same build. Cause not found; pictures and mission state match. | display lists | game | 2026-12-23 |
 | The picture placement takes the VI mode when the graphics task ends, not at the swap that shows the frame. A mode change between the two could misplace or blank one frame at a screen change. Nothing seen yet; look again when the owner sends captures of a screen change. | picture placement (`test_vi_place`) | code | `port/decisions.md`, "3c final review" |
-
-One more wrong picture is listed as a guess because the cause is only half known: the title's TM mark (guess 25).
 
 ### Controls
 
@@ -96,7 +93,7 @@ One more wrong picture is listed as a guess because the cause is only half known
 | `golden_results` takes its picture 3 s of wall time after `results_screen`, and the results screen moves on retraces, which drop under load. Fix it by exiting on a frame-counted milestone before the owner accepts a `results` image. Not rechecked since it was written. | `golden_results` | code | `port/decisions.md`, "3c final review" |
 | The Android command-line `rs64` has no `--input`, `--complete-mission` or `--screenshot-bottom` (desktop only in `main.c`), so the results screen and the bottom screen cannot be reached or timed from the command line on the Thor. | `port/src/main.c` | code | `port/perf_baseline.md`, "Thor" |
 | At FRAME RATE 60 without `--fixed-step`, `mission_frame` milestones and `frame N pos` lines are skipped when an uneven step jumps over a multiple of 60, so `--exit-at mission_frame#<n>` stops late. Time a run by the frame numbers it prints, not by the count of milestones. | `runMissionLoop` in `src/mission_overlay/mission_flow.c` | game | 2026-12-25 |
-| `wide_flight_fill` failed once in a full `-j4` run, after 1.5 s, so `rs64` stopped long before mission frame 5. The failure text was lost. 12 repeats under load and 68 runs six at a time all passed. Not traced. | `port/tests/wide_bars.cmake` | test | 2026-12-25 |
+| `wide_flight_fill` failed once in a full `-j4` run, after 1.5 s, so `rs64` stopped long before mission frame 5. The failure text was lost. 12 repeats under load and 68 runs six at a time all passed. 60 more on 2027-01-02, with the computer overloaded, did not show it: 58 gave the same picture and 2 ran out of time. The hunt did find a watchdog fault that stops a healthy run, now fixed (`port/boot_fixes.md`, "High-priority bugs, second ten"), but that one needs at least 5 s, so this stop has another cause. The test prints all output when it fails, so the next failure will show more. Not traced. | `port/tests/wide_bars.cmake` | test | 2026-12-25 |
 | `test_lifecycle` failed once in a full `-j4` run. The failure text was lost. 72 runs under load and 150 runs beside level and golden tests with 20 busy loops all passed. Not traced. The test compares wall time with fixed sleeps. | `port/tests/test_lifecycle.c` | test | 2027-01-01 |
 
 ### Game code not converted yet
@@ -131,7 +128,7 @@ table.
 
 ### Renderer (milestone 2c)
 
-The title screen cannot show most of these. Guess 25 (the TM mark) is carried by owner decision.
+The title screen cannot show most of these.
 
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
@@ -151,7 +148,6 @@ The title screen cannot show most of these. Guess 25 (the TM mark) is carried by
 | 22 | 0xBE ORs its new bits after the mask and does not mask them (Task 14) | Render modes of materials match the N64 (depth, translucency) | Title; missions |
 | 23 | Commands that no boot so far reaches (0xB3, which no code in `src/` builds, and any other Factor 5 opcode) are unhandled and will show as `handled no`; 0x05, the terrain-tile generator, is drawn since 3b Task 4 | Run the demo mission and the menu path with RS64_GFX_STATS=1 and look for `handled no` | Hangar, missions |
 | 24 | The screen keeps alpha 1 and draws never write alpha (Task 15), because the N64 screen shows no alpha and no blender mode seen so far reads memory alpha | A blender mode that reads memory alpha or coverage shows wrong edges | Missions |
-| 25 | The title's TM mark shows only its left edge next to the right crest; the N64 shows the whole mark there (Task 15). Owner decision 2026-12-14: fix later, not in this milestone. Text width, the 0xBD sprite size (guess 1) or draw order may be off | Compare the trademark marks with a real N64 capture | Title |
 | 26 | START is orange and OPTIONS yellow on the title; a real capture shows both yellow, taken as the selection highlight caught at another point of its pulse (Task 15) | Compare a few frames with a real capture, or read the menu highlight code | Title |
 | 27 | Texture sampling at texel boundaries is left to the GPU; the RDP steps texture coordinates in fixed point, so stretched textures may pick the neighbouring texel in single columns on some GPUs (Task 16, seen as 1.2% streaks on the Thor) | Compare a stretched texture with a real N64 capture pixel by pixel | Title photo, any scaled image |
 
@@ -233,8 +229,8 @@ Guesses 71 and 72 are fixed and wait only for a comparison by eye.
 
 ### Thor app (milestone 5) and the settings panel
 
-Guess 98 is wrong and is listed as a fault under "Controls". Guess 124 is a known fault, also listed under "Wrong
-picture".
+Guess 98 was wrong; its fault is fixed (`port/boot_fixes.md`, "High-priority bugs"). Guess 124 is a known fault, listed
+under "Wrong picture".
 
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
@@ -347,6 +343,7 @@ picture".
 | 193 | Calamari's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 2,300 triangles to 25,300, and only still pictures were looked at, on the desktop. The light does not follow how far a copy is stretched | Fly level 15 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 | 194 | Thyferra's new buildings look right in flight and keep the frame rate at the longest draw distance (New buildings). The buildings grow from about 1,900 triangles to 31,000, and only still pictures were looked at, on the desktop | Fly level 14 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or buildings too bright or dark beside the ground |
 | 207 | Jabba's palace looks right in flight and keeps the frame rate at the longest draw distance (New buildings). It grows from 290 triangles to about 12,000, and only still pictures were looked at, on the desktop | Fly round the palace in level 0 at REMASTER with DRAW DISTANCE at MAX and read AVG in FRAME TIMES | Under 60 FPS, or a palace too bright, dark or grey beside the sand |
+| 209 | A parked or waiting vehicle's stand-in at Far and Max has the real one's place, facing and size (Draw distance). Compared in the game on every level, and equal, for the 91 that wait at a level's start: TIE fighters, probe droids, AT-ATs, AT-STs, AT-PTs, one raptor shuttle, assault boats and waveskimmers. The TIE interceptor, bomber and advanced, the transports, the tank droid and the debris field are only unit-tested, because none was waiting then | Fly levels 2, 7, 10, 12 and 16 at Max and watch such a vehicle as you come near | A vehicle jumps, turns, doubles or vanishes on the way in |
 | 195 | The new AT-AT, AT-ST and probe droid keep the frame rate, and look right when tripped and in cutscenes (New ships). The owner played with them on the Thor and they look good (2026-12-30); no frame times were noted | The owner's check in `port/thor_app.md`, "new ships", steps 7 and 9 | A joint that comes apart, a piece missing far away, under 60 FPS on level 11 |
 | 204 | The new Imperial shuttle and AT-PT look right in flight and keep the frame rate (New ships). They were only seen in still pictures on the desktop, not on the Thor | The owner's check in `port/thor_app.md`, "new ships", step 8 | Wings that turn off their hinges, a joint that comes apart, under 60 FPS near a group of them |
 | 205 | The new Imperial gun turret, missile turret and wreck look right in flight and keep the frame rate (New ships). They were only seen in still pictures on the desktop | The owner's check in `port/thor_app.md`, "new ships", step 10 | Guns that cut into the head as they tilt, shots that start beside the barrels, under 60 FPS over a group of turrets |
@@ -374,6 +371,7 @@ Kept as a record, because other documents cite the numbers. One line each; the f
 |---|---|---|
 | 1 | The 0xBD sprite's width and height are full sizes; the mode bits are ignored | Settled 2026-12-23 from the microcode's own sprite routine (`port/f5_microcode.md`): full sizes, right. The mode bits turn and mirror the picture, and are now followed |
 | 8 | A fill rectangle outside fill mode, and every texture rectangle, get white vertex colour and rely on the combiner for colour | Confirmed (2c Task 15): START and OPTIONS on the title show their real colours |
+| 25 | The title's TM mark shows only its left edge next to the right crest | Disproved 2027-01-02: at 1280x960 the whole mark is there, white beside the crest. At 320x240 it is only too small to read. No N64 capture was at hand to compare |
 | 10 | The six full-header image readers can keep the game's in-place relocation | Settled (3d Task 4): all six go through the image converter since 3b |
 | 11 | The HOB named entry tables, attach points and collision shapes can stay a raw copy | Settled (3d Task 4): every reader takes each field at the width the converter swaps |
 | 28 | The frame height is the last scissor's | Settled (3c Task 1b): frames are placed from the VI mode the game sets (`test_vi_place`, `test_game_video`). The title differs from the owner's capture by 2.7 levels a channel, down from 24.1 |
@@ -417,7 +415,7 @@ frame-time display and both run logs. Still to run, in this order (the first wip
 2. Make a save, close with Back, open again: no picker, save kept.
 3. `build.ps1 -SkipNative -Install` again: no picker, save kept.
 4. A photo of the frame-time display on the title and in flight (guess 114).
-5. Optional: a Bluetooth pad beside the built-in controls (expected to fail until guess 98's fix).
+5. Optional: a Bluetooth pad beside the built-in controls (should work since guess 98's fix).
 
 Source: `port/thor_app.md`, "Task 8 checks still to run".
 
@@ -465,6 +463,7 @@ The steps of each are in `port/thor_app.md` under the heading named. No result i
 | Level 13's closing cutscene after a real win. | It plays through when started directly. | 2026-12-22 |
 | The full-screen changes on the Thor itself, other than the menu wipe and the wide pack backdrops, which the owner saw there on 2026-12-22. | Only seen in desktop screenshots. | 2026-12-22 |
 | The fixes of "High-priority bugs": port 0 with a Bluetooth pad connected, far walkers' legs at Max on levels 5 and 11, the explosion size in level 6's closing cutscene, and a cut-off objective line. | Unit-tested, and run in the desktop tests; not looked at on the Thor (`port/boot_fixes.md`, "High-priority bugs"). | 2027-01-01 |
+| The fixes of "High-priority bugs, second ten": the buildings of level 15 in flight, waiting vehicles at Max and their frame times, TIE and AT-PT homing shots, and the music after leaving nested music zones. | Unit-tested, and run in the desktop tests; nothing was looked at on the Thor. | 2027-01-02 |
 | The fill behind the sky on the Thor: no black triangle on level 2 while the ship keeps rolling, and no drop in the frame rate. | Tested on the desktop only; what the extra full-screen rectangle costs on the Thor was not measured (`port/boot_fixes.md`, "Black triangles beside the horizon"). | 2026-12-23 |
 | The joined sky tiles of `a_rogue_hd_tatooine_wide_sky.zip` on the Thor: no seams looking up on level 1. | Seen only in desktop pictures; the owner has not looked yet (`port/hd_pack.md`, "Sky tiles"). | 2026-12-23 |
 | The Hoth textures of `a_rogue_hd_hoth.zip`: the AT-ATs, AT-STs, Falcon, turrets and soldiers in the game, and the whole level on the Thor. | Only the ground, the snowspeeder, the transport and the hangar area were seen, in desktop pictures (`port/hd_pack.md`, "Levels with the bolder pass"). | 2026-12-23 |

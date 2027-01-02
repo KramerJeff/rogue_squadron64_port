@@ -1,8 +1,12 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include "PR/ultratypes.h"
 #include <PR/os_thread.h>
 #include <PR/os_message.h>
 #include <PR/os_eeprom.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -360,6 +364,46 @@ static void case_watchdog_reports_spin(void) {
     }
 }
 
+static double seconds(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+static void starved(void *arg) {
+    struct sched_param none = {0};
+    double start;
+    cpu_set_t one;
+    pid_t hog;
+    CPU_ZERO(&one);
+    CPU_SET(sched_getcpu(), &one);
+    sched_setaffinity(0, sizeof(one), &one);
+    hog = fork();
+    if (hog == 0) {
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        for (;;) {
+        }
+    }
+    sched_setscheduler(0, SCHED_IDLE, &none);
+    start = seconds();
+    while (seconds() - start < 7.0) {
+    }
+    kill(hog, SIGKILL);
+    _exit(0);
+}
+
+static void case_starved_thread_is_not_a_spin(void) {
+    osCreateThread(&threads[0], 1, starved, NULL, NULL, 20);
+    osCreateThread(&threads[1], 2, high_marks, (void *)'x', NULL, 10);
+    osStartThread(&threads[1]);
+    osSetThreadPri(NULL, 30);
+    osStartThread(&threads[0]);
+    osSetThreadPri(NULL, 1);
+    for (;;) {
+        rs64_os_idle();
+    }
+}
+
 static OSThread churn[80];
 
 static void returns_at_once(void *arg) {
@@ -651,6 +695,7 @@ static const struct test_case cases[] = {
     {"slow_save_is_not_a_spin", case_slow_save_is_not_a_spin, 0, 0, NULL, 20, 1},
     {"blocked_host_call_is_not_a_spin", case_blocked_host_call_is_not_a_spin, 0, 0, NULL, 20, 1},
     {"process_stall_is_not_a_spin", case_process_stall_is_not_a_spin, 0, 0, NULL, 25, 1, 7},
+    {"starved_thread_is_not_a_spin", case_starved_thread_is_not_a_spin, 0, 0, NULL, 25, 1},
     {"scripted_run_order", case_scripted_run_order, 0},
     {"message_hop_wakes_one_thread", case_message_hop_wakes_one_thread, 0},
 };

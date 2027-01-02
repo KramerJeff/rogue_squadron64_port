@@ -103,6 +103,38 @@ static int count_reports_under_chainer(int *status) {
     return count;
 }
 
+static int near_stack(unsigned long long at) {
+    unsigned long long here = (uintptr_t)__builtin_frame_address(0);
+
+    return at < here + 0x1000000 && at + 2 * RS64_STACK_ROOM > here;
+}
+
+static int can_map(unsigned long long at) {
+    if (near_stack(at)) {
+        return 0;
+    }
+    void *p = mmap((void *)(uintptr_t)at, 4096, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+
+    if (p == MAP_FAILED) {
+        return 0;
+    }
+    munmap(p, 4096);
+    return (uintptr_t)p == at;
+}
+
+TEST(the_app_guards_the_aliases_and_leaves_low_memory_free) {
+    unsigned long long block;
+    int below;
+
+    rs64_guard_arena_aliases();
+    check(can_map(0x30000000ULL), "memory below 4 GiB stays free for Android");
+    block = (uintptr_t)mmap(NULL, 4096, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0) & ~0xFFFFFFFFULL;
+    for (below = 0; below < 4; below++, block -= 0x100000000ULL) {
+        checkf(!can_map(block + 0x10000000ULL), "%d blocks down, the arena's first address is taken", below);
+        checkf(!can_map(block + 0x91FFF000ULL), "%d blocks down, the sign-cut arena's last page is taken", below);
+    }
+}
+
 TEST(arena_low_alloc_and_crash_reports) {
     u8 *base;
     u8 *end;
@@ -184,25 +216,6 @@ TEST(arena_low_alloc_and_crash_reports) {
         }
         check(zero, "low alloc zeroed");
     }
-}
-
-static int near_stack(unsigned long long at) {
-    unsigned long long here = (uintptr_t)__builtin_frame_address(0);
-
-    return at < here + 0x1000000 && at + 2 * RS64_STACK_ROOM > here;
-}
-
-static int can_map(unsigned long long at) {
-    if (near_stack(at)) {
-        return 0;
-    }
-    void *p = mmap((void *)(uintptr_t)at, 4096, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-
-    if (p == MAP_FAILED) {
-        return 0;
-    }
-    munmap(p, 4096);
-    return (uintptr_t)p == at;
 }
 
 TEST(later_mappings_cannot_land_on_an_address_that_cuts_to_the_arena) {

@@ -310,6 +310,7 @@ int rs64_main(int argc, char **argv) {
         if (placement != 0) {
             return placement;
         }
+        rs64_guard_arena_aliases();
     } else {
         placement = rs64_gfx_reexec_if_aliased(argv);
         if (placement != RS64_IMAGE_OK) {
