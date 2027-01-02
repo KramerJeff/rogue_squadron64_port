@@ -59,6 +59,10 @@ int rs64_new_models_lit(void) {
     return 0;
 }
 
+int rs64_people_lit(void) {
+    return 0;
+}
+
 TEST(each_screen_has_its_flags) {
     menu(0, 3, "hangar");
     menu(1, 3, "briefing");

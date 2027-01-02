@@ -111,6 +111,12 @@ target_compile_options(rs64_ships PRIVATE ${RS64_HOST_FLAGS})
 target_compile_definitions(rs64_ships PRIVATE RS64_SHIPS_FILE="${RS64_SHIPS_FILE}")
 set_source_files_properties(${RS64_ROOT}/port/src/new_ships_data.c PROPERTIES OBJECT_DEPENDS ${RS64_SHIPS_FILE})
 
+set(RS64_PEOPLE_FILE ${RS64_ROOT}/port/data/new_people.bin)
+add_library(rs64_people OBJECT ${RS64_ROOT}/port/src/new_people_data.c)
+target_compile_options(rs64_people PRIVATE ${RS64_HOST_FLAGS})
+target_compile_definitions(rs64_people PRIVATE RS64_PEOPLE_FILE="${RS64_PEOPLE_FILE}")
+set_source_files_properties(${RS64_ROOT}/port/src/new_people_data.c PROPERTIES OBJECT_DEPENDS ${RS64_PEOPLE_FILE})
+
 set(RS64_UI_FONT_FILE ${RS64_ROOT}/port/data/ui_font.bin)
 add_library(rs64_ui_font OBJECT ${RS64_ROOT}/port/src/ui_font_data.c)
 target_compile_options(rs64_ui_font PRIVATE ${RS64_HOST_FLAGS})
@@ -272,11 +278,11 @@ if(NOT ANDROID AND NOT WIN32)
         ${RS64_ROOT}/src/main/dat_file_loading.c ${RS64_ROOT}/src/main/dat_npc_setup.c ${RS64_ROOT}/src/main/craft_npc_spawning.c
         ${RS64_ROOT}/src/mission_overlay/npc_static_structure.c ${RS64_ROOT}/src/mission_overlay/npc_turret.c ${RS64_ROOT}/src/mission_overlay/npc_radar_dish.c ${RS64_ROOT}/src/mission_overlay/npc_power_up.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
-    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
+    rs64_add_game_test(test_game_mesh_cover ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c ${RS64_ROOT}/port/src/lit_faces.c
         ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/debug/static_models.c)
-    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
-    target_link_libraries(test_game_mesh_cover PRIVATE rs64_buildings rs64_ships)
-    target_link_libraries(test_game_wide_words PRIVATE rs64_buildings rs64_ships)
+    rs64_add_game_test(test_game_wide_words ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/trench.c ${RS64_ROOT}/port/src/land.c ${RS64_ROOT}/port/src/land_look.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/gfx/dome.c ${RS64_ROOT}/port/src/gfx/rubble.c ${RS64_ROOT}/port/src/gfx/static_model.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/screen_area.c ${RS64_ROOT}/port/src/widescreen.c)
+    target_link_libraries(test_game_mesh_cover PRIVATE rs64_buildings rs64_ships rs64_people)
+    target_link_libraries(test_game_wide_words PRIVATE rs64_buildings rs64_ships rs64_people)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
@@ -394,7 +400,7 @@ endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/mesh_cover.c ${RS64_ROOT}/port/src/model_lights.c
-    ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/model_book.c)
+    ${RS64_ROOT}/port/src/new_buildings.c ${RS64_ROOT}/port/src/new_ships.c ${RS64_ROOT}/port/src/new_people.c ${RS64_ROOT}/port/src/model_book.c)
 
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/water.c ${RS64_ROOT}/port/src/sun.c ${RS64_ROOT}/port/src/level_light.c ${RS64_ROOT}/port/src/lamps.c ${RS64_ROOT}/port/src/buildings_switch.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
@@ -442,7 +448,7 @@ add_custom_command(OUTPUT ${RS64_STUBS}
     VERBATIM)
 endif()
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ships> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ships> $<TARGET_OBJECTS:rs64_people> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_debug rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
@@ -463,7 +469,7 @@ if(ANDROID)
         add_subdirectory(${RS64_SDL2_ANDROID_DIR} sdl2 EXCLUDE_FROM_ALL)
         target_compile_options(SDL2 PRIVATE -O2)
         rs64_add_io(rs64_io_app ON)
-        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ships> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
+        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_buildings> $<TARGET_OBJECTS:rs64_ships> $<TARGET_OBJECTS:rs64_people> $<TARGET_OBJECTS:rs64_ui_font> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
             $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
             ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c)
         set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)

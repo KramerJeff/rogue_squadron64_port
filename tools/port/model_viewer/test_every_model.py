@@ -11,6 +11,7 @@ import server
 from test_in_game import Picture
 
 PARTS = {"snowspeeder": "speeder.", "koelsch": "naboo.", "gunturret": "turret.", "misturret": "missile."}
+PEOPLE = {"gt_strun": "trooper", "gt_civrun": "civil.", "gt_rprun": "pilot."}
 
 
 def fault(model):
@@ -23,9 +24,9 @@ def fault(model):
             return str(e)
         finally:
             held.stop()
-    if model.get("moves"):
+    if model["id"] == "dome":
         return None
-    wanted = tuple({PARTS.get(model["id"], model["id"]), model["object"].lstrip("@")})
+    wanted = tuple({PARTS.get(model["id"], model["id"]), model["object"].lstrip("@"), PEOPLE.get(model["object"][:-2], model["id"])})
     right = {i + 1 for i, name in enumerate(seen.names) if name.startswith(wanted)}
     middle = [seen.part[y * seen.wide + x] for y in range(seen.tall // 4, seen.tall * 3 // 4, 4) for x in range(seen.wide // 4, seen.wide * 3 // 4, 4)]
     share = sum(p in right for p in middle) / len(middle)

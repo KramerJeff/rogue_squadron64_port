@@ -58,7 +58,7 @@ class Models(unittest.TestCase):
             self.assertIn(m["level"], set(range(21)) - {19})
             self.assertIn(m["level"], server.levels_of(m))
             self.assertLessEqual(set(server.levels_of(m)), set(server.LEVELS))
-            self.assertIn(m["kind"], ("Ships", "Walkers and droids", "Defences", "Buildings"))
+            self.assertIn(m["kind"], ("Ships", "Walkers and droids", "Defences", "Buildings", "People"))
             self.assertGreater(m["away"], 0)
             self.assertEqual("craft" in m, m["object"] == "player")
             self.assertEqual(m.get("details", ["high", "original"])[-1], "original")
@@ -71,6 +71,9 @@ class Models(unittest.TestCase):
         sources = {Path(m["source"]).name for m in server.models() if "/ships/" in m["source"]}
         self.assertEqual(ship_makers() - sources, set())
         self.assertIn("shield", listed)
+        people = [m["object"] for m in server.models() if m["kind"] == "People"]
+        self.assertEqual(len(people), len(set(people)))
+        self.assertEqual({name.split("#")[0] for name in people if "#" in name}, {"gt_strun", "gt_civrun", "gt_rprun"})
 
     def test_a_craft_goes_wherever_it_can_be_flown_and_others_where_they_stand(self):
         self.assertEqual(server.levels_of({"object": "player", "level": 0}), [n for n in server.LEVELS if n != 20])

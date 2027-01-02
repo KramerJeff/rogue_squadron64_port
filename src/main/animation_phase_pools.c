@@ -164,6 +164,16 @@ u32 getPoolEntryFrameIndex(u16 idx) {
     return (gAnimationPhasePool[idx].phase >> 8) % gAnimationPhasePool[idx].frameCount;
 }
 
+f32 getPoolEntryPhase(u16 idx) {
+    u32 whole;
+
+    if (idx >= gAnimationPhasePoolCount || gAnimationPhasePool[idx].frameCount == 0) {
+        return 0.0f;
+    }
+    whole = (u32)gAnimationPhasePool[idx].frameCount << 8;
+    return (f32)(gAnimationPhasePool[idx].phase % whole) / (f32)whole;
+}
+
 struct PaletteCycleSlot {
     u16 tlut;       /* gTextureTluts index of the texture's palette */
     u8 firstEntry;  /* the run of palette entries that rotates */

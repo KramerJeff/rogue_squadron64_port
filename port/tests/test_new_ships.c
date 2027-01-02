@@ -20,6 +20,7 @@
 
 extern const u8 rs64_ships_file[] __attribute__((visibility("hidden")));
 extern const u8 rs64_buildings_file[] __attribute__((visibility("hidden")));
+extern const u8 rs64_people_file[] __attribute__((visibility("hidden")));
 
 typedef struct {
     const char *name;
@@ -648,11 +649,13 @@ TEST(a_model_knows_its_name) {
 TEST(ships_and_buildings_have_room_for_all_their_pictures) {
     u32 ship_pictures;
     u32 building_pictures;
+    u32 people_pictures;
 
     memcpy(&ship_pictures, rs64_ships_file + 4, sizeof(ship_pictures));
     memcpy(&building_pictures, rs64_buildings_file + 4, sizeof(building_pictures));
-    checkf(ship_pictures > 0 && building_pictures > 0, "%u and %u pictures", ship_pictures, building_pictures);
-    checkf(ship_pictures + building_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
-           ship_pictures + building_pictures, RS64_MODEL_PICTURES);
+    memcpy(&people_pictures, rs64_people_file + 4, sizeof(people_pictures));
+    checkf(ship_pictures > 0 && building_pictures > 0 && people_pictures > 0, "%u, %u and %u pictures", ship_pictures, building_pictures, people_pictures);
+    checkf(ship_pictures + building_pictures + people_pictures <= RS64_MODEL_PICTURES, "%u pictures and room for %u",
+           ship_pictures + building_pictures + people_pictures, RS64_MODEL_PICTURES);
     CHECK(RS64_MODEL_PICTURES <= 255);
 }

@@ -13,6 +13,7 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName);
 void setPoolEntryPhaseAndMarkActive(u16 idx, f32 phase, s32 flags);
 void setPoolEntryPhase(u16 idx, f32 phase);
 u32 getPoolEntryFrameIndex(u16 idx);
+f32 getPoolEntryPhase(u16 idx);
 s32 registerTextureAnimSlot(char *textureName, u8 firstEntry, u8 entryCount, f32 rate, u16 mode);
 void tickTextureAnimSlots(f32 dt);
 

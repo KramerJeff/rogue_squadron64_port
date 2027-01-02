@@ -9,6 +9,7 @@
 #include "mesh_cover.h"
 #include "model_lights.h"
 #include "new_buildings.h"
+#include "new_people.h"
 
 #define RECORDS 4096
 #define HEADS 1024
@@ -113,6 +114,7 @@ void rs64_mesh_forget(const void *from, unsigned int size) {
 
     if (size > sizeof(struct meshdef1)) {
         rs64_buildings_forget(from, size);
+        rs64_people_forget(from, size);
     }
     if (counts.records == 0) {
         return;

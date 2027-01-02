@@ -278,11 +278,12 @@ while the static model path is on.
 
 `w0` 0x00575410 (whole model) draws a new building in place of all the triangles of the list called next. `w1` is the model's
 number, with the top bit set when the list must draw nothing at all (a second pass over the same mesh); 0 ends it. `w0`
-0x00575411 is its tint. `beginFrameDLChunk` writes both, only while NEW BUILDINGS or NEW SHIPS is on.
+0x00575411 is its tint. `w0` 0x00575412 is its pose, for people: only the groups of that level are drawn. It is 0 without the word.
+`beginFrameDLChunk` writes them, only while the new buildings, ships, people or domes are on.
 
 `w0` 0x00575420 to 0x0057542B (level light, `port/src/level_light.h`) are the 12 words of `Rs64LevelLight` as float bits: the level's base light
 (3) and sunlight (3), 0 to 255, how far it dims buildings (3, 0 to 1), and the way the light travels as the camera sees it (3).
-`setupCameraMatrices` writes them for every camera while new buildings or ships are held, and after a sun block that ends in 1.
+`setupCameraMatrices` writes them for every camera while new buildings, ships or people are held, and after a sun block that ends in 1.
 The first nine are 0 outside the mission camera and level cutscenes, which means plain white light.
 
 `w0` 0x00575406 (sky) turns the new sky on for the frame; `w1` is its clock in seconds, as float bits.

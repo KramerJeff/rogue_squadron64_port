@@ -13,6 +13,9 @@
 #define TABLE 0x200
 #define COMMITS 0x206
 
+RS64_ZERO_STUB(rs64_people_object);
+RS64_ZERO_STUB(rs64_people_drawn);
+
 static struct game_config boot;
 struct game_config *gBootConfigPtr = &boot;
 struct SceneMeshNode *gMeshCommitQueue[COMMITS];

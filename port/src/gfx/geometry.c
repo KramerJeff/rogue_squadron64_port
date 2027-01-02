@@ -17,7 +17,6 @@
 #define TRIGEN_MAX_SIDE 33
 #define TRIGEN_FLAT 0x200
 #define WORLD_UNIT 256.0f
-#define WHOLE_LEVEL 0
 #define DOME_SIDES 64
 #define DOME_RINGS 20
 #define DOME_LOWEST -0.35f
@@ -682,6 +681,7 @@ static void add_whole_group(Rs64GfxFrame *f, Rs64GfxState *s, const Rs64ModelGro
     f->models[f->model_count - 1].outward = 1;
     rs64_gfx_solid_picture(d);
     d->film = group->film;
+    d->geometry_mode |= group->closed ? G_CULL_BACK : 0;
     if (group->glows) {
         d->sunlit = 0;
     }
@@ -851,7 +851,7 @@ static int whole_model(Rs64GfxFrame *f, Rs64GfxState *s) {
     }
     s->whole.drawn = 1;
     for (i = 0; i < shape->group_count && !s->whole.hide; i++) {
-        if (shape->groups[i].level == WHOLE_LEVEL) {
+        if (shape->groups[i].level == s->whole.pose) {
             add_whole_group(f, s, &shape->groups[i]);
         }
     }
@@ -868,9 +868,12 @@ void rs64_gfx_whole_word(Rs64GfxState *s, u32 w0, u32 w1) {
         s->whole.model = w1 & ~(RS64_WHOLE_HIDE | (s->whole.rubble != 0 ? RS64_RUBBLE_BITS : 0));
         s->whole.hide = (w1 & RS64_WHOLE_HIDE) != 0;
         s->whole.drawn = 0;
+        s->whole.pose = 0;
         s->covered = 0;
     } else if (w0 == RS64_WHOLE_TINT_MARK) {
         s->whole.tint = w1;
+    } else if (w0 == RS64_WHOLE_POSE_MARK) {
+        s->whole.pose = (u8)w1;
     }
 }
 

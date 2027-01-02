@@ -1293,3 +1293,19 @@ A ruling marked "deferred" below was open when written; what is still open today
   will be saved, not in capitals
 - **Only letters, digits and spaces are taken, 13 at most** - why: `settings.ini` and the drawer's font allow no more
 - Guess 208: the on-screen keyboard leaves the name visible, since the name is at the top of the drawer and keyboards come up at the bottom. Confirmed by the owner on the Thor (2027-01-01)
+
+## Ground people (2027-01-01)
+
+In the game since 2027-01-01, in the light version the owner approved ([`architecture.md`](architecture.md), "Ground people"). `mock.py` in `tools/port/people` (Blender) builds them, `export.py` writes the game's file,
+`page.py` makes the before/after page and `check.py` checks them. The output is in
+`build/people/`, which git ignores: the page shows original art, so never publish it.
+
+- **Heads come from MakeHuman (CC0), not from our own sculpting** - why: the owner rejected the sculpted faces. Its parts are in `build/people/makehuman/`, and a fresh checkout needs them again
+- **Bodies and runs come from the Quaternius Universal Animation Library (CC0);** clothes, flight suit and armour are our own
+- **The helmet is measured from photos of its front, side and back** - why: from the front alone its eyes, jaw and back were wrong
+- **Six civilians and five Rebel pilots (owner, 2027-01-01):** they should not all look the same. No robed elder: "that's just a Jedi"
+- **The black Navy trooper (type 0x50) is left out** - why: no level places it
+- **No row in the settings:** the people show in REMASTER and in a player's own look with any effect on, whatever NEW SHIPS says - why: the owner ruled the same for the shield dome
+- **About 500 triangles each (owner, 2027-01-01):** the owner asked for lighter people that look decent from a close ship and good from afar. The first version, about 2,600 to 3,100 each,
+  is in commit `f551ce95`. `closed` in `sculpt.py` first fills seams and narrow gaps and drops hidden insides; cutting the detailed shape directly tore the bodies apart. The folds and
+  faces are in the paint

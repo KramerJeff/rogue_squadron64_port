@@ -22,6 +22,7 @@
 #include "../mission_hooks.h"
 #include "../model_book.h"
 #include "../new_buildings.h"
+#include "../new_people.h"
 #include "../new_ships.h"
 #include "../settings.h"
 #include "model_map.h"
@@ -48,6 +49,7 @@ extern u8 gMissionPaused;
 
 static char object_name[32];
 static int line_in = -1;
+static Rs64PeopleView people;
 static float object[4][3];
 static Rs64ModelLook look = {30.0f, 10.0f, 1.0f, {0.0f, 0.0f, 0.0f}, 0};
 static int ready;
@@ -130,6 +132,9 @@ static void step(int frame) {
     const float *at;
 
     rs64_domes_view(__atomic_load_n(&look.detail, __ATOMIC_RELAXED) != 2, now());
+    people.hidden = __atomic_load_n(&look.detail, __ATOMIC_RELAXED) == 2;
+    people.later = now();
+    rs64_people_view(&people);
     if (frame < START_FRAME || slot->camera == NULL) {
         return;
     }
@@ -249,7 +254,8 @@ static void send_facts(const Rs64ModelMap *map, int w, int h) {
     for (i = 0; i < part_count; i++) {
         const float *p = parts[i].place[0];
         const char *ship = rs64_ships_name(parts[i].model);
-        const char *name = ship != NULL ? ship : rs64_buildings_name(parts[i].model);
+        const char *person = rs64_people_name(parts[i].model);
+        const char *name = ship != NULL ? ship : person != NULL ? person : rs64_buildings_name(parts[i].model);
         int length = name != NULL ? (int)strnlen(name, RS64_BOOK_NAME) - (ship != NULL && look.detail == 1) : 0;
 
         size = snprintf(text, sizeof(text),
@@ -371,12 +377,19 @@ static void drawn(const Rs64GfxFrame *f, int pass) {
 
 void rs64_model_view_install(void) {
     const char *text = getenv("RS64_MODEL_VIEW");
+    char *mark;
 
     if (text == NULL) {
         return;
     }
     if (sscanf(text, "%d:%31s", &line_in, object_name) != 2) {
         fail("RS64_MODEL_VIEW is <open file number>:<object name or player>");
+    }
+    mark = strpbrk(object_name, "#!");
+    if (mark != NULL) {
+        people.shoots = *mark == '!';
+        people.look = atoi(mark + 1);
+        *mark = 0;
     }
     rs64_mission_step_hook = step;
     rs64_gles_frame_hook = drawn;

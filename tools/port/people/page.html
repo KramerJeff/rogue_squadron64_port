@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ground people: original and new</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#1b1d20;color:#eceae6;font:15px/1.45 system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 14px;align-items:center;background:#131416}
+.set{display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;font-size:14px;background:#2a2d31;color:inherit;border:1px solid #464a50;border-radius:4px;padding:6px 12px;cursor:pointer;min-height:36px}
+button[aria-pressed=true]{background:#e8e3d8;color:#16171a;border-color:#e8e3d8}
+:focus-visible{outline:2px solid #ff9a4d;outline-offset:2px}
+main{position:relative;height:min(68dvh,760px);min-height:380px}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.tag{position:absolute;top:12px;pointer-events:none;text-shadow:0 1px 3px #000}.tag b{display:block;font-size:18px}.tag span{font-size:13px;color:#ded9ce}
+#old{left:14px}#new{left:calc(50% + 14px)}#mid{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#131416}
+label{display:flex;align-items:center;gap:8px;font-size:14px}input[type=range]{width:150px;accent-color:#ff9a4d}output{min-width:44px;font-variant-numeric:tabular-nums}
+section{padding:14px;max-width:1300px}h2{font-size:17px;margin:4px 0 8px}p{margin:0 0 10px;max-width:72ch;color:#cfcbc2}
+.refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}figure{margin:0}img{width:100%;height:150px;object-fit:cover;display:block;background:#000}figcaption{font-size:13px;color:#bdb8ae;margin-top:4px}
+@media(max-width:640px){main{height:56dvh}button{padding:6px 9px}}
+</style></head><body>
+<div class="bar"><div class="set" id="who" role="group" aria-label="Person"></div><div class="set" id="kin" role="group" aria-label="Which one"></div><div class="set" id="clip" role="group" aria-label="Movement"></div></div>
+<main><canvas id="c" tabindex="0" role="img" aria-label="Original on the left, new on the right. Drag or use the arrow keys to turn both."></canvas><div id="mid"></div>
+<div class="tag" id="old"><b></b><span></span></div><div class="tag" id="new"><b>New</b><span></span></div></main>
+<div class="bar"><div class="set" id="left" role="group" aria-label="What to show on the left"></div><div class="set" id="view" role="group" aria-label="View"></div><button id="spin" aria-pressed="false">Spin</button><button id="stop" aria-pressed="false">Pause</button>
+<label>Speed<input type="range" id="pace" min="0.1" max="2" step="0.05" value="1"><output id="said">1x</output></label></div>
+<section><p id="note"></p><h2>What they are based on</h2><div class="refs" id="refs"></div></section>
+<script>
+const DATA=/*DATA*/;
+const $=i=>document.getElementById(i),canvas=$("c"),gl=canvas.getContext("webgl2",{antialias:true,alpha:false});
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const program=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const x=gl.createShader(t);gl.shaderSource(x,"#version 300 es\nprecision highp float;\n"+s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);gl.attachShader(p,x)}gl.linkProgram(p);return p};
+const draw=program(`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec2 t;uniform mat4 m;uniform mat3 turn;uniform vec3 at;out vec3 N,P;out vec2 T;void main(){N=turn*n;T=t;P=turn*a+at;gl_Position=m*vec4(P,1);}`,
+`in vec3 N,P;in vec2 T;uniform sampler2D s;uniform int kind;uniform vec3 ground;uniform float slide;out vec4 o;
+void main(){if(kind==2){vec2 q=vec2(P.x,P.z+slide);vec2 g=abs(fract(q/3.)-.5);float e=fwidth(q.x/3.)+.006,h=fwidth(q.y/3.)+.006;float l=max(smoothstep(.5-e*1.5,.5,g.x),smoothstep(.5-h*1.5,.5,g.y));float far=smoothstep(60.,14.,length(P));o=vec4(mix(ground*.86,ground*(1.-.22*l),far),1);return;}
+if(kind==4){float r=length(T);float k=pow(max(0.,1.-r),2.);o=vec4(mix(vec3(1.,.25,.08),vec3(1.,.95,.8),smoothstep(.15,.6,k))*min(1.,k*3.),1);return;}
+if(kind==3){float r=length(T);o=vec4(0,0,0,.42*smoothstep(1.,.25,r));return;}
+vec4 c=texture(s,T);if(kind==0){if(c.a<.5||T.y<0.)discard;o=vec4(c.rgb*.863,1);return;}
+vec3 n=normalize(N);float d=max(0.,dot(n,normalize(vec3(.45,.75,.5))));o=vec4(c.rgb*(vec3(.50,.53,.60)+vec3(.16,.13,.08)*(.5-.5*n.y)+vec3(.72,.69,.62)*d),1);}`);
+const U={};for(const k of["m","turn","at","s","kind","ground","slide"])U[k]=gl.getUniformLocation(draw,k);
+const buffer=(a,t=gl.ARRAY_BUFFER,u=gl.STATIC_DRAW)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,a,u);return b};
+const mesh=(a,n,t,i,live)=>{const v=gl.createVertexArray();gl.bindVertexArray(v);const r={v,a:buffer(a,gl.ARRAY_BUFFER,live?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)};gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+r.n=buffer(n,gl.ARRAY_BUFFER,live?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);buffer(t);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,0,0);buffer(i,gl.ELEMENT_ARRAY_BUFFER);r.count=i.length;gl.bindVertexArray(null);return r};
+const picture=async(u,near)=>{const i=new Image;i.src=u;await i.decode();const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);if(near)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);else{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}return t};
+const plane=(s,t)=>mesh(new Float32Array([-s,0,-s,s,0,-s,s,0,s,-s,0,s]),new Float32Array(12),new Float32Array(t),new Uint16Array([0,1,2,0,2,3]));
+const glow=mesh(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),new Float32Array(12),new Float32Array([-1,-1,1,-1,1,1,-1,1]),new Uint16Array([0,1,2,0,2,3]));
+const ground=plane(70,[0,0,0,0,0,0,0,0]),blob=plane(1,[-1,-1,1,-1,1,1,-1,1]);
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o};
+const VIEWS={Angle:[35,14,8.5],Side:[90,6,8],Front:[0,6,8],Back:[180,10,8],Close:[28,8,4.3],"Ship, low pass":[40,35,13],"Ship, usual":[40,25,30],"Ship, far":[40,18,60],Everyone:[0,8,12],Crowd:[35,16,24]};let crop=0;const lens=()=>crop||(view.startsWith("Ship")?1.57:2.6);const LEFT={old:"Original on the left",heavy:"Detailed version on the left"};let left="old";
+const q=new URLSearchParams(location.hash.slice(1));let who=q.get("who")||"trooper",clip=q.get("clip")||"run",kin=+q.get("kin")||0,[turn,tilt,away]=VIEWS.Angle,focus=1.5,spin=false,stop=false,pace=1,time=0,last=0,view="Angle";
+function look(v){view=v;[turn,tilt,away]=VIEWS[v];if(v=="Everyone")away=3.5+2.1*DATA.people[who].looks.length;focus=v=="Close"?2.1:v.startsWith("Ship")?1.2:1.45;buttons()}
+const pressed=(b,on)=>b.setAttribute("aria-pressed",on);
+function buttons(){const d=DATA.people[who];for(const[id,list,now,set]of[["who",Object.keys(DATA.people),who,k=>{who=k;kin=0;if(!DATA.people[k].looks[0].clips[clip])clip="run";time=0;if(view=="Everyone")look(DATA.people[k].looks.length>1?"Everyone":"Angle")}],["kin",d.looks.length>1?d.looks.map((l,i)=>i):[],kin,k=>{kin=k;if(view=="Everyone"||view=="Crowd")look("Angle")}],["clip",Object.keys(d.looks[0].clips),clip,k=>{clip=k;time=0}],["left",d.heavy.length?Object.keys(LEFT):[],left,k=>{left=k}],["view",Object.keys(VIEWS).filter(k=>k!="Everyone"||d.looks.length>1),view,look]]){const e=$(id);e.replaceChildren(...list.map(k=>{const b=document.createElement("button");b.textContent=id=="kin"?d.looks[k].label:DATA.names[k]||LEFT[k]||k;pressed(b,k==now);b.onclick=()=>{set(k);buttons()};return b}))}
+document.querySelector("#old b").textContent=left=="old"?"Original":"Detailed version";document.querySelector("#old span").textContent=left=="old"?"4 triangles, 10 pictures":d.heavy[kin].triangles.toLocaleString("en")+" triangles";document.querySelector("#new span").textContent=d.looks[kin].triangles.toLocaleString("en")+" triangles"+(d.looks.length>1?", "+d.looks.length+" different people":"");$("note").textContent=d.note+(view.startsWith("Ship")?" The ship views use the game's own lens; the distances are estimates.":"");
+$("refs").replaceChildren(...DATA.refs.filter(r=>r.who.includes(who)).map(r=>{const g=document.createElement("figure"),i=document.createElement("img"),c=document.createElement("figcaption");i.src=r.picture;i.alt=r.text;c.textContent=r.text+". "+r.from;g.append(i,c);return g}))}
+function shape(d,at){const c=d.clips[clip],n=c.frames,k=((at%1)+1)%1*n,i=Math.floor(k)%n,j=(i+1)%n,f=k-Math.floor(k),m=d.count*3,a=d.live,b=d.ways,p=c.places,w=c.ways;for(let x=0;x<m;x++){a[x]=(p[i*m+x]*(1-f)+p[j*m+x]*f)/8192;b[x]=w[i*m+x]*(1-f)+w[j*m+x]*f}
+gl.bindBuffer(gl.ARRAY_BUFFER,d.mesh.a);gl.bufferSubData(gl.ARRAY_BUFFER,0,a);gl.bindBuffer(gl.ARRAY_BUFFER,d.mesh.n);gl.bufferSubData(gl.ARRAY_BUFFER,0,b)}
+function put(m,kind,t,at,r=0,z=1){const c=Math.cos(r)*z,s=Math.sin(r)*z;gl.uniformMatrix3fv(U.turn,false,[c,0,-s,0,z,0,s,0,c]);gl.uniform3f(U.at,at[0],at[1],at[2]);gl.uniform1i(U.kind,kind);if(t)gl.bindTexture(gl.TEXTURE_2D,t);gl.bindVertexArray(m.v);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)}
+const CROWD=[...Array(14)].map((_,i)=>[((i*37)%17-8)*1.35,0,((i*53)%19-9)*1.35,(i*.37)%1,((i*71)%9-4)*.06]);
+function scene(x,w,h,fresh){const d=DATA.people[who];gl.viewport(x,0,w,h);gl.scissor(x,0,w,h);gl.clearColor(...d.sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+const a=turn*Math.PI/180,b=tilt*Math.PI/180,e=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)],r=[Math.cos(a),0,-Math.sin(a)],u=[e[1]*r[2]-e[2]*r[1],e[2]*r[0]-e[0]*r[2],e[0]*r[1]-e[1]*r[0]],dot=v=>v[0]*0+v[1]*focus;
+const far=away*Math.max(1,1/(w/h)*.95),z=lens(),P=new Float32Array([z/(w/h),0,0,0,0,z,0,0,0,0,-1.002,-1,0,0,-.2,0]),V=new Float32Array([r[0],u[0],e[0],0,r[1],u[1],e[1],0,r[2],u[2],e[2],0,-dot(r),-dot(u),-dot(e)-far,1]);
+gl.uniformMatrix4fv(U.m,false,mul(P,V));gl.uniform3fv(U.ground,d.ground);const moving=clip=="run",rate=d.speed/.075;gl.uniform1f(U.slide,moving?(time*rate)%3:0);
+gl.disable(gl.CULL_FACE);put(ground,2,null,[0,0,0]);const n=d.looks.length,crowd=view=="Crowd"?CROWD:view=="Everyone"?d.looks.map((l,i)=>[(i-(n-1)/2)*2.1,0,0,i*.31%1,0]):[[0,0,0,0,0]];gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);for(const c of crowd)put(blob,3,null,[c[0],.02,c[2]]);gl.disable(gl.BLEND);gl.depthMask(true);
+const old=clip=="shoot"?d.oldShoot:d.oldRun;
+for(const[i,c]of crowd.entries()){const l=(fresh?d.looks:d.heavy)[view=="Crowd"||view=="Everyone"?i%n:kin];if(fresh||left=="heavy"){const cycle=moving?rate/l.stride:12*d.speed/10;shape(l,time*cycle+c[3]);gl.enable(gl.CULL_FACE);put(l.mesh,1,l.paint,c,c[4]);gl.disable(gl.CULL_FACE);if(clip=='shoot'&&l.flash){const g=l.flash[Math.floor((((time*cycle+c[3])%1)+1)%1*l.flash.length)];if(g[0]>.5){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);put(glow,4,null,[c[0]+g[1],g[2],c[2]+g[3]],turn*Math.PI/180,.3);gl.depthMask(true);gl.disable(gl.BLEND)}}}
+else{const k=Math.floor(time*12*d.speed)%10;put(old.mesh,0,old.pictures[k],c,c[4])}}}
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(!stop)time+=dt*pace;if(spin)turn+=dt*35;const s=Math.min(2,devicePixelRatio||1),w=canvas.clientWidth*s|0,h=canvas.clientHeight*s|0;if(canvas.width!=w||canvas.height!=h){canvas.width=w;canvas.height=h}
+gl.useProgram(draw);gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);scene(0,w>>1,h,false);scene(w>>1,w-(w>>1),h,true);requestAnimationFrame(tick)}
+async function start(){for(const[k,o]of Object.entries(DATA.people)){for(const d of[...o.looks,...o.heavy]){const index=new Uint16Array(bytes(d.index)),uv=new Uint16Array(bytes(d.sheet));d.live=new Float32Array(d.count*3);d.ways=new Float32Array(d.count*3);d.mesh=mesh(d.live,d.ways,Float32Array.from(uv,v=>v/65535),index,true);d.paint=await picture(d.picture);
+for(const c of Object.values(d.clips)){c.places=new Int16Array(bytes(c.places));c.ways=new Int8Array(bytes(c.ways))}}const d=o;for(const o of["oldRun","oldShoot"])if(d[o]){d[o].mesh=mesh(new Float32Array(d[o].places),new Float32Array(24),new Float32Array(d[o].sheet),new Uint16Array([0,1,2,0,2,3,4,5,6,4,6,7]));d[o].pictures=await Promise.all(d[o].pictures.map(p=>picture(p,true)))}}
+if(q.get("view"))look(q.get("view"));if(q.has("time")){time=+q.get("time");stop=true}if(q.has("turn"))turn=+q.get("turn");buttons();requestAnimationFrame(tick);document.title+=" ";window.ready=true;window.pose=o=>{if("who"in o)who=o.who;if("clip"in o)clip=o.clip;kin=o.kin||0;left=o.left||"old";if("view"in o)look(o.view);if("turn"in o)turn=o.turn;if("tilt"in o)tilt=o.tilt;if("away"in o)away=o.away;if("time"in o){time=o.time;stop=true}if("run"in o)stop=false;buttons()}}
+const held=new Map;canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);held.set(e.pointerId,[e.clientX,e.clientY])};canvas.onpointerup=canvas.onpointercancel=e=>held.delete(e.pointerId);
+canvas.onpointermove=e=>{const a=held.get(e.pointerId);if(!a)return;if(held.size==2){const o=[...held].find(x=>x[0]!=e.pointerId)[1],g=(x,y)=>Math.hypot(x-o[0],y-o[1]);away=Math.max(2.5,Math.min(70,away*g(...a)/g(e.clientX,e.clientY)))}else{turn-=(e.clientX-a[0])*.5;tilt=Math.max(-3,Math.min(88,tilt+(e.clientY-a[1])*.35))}held.set(e.pointerId,[e.clientX,e.clientY])};
+canvas.onwheel=e=>{e.preventDefault();away=Math.max(2.5,Math.min(70,away*Math.exp(e.deltaY*.001)))};
+canvas.onkeydown=e=>{const k={ArrowLeft:[6,0],ArrowRight:[-6,0],ArrowUp:[0,4],ArrowDown:[0,-4]}[e.key];if(k){turn+=k[0];tilt=Math.max(-3,Math.min(88,tilt+k[1]));e.preventDefault()}};
+$("spin").onclick=()=>{spin=!spin;pressed($("spin"),spin)};$("stop").onclick=()=>{stop=!stop;pressed($("stop"),stop)};$("pace").oninput=()=>{pace=+$("pace").value;$("said").textContent=pace+"x"};start();
+</script></body></html>

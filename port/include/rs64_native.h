@@ -111,8 +111,10 @@ void rs64_gfx_clear_texture_tags(void);
 #define RS64_SKY_MARK 0x00575406u
 #define RS64_WHOLE_MARK 0x00575410u
 #define RS64_WHOLE_TINT_MARK 0x00575411u
+#define RS64_WHOLE_POSE_MARK 0x00575412u
 #define RS64_WHOLE_HIDE 0x80000000u
 #define RS64_BUILDING_WORDS 2
+#define RS64_PERSON_WORDS 3
 #define RS64_LIGHT_MARK 0x00575420u
 #define RS64_LIGHT_WORDS 12
 #define RS64_SUN_MARK 0x00575500u
@@ -178,6 +180,10 @@ void rs64_dome_show(const void *mesh, float clock, float up);
 void rs64_dome_hit(const short *way, float age, int green);
 int rs64_building_words(const void *node, int hide, unsigned int *out);
 int rs64_new_models_lit(void);
+void rs64_people_object(const void *node);
+void rs64_people_drawn(int first, int last, int first_sorted, int last_sorted);
+int rs64_people_words(int sorted, int index, int hide, unsigned int *out);
+int rs64_people_lit(void);
 void rs64_sun_submit(const void *node, int player, const char *name);
 void rs64_sun_object(const void *node);
 void rs64_sun_drawn(int first, int last, int first_sorted, int last_sorted);
