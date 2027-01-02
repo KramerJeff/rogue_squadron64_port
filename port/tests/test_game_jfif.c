@@ -87,6 +87,52 @@ TEST(rgb_bytes_unchanged) {
           "rgb_bytes_unchanged: bytes stay in order");
 }
 
+#define WIDE 4
+
+static u8 wide_luma[WIDE];
+static u8 wide_chroma[3][WIDE + 1];
+static s32 blue[256];
+
+static void read_right_tile(u32 mode, u16 flags, u8 beyond, u8 *out) {
+    int i;
+
+    setup(mode, flags);
+    fill(wide_luma, 1, sizeof(wide_luma));
+    fill(wide_chroma, 128, sizeof(wide_chroma));
+    for (i = 0; i < 256; i++) {
+        blue[i] = i >= 128 ? i - 128 : 0;
+    }
+    state.cbBTab = blue;
+    state.width = WIDE;
+    state.tileX = WIDE - 2;
+    state.scaleDivW = WIDE;
+    state.scaleDivH = 1;
+    for (i = 0; i < 3; i++) {
+        state.comp[i].width = WIDE;
+        state.comp[i].buf = i == 0 ? wide_luma : wide_chroma[i];
+        wide_chroma[i][WIDE] = beyond;
+    }
+    check(jfifReadTile(&state, out) == 1, "reads the right tile");
+}
+
+TEST(the_right_edge_takes_no_colour_from_beyond_the_picture) {
+    static const struct {
+        u32 mode;
+        u16 flags;
+    } ways[] = {{2, 0x10}, {2, 0x90}, {3, 0x10}};
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        u8 plain[6] = {0};
+        u8 other[6] = {0};
+
+        read_right_tile(ways[i].mode, ways[i].flags, 128, plain);
+        read_right_tile(ways[i].mode, ways[i].flags, 255, other);
+        checkf(__builtin_memcmp(plain, other, sizeof(plain)) == 0, "mode %u, flags 0x%x: the last column changes with the byte after the picture",
+               ways[i].mode, ways[i].flags);
+    }
+}
+
 TEST(ending_a_picture_frees_both_range_tables) {
     static u8 first[0x580];
     static u8 second[0x580];

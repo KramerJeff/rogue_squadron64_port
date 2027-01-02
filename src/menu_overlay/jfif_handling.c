@@ -1168,7 +1168,7 @@ s32 jfifReadTile(JfifState *s, u8 *dst) {
                         p = (sx >> hs) + (sy >> vs) * w1;
                         y = ((u8 *)s->comp[0].buf)[sx + sy * w0];
                         dx = 0;
-                        if (sx != 0 && sx != s->tileWidth - 1) {
+                        if (sx != 0 && sx != s->width - 1) {
                             dx = (sx & 1) ? 1 : -1;
                         }
                         {
@@ -1217,10 +1217,7 @@ s32 jfifReadTile(JfifState *s, u8 *dst) {
                         // with hs, so the row offset is the one spilled, as in the target
                         rowoff = (row >> vs) * w1;
                         p = (col >> hs) + rowoff;
-                        // original game bug, kept to match: col is the absolute column but is compared with the tile
-                        // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
-                        // past the buffer
-                        if (col != 0 && col != s->tileWidth - 1) {
+                        if (col != 0 && col != s->width - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
                             dx = 0;
@@ -1273,10 +1270,7 @@ s32 jfifReadTile(JfifState *s, u8 *dst) {
                         cr = ((u8 *)s->comp[2].buf)[(col >> hs) + (row >> vs) * w1];
                     } else {
                         p = (col >> hs) + (row >> vs) * w1;
-                        // original game bug, kept to match: col is the absolute column but is compared with the tile
-                        // width, so at the image's right edge dx is not 0 and the smoothing reads one chroma byte
-                        // past the buffer
-                        if (col != 0 && col != s->tileWidth - 1) {
+                        if (col != 0 && col != s->width - 1) {
                             dx = (col & 1) ? 1 : -1;
                         } else {
                             dx = 0;

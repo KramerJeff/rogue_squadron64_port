@@ -296,6 +296,8 @@ if(NOT ANDROID AND NOT WIN32)
     rs64_add_game_test(test_game_results_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/src/zlib/adler32.c)
     set_tests_properties(test_game_results_save PROPERTIES FIXTURES_REQUIRED mission_results_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/mission_results_save/eeprom.bin)
+    rs64_add_game_test(test_game_service_workers)
+    rs64_add_game_test(test_game_tow_cable ${RS64_ROOT}/src/main/math_vec_trig.c ${RS64_ROOT}/src/main/matrix_frame_math.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_overlay_switch ${RS64_ROOT}/src/main/overlay_loading.c
         ${RS64_ROOT}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
     target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)

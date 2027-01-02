@@ -8,6 +8,8 @@
 #include "main/service_workers.h"
 #include "main/main_heap.h"
 
+extern OSMesgQueue gHeapLockQueue;
+
 struct ServiceWorker *gServiceWorkerList;
 u32 gServiceWorkerNextId;
 u16 gServiceMessageSerial;
@@ -199,7 +201,9 @@ s32 unregisterServiceWorker(OSId id) {
         w = w->next;
     }
     w->state = 0;
+    osRecvMesg(&gHeapLockQueue, NULL, 1);
     osDestroyThread(&w->thread);
+    osSendMesg(&gHeapLockQueue, NULL, 0);
     if (w == gServiceWorkerList) {
         gServiceWorkerList = w->next;
     } else {

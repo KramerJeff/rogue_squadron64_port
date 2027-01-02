@@ -163,9 +163,7 @@ void updateTowCable(f32 *cableOrigin, Mat4x3 *legPoints, f32 dt) {
                         }
                         leg++;
                     } while (leg < 4);
-                    // original game bug, kept to match: if all four frames are 1000 or more away, toLeg was never
-                    // set in this call and the stale (or, on the first pass, unset) vector is applied.
-                    if (0.17f < legDist) {
+                    if (0.17f < legDist && legDist < 1000.0f) {
                         f32 step = pullStep / legDist;
                         gTowCableSegments[idx].pos[0] += toLeg[0] * step;
                         gTowCableSegments[idx].pos[1] += toLeg[1] * step;

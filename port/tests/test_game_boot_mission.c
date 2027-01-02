@@ -24,13 +24,16 @@ RS64_ZERO_STUB(rs64_naboo_key_note);
 static u32 flagsAtDemoCheck;
 static u32 cheatsAtDemoCheck;
 static int demoChecks;
+static int blocks;
 
 void *rs_malloc(u32 size, u16 flags) {
     (void)flags;
+    blocks++;
     return __builtin_malloc(size);
 }
 
 void rs_free(void *p) {
+    blocks--;
     __builtin_free(p);
 }
 
@@ -86,6 +89,16 @@ TEST(unknown_cheats_are_reported) {
           "only the codes the game does not know are reported, not HALIFAX? or the code after it");
     check(gGameSettings.nabooStarfighterCheatHash != 0, "the code after HALIFAX? reaches the Naboo key");
     check(demoChecks == 0, "cheats alone run no mission");
+}
+
+TEST(the_code_after_halifax_frees_its_table) {
+    u8 saved;
+
+    blocks = 0;
+    applyCheatCodeFromInput("HALIFAX?", 0, &saved);
+    check(blocks == 0, "HALIFAX? leaves nothing behind");
+    applyCheatCodeFromInput("!YNGWIE!", 0, &saved);
+    checkf(blocks == 0, "the code after it leaves %d blocks behind", blocks);
 }
 
 TEST(mission_clears_the_pass_flags) {
