@@ -57,6 +57,8 @@
 
 enum { ITEM_DRAW, ITEM_SHOW, ITEM_RUN };
 
+#define DRAW_EVERY_MOST 1000
+
 typedef struct {
     int (*fn)(void *arg);
     void *arg;
@@ -69,6 +71,7 @@ typedef struct {
     int slot;
     Run *run;
     int ends_run;
+    int skipped;
 } Item;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -90,6 +93,8 @@ static const char *exit_screenshot;
 static u32 frames_sent;
 static u32 frames_submitted;
 static u32 exit_frame;
+static u32 draw_every = 1;
+static int picture_skipped;
 static int surface_lost;
 static int surface_released;
 static long long last_show_ns;
@@ -942,7 +947,9 @@ static void shown(void) {
     if (!swapped) {
         tell(rs64_present_surface_ok() ? RS64_SHOW_NO_WINDOW : RS64_SHOW_LOST);
     }
-    bottom_present();
+    if (!picture_skipped) {
+        bottom_present();
+    }
     pthread_mutex_lock(&lock);
     presented++;
     pthread_mutex_unlock(&lock);
@@ -1126,8 +1133,12 @@ static void *present_main(void *unused) {
                 tell(RS64_SHOW_LOST);
             }
             finish(&item, -1);
+        } else if (item.kind == ITEM_DRAW && item.skipped) {
+            picture_skipped = 1;
+            finish(&item, 0);
         } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
+            picture_skipped = 0;
             follow_size();
             warm_shaders();
             draw_start = now_ns();
@@ -1221,6 +1232,7 @@ void rs64_present_submit(Rs64GfxFrame *f) {
     pthread_mutex_lock(&lock);
     frames_submitted++;
     item.ends_run = exit_frame != 0 && frames_submitted >= exit_frame;
+    item.skipped = exit_frame == 0 && frames_submitted % draw_every != 0;
     while ((slot_busy[0] && slot_busy[1]) || queue_count == QUEUE) {
         if (surface_lost) {
             break;
@@ -1273,6 +1285,19 @@ int rs64_present_exit_after_frames(int frames) {
     }
     pthread_mutex_unlock(&lock);
     return armed;
+}
+
+int rs64_present_draw_every(const char *text) {
+    char *end;
+    long n = strtol(text, &end, 10);
+
+    if (end == text || *end != '\0' || n < 1 || n > DRAW_EVERY_MOST) {
+        return 0;
+    }
+    pthread_mutex_lock(&lock);
+    draw_every = (u32)n;
+    pthread_mutex_unlock(&lock);
+    return 1;
 }
 
 int rs64_present_frame_sent(void) {

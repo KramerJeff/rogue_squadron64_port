@@ -5,6 +5,7 @@
 
 #include <PR/ultratypes.h>
 #include <PR/mbi.h>
+#include <GLES3/gl3.h>
 
 #include "../src/png.h"
 #include "../src/present.h"
@@ -273,6 +274,58 @@ TEST(scene_marks_follow_the_look) {
     check(marks_after_a_frame(RS64_LOOK_N64) == 0, "marks: off at N64");
     check(marks_after_a_frame(RS64_LOOK_REMASTER) == 1, "marks: on at REMASTER");
     check(marks_after_a_frame(RS64_LOOK_N64) == 0, "marks: off again");
+}
+
+static int middle_green(void *arg) {
+    u8 pixel[4] = {0};
+
+    glReadPixels(160, 120, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    return pixel[1];
+}
+
+static int green_after_a_frame(int green) {
+    static Rs64GfxFrame frame;
+    int i;
+
+    green_frame(&frame);
+    for (i = 0; i < 6; i++) {
+        frame.vertices[i].g = green;
+    }
+    rs64_present_submit(&frame);
+    rs64_present_show(0x10100000);
+    return rs64_present_run(middle_green, NULL);
+}
+
+TEST(draws_one_frame_in_a_few_until_the_run_ends) {
+    u32 before = rs64_present_presented();
+    int drawn[8];
+    int count = 0;
+    int i;
+
+    if (skipped) {
+        return;
+    }
+    rs64_settings_reset();
+    check(green_after_a_frame(1) == 1, "draw_every: every frame is drawn at first");
+    check(green_after_a_frame(2) == 2, "draw_every: and the next one");
+    check(rs64_present_draw_every("4") == 1, "draw_every: 4 is taken");
+    for (i = 0; i < 8; i++) {
+        drawn[i] = green_after_a_frame(10 + i) == 10 + i;
+        count += drawn[i];
+    }
+    checkf(count == 2, "draw_every: %d of 8 frames drawn at 4, want 2", count);
+    for (i = 0; i < 4; i++) {
+        check(drawn[i] == drawn[i + 4], "draw_every: the drawn frames are 4 apart");
+    }
+    check(rs64_present_presented() == before + 10, "draw_every: a frame that is not drawn still counts as shown");
+    rs64_present_screenshot_at_exit("unused.png");
+    check(rs64_present_exit_after_frames(1000) == 1, "draw_every: the end of the run is set");
+    for (i = 0; i < 5; i++) {
+        check(green_after_a_frame(30 + i) == 30 + i, "draw_every: every frame is drawn once the end is set");
+    }
+    check(rs64_present_draw_every("1") == 1, "draw_every: back to 1");
+    check(!rs64_present_draw_every("0") && !rs64_present_draw_every("1001") && !rs64_present_draw_every("x") &&
+              !rs64_present_draw_every(""), "draw_every: bad numbers are refused");
 }
 
 int main(void) {

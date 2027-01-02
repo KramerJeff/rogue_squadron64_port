@@ -1,7 +1,6 @@
 import sys
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,6 +10,7 @@ import server
 from test_in_game import Picture
 
 PARTS = {"snowspeeder": "speeder.", "koelsch": "naboo.", "gunturret": "turret.", "misturret": "missile."}
+PART, PARTS_RUN = (int(n) for n in (sys.argv[1:3] or (1, 1)))
 PEOPLE = {"gt_strun": "trooper", "gt_civrun": "civil.", "gt_rprun": "pilot."}
 
 
@@ -36,12 +36,13 @@ def fault(model):
 class EveryModel(unittest.TestCase):
     def test_every_model_opens_in_each_level_and_is_in_view(self):
         listed = [{**m, "level": n} for m in server.models() for n in server.levels_of(m) if "craft" not in m or n == m["level"] or m["id"] == "xwing"]
-        with ThreadPoolExecutor(4) as pool:
-            faults = {(m["id"], m["level"]): f for m, f in zip(listed, pool.map(fault, listed)) if f}
+        mine = listed[PART - 1::PARTS_RUN]
+        self.assertTrue(mine)
+        faults = {(m["id"], m["level"]): f for m, f in zip(mine, map(fault, mine)) if f}
         self.assertEqual(faults, {})
 
 
 if __name__ == "__main__":
     if not (game.ROOT / "rogue_squadron.z64").is_file():
         sys.exit(77)
-    unittest.main()
+    unittest.main(argv=sys.argv[:1])
