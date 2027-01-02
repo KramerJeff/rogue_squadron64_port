@@ -9,6 +9,7 @@
 #include "hob.h"
 #include "model_book.h"
 #include "new_ships.h"
+#include "gfx/bunker.h"
 #include "gfx/dome.h"
 #include "gfx/rubble.h"
 #include "trench.h"
@@ -16,6 +17,7 @@
 #define NAME 16
 #define BUILDINGS 128
 #define PARTS 4
+#define BUNKER "i_bun_"
 #define SAME_SIZE 0.08f
 #define PICTURE_SCALE (1.0f / 4096.0f)
 
@@ -47,6 +49,32 @@ static u32 number_of(const char *name) {
 
 static int stretched(float size, u32 usual, float scale) {
     return usual != 0 && fabsf(size / (usual * scale) - 1.0f) > SAME_SIZE;
+}
+
+static int is_bunker(const char *name) {
+    return strncmp(name, BUNKER, strlen(BUNKER)) == 0;
+}
+
+static u32 bunker_kind(const struct meshdef1 *mesh) {
+    float low[3] = {INFINITY, INFINITY, INFINITY};
+    float high[3] = {-INFINITY, 0.0f, -INFINITY};
+    float size[3];
+    u32 i;
+    int k;
+
+    for (i = 0; i < mesh->vertex_counts[0]; i++) {
+        const struct vertex *v = &mesh->vertex_pointers[0][i];
+        const float at[3] = {v->x, -v->y, v->z};
+
+        for (k = 0; k < 3; k++) {
+            low[k] = fminf(low[k], at[k]);
+            high[k] = fmaxf(high[k], at[k]);
+        }
+    }
+    for (k = 0; k < 3; k++) {
+        size[k] = high[k] - (k == 1 ? 0.0f : low[k]);
+    }
+    return rs64_bunker_kind(size);
 }
 
 static float scale_of(const struct meshdef1 *mesh, u32 number) {
@@ -83,9 +111,10 @@ static void part_loaded(const char *object, u32 part, const struct meshdef1 *mes
     }
     number = number_of(name);
     if (number < rs64_book_size(&book) && loaded_count < BUILDINGS) {
-        float scale = scale_of(mesh, number);
+        u32 bunker = is_bunker(name) ? bunker_kind(mesh) : 0;
+        float scale = bunker != 0 ? 1.0f : scale_of(mesh, number);
         if (scale > 0.0f) {
-            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0, 0, rs64_rubble_kind(name)};
+            loaded[loaded_count++] = (Loaded){mesh, number, scale, 0, 0, bunker != 0 ? bunker : rs64_rubble_kind(name)};
         }
     }
 }
@@ -125,8 +154,9 @@ void rs64_buildings_forget(const void *from, unsigned int size) {
 
 const char *rs64_buildings_name(u32 model) {
     const char *cropped = rs64_rubble_name(model);
+    const char *name = cropped != NULL ? cropped : rs64_book_name(&book, model);
 
-    return cropped != NULL ? cropped : rs64_book_name(&book, model);
+    return name != NULL && is_bunker(name) ? BUNKER "hi" : name;
 }
 
 static u32 tint_of(const struct meshdef1 *mesh) {
@@ -154,6 +184,25 @@ static void send_rubble_pictures(void) {
     rs64_model_unlock();
 }
 
+static void send_bunkers(void) {
+    static int sent;
+    const Footprint *usual = rs64_book_end(&book);
+    Rs64BunkerShape shapes[RS64_BUNKER_SHAPES];
+    u32 count = 0;
+    u32 i;
+
+    if (sent) {
+        return;
+    }
+    for (i = 0; i < rs64_book_size(&book) && count < RS64_BUNKER_SHAPES; i++) {
+        if (is_bunker(rs64_book_entry(&book, i))) {
+            shapes[count++] = (Rs64BunkerShape){{usual[i].wide, rs64_book_height(&book, i), usual[i].deep}, rs64_book_model(&book, i, 1.0f)};
+        }
+    }
+    rs64_bunker_shapes(shapes, count);
+    sent = 1;
+}
+
 static int building_words(const void *node, int hide, u32 *out) {
     const struct meshdef1 *mesh = node;
     u32 i;
@@ -172,12 +221,16 @@ static int building_words(const void *node, int hide, u32 *out) {
         }
         l->tint = l->tint != 0 ? l->tint : tint_of(l->mesh);
         out[0] = l->block != 0 ? l->block : rs64_book_model(&book, l->building, l->scale);
-        out[1] = l->tint;
+        out[1] = l->rubble > RS64_RUBBLE_KINDS ? rs64_bunker_tint(l->tint) : l->tint;
         if (out[0] == 0) {
             return 0;
         }
         if (l->rubble != 0) {
-            send_rubble_pictures();
+            if (l->rubble > RS64_RUBBLE_KINDS) {
+                send_bunkers();
+            } else {
+                send_rubble_pictures();
+            }
             out[0] |= l->rubble << RS64_RUBBLE_SHIFT;
         }
         out[0] |= hide ? RS64_WHOLE_HIDE : 0;

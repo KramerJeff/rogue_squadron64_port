@@ -39,7 +39,7 @@ def redone_buildings():
     for _ in range(count):
         names.add(data[at:at + 16].split(b"\0")[0].decode().split("/")[0])
         at += 44 + 16 * struct.unpack_from("<I", data, at + 40)[0]
-    return names - {"rubble_kit"}
+    return {"i_bun_hi" if name.startswith("i_bun_") else name for name in names} - {"rubble_kit"}
 
 
 def ship_makers():

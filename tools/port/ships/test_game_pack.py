@@ -8,6 +8,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_page
 import game_pack as pack
+import level_page
 
 
 class Pack(unittest.TestCase):
@@ -165,9 +166,19 @@ class Pack(unittest.TestCase):
     def test_every_model_name_fits_and_names_a_known_ship(self):
         for name, (source, parts) in pack.MODELS.items():
             self.assertLessEqual(len(name), 16)
-            self.assertIn(source, compare_page.SHIPS)
+            self.assertIn(source, {**compare_page.SHIPS, **level_page.MODELS})
             self.assertIn(source, pack.BRIGHTNESS)
             self.assertTrue(parts)
+
+    def test_a_windscreen_is_drawn_from_both_sides(self):
+        rows = np.zeros(6, compare_page.ROW)
+        rows["place"] = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 2), (1, 0, 2), (0, 1, 2)]
+        clear, solid = dict(clear=0.25, colour=(1, 1, 1)), dict(clear=1.0, colour=(1, 1, 1))
+        places, colours, faces = pack.panes({"a": dict(materials=[solid, clear], groups=[(0, 0, 1), (1, 1, 1)])}, {"a": rows})
+        self.assertEqual(places.tolist(), [[0, -2, 0], [1, -2, 0], [0, -2, 1]])
+        np.testing.assert_allclose(colours, [(1, 1, 1, 0.25)] * 3)
+        self.assertEqual(faces.reshape(-1, 3).tolist(), [[0, 1, 2], [0, 2, 1]])
+        self.assertTrue(pack.PANES <= set(level_page.MODELS))
 
     def test_lower_detail_names_fit_and_never_clash(self):
         names = [name + mark for name in pack.MODELS for mark in ("", *pack.LOWER.values())]

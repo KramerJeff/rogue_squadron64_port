@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "model_list.h"
+#include "../src/gfx/bunker.h"
 #include "../src/gfx/rubble.h"
 #include "../src/sun.h"
 
@@ -391,9 +392,87 @@ TEST(a_stretched_wreck_is_cropped_to_its_size) {
     checkf(frame.models[2].modelview[5] < 0.051f && frame.models[2].modelview[0] > 0.49f, "the next one keeps its own place");
 }
 
+TEST(a_bunker_is_chosen_by_its_finished_size) {
+    const float size[3] = {2000, 1000, 1000};
+    const Rs64BunkerShape shapes[2] = {{{2000, 1000, 1000}, building}, {{4000, 1000, 1000}, building}};
+    float place[4][4] = {{0.5f, 0, 0, 0}, {0, 0.25f, 0, 0}, {0, 0, 0.25f, 0}, {0, 0, -1280.0f, 1}};
+
+    rs64_bunker_shapes(shapes, 2);
+    begin();
+    matrix(&at, 3, place, G_MTX_LOAD);
+    cmd(&at, RS64_WHOLE_MARK, building | rs64_bunker_kind(size) << RS64_RUBBLE_SHIFT);
+    cmd(&at, RS64_WHOLE_TINT_MARK, 0xFF3366FF);
+    triangle_list(&at, 10, &shape, 0, 6);
+    cmd(&at, RS64_WHOLE_MARK, 0);
+    end();
+    CHECK(frame.errors == 0 && frame.unknown == 0 && frame.model_count == 2);
+    checkf(fabsf(frame.models[0].modelview[0] - 0.25f) < 0.001f && fabsf(frame.models[0].modelview[5] - 0.25f) < 0.001f, "%f across, %f up",
+           frame.models[0].modelview[0], frame.models[0].modelview[5]);
+}
+
 TEST(a_wreck_of_the_usual_shape_keeps_its_model) {
     whole(building | 3u << RS64_RUBBLE_SHIFT, 10.0f);
     check(frame.model_count == 2 && frame.models[0].model == building, "its own model");
+}
+
+TEST(a_late_group_waits_for_the_see_through_turn) {
+    Rs64ModelGroup parts[2];
+    Rs64ModelShape lamp = shape;
+    u32 number;
+    u32 turn;
+
+    memcpy(parts, shape.groups, sizeof(parts));
+    parts[0].level = parts[1].level = 0;
+    parts[1].glows = parts[1].soft = parts[1].late = 1;
+    lamp.groups = parts;
+    lamp.group_count = 2;
+    number = rs64_model_add(&lamp);
+    begin();
+    for (turn = 0; turn < 2; turn++) {
+        cmd(&at, RS64_WHOLE_MARK, number | (turn != 0 ? RS64_WHOLE_HIDE : 0));
+        triangle_list(&at, 10, &shape, 0, 3);
+        cmd(&at, RS64_WHOLE_MARK, 0);
+        if (turn == 0) {
+            cmd(&at, RS64_WHOLE_MARK, building);
+            triangle_list(&at, 10, &shape, 0, 3);
+            cmd(&at, RS64_WHOLE_MARK, 0);
+        }
+    }
+    end();
+    checkf(frame.model_count == 4, "%u models", frame.model_count);
+    CHECK(frame.models[0].model == number && frame.models[1].model == building && frame.models[2].model == building);
+    CHECK(frame.models[3].model == number && (frame.draws[3].othermode_l & ZMODE_XLU) == ZMODE_XLU);
+    rs64_model_remove(number);
+}
+
+TEST(a_painted_bunker_follows_its_level) {
+    Rs64ModelGroup parts[2];
+    Rs64ModelShape painted = shape;
+    const float size[3] = {2000, 1000, 1000};
+    Rs64BunkerShape made = {{2000, 1000, 1000}, 0};
+    float light[2] = {0.0f, 0.0f};
+    int i;
+
+    memcpy(parts, shape.groups, sizeof(parts));
+    parts[0].level = parts[1].level = 0;
+    parts[0].painted = parts[1].painted = 1;
+    painted.groups = parts;
+    painted.group_count = 2;
+    made.model = rs64_model_add(&painted);
+    rs64_bunker_shapes(&made, 1);
+    for (i = 0; i < 2; i++) {
+        begin();
+        sun();
+        cmd(&at, RS64_WHOLE_MARK, made.model | rs64_bunker_kind(size) << RS64_RUBBLE_SHIFT);
+        cmd(&at, RS64_WHOLE_TINT_MARK, i == 0 ? 0xFF808080 : 0xFF404040);
+        triangle_list(&at, 10, &shape, 0, 3);
+        cmd(&at, RS64_WHOLE_MARK, 0);
+        end();
+        CHECK(frame.model_count == 2);
+        light[i] = frame.models[0].lighting.ambient[0];
+    }
+    checkf(near(light[0], 0.64, 0.001) && near(light[1], 0.32, 0.001), "%f in full light, %f in half", light[0], light[1]);
+    rs64_model_remove(made.model);
 }
 
 TEST(a_glowing_model_brings_its_own_light) {

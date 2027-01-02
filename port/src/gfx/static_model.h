@@ -21,7 +21,7 @@ typedef struct {
 
 typedef struct {
     u32 first_index, index_count;
-    u8 level, picture, glows, painted, tinted, soft, film, closed;
+    u8 level, picture, glows, painted, tinted, soft, film, closed, late;
 } Rs64ModelGroup;
 
 typedef struct {

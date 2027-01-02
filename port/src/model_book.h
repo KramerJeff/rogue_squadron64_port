@@ -25,6 +25,7 @@ typedef struct {
 u32 rs64_book_size(const Rs64ModelBook *book);
 u32 rs64_book_find(const Rs64ModelBook *book, const char *name);
 const char *rs64_book_name(const Rs64ModelBook *book, u32 model);
+const char *rs64_book_entry(const Rs64ModelBook *book, u32 entry);
 u32 rs64_book_height(const Rs64ModelBook *book, u32 entry);
 const void *rs64_book_end(const Rs64ModelBook *book);
 u32 rs64_book_model(Rs64ModelBook *book, u32 entry, float scale);

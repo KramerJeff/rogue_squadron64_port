@@ -427,11 +427,12 @@ The only model source so far is debug code: `RS64_STATIC_MODELS=1` builds each m
 NEW BUILDINGS on the LOOK page (`look_buildings`) draws ten Mos Eisley buildings (levels 0, 16 and 20), the eight
 Corellia buildings (level 3), sixteen Taloraan models (level 10: buildings, platforms, canisters, balloon and turret),
 the eight Gerrard V buildings (level 4), the twelve Kile II buildings (level 7), the five Calamari buildings (level 15),
-the four Thyferra buildings (level 14), Jabba's palace (level 0) and the rubble that destroyed buildings leave (18 levels) from new models.
+the four Thyferra buildings (level 14), Jabba's palace (level 0), the Imperial bunker (11 levels),
+the searchlight tower (levels 5, 6, 9, 11, 13 and 14) and the rubble that destroyed buildings leave (18 levels) from new models.
 
-- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 136 ETC1 pictures and,
+- **The models** are in `port/data/new_buildings.bin`, built into the program by `new_buildings_data.c`: 137 ETC1 pictures and,
   for each building, vertices, indices and groups, for one distance (Corellia: three). `tools/port/new_buildings/export.py` makes the file from
-  the designs in `mos_eisley_worn.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py`, `thyferra.py`, `jabba.py` and `rubble.py` (about 8 minutes the first time, then under 3: packed pictures are kept in `build/new_buildings/packed`; it needs `numpy` and `Pillow`, and the palace's paint from `bake.py`, below). It turns every surface towards open air, because
+  the designs in `mos_eisley_worn.py`, `corellia.py`, `taloraan.py`, `gerrard.py`, `kile.py`, `calamari.py`, `thyferra.py`, `jabba.py`, `searchlight.py` and `rubble.py` (about 8 minutes the first time, then under 3: packed pictures are kept in `build/new_buildings/packed`; it needs `numpy` and `Pillow`, and the palace's paint from `bake.py`, below). It turns every surface towards open air, because
   the designs were drawn with both sides lit. Buildings and ships together may have 255 pictures (`RS64_MODEL_PICTURES`; a
   model without one is black), and `test_new_ships` counts them.
 - **Mos Eisley comes from Blender:** `mos_eisley_blender.py` builds each of the ten twice, a worn, detailed one and a plain one with few triangles, and
@@ -449,10 +450,19 @@ the four Thyferra buildings (level 14), Jabba's palace (level 0) and the rubble 
   Each size is made once and matched within 0.4%, because the size read from the matrix wobbles by about 0.02% as the camera turns. `NATURAL` lies where no level has a
   wreck: at 1.25 some changed shape from view to view. `rubble_field.py` bakes the two pictures (`rubble_field`, `rubble_walls`) in Blender, and the entry
   `rubble_kit` in the file carries them. `SHEETS` in `rubble.py` sets their brightness. CTest `test_rubble` checks the sizes and that nothing is stretched.
+- **Bunkers:** a level stores the Imperial bunker at its own proportions and then scales each copy on each axis, so only the finished size says what it
+  looks like: 13 shapes, from 1.8 to 6 times as wide as high. `ibun` in `kile.py` makes each one (`i_bun_<width>x<depth>` in the file, in hundredths of the height)
+  from the approved Kile II design: the same parts in the same places, the door across the whole middle, and bars repeated, not stretched. `new_buildings.c` gives each
+  level's mesh a kind of its own (5 to 7, in the same bits as the rubble's) and the renderer asks `gfx/bunker.c` for the shape nearest to the finished size. Their light
+  follows the level (`rs64_bunker_tint`, from the brightest colour the level leaves on the original, up to 1.2 times level 7's), which other painted buildings do not. CTest
+  `test_bunker` checks the choice; `test_bunker.py` checks all 13 models and the searchlight by hand in WSL.
+- **Searchlight:** `searchlight.py` builds the lattice mast, the flared lamp of the landing platform in Return of the Jedi, and the beam. The beam has the original's
+  shape, fades with distance and is see-through (`SOFT`, 0x800, with the alpha of each corner from `see_through`). It is also `LATE` (0x2000): the game
+  draws each object in two turns, solid parts first and see-through parts after the whole scene, and a late group waits for the second.
 - **Finding them:** `rs64_hob_load` offers each file's objects to `new_buildings.c`, which matches the object names and keeps the
   mesh. Some levels use a building at another size, so the model is scaled to the height of the original mesh. A model with a footprint in the
-  file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the Imperial
-  bunker, barracks, silos and fuel tank, and those keep the original. That is
+  file (`FOOTPRINTS` in `kile.py`, stored after the last building) is used only where the level keeps its proportions: several levels stretch the
+  barracks, silos and fuel tank, and those keep the original. That is
   about meshes of another shape. A copy that the level itself places at a stretched size, as most of Calamari's are, needs nothing: its matrix
   stretches the new model too. The far vaporator
   card `b_vap_lo` gets the vaporator.
@@ -481,12 +491,12 @@ the four Thyferra buildings (level 14), Jabba's palace (level 0) and the rubble 
 
 ### New ships
 
-NEW SHIPS on the LOOK page (`look_ships`) draws the nineteen models of `tools/port/ships` in place of the originals: the nine
+NEW SHIPS on the LOOK page (`look_ships`) draws the twenty-two models of `tools/port/ships` in place of the originals: the nine
 craft, the TIE fighter and the TIE bomber, the wingmen's own copies of the craft, the AT-AT, the AT-ST,
-the AT-PT, the Imperial shuttle, the Imperial probe droid, the Imperial gun turret and missile turret, and the Rebel shield
-generator.
+the AT-PT, the Imperial shuttle, the Imperial probe droid, the Imperial gun turret and missile turret, the Rebel shield
+generator, the landspeeder, the dewback with its rider and the Blockade Runner.
 
-- **The models** are in `port/data/new_ships.bin` (73 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
+- **The models** are in `port/data/new_ships.bin` (81 MB, one 2048x2048 ETC1 picture for each ship), in the format of the new
   buildings. `model_book.c` reads both files. To make it: `game_export.py` in Blender writes each moving part and how open to
   the sky each corner is, then `game_pack.py` in WSL puts a ship's paint on one picture and writes the file. Each part is one
   draw, and a part with its own light has a second one (`GLOWS`): the materials in `SHINES` in `game_pack.py`, which `BRIGHTNESS`
@@ -524,6 +534,11 @@ generator.
   their own files. It leaves out small bevels, uses fewer steps on round pieces (`kit.LEAN`, `kit.fine`) and drops every face that no one can see. The turrets
   are checked together at every gun angle with the ground under them; each part of the shuttle and the AT-PT is checked alone and from all sides, because wings and
   legs move. The generator stands on the ground (`GROUND`). The shade is worked out before the hidden faces go. `game_export.py` and `detail.py` use the lean shapes for the ships in `lean.SHIPS`.
+- **Landspeeder, dewback and Blockade Runner:** `level_page.py` turns and scales each to the box of its original (`BOXES`). Their contact shade is in the
+  paint (`skin.py`), so `game_export.py` adds none. `slim.py` drops every face nothing outside can see and merges flat areas. The landspeeder has a size of its own
+  in the files of levels 0, 16 and 20 (20 places none at the start); `fit` in `new_ships.c` scales it. Its windscreen (`PANES` in `game_pack.py`) is a second, see-through draw with both sides.
+- **The Blockade Runner's engine lights** are the game's own glows (`glwa`), one for each engine. The original has ten and the film ship eleven, so `rs64_ship_glows`
+  gives the ship eleven and `rs64_ship_glow` puts them behind the new engines (`runner_lights`). With the originals showing, the ten stay at their own places and the eleventh is not drawn.
 - **Hinges:** the game moves the original's nodes, so wings, flaps, guns and brakes follow. Four flaps have a tilt stored in
   their node; `TILTS` in `game_pack.py` takes it out of the model.
 - **Light:** the original ships have their light in their face colours, multiplied once when a level loads. New
@@ -804,7 +819,7 @@ command line overrides a setting for that run and is not written back.
 | `look_sun` | `off`, `craft`, `all` | Shadows cast from the sun by the player's craft, or by every object; read at `custom` |
 | `look_sky` | `n64`, `real` | The new sky, on level 1 only; read at `custom` |
 | `look_land` | `n64`, `detail` | Fine bumps, relief light and rounder hills on the ground; read at `custom` |
-| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra, for Jabba's palace and for the rubble of destroyed buildings; read at `custom` |
+| `look_buildings` | `off`, `on` | New models for the buildings of Mos Eisley, Corellia, Taloraan, Gerrard V, Kile II, Calamari and Thyferra, for Jabba's palace, for the Imperial bunker and the searchlight tower, and for the rubble of destroyed buildings; read at `custom` |
 | `look_ships` | `off`, `on` | New models for the craft, the wingmen and the TIEs; read at `custom` |
 | `look_lamps` | `off`, `on` | Explosions, bolts and lamps light ships and buildings; read at `custom` |
 | `look_hills` | `off`, `on` | Hills cast shadows from the sun; read at `custom` |
